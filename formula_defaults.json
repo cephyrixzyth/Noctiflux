@@ -1,0 +1,262 @@
+[
+  {
+    "MediaType": "Audio",
+    "Icon": "fas fa-headphones:#FF6347",
+    "Data": {
+      "Codec": "aac",
+      "RenamePattern": "{AlbumArtist}/{Album}/{Track}. {Title}{ext}",
+      "BitrateKbps": 128,
+      "SampleRate": 0,
+      "Normalization": "Music",
+      "NormalizeTags": true
+    },
+    "Uid": "2a36dac0-7b1a-4b22-9a84-a71053f243c5",
+    "Name": "Audio: Music AAC 128 kbps"
+  },
+  {
+    "MediaType": "Audio",
+    "Icon": "fas fa-headphones:#FF6347",
+    "Data": {
+      "Codec": "mp3",
+      "RenamePattern": "{AlbumArtist}/{Album}/{Track}. {Title}{ext}",
+      "BitrateKbps": 128,
+      "SampleRate": 0,
+      "Normalization": "Music",
+      "NormalizeTags": true
+    },
+    "Uid": "0d88b9fc-a19a-496c-a047-301f7589e546",
+    "Name": "Audio: Music AAC MP3 kbps"
+  },
+  {
+    "MediaType": "Video",
+    "Icon": "fas fa-file-video:#DA70D6",
+    "Data": {
+      "Container": "mkv",
+      "LookupMethod": "None",
+      "TrimSilence": true,
+      "DefaultLanguage": "eng",
+      "Video": {
+        "CopyVideo": false,
+        "Profiles": [
+          {
+            "Resolution": "Automatic",
+            "Codec": "hevc",
+            "Encoder": "",
+            "ScaledResolution": "Automatic",
+            "EncodingMethod": "Bitrate",
+            "OptimizeMode": "Balanced",
+            "LargerFileStrategy": "Accept",
+            "UseMaxHourlySize": false,
+            "MaxHourlySizeMB": 1000,
+            "OptimizeQuality": "Good",
+            "Quality": 7,
+            "Speed": 3,
+            "BitrateMode": "TotalSize",
+            "Bitrate": 5000,
+            "BitrateSizeMb": 750,
+            "FrameRate": 0,
+            "CropBlackBars": false
+          }
+        ]
+      },
+      "Audio": {
+        "CopyAudio": true,
+        "SetMissingLanguages": true,
+        "TitleFormat": "{lang} ({codec}, {channels|channels})",
+        "Profiles": [],
+        "DefaultTrack": "",
+        "DefaultTrackLanguage": ""
+      },
+      "Subtitle": {
+        "ProcessMode": "Copy",
+        "DefaultTrack": "None",
+        "DefaultTrackLanguage": "",
+        "Languages": [],
+        "ConvertImageSubtitles": false,
+        "StandardizeSubtitles": false,
+        "GenerateIfMissing": false,
+        "TitleFormat": "{lang} ({sdh}) ({forced})",
+        "Types": 3
+      }
+    },
+    "Uid": "697ccf41-bc3c-4a07-9b78-90e9015acbea",
+    "Name": "Video: MKV (HEVC) - 750 MB"
+  },
+  {
+    "MediaType": "Video",
+    "Icon": "fas fa-file-video:#DA70D6",
+    "Data": {
+      "Container": "mp4",
+      "LookupMethod": "None",
+      "TrimSilence": true,
+      "DefaultLanguage": "eng",
+      "Video": {
+        "CopyVideo": false,
+        "Profiles": [
+          {
+            "Resolution": "Automatic",
+            "Codec": "h264",
+            "Encoder": "",
+            "ScaledResolution": "Automatic",
+            "EncodingMethod": "Bitrate",
+            "OptimizeMode": "Balanced",
+            "LargerFileStrategy": "RemuxVideo",
+            "UseMaxHourlySize": false,
+            "MaxHourlySizeMB": 1000,
+            "OptimizeQuality": "Excellent",
+            "Quality": 7,
+            "Speed": 3,
+            "BitrateMode": "Fixed",
+            "Bitrate": 2000,
+            "BitrateSizeMb": 700,
+            "FrameRate": 0,
+            "CropBlackBars": false
+          }
+        ]
+      },
+      "Audio": {
+        "CopyAudio": false,
+        "SetMissingLanguages": true,
+        "TitleFormat": "{lang} ({codec}, {channels|channels})",
+        "Profiles": [
+          {
+            "Id": "634037f3-7de3-4346-a9be-ed89692a7f8c",
+            "Languages": [],
+            "Codec": "aac",
+            "ChannelLayout": 2,
+            "BitratePerChannel": 96,
+            "SampleRate": 0,
+            "NormalizationMode": "Off",
+            "IsFallback": false,
+            "AllowLowerChannels": true
+          }
+        ],
+        "DefaultTrack": "",
+        "DefaultTrackLanguage": ""
+      },
+      "Subtitle": {
+        "ProcessMode": "Remove",
+        "DefaultTrack": "None",
+        "DefaultTrackLanguage": "",
+        "Languages": [],
+        "ConvertImageSubtitles": false,
+        "StandardizeSubtitles": false,
+        "GenerateIfMissing": false,
+        "TitleFormat": "{lang} ({sdh}) ({forced})",
+        "Types": 3
+      }
+    },
+    "Uid": "a055ef99-1e3f-4f82-874a-16a5dfa1ae17",
+    "Name": "Video: MP4 Maximum Compatibility"
+  },
+  {
+    "MediaType": "Video",
+    "Icon": "fas fa-file-video:#DA70D6",
+    "Data": {
+      "Container": "mkv",
+      "LookupMethod": "None",
+      "TrimSilence": true,
+      "DefaultLanguage": "eng",
+      "Video": {
+        "CopyVideo": false,
+        "Profiles": [
+          {
+            "Resolution": "Automatic",
+            "Codec": "av1",
+            "Encoder": "",
+            "ScaledResolution": "Automatic",
+            "EncodingMethod": "Optimized",
+            "OptimizeMode": "Balanced",
+            "LargerFileStrategy": "RemuxVideo",
+            "UseMaxHourlySize": false,
+            "MaxHourlySizeMB": 1000,
+            "OptimizeQuality": "Excellent",
+            "Quality": 7,
+            "Speed": 3,
+            "BitrateMode": "Fixed",
+            "Bitrate": 5000,
+            "BitrateSizeMb": 700,
+            "FrameRate": 0,
+            "CropBlackBars": false
+          }
+        ]
+      },
+      "Audio": {
+        "CopyAudio": true,
+        "SetMissingLanguages": true,
+        "TitleFormat": "{lang} ({codec}, {channels|channels})",
+        "Profiles": [],
+        "DefaultTrack": "",
+        "DefaultTrackLanguage": ""
+      },
+      "Subtitle": {
+        "ProcessMode": "Copy",
+        "DefaultTrack": "None",
+        "DefaultTrackLanguage": "",
+        "Languages": [],
+        "ConvertImageSubtitles": false,
+        "StandardizeSubtitles": false,
+        "GenerateIfMissing": false,
+        "TitleFormat": "{lang} ({sdh}) ({forced})",
+        "Types": 3
+      }
+    },
+    "Uid": "74de0b9d-0969-4b90-919a-f28ca708d349",
+    "Name": "Video: Optimize AV1 MKV"
+  },
+  {
+    "MediaType": "Video",
+    "Icon": "fas fa-file-video:#DA70D6",
+    "Data": {
+      "Container": "mkv",
+      "LookupMethod": "None",
+      "TrimSilence": true,
+      "DefaultLanguage": "eng",
+      "Video": {
+        "CopyVideo": false,
+        "Profiles": [
+          {
+            "Resolution": "Automatic",
+            "Codec": "hevc",
+            "Encoder": "",
+            "ScaledResolution": "Automatic",
+            "EncodingMethod": "Optimized",
+            "OptimizeMode": "Balanced",
+            "LargerFileStrategy": "RemuxVideo",
+            "UseMaxHourlySize": false,
+            "MaxHourlySizeMB": 1000,
+            "OptimizeQuality": "Excellent",
+            "Quality": 7,
+            "Speed": 3,
+            "BitrateMode": "Fixed",
+            "Bitrate": 5000,
+            "BitrateSizeMb": 700,
+            "FrameRate": 0,
+            "CropBlackBars": false
+          }
+        ]
+      },
+      "Audio": {
+        "CopyAudio": true,
+        "SetMissingLanguages": true,
+        "TitleFormat": "{lang} ({codec}, {channels|channels})",
+        "Profiles": [],
+        "DefaultTrack": "",
+        "DefaultTrackLanguage": ""
+      },
+      "Subtitle": {
+        "ProcessMode": "Copy",
+        "DefaultTrack": "None",
+        "DefaultTrackLanguage": "",
+        "Languages": [],
+        "ConvertImageSubtitles": false,
+        "StandardizeSubtitles": false,
+        "GenerateIfMissing": false,
+        "TitleFormat": "{lang} ({sdh}) ({forced})",
+        "Types": 3
+      }
+    },
+    "Uid": "563a3a39-820a-4153-8406-c1c51b3b0247",
+    "Name": "Video: Optimize HEVC MKV"
+  }
+]

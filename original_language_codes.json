@@ -1,0 +1,4462 @@
+{
+ "aa": [
+  "aar",
+  "aa"
+ ],
+ "aar": [
+  "aar",
+  "aa"
+ ],
+ "ab": [
+  "abk",
+  "ab"
+ ],
+ "abk": [
+  "abk",
+  "ab"
+ ],
+ "abkhazian": [
+  "abk",
+  "ab"
+ ],
+ "ace": [
+  "ace",
+  null
+ ],
+ "ach": [
+  "ach",
+  null
+ ],
+ "achinese": [
+  "ace",
+  null
+ ],
+ "acoli": [
+  "ach",
+  null
+ ],
+ "ada": [
+  "ada",
+  null
+ ],
+ "adangme": [
+  "ada",
+  null
+ ],
+ "ady": [
+  "ady",
+  null
+ ],
+ "adyghe": [
+  "ady",
+  null
+ ],
+ "ae": [
+  "ave",
+  "ae"
+ ],
+ "af": [
+  "afr",
+  "af"
+ ],
+ "afa": [
+  "afa",
+  null
+ ],
+ "afar": [
+  "aar",
+  "aa"
+ ],
+ "afh": [
+  "afh",
+  null
+ ],
+ "afr": [
+  "afr",
+  "af"
+ ],
+ "afrihili": [
+  "afh",
+  null
+ ],
+ "afrikaans": [
+  "afr",
+  "af"
+ ],
+ "afro-asiatic languages": [
+  "afa",
+  null
+ ],
+ "ain": [
+  "ain",
+  null
+ ],
+ "ainu": [
+  "ain",
+  null
+ ],
+ "ak": [
+  "aka",
+  "ak"
+ ],
+ "aka": [
+  "aka",
+  "ak"
+ ],
+ "akan": [
+  "aka",
+  "ak"
+ ],
+ "akk": [
+  "akk",
+  null
+ ],
+ "akkadian": [
+  "akk",
+  null
+ ],
+ "albanian": [
+  "sqi",
+  "sq"
+ ],
+ "ale": [
+  "ale",
+  null
+ ],
+ "aleut": [
+  "ale",
+  null
+ ],
+ "alg": [
+  "alg",
+  null
+ ],
+ "algonquian languages": [
+  "alg",
+  null
+ ],
+ "alt": [
+  "alt",
+  null
+ ],
+ "altaic languages": [
+  "tut",
+  null
+ ],
+ "am": [
+  "amh",
+  "am"
+ ],
+ "amh": [
+  "amh",
+  "am"
+ ],
+ "amharic": [
+  "amh",
+  "am"
+ ],
+ "an": [
+  "arg",
+  "an"
+ ],
+ "angika": [
+  "anp",
+  null
+ ],
+ "anp": [
+  "anp",
+  null
+ ],
+ "apa": [
+  "apa",
+  null
+ ],
+ "apache languages": [
+  "apa",
+  null
+ ],
+ "ar": [
+  "ara",
+  "ar"
+ ],
+ "ara": [
+  "ara",
+  "ar"
+ ],
+ "arabic": [
+  "ara",
+  "ar"
+ ],
+ "aragonese": [
+  "arg",
+  "an"
+ ],
+ "arapaho": [
+  "arp",
+  null
+ ],
+ "arawak": [
+  "arw",
+  null
+ ],
+ "arc": [
+  "arc",
+  null
+ ],
+ "arg": [
+  "arg",
+  "an"
+ ],
+ "armenian": [
+  "hye",
+  "hy"
+ ],
+ "arn": [
+  "arn",
+  null
+ ],
+ "aromanian": [
+  "rup",
+  null
+ ],
+ "arp": [
+  "arp",
+  null
+ ],
+ "art": [
+  "art",
+  null
+ ],
+ "artificial languages": [
+  "art",
+  null
+ ],
+ "arw": [
+  "arw",
+  null
+ ],
+ "as": [
+  "asm",
+  "as"
+ ],
+ "asm": [
+  "asm",
+  "as"
+ ],
+ "assamese": [
+  "asm",
+  "as"
+ ],
+ "ast": [
+  "ast",
+  null
+ ],
+ "asturian": [
+  "ast",
+  null
+ ],
+ "ath": [
+  "ath",
+  null
+ ],
+ "athapascan languages": [
+  "ath",
+  null
+ ],
+ "aus": [
+  "aus",
+  null
+ ],
+ "australian languages": [
+  "aus",
+  null
+ ],
+ "austronesian languages": [
+  "map",
+  null
+ ],
+ "av": [
+  "ava",
+  "av"
+ ],
+ "ava": [
+  "ava",
+  "av"
+ ],
+ "avaric": [
+  "ava",
+  "av"
+ ],
+ "ave": [
+  "ave",
+  "ae"
+ ],
+ "avestan": [
+  "ave",
+  "ae"
+ ],
+ "awa": [
+  "awa",
+  null
+ ],
+ "awadhi": [
+  "awa",
+  null
+ ],
+ "ay": [
+  "aym",
+  "ay"
+ ],
+ "aym": [
+  "aym",
+  "ay"
+ ],
+ "aymara": [
+  "aym",
+  "ay"
+ ],
+ "az": [
+  "aze",
+  "az"
+ ],
+ "aze": [
+  "aze",
+  "az"
+ ],
+ "azerbaijani": [
+  "aze",
+  "az"
+ ],
+ "ba": [
+  "bak",
+  "ba"
+ ],
+ "bad": [
+  "bad",
+  null
+ ],
+ "bai": [
+  "bai",
+  null
+ ],
+ "bak": [
+  "bak",
+  "ba"
+ ],
+ "bal": [
+  "bal",
+  null
+ ],
+ "balinese": [
+  "ban",
+  null
+ ],
+ "baltic languages": [
+  "bat",
+  null
+ ],
+ "baluchi": [
+  "bal",
+  null
+ ],
+ "bam": [
+  "bam",
+  "bm"
+ ],
+ "bambara": [
+  "bam",
+  "bm"
+ ],
+ "bamileke languages": [
+  "bai",
+  null
+ ],
+ "ban": [
+  "ban",
+  null
+ ],
+ "banda languages": [
+  "bad",
+  null
+ ],
+ "bantu languages": [
+  "bnt",
+  null
+ ],
+ "bas": [
+  "bas",
+  null
+ ],
+ "basa": [
+  "bas",
+  null
+ ],
+ "bashkir": [
+  "bak",
+  "ba"
+ ],
+ "basque": [
+  "eus",
+  "eu"
+ ],
+ "bat": [
+  "bat",
+  null
+ ],
+ "batak languages": [
+  "btk",
+  null
+ ],
+ "be": [
+  "bel",
+  "be"
+ ],
+ "bej": [
+  "bej",
+  null
+ ],
+ "beja": [
+  "bej",
+  null
+ ],
+ "bel": [
+  "bel",
+  "be"
+ ],
+ "belarusian": [
+  "bel",
+  "be"
+ ],
+ "bem": [
+  "bem",
+  null
+ ],
+ "bemba": [
+  "bem",
+  null
+ ],
+ "ben": [
+  "ben",
+  "bn"
+ ],
+ "bengali": [
+  "ben",
+  "bn"
+ ],
+ "ber": [
+  "ber",
+  null
+ ],
+ "berber languages": [
+  "ber",
+  null
+ ],
+ "bg": [
+  "bul",
+  "bg"
+ ],
+ "bho": [
+  "bho",
+  null
+ ],
+ "bhojpuri": [
+  "bho",
+  null
+ ],
+ "bi": [
+  "bis",
+  "bi"
+ ],
+ "bih": [
+  "bih",
+  "bh"
+ ],
+ "bihari languages": [
+  "bih",
+  "bh"
+ ],
+ "bik": [
+  "bik",
+  null
+ ],
+ "bikol": [
+  "bik",
+  null
+ ],
+ "bin": [
+  "bin",
+  null
+ ],
+ "bini": [
+  "bin",
+  null
+ ],
+ "bis": [
+  "bis",
+  "bi"
+ ],
+ "bislama": [
+  "bis",
+  "bi"
+ ],
+ "bla": [
+  "bla",
+  null
+ ],
+ "blin": [
+  "byn",
+  null
+ ],
+ "blissymbols": [
+  "zbl",
+  null
+ ],
+ "bm": [
+  "bam",
+  "bm"
+ ],
+ "bn": [
+  "ben",
+  "bn"
+ ],
+ "bnt": [
+  "bnt",
+  null
+ ],
+ "bo": [
+  "bod",
+  "bo"
+ ],
+ "bod": [
+  "bod",
+  "bo"
+ ],
+ "bos": [
+  "bos",
+  "bs"
+ ],
+ "bosnian": [
+  "bos",
+  "bs"
+ ],
+ "br": [
+  "bre",
+  "br"
+ ],
+ "bra": [
+  "bra",
+  null
+ ],
+ "braj": [
+  "bra",
+  null
+ ],
+ "bre": [
+  "bre",
+  "br"
+ ],
+ "breton": [
+  "bre",
+  "br"
+ ],
+ "bs": [
+  "bos",
+  "bs"
+ ],
+ "btk": [
+  "btk",
+  null
+ ],
+ "bua": [
+  "bua",
+  null
+ ],
+ "bug": [
+  "bug",
+  null
+ ],
+ "buginese": [
+  "bug",
+  null
+ ],
+ "bul": [
+  "bul",
+  "bg"
+ ],
+ "bulgarian": [
+  "bul",
+  "bg"
+ ],
+ "buriat": [
+  "bua",
+  null
+ ],
+ "burmese": [
+  "mya",
+  "my"
+ ],
+ "byn": [
+  "byn",
+  null
+ ],
+ "ca": [
+  "cat",
+  "ca"
+ ],
+ "cad": [
+  "cad",
+  null
+ ],
+ "caddo": [
+  "cad",
+  null
+ ],
+ "cai": [
+  "cai",
+  null
+ ],
+ "car": [
+  "car",
+  null
+ ],
+ "cat": [
+  "cat",
+  "ca"
+ ],
+ "catalan": [
+  "cat",
+  "ca"
+ ],
+ "cau": [
+  "cau",
+  null
+ ],
+ "caucasian languages": [
+  "cau",
+  null
+ ],
+ "ce": [
+  "che",
+  "ce"
+ ],
+ "ceb": [
+  "ceb",
+  null
+ ],
+ "cebuano": [
+  "ceb",
+  null
+ ],
+ "cel": [
+  "cel",
+  null
+ ],
+ "celtic languages": [
+  "cel",
+  null
+ ],
+ "central american indian languages": [
+  "cai",
+  null
+ ],
+ "central khmer": [
+  "khm",
+  "km"
+ ],
+ "ces": [
+  "ces",
+  "cs"
+ ],
+ "ch": [
+  "cha",
+  "ch"
+ ],
+ "cha": [
+  "cha",
+  "ch"
+ ],
+ "chagatai": [
+  "chg",
+  null
+ ],
+ "chamic languages": [
+  "cmc",
+  null
+ ],
+ "chamorro": [
+  "cha",
+  "ch"
+ ],
+ "chb": [
+  "chb",
+  null
+ ],
+ "che": [
+  "che",
+  "ce"
+ ],
+ "chechen": [
+  "che",
+  "ce"
+ ],
+ "cherokee": [
+  "chr",
+  null
+ ],
+ "cheyenne": [
+  "chy",
+  null
+ ],
+ "chg": [
+  "chg",
+  null
+ ],
+ "chi": [
+  "zho",
+  "zh"
+ ],
+ "chibcha": [
+  "chb",
+  null
+ ],
+ "chichewa": [
+  "nya",
+  "ny"
+ ],
+ "chinese": [
+  "zho",
+  "zh"
+ ],
+ "chinook jargon": [
+  "chn",
+  null
+ ],
+ "chipewyan": [
+  "chp",
+  null
+ ],
+ "chk": [
+  "chk",
+  null
+ ],
+ "chm": [
+  "chm",
+  null
+ ],
+ "chn": [
+  "chn",
+  null
+ ],
+ "cho": [
+  "cho",
+  null
+ ],
+ "choctaw": [
+  "cho",
+  null
+ ],
+ "chp": [
+  "chp",
+  null
+ ],
+ "chr": [
+  "chr",
+  null
+ ],
+ "chu": [
+  "chu",
+  "cu"
+ ],
+ "church slavic": [
+  "chu",
+  "cu"
+ ],
+ "chuukese": [
+  "chk",
+  null
+ ],
+ "chuvash": [
+  "chv",
+  "cv"
+ ],
+ "chv": [
+  "chv",
+  "cv"
+ ],
+ "chy": [
+  "chy",
+  null
+ ],
+ "classical newari": [
+  "nwc",
+  null
+ ],
+ "classical syriac": [
+  "syc",
+  null
+ ],
+ "cmc": [
+  "cmc",
+  null
+ ],
+ "co": [
+  "cos",
+  "co"
+ ],
+ "cop": [
+  "cop",
+  null
+ ],
+ "coptic": [
+  "cop",
+  null
+ ],
+ "cor": [
+  "cor",
+  "kw"
+ ],
+ "cornish": [
+  "cor",
+  "kw"
+ ],
+ "corsican": [
+  "cos",
+  "co"
+ ],
+ "cos": [
+  "cos",
+  "co"
+ ],
+ "cr": [
+  "cre",
+  "cr"
+ ],
+ "cre": [
+  "cre",
+  "cr"
+ ],
+ "cree": [
+  "cre",
+  "cr"
+ ],
+ "creek": [
+  "mus",
+  null
+ ],
+ "creoles and pidgins": [
+  "crp",
+  null
+ ],
+ "crh": [
+  "crh",
+  null
+ ],
+ "crimean tatar": [
+  "crh",
+  null
+ ],
+ "croatian": [
+  "hrv",
+  "hr"
+ ],
+ "crp": [
+  "crp",
+  null
+ ],
+ "cs": [
+  "ces",
+  "cs"
+ ],
+ "csb": [
+  "csb",
+  null
+ ],
+ "cu": [
+  "chu",
+  "cu"
+ ],
+ "cus": [
+  "cus",
+  null
+ ],
+ "cushitic languages": [
+  "cus",
+  null
+ ],
+ "cv": [
+  "chv",
+  "cv"
+ ],
+ "cy": [
+  "cym",
+  "cy"
+ ],
+ "cym": [
+  "cym",
+  "cy"
+ ],
+ "czech": [
+  "ces",
+  "cs"
+ ],
+ "da": [
+  "dan",
+  "da"
+ ],
+ "dak": [
+  "dak",
+  null
+ ],
+ "dakota": [
+  "dak",
+  null
+ ],
+ "dan": [
+  "dan",
+  "da"
+ ],
+ "danish": [
+  "dan",
+  "da"
+ ],
+ "dar": [
+  "dar",
+  null
+ ],
+ "dargwa": [
+  "dar",
+  null
+ ],
+ "day": [
+  "day",
+  null
+ ],
+ "de": [
+  "deu",
+  "de"
+ ],
+ "del": [
+  "del",
+  null
+ ],
+ "delaware": [
+  "del",
+  null
+ ],
+ "den": [
+  "den",
+  null
+ ],
+ "deu": [
+  "deu",
+  "de"
+ ],
+ "dgr": [
+  "dgr",
+  null
+ ],
+ "din": [
+  "din",
+  null
+ ],
+ "dinka": [
+  "din",
+  null
+ ],
+ "div": [
+  "div",
+  "dv"
+ ],
+ "divehi": [
+  "div",
+  "dv"
+ ],
+ "dogri": [
+  "doi",
+  null
+ ],
+ "dogrib": [
+  "dgr",
+  null
+ ],
+ "doi": [
+  "doi",
+  null
+ ],
+ "dra": [
+  "dra",
+  null
+ ],
+ "dravidian languages": [
+  "dra",
+  null
+ ],
+ "dsb": [
+  "dsb",
+  null
+ ],
+ "dua": [
+  "dua",
+  null
+ ],
+ "duala": [
+  "dua",
+  null
+ ],
+ "dut": [
+  "nld",
+  "nl"
+ ],
+ "dutch": [
+  "nld",
+  "nl"
+ ],
+ "dv": [
+  "div",
+  "dv"
+ ],
+ "dyu": [
+  "dyu",
+  null
+ ],
+ "dyula": [
+  "dyu",
+  null
+ ],
+ "dz": [
+  "dzo",
+  "dz"
+ ],
+ "dzo": [
+  "dzo",
+  "dz"
+ ],
+ "dzongkha": [
+  "dzo",
+  "dz"
+ ],
+ "eastern frisian": [
+  "frs",
+  null
+ ],
+ "ee": [
+  "ewe",
+  "ee"
+ ],
+ "efi": [
+  "efi",
+  null
+ ],
+ "efik": [
+  "efi",
+  null
+ ],
+ "egy": [
+  "egy",
+  null
+ ],
+ "egyptian (ancient)": [
+  "egy",
+  null
+ ],
+ "eka": [
+  "eka",
+  null
+ ],
+ "ekajuk": [
+  "eka",
+  null
+ ],
+ "el": [
+  "ell",
+  "el"
+ ],
+ "elamite": [
+  "elx",
+  null
+ ],
+ "ell": [
+  "ell",
+  "el"
+ ],
+ "elx": [
+  "elx",
+  null
+ ],
+ "en": [
+  "eng",
+  "en"
+ ],
+ "eng": [
+  "eng",
+  "en"
+ ],
+ "english": [
+  "eng",
+  "en"
+ ],
+ "eo": [
+  "epo",
+  "eo"
+ ],
+ "epo": [
+  "epo",
+  "eo"
+ ],
+ "erzya": [
+  "myv",
+  null
+ ],
+ "es": [
+  "spa",
+  "es"
+ ],
+ "esperanto": [
+  "epo",
+  "eo"
+ ],
+ "est": [
+  "est",
+  "et"
+ ],
+ "estonian": [
+  "est",
+  "et"
+ ],
+ "et": [
+  "est",
+  "et"
+ ],
+ "eu": [
+  "eus",
+  "eu"
+ ],
+ "eus": [
+  "eus",
+  "eu"
+ ],
+ "ewe": [
+  "ewe",
+  "ee"
+ ],
+ "ewo": [
+  "ewo",
+  null
+ ],
+ "ewondo": [
+  "ewo",
+  null
+ ],
+ "fa": [
+  "fas",
+  "fa"
+ ],
+ "fan": [
+  "fan",
+  null
+ ],
+ "fang": [
+  "fan",
+  null
+ ],
+ "fanti": [
+  "fat",
+  null
+ ],
+ "fao": [
+  "fao",
+  "fo"
+ ],
+ "faroese": [
+  "fao",
+  "fo"
+ ],
+ "fas": [
+  "fas",
+  "fa"
+ ],
+ "fat": [
+  "fat",
+  null
+ ],
+ "ff": [
+  "ful",
+  "ff"
+ ],
+ "fi": [
+  "fin",
+  "fi"
+ ],
+ "fij": [
+  "fij",
+  "fj"
+ ],
+ "fijian": [
+  "fij",
+  "fj"
+ ],
+ "fil": [
+  "fil",
+  null
+ ],
+ "filipino": [
+  "fil",
+  null
+ ],
+ "fin": [
+  "fin",
+  "fi"
+ ],
+ "finnish": [
+  "fin",
+  "fi"
+ ],
+ "finno-ugrian languages": [
+  "fiu",
+  null
+ ],
+ "fiu": [
+  "fiu",
+  null
+ ],
+ "fj": [
+  "fij",
+  "fj"
+ ],
+ "fo": [
+  "fao",
+  "fo"
+ ],
+ "fon": [
+  "fon",
+  null
+ ],
+ "fr": [
+  "fre",
+  "fr"
+ ],
+ "fra": [
+  "fre",
+  "fr"
+ ],
+ "fre": [
+  "fre",
+  "fr"
+ ],
+ "french": [
+  "fre",
+  "fr"
+ ],
+ "friulian": [
+  "fur",
+  null
+ ],
+ "frr": [
+  "frr",
+  null
+ ],
+ "frs": [
+  "frs",
+  null
+ ],
+ "fry": [
+  "fry",
+  "fy"
+ ],
+ "ful": [
+  "ful",
+  "ff"
+ ],
+ "fulah": [
+  "ful",
+  "ff"
+ ],
+ "fur": [
+  "fur",
+  null
+ ],
+ "fy": [
+  "fry",
+  "fy"
+ ],
+ "ga": [
+  "gaa",
+  null
+ ],
+ "gaa": [
+  "gaa",
+  null
+ ],
+ "gaelic": [
+  "gla",
+  "gd"
+ ],
+ "galibi carib": [
+  "car",
+  null
+ ],
+ "galician": [
+  "glg",
+  "gl"
+ ],
+ "ganda": [
+  "lug",
+  "lg"
+ ],
+ "gay": [
+  "gay",
+  null
+ ],
+ "gayo": [
+  "gay",
+  null
+ ],
+ "gba": [
+  "gba",
+  null
+ ],
+ "gbaya": [
+  "gba",
+  null
+ ],
+ "gd": [
+  "gla",
+  "gd"
+ ],
+ "geez": [
+  "gez",
+  null
+ ],
+ "georgian": [
+  "kat",
+  "ka"
+ ],
+ "ger": [
+  "deu",
+  "de"
+ ],
+ "german": [
+  "deu",
+  "de"
+ ],
+ "gez": [
+  "gez",
+  null
+ ],
+ "gil": [
+  "gil",
+  null
+ ],
+ "gilbertese": [
+  "gil",
+  null
+ ],
+ "gl": [
+  "glg",
+  "gl"
+ ],
+ "gla": [
+  "gla",
+  "gd"
+ ],
+ "gle": [
+  "gle",
+  "ga"
+ ],
+ "glg": [
+  "glg",
+  "gl"
+ ],
+ "glv": [
+  "glv",
+  "gv"
+ ],
+ "gn": [
+  "grn",
+  "gn"
+ ],
+ "gon": [
+  "gon",
+  null
+ ],
+ "gondi": [
+  "gon",
+  null
+ ],
+ "gor": [
+  "gor",
+  null
+ ],
+ "gorontalo": [
+  "gor",
+  null
+ ],
+ "got": [
+  "got",
+  null
+ ],
+ "gothic": [
+  "got",
+  null
+ ],
+ "grb": [
+  "grb",
+  null
+ ],
+ "grc": [
+  "grc",
+  null
+ ],
+ "grebo": [
+  "grb",
+  null
+ ],
+ "greek, ancient (to 1453)": [
+  "grc",
+  null
+ ],
+ "grn": [
+  "grn",
+  "gn"
+ ],
+ "gsw": [
+  "gsw",
+  null
+ ],
+ "gu": [
+  "guj",
+  "gu"
+ ],
+ "guarani": [
+  "grn",
+  "gn"
+ ],
+ "guj": [
+  "guj",
+  "gu"
+ ],
+ "gujarati": [
+  "guj",
+  "gu"
+ ],
+ "gv": [
+  "glv",
+  "gv"
+ ],
+ "gwi": [
+  "gwi",
+  null
+ ],
+ "gwich'in": [
+  "gwi",
+  null
+ ],
+ "ha": [
+  "hau",
+  "ha"
+ ],
+ "hai": [
+  "hai",
+  null
+ ],
+ "haida": [
+  "hai",
+  null
+ ],
+ "haitian": [
+  "hat",
+  "ht"
+ ],
+ "hat": [
+  "hat",
+  "ht"
+ ],
+ "hau": [
+  "hau",
+  "ha"
+ ],
+ "hausa": [
+  "hau",
+  "ha"
+ ],
+ "haw": [
+  "haw",
+  null
+ ],
+ "hawaiian": [
+  "haw",
+  null
+ ],
+ "he": [
+  "heb",
+  "he"
+ ],
+ "heb": [
+  "heb",
+  "he"
+ ],
+ "hebrew": [
+  "heb",
+  "he"
+ ],
+ "her": [
+  "her",
+  "hz"
+ ],
+ "herero": [
+  "her",
+  "hz"
+ ],
+ "hi": [
+  "hin",
+  "hi"
+ ],
+ "hil": [
+  "hil",
+  null
+ ],
+ "hiligaynon": [
+  "hil",
+  null
+ ],
+ "him": [
+  "him",
+  null
+ ],
+ "himachali languages": [
+  "him",
+  null
+ ],
+ "hin": [
+  "hin",
+  "hi"
+ ],
+ "hindi": [
+  "hin",
+  "hi"
+ ],
+ "hiri motu": [
+  "hmo",
+  "ho"
+ ],
+ "hit": [
+  "hit",
+  null
+ ],
+ "hittite": [
+  "hit",
+  null
+ ],
+ "hmn": [
+  "hmn",
+  null
+ ],
+ "hmo": [
+  "hmo",
+  "ho"
+ ],
+ "hmong": [
+  "hmn",
+  null
+ ],
+ "ho": [
+  "hmo",
+  "ho"
+ ],
+ "hr": [
+  "hrv",
+  "hr"
+ ],
+ "hrv": [
+  "hrv",
+  "hr"
+ ],
+ "hsb": [
+  "hsb",
+  null
+ ],
+ "ht": [
+  "hat",
+  "ht"
+ ],
+ "hu": [
+  "hun",
+  "hu"
+ ],
+ "hun": [
+  "hun",
+  "hu"
+ ],
+ "hungarian": [
+  "hun",
+  "hu"
+ ],
+ "hup": [
+  "hup",
+  null
+ ],
+ "hupa": [
+  "hup",
+  null
+ ],
+ "hy": [
+  "hye",
+  "hy"
+ ],
+ "hye": [
+  "hye",
+  "hy"
+ ],
+ "hz": [
+  "her",
+  "hz"
+ ],
+ "ia": [
+  "ina",
+  "ia"
+ ],
+ "iba": [
+  "iba",
+  null
+ ],
+ "iban": [
+  "iba",
+  null
+ ],
+ "ibo": [
+  "ibo",
+  "ig"
+ ],
+ "icelandic": [
+  "isl",
+  "is"
+ ],
+ "id": [
+  "ind",
+  "id"
+ ],
+ "ido": [
+  "ido",
+  "io"
+ ],
+ "ie": [
+  "ile",
+  "ie"
+ ],
+ "ig": [
+  "ibo",
+  "ig"
+ ],
+ "igbo": [
+  "ibo",
+  "ig"
+ ],
+ "ii": [
+  "iii",
+  "ii"
+ ],
+ "iii": [
+  "iii",
+  "ii"
+ ],
+ "ijo": [
+  "ijo",
+  null
+ ],
+ "ijo languages": [
+  "ijo",
+  null
+ ],
+ "ik": [
+  "ipk",
+  "ik"
+ ],
+ "iku": [
+  "iku",
+  "iu"
+ ],
+ "ile": [
+  "ile",
+  "ie"
+ ],
+ "ilo": [
+  "ilo",
+  null
+ ],
+ "iloko": [
+  "ilo",
+  null
+ ],
+ "ina": [
+  "ina",
+  "ia"
+ ],
+ "inari sami": [
+  "smn",
+  null
+ ],
+ "inc": [
+  "inc",
+  null
+ ],
+ "ind": [
+  "ind",
+  "id"
+ ],
+ "indic languages": [
+  "inc",
+  null
+ ],
+ "indo-european languages": [
+  "ine",
+  null
+ ],
+ "indonesian": [
+  "ind",
+  "id"
+ ],
+ "ine": [
+  "ine",
+  null
+ ],
+ "ingush": [
+  "inh",
+  null
+ ],
+ "inh": [
+  "inh",
+  null
+ ],
+ "interlingua (international auxiliary language association)": [
+  "ina",
+  "ia"
+ ],
+ "interlingue": [
+  "ile",
+  "ie"
+ ],
+ "inuktitut": [
+  "iku",
+  "iu"
+ ],
+ "inupiaq": [
+  "ipk",
+  "ik"
+ ],
+ "io": [
+  "ido",
+  "io"
+ ],
+ "ipk": [
+  "ipk",
+  "ik"
+ ],
+ "ira": [
+  "ira",
+  null
+ ],
+ "iranian languages": [
+  "ira",
+  null
+ ],
+ "irish": [
+  "gle",
+  "ga"
+ ],
+ "iro": [
+  "iro",
+  null
+ ],
+ "iroquoian languages": [
+  "iro",
+  null
+ ],
+ "is": [
+  "isl",
+  "is"
+ ],
+ "isl": [
+  "isl",
+  "is"
+ ],
+ "it": [
+  "ita",
+  "it"
+ ],
+ "ita": [
+  "ita",
+  "it"
+ ],
+ "italian": [
+  "ita",
+  "it"
+ ],
+ "iu": [
+  "iku",
+  "iu"
+ ],
+ "ja": [
+  "jpn",
+  "ja"
+ ],
+ "japanese": [
+  "jpn",
+  "ja"
+ ],
+ "jav": [
+  "jav",
+  "jv"
+ ],
+ "javanese": [
+  "jav",
+  "jv"
+ ],
+ "jbo": [
+  "jbo",
+  null
+ ],
+ "jpn": [
+  "jpn",
+  "ja"
+ ],
+ "jpr": [
+  "jpr",
+  null
+ ],
+ "jrb": [
+  "jrb",
+  null
+ ],
+ "judeo-arabic": [
+  "jrb",
+  null
+ ],
+ "judeo-persian": [
+  "jpr",
+  null
+ ],
+ "jv": [
+  "jav",
+  "jv"
+ ],
+ "ka": [
+  "kat",
+  "ka"
+ ],
+ "kaa": [
+  "kaa",
+  null
+ ],
+ "kab": [
+  "kab",
+  null
+ ],
+ "kabardian": [
+  "kbd",
+  null
+ ],
+ "kabyle": [
+  "kab",
+  null
+ ],
+ "kac": [
+  "kac",
+  null
+ ],
+ "kachin": [
+  "kac",
+  null
+ ],
+ "kal": [
+  "kal",
+  "kl"
+ ],
+ "kalaallisut": [
+  "kal",
+  "kl"
+ ],
+ "kalmyk": [
+  "xal",
+  null
+ ],
+ "kam": [
+  "kam",
+  null
+ ],
+ "kamba": [
+  "kam",
+  null
+ ],
+ "kan": [
+  "kan",
+  "kn"
+ ],
+ "kannada": [
+  "kan",
+  "kn"
+ ],
+ "kanuri": [
+  "kau",
+  "kr"
+ ],
+ "kar": [
+  "kar",
+  null
+ ],
+ "kara-kalpak": [
+  "kaa",
+  null
+ ],
+ "karachay-balkar": [
+  "krc",
+  null
+ ],
+ "karelian": [
+  "krl",
+  null
+ ],
+ "karen languages": [
+  "kar",
+  null
+ ],
+ "kas": [
+  "kas",
+  "ks"
+ ],
+ "kashmiri": [
+  "kas",
+  "ks"
+ ],
+ "kashubian": [
+  "csb",
+  null
+ ],
+ "kat": [
+  "kat",
+  "ka"
+ ],
+ "kau": [
+  "kau",
+  "kr"
+ ],
+ "kaw": [
+  "kaw",
+  null
+ ],
+ "kawi": [
+  "kaw",
+  null
+ ],
+ "kaz": [
+  "kaz",
+  "kk"
+ ],
+ "kazakh": [
+  "kaz",
+  "kk"
+ ],
+ "kbd": [
+  "kbd",
+  null
+ ],
+ "kg": [
+  "kon",
+  "kg"
+ ],
+ "kha": [
+  "kha",
+  null
+ ],
+ "khasi": [
+  "kha",
+  null
+ ],
+ "khi": [
+  "khi",
+  null
+ ],
+ "khm": [
+  "khm",
+  "km"
+ ],
+ "kho": [
+  "kho",
+  null
+ ],
+ "khoisan languages": [
+  "khi",
+  null
+ ],
+ "khotanese": [
+  "kho",
+  null
+ ],
+ "ki": [
+  "kik",
+  "ki"
+ ],
+ "kik": [
+  "kik",
+  "ki"
+ ],
+ "kikuyu": [
+  "kik",
+  "ki"
+ ],
+ "kimbundu": [
+  "kmb",
+  null
+ ],
+ "kin": [
+  "kin",
+  "rw"
+ ],
+ "kinyarwanda": [
+  "kin",
+  "rw"
+ ],
+ "kir": [
+  "kir",
+  "ky"
+ ],
+ "kirghiz": [
+  "kir",
+  "ky"
+ ],
+ "kj": [
+  "kua",
+  "kj"
+ ],
+ "kk": [
+  "kaz",
+  "kk"
+ ],
+ "kl": [
+  "kal",
+  "kl"
+ ],
+ "klingon": [
+  "tlh",
+  null
+ ],
+ "km": [
+  "khm",
+  "km"
+ ],
+ "kmb": [
+  "kmb",
+  null
+ ],
+ "kn": [
+  "kan",
+  "kn"
+ ],
+ "ko": [
+  "kor",
+  "ko"
+ ],
+ "kok": [
+  "kok",
+  null
+ ],
+ "kom": [
+  "kom",
+  "kv"
+ ],
+ "komi": [
+  "kom",
+  "kv"
+ ],
+ "kon": [
+  "kon",
+  "kg"
+ ],
+ "kongo": [
+  "kon",
+  "kg"
+ ],
+ "konkani": [
+  "kok",
+  null
+ ],
+ "kor": [
+  "kor",
+  "ko"
+ ],
+ "korean": [
+  "kor",
+  "ko"
+ ],
+ "kos": [
+  "kos",
+  null
+ ],
+ "kosraean": [
+  "kos",
+  null
+ ],
+ "kpe": [
+  "kpe",
+  null
+ ],
+ "kpelle": [
+  "kpe",
+  null
+ ],
+ "kr": [
+  "kau",
+  "kr"
+ ],
+ "krc": [
+  "krc",
+  null
+ ],
+ "krl": [
+  "krl",
+  null
+ ],
+ "kro": [
+  "kro",
+  null
+ ],
+ "kru": [
+  "kru",
+  null
+ ],
+ "kru languages": [
+  "kro",
+  null
+ ],
+ "ks": [
+  "kas",
+  "ks"
+ ],
+ "ku": [
+  "kur",
+  "ku"
+ ],
+ "kua": [
+  "kua",
+  "kj"
+ ],
+ "kuanyama": [
+  "kua",
+  "kj"
+ ],
+ "kum": [
+  "kum",
+  null
+ ],
+ "kumyk": [
+  "kum",
+  null
+ ],
+ "kur": [
+  "kur",
+  "ku"
+ ],
+ "kurdish": [
+  "kur",
+  "ku"
+ ],
+ "kurukh": [
+  "kru",
+  null
+ ],
+ "kut": [
+  "kut",
+  null
+ ],
+ "kutenai": [
+  "kut",
+  null
+ ],
+ "kv": [
+  "kom",
+  "kv"
+ ],
+ "kw": [
+  "cor",
+  "kw"
+ ],
+ "ky": [
+  "kir",
+  "ky"
+ ],
+ "la": [
+  "lat",
+  "la"
+ ],
+ "lad": [
+  "lad",
+  null
+ ],
+ "ladino": [
+  "lad",
+  null
+ ],
+ "lah": [
+  "lah",
+  null
+ ],
+ "lahnda": [
+  "lah",
+  null
+ ],
+ "lam": [
+  "lam",
+  null
+ ],
+ "lamba": [
+  "lam",
+  null
+ ],
+ "land dayak languages": [
+  "day",
+  null
+ ],
+ "lao": [
+  "lao",
+  "lo"
+ ],
+ "lat": [
+  "lat",
+  "la"
+ ],
+ "latin": [
+  "lat",
+  "la"
+ ],
+ "latvian": [
+  "lav",
+  "lv"
+ ],
+ "lav": [
+  "lav",
+  "lv"
+ ],
+ "lb": [
+  "ltz",
+  "lb"
+ ],
+ "lez": [
+  "lez",
+  null
+ ],
+ "lezghian": [
+  "lez",
+  null
+ ],
+ "lg": [
+  "lug",
+  "lg"
+ ],
+ "li": [
+  "lim",
+  "li"
+ ],
+ "lim": [
+  "lim",
+  "li"
+ ],
+ "limburgan": [
+  "lim",
+  "li"
+ ],
+ "lin": [
+  "lin",
+  "ln"
+ ],
+ "lingala": [
+  "lin",
+  "ln"
+ ],
+ "lit": [
+  "lit",
+  "lt"
+ ],
+ "lithuanian": [
+  "lit",
+  "lt"
+ ],
+ "ln": [
+  "lin",
+  "ln"
+ ],
+ "lo": [
+  "lao",
+  "lo"
+ ],
+ "lojban": [
+  "jbo",
+  null
+ ],
+ "lol": [
+  "lol",
+  null
+ ],
+ "lower sorbian": [
+  "dsb",
+  null
+ ],
+ "loz": [
+  "loz",
+  null
+ ],
+ "lozi": [
+  "loz",
+  null
+ ],
+ "lt": [
+  "lit",
+  "lt"
+ ],
+ "ltz": [
+  "ltz",
+  "lb"
+ ],
+ "lu": [
+  "lub",
+  "lu"
+ ],
+ "lua": [
+  "lua",
+  null
+ ],
+ "lub": [
+  "lub",
+  "lu"
+ ],
+ "luba-katanga": [
+  "lub",
+  "lu"
+ ],
+ "luba-lulua": [
+  "lua",
+  null
+ ],
+ "lug": [
+  "lug",
+  "lg"
+ ],
+ "lui": [
+  "lui",
+  null
+ ],
+ "luiseno": [
+  "lui",
+  null
+ ],
+ "lule sami": [
+  "smj",
+  null
+ ],
+ "lun": [
+  "lun",
+  null
+ ],
+ "lunda": [
+  "lun",
+  null
+ ],
+ "luo": [
+  "luo",
+  null
+ ],
+ "luo (kenya and tanzania)": [
+  "luo",
+  null
+ ],
+ "lus": [
+  "lus",
+  null
+ ],
+ "lushai": [
+  "lus",
+  null
+ ],
+ "luxembourgish": [
+  "ltz",
+  "lb"
+ ],
+ "lv": [
+  "lav",
+  "lv"
+ ],
+ "macedonian": [
+  "mkd",
+  "mk"
+ ],
+ "mad": [
+  "mad",
+  null
+ ],
+ "madurese": [
+  "mad",
+  null
+ ],
+ "mag": [
+  "mag",
+  null
+ ],
+ "magahi": [
+  "mag",
+  null
+ ],
+ "mah": [
+  "mah",
+  "mh"
+ ],
+ "mai": [
+  "mai",
+  null
+ ],
+ "maithili": [
+  "mai",
+  null
+ ],
+ "mak": [
+  "mak",
+  null
+ ],
+ "makasar": [
+  "mak",
+  null
+ ],
+ "mal": [
+  "mal",
+  "ml"
+ ],
+ "malagasy": [
+  "mlg",
+  "mg"
+ ],
+ "malay": [
+  "msa",
+  "ms"
+ ],
+ "malayalam": [
+  "mal",
+  "ml"
+ ],
+ "maltese": [
+  "mlt",
+  "mt"
+ ],
+ "man": [
+  "man",
+  null
+ ],
+ "manchu": [
+  "mnc",
+  null
+ ],
+ "mandar": [
+  "mdr",
+  null
+ ],
+ "mandingo": [
+  "man",
+  null
+ ],
+ "manipuri": [
+  "mni",
+  null
+ ],
+ "manobo languages": [
+  "mno",
+  null
+ ],
+ "manx": [
+  "glv",
+  "gv"
+ ],
+ "mao": [
+  "mri",
+  "mi"
+ ],
+ "maori": [
+  "mri",
+  "mi"
+ ],
+ "map": [
+  "map",
+  null
+ ],
+ "mapudungun": [
+  "arn",
+  null
+ ],
+ "mar": [
+  "mar",
+  "mr"
+ ],
+ "marathi": [
+  "mar",
+  "mr"
+ ],
+ "mari": [
+  "chm",
+  null
+ ],
+ "marshallese": [
+  "mah",
+  "mh"
+ ],
+ "marwari": [
+  "mwr",
+  null
+ ],
+ "mas": [
+  "mas",
+  null
+ ],
+ "masai": [
+  "mas",
+  null
+ ],
+ "mayan languages": [
+  "myn",
+  null
+ ],
+ "mdf": [
+  "mdf",
+  null
+ ],
+ "mdr": [
+  "mdr",
+  null
+ ],
+ "men": [
+  "men",
+  null
+ ],
+ "mende": [
+  "men",
+  null
+ ],
+ "mg": [
+  "mlg",
+  "mg"
+ ],
+ "mh": [
+  "mah",
+  "mh"
+ ],
+ "mi": [
+  "mri",
+  "mi"
+ ],
+ "mi'kmaq": [
+  "mic",
+  null
+ ],
+ "mic": [
+  "mic",
+  null
+ ],
+ "min": [
+  "min",
+  null
+ ],
+ "minangkabau": [
+  "min",
+  null
+ ],
+ "mirandese": [
+  "mwl",
+  null
+ ],
+ "mis": [
+  "mis",
+  null
+ ],
+ "mk": [
+  "mkd",
+  "mk"
+ ],
+ "mkd": [
+  "mkd",
+  "mk"
+ ],
+ "mkh": [
+  "mkh",
+  null
+ ],
+ "ml": [
+  "mal",
+  "ml"
+ ],
+ "mlg": [
+  "mlg",
+  "mg"
+ ],
+ "mlt": [
+  "mlt",
+  "mt"
+ ],
+ "mn": [
+  "mon",
+  "mn"
+ ],
+ "mnc": [
+  "mnc",
+  null
+ ],
+ "mni": [
+  "mni",
+  null
+ ],
+ "mno": [
+  "mno",
+  null
+ ],
+ "moh": [
+  "moh",
+  null
+ ],
+ "mohawk": [
+  "moh",
+  null
+ ],
+ "moksha": [
+  "mdf",
+  null
+ ],
+ "mon": [
+  "mon",
+  "mn"
+ ],
+ "mon-khmer languages": [
+  "mkh",
+  null
+ ],
+ "mongo": [
+  "lol",
+  null
+ ],
+ "mongolian": [
+  "mon",
+  "mn"
+ ],
+ "mos": [
+  "mos",
+  null
+ ],
+ "mossi": [
+  "mos",
+  null
+ ],
+ "mr": [
+  "mar",
+  "mr"
+ ],
+ "mri": [
+  "mri",
+  "mi"
+ ],
+ "ms": [
+  "msa",
+  "ms"
+ ],
+ "msa": [
+  "msa",
+  "ms"
+ ],
+ "mt": [
+  "mlt",
+  "mt"
+ ],
+ "mul": [
+  "mul",
+  null
+ ],
+ "multiple languages": [
+  "mul",
+  null
+ ],
+ "mun": [
+  "mun",
+  null
+ ],
+ "munda languages": [
+  "mun",
+  null
+ ],
+ "mus": [
+  "mus",
+  null
+ ],
+ "mwl": [
+  "mwl",
+  null
+ ],
+ "mwr": [
+  "mwr",
+  null
+ ],
+ "my": [
+  "mya",
+  "my"
+ ],
+ "mya": [
+  "mya",
+  "my"
+ ],
+ "myn": [
+  "myn",
+  null
+ ],
+ "myv": [
+  "myv",
+  null
+ ],
+ "n'ko": [
+  "nqo",
+  null
+ ],
+ "na": [
+  "nau",
+  "na"
+ ],
+ "nah": [
+  "nah",
+  null
+ ],
+ "nahuatl languages": [
+  "nah",
+  null
+ ],
+ "nai": [
+  "nai",
+  null
+ ],
+ "nap": [
+  "nap",
+  null
+ ],
+ "nau": [
+  "nau",
+  "na"
+ ],
+ "nauru": [
+  "nau",
+  "na"
+ ],
+ "nav": [
+  "nav",
+  "nv"
+ ],
+ "navaho": [
+  "nav",
+  "nv"
+ ],
+ "navajo": [
+  "nav",
+  "nv"
+ ],
+ "nb": [
+  "nob",
+  "nb"
+ ],
+ "nbl": [
+  "nbl",
+  "nr"
+ ],
+ "nd": [
+  "nde",
+  "nd"
+ ],
+ "nde": [
+  "nde",
+  "nd"
+ ],
+ "ndo": [
+  "ndo",
+  "ng"
+ ],
+ "ndonga": [
+  "ndo",
+  "ng"
+ ],
+ "ne": [
+  "nep",
+  "ne"
+ ],
+ "neapolitan": [
+  "nap",
+  null
+ ],
+ "nep": [
+  "nep",
+  "ne"
+ ],
+ "nepal bhasa": [
+  "new",
+  null
+ ],
+ "nepali": [
+  "nep",
+  "ne"
+ ],
+ "new": [
+  "new",
+  null
+ ],
+ "newari": [
+  "new",
+  null
+ ],
+ "ng": [
+  "ndo",
+  "ng"
+ ],
+ "nia": [
+  "nia",
+  null
+ ],
+ "nias": [
+  "nia",
+  null
+ ],
+ "nic": [
+  "nic",
+  null
+ ],
+ "niger-kordofanian languages": [
+  "nic",
+  null
+ ],
+ "nilo-saharan languages": [
+  "ssa",
+  null
+ ],
+ "niu": [
+  "niu",
+  null
+ ],
+ "niuean": [
+  "niu",
+  null
+ ],
+ "nl": [
+  "nld",
+  "nl"
+ ],
+ "nld": [
+  "nld",
+  "nl"
+ ],
+ "nn": [
+  "nno",
+  "nn"
+ ],
+ "nno": [
+  "nno",
+  "nn"
+ ],
+ "no": [
+  "nor",
+  "no"
+ ],
+ "no linguistic content": [
+  "zxx",
+  null
+ ],
+ "nob": [
+  "nob",
+  "nb"
+ ],
+ "nog": [
+  "nog",
+  null
+ ],
+ "nogai": [
+  "nog",
+  null
+ ],
+ "nor": [
+  "nor",
+  "no"
+ ],
+ "north american indian languages": [
+  "nai",
+  null
+ ],
+ "northern frisian": [
+  "frr",
+  null
+ ],
+ "northern sami": [
+  "sme",
+  "se"
+ ],
+ "norwegian": [
+  "nor",
+  "no"
+ ],
+ "norwegian nynorsk": [
+  "nno",
+  "nn"
+ ],
+ "nqo": [
+  "nqo",
+  null
+ ],
+ "nr": [
+  "nbl",
+  "nr"
+ ],
+ "nso": [
+  "nso",
+  null
+ ],
+ "nub": [
+  "nub",
+  null
+ ],
+ "nubian languages": [
+  "nub",
+  null
+ ],
+ "nv": [
+  "nav",
+  "nv"
+ ],
+ "nwc": [
+  "nwc",
+  null
+ ],
+ "ny": [
+  "nya",
+  "ny"
+ ],
+ "nya": [
+  "nya",
+  "ny"
+ ],
+ "nyamwezi": [
+  "nym",
+  null
+ ],
+ "nyankole": [
+  "nyn",
+  null
+ ],
+ "nym": [
+  "nym",
+  null
+ ],
+ "nyn": [
+  "nyn",
+  null
+ ],
+ "nyo": [
+  "nyo",
+  null
+ ],
+ "nyoro": [
+  "nyo",
+  null
+ ],
+ "nzi": [
+  "nzi",
+  null
+ ],
+ "nzima": [
+  "nzi",
+  null
+ ],
+ "oc": [
+  "oci",
+  "oc"
+ ],
+ "occitan (post 1500)": [
+  "oci",
+  "oc"
+ ],
+ "oci": [
+  "oci",
+  "oc"
+ ],
+ "official aramaic (700-300 bce)": [
+  "arc",
+  null
+ ],
+ "oj": [
+  "oji",
+  "oj"
+ ],
+ "oji": [
+  "oji",
+  "oj"
+ ],
+ "ojibwa": [
+  "oji",
+  "oj"
+ ],
+ "om": [
+  "orm",
+  "om"
+ ],
+ "or": [
+  "ori",
+  "or"
+ ],
+ "ori": [
+  "ori",
+  "or"
+ ],
+ "oriya": [
+  "ori",
+  "or"
+ ],
+ "orm": [
+  "orm",
+  "om"
+ ],
+ "oromo": [
+  "orm",
+  "om"
+ ],
+ "os": [
+  "oss",
+  "os"
+ ],
+ "osa": [
+  "osa",
+  null
+ ],
+ "osage": [
+  "osa",
+  null
+ ],
+ "oss": [
+  "oss",
+  "os"
+ ],
+ "ossetian": [
+  "oss",
+  "os"
+ ],
+ "ota": [
+  "ota",
+  null
+ ],
+ "oto": [
+  "oto",
+  null
+ ],
+ "otomian languages": [
+  "oto",
+  null
+ ],
+ "pa": [
+  "pan",
+  "pa"
+ ],
+ "paa": [
+  "paa",
+  null
+ ],
+ "pag": [
+  "pag",
+  null
+ ],
+ "pahlavi": [
+  "pal",
+  null
+ ],
+ "pal": [
+  "pal",
+  null
+ ],
+ "palauan": [
+  "pau",
+  null
+ ],
+ "pali": [
+  "pli",
+  "pi"
+ ],
+ "pam": [
+  "pam",
+  null
+ ],
+ "pampanga": [
+  "pam",
+  null
+ ],
+ "pan": [
+  "pan",
+  "pa"
+ ],
+ "pangasinan": [
+  "pag",
+  null
+ ],
+ "panjabi": [
+  "pan",
+  "pa"
+ ],
+ "pap": [
+  "pap",
+  null
+ ],
+ "papiamento": [
+  "pap",
+  null
+ ],
+ "papuan languages": [
+  "paa",
+  null
+ ],
+ "pau": [
+  "pau",
+  null
+ ],
+ "pedi": [
+  "nso",
+  null
+ ],
+ "persian": [
+  "fas",
+  "fa"
+ ],
+ "phi": [
+  "phi",
+  null
+ ],
+ "philippine languages": [
+  "phi",
+  null
+ ],
+ "phn": [
+  "phn",
+  null
+ ],
+ "phoenician": [
+  "phn",
+  null
+ ],
+ "pi": [
+  "pli",
+  "pi"
+ ],
+ "pilipino": [
+  "fil",
+  null
+ ],
+ "pl": [
+  "pol",
+  "pl"
+ ],
+ "pli": [
+  "pli",
+  "pi"
+ ],
+ "pohnpeian": [
+  "pon",
+  null
+ ],
+ "pol": [
+  "pol",
+  "pl"
+ ],
+ "polish": [
+  "pol",
+  "pl"
+ ],
+ "pon": [
+  "pon",
+  null
+ ],
+ "por": [
+  "por",
+  "pt"
+ ],
+ "portuguese": [
+  "por",
+  "pt"
+ ],
+ "pra": [
+  "pra",
+  null
+ ],
+ "prakrit languages": [
+  "pra",
+  null
+ ],
+ "ps": [
+  "pus",
+  "ps"
+ ],
+ "pt": [
+  "por",
+  "pt"
+ ],
+ "pus": [
+  "pus",
+  "ps"
+ ],
+ "pushto": [
+  "pus",
+  "ps"
+ ],
+ "qu": [
+  "que",
+  "qu"
+ ],
+ "que": [
+  "que",
+  "qu"
+ ],
+ "quechua": [
+  "que",
+  "qu"
+ ],
+ "raj": [
+  "raj",
+  null
+ ],
+ "rajasthani": [
+  "raj",
+  null
+ ],
+ "rap": [
+  "rap",
+  null
+ ],
+ "rapanui": [
+  "rap",
+  null
+ ],
+ "rar": [
+  "rar",
+  null
+ ],
+ "rarotongan": [
+  "rar",
+  null
+ ],
+ "rm": [
+  "roh",
+  "rm"
+ ],
+ "rn": [
+  "run",
+  "rn"
+ ],
+ "ro": [
+  "ron",
+  "ro"
+ ],
+ "roa": [
+  "roa",
+  null
+ ],
+ "roh": [
+  "roh",
+  "rm"
+ ],
+ "rom": [
+  "rom",
+  null
+ ],
+ "romance languages": [
+  "roa",
+  null
+ ],
+ "romanian": [
+  "ron",
+  "ro"
+ ],
+ "romansh": [
+  "roh",
+  "rm"
+ ],
+ "romany": [
+  "rom",
+  null
+ ],
+ "ron": [
+  "ron",
+  "ro"
+ ],
+ "ru": [
+  "rus",
+  "ru"
+ ],
+ "run": [
+  "run",
+  "rn"
+ ],
+ "rundi": [
+  "run",
+  "rn"
+ ],
+ "rup": [
+  "rup",
+  null
+ ],
+ "rus": [
+  "rus",
+  "ru"
+ ],
+ "russian": [
+  "rus",
+  "ru"
+ ],
+ "rw": [
+  "kin",
+  "rw"
+ ],
+ "sa": [
+  "san",
+  "sa"
+ ],
+ "sad": [
+  "sad",
+  null
+ ],
+ "sag": [
+  "sag",
+  "sg"
+ ],
+ "sah": [
+  "sah",
+  null
+ ],
+ "sai": [
+  "sai",
+  null
+ ],
+ "sal": [
+  "sal",
+  null
+ ],
+ "salishan languages": [
+  "sal",
+  null
+ ],
+ "sam": [
+  "sam",
+  null
+ ],
+ "samaritan aramaic": [
+  "sam",
+  null
+ ],
+ "sami languages": [
+  "smi",
+  null
+ ],
+ "samoan": [
+  "smo",
+  "sm"
+ ],
+ "san": [
+  "san",
+  "sa"
+ ],
+ "sandawe": [
+  "sad",
+  null
+ ],
+ "sango": [
+  "sag",
+  "sg"
+ ],
+ "sanskrit": [
+  "san",
+  "sa"
+ ],
+ "santali": [
+  "sat",
+  null
+ ],
+ "sardinian": [
+  "srd",
+  "sc"
+ ],
+ "sas": [
+  "sas",
+  null
+ ],
+ "sasak": [
+  "sas",
+  null
+ ],
+ "sat": [
+  "sat",
+  null
+ ],
+ "sc": [
+  "srd",
+  "sc"
+ ],
+ "scn": [
+  "scn",
+  null
+ ],
+ "sco": [
+  "sco",
+  null
+ ],
+ "scots": [
+  "sco",
+  null
+ ],
+ "sd": [
+  "snd",
+  "sd"
+ ],
+ "se": [
+  "sme",
+  "se"
+ ],
+ "sel": [
+  "sel",
+  null
+ ],
+ "selkup": [
+  "sel",
+  null
+ ],
+ "sem": [
+  "sem",
+  null
+ ],
+ "semitic languages": [
+  "sem",
+  null
+ ],
+ "serbian": [
+  "srp",
+  "sr"
+ ],
+ "serer": [
+  "srr",
+  null
+ ],
+ "sg": [
+  "sag",
+  "sg"
+ ],
+ "sgn": [
+  "sgn",
+  null
+ ],
+ "shan": [
+  "shn",
+  null
+ ],
+ "shn": [
+  "shn",
+  null
+ ],
+ "shona": [
+  "sna",
+  "sn"
+ ],
+ "si": [
+  "sin",
+  "si"
+ ],
+ "sichuan yi": [
+  "iii",
+  "ii"
+ ],
+ "sicilian": [
+  "scn",
+  null
+ ],
+ "sid": [
+  "sid",
+  null
+ ],
+ "sidamo": [
+  "sid",
+  null
+ ],
+ "sign languages": [
+  "sgn",
+  null
+ ],
+ "siksika": [
+  "bla",
+  null
+ ],
+ "sin": [
+  "sin",
+  "si"
+ ],
+ "sindhi": [
+  "snd",
+  "sd"
+ ],
+ "sinhala": [
+  "sin",
+  "si"
+ ],
+ "sino-tibetan languages": [
+  "sit",
+  null
+ ],
+ "sio": [
+  "sio",
+  null
+ ],
+ "siouan languages": [
+  "sio",
+  null
+ ],
+ "sit": [
+  "sit",
+  null
+ ],
+ "sk": [
+  "slk",
+  "sk"
+ ],
+ "skolt sami": [
+  "sms",
+  null
+ ],
+ "sl": [
+  "slv",
+  "sl"
+ ],
+ "sla": [
+  "sla",
+  null
+ ],
+ "slave (athapascan)": [
+  "den",
+  null
+ ],
+ "slavic languages": [
+  "sla",
+  null
+ ],
+ "slk": [
+  "slk",
+  "sk"
+ ],
+ "slovak": [
+  "slk",
+  "sk"
+ ],
+ "slovenian": [
+  "slv",
+  "sl"
+ ],
+ "slv": [
+  "slv",
+  "sl"
+ ],
+ "sm": [
+  "smo",
+  "sm"
+ ],
+ "sma": [
+  "sma",
+  null
+ ],
+ "sme": [
+  "sme",
+  "se"
+ ],
+ "smi": [
+  "smi",
+  null
+ ],
+ "smj": [
+  "smj",
+  null
+ ],
+ "smn": [
+  "smn",
+  null
+ ],
+ "smo": [
+  "smo",
+  "sm"
+ ],
+ "sms": [
+  "sms",
+  null
+ ],
+ "sn": [
+  "sna",
+  "sn"
+ ],
+ "sna": [
+  "sna",
+  "sn"
+ ],
+ "snd": [
+  "snd",
+  "sd"
+ ],
+ "snk": [
+  "snk",
+  null
+ ],
+ "so": [
+  "som",
+  "so"
+ ],
+ "sog": [
+  "sog",
+  null
+ ],
+ "sogdian": [
+  "sog",
+  null
+ ],
+ "som": [
+  "som",
+  "so"
+ ],
+ "somali": [
+  "som",
+  "so"
+ ],
+ "son": [
+  "son",
+  null
+ ],
+ "songhai languages": [
+  "son",
+  null
+ ],
+ "soninke": [
+  "snk",
+  null
+ ],
+ "sorbian languages": [
+  "wen",
+  null
+ ],
+ "sot": [
+  "sot",
+  "st"
+ ],
+ "sotho, southern": [
+  "sot",
+  "st"
+ ],
+ "south american indian languages": [
+  "sai",
+  null
+ ],
+ "southern altai": [
+  "alt",
+  null
+ ],
+ "southern sami": [
+  "sma",
+  null
+ ],
+ "spa": [
+  "spa",
+  "es"
+ ],
+ "spanish": [
+  "spa",
+  "es"
+ ],
+ "sq": [
+  "sqi",
+  "sq"
+ ],
+ "sqi": [
+  "sqi",
+  "sq"
+ ],
+ "sr": [
+  "srp",
+  "sr"
+ ],
+ "sranan tongo": [
+  "srn",
+  null
+ ],
+ "srd": [
+  "srd",
+  "sc"
+ ],
+ "srn": [
+  "srn",
+  null
+ ],
+ "srp": [
+  "srp",
+  "sr"
+ ],
+ "srr": [
+  "srr",
+  null
+ ],
+ "ss": [
+  "ssw",
+  "ss"
+ ],
+ "ssa": [
+  "ssa",
+  null
+ ],
+ "ssw": [
+  "ssw",
+  "ss"
+ ],
+ "st": [
+  "sot",
+  "st"
+ ],
+ "standard moroccan tamazight": [
+  "zgh",
+  null
+ ],
+ "su": [
+  "sun",
+  "su"
+ ],
+ "suk": [
+  "suk",
+  null
+ ],
+ "sukuma": [
+  "suk",
+  null
+ ],
+ "sumerian": [
+  "sux",
+  null
+ ],
+ "sun": [
+  "sun",
+  "su"
+ ],
+ "sundanese": [
+  "sun",
+  "su"
+ ],
+ "sus": [
+  "sus",
+  null
+ ],
+ "susu": [
+  "sus",
+  null
+ ],
+ "sux": [
+  "sux",
+  null
+ ],
+ "sv": [
+  "swe",
+  "sv"
+ ],
+ "sw": [
+  "swa",
+  "sw"
+ ],
+ "swa": [
+  "swa",
+  "sw"
+ ],
+ "swahili": [
+  "swa",
+  "sw"
+ ],
+ "swati": [
+  "ssw",
+  "ss"
+ ],
+ "swe": [
+  "swe",
+  "sv"
+ ],
+ "swedish": [
+  "swe",
+  "sv"
+ ],
+ "swiss german": [
+  "gsw",
+  null
+ ],
+ "syc": [
+  "syc",
+  null
+ ],
+ "syr": [
+  "syr",
+  null
+ ],
+ "syriac": [
+  "syr",
+  null
+ ],
+ "ta": [
+  "tam",
+  "ta"
+ ],
+ "tagalog": [
+  "tgl",
+  "tl"
+ ],
+ "tah": [
+  "tah",
+  "ty"
+ ],
+ "tahitian": [
+  "tah",
+  "ty"
+ ],
+ "tai": [
+  "tai",
+  null
+ ],
+ "tai languages": [
+  "tai",
+  null
+ ],
+ "tajik": [
+  "tgk",
+  "tg"
+ ],
+ "tam": [
+  "tam",
+  "ta"
+ ],
+ "tamashek": [
+  "tmh",
+  null
+ ],
+ "tamil": [
+  "tam",
+  "ta"
+ ],
+ "tat": [
+  "tat",
+  "tt"
+ ],
+ "tatar": [
+  "tat",
+  "tt"
+ ],
+ "te": [
+  "tel",
+  "te"
+ ],
+ "tel": [
+  "tel",
+  "te"
+ ],
+ "telugu": [
+  "tel",
+  "te"
+ ],
+ "tem": [
+  "tem",
+  null
+ ],
+ "ter": [
+  "ter",
+  null
+ ],
+ "tereno": [
+  "ter",
+  null
+ ],
+ "tet": [
+  "tet",
+  null
+ ],
+ "tetum": [
+  "tet",
+  null
+ ],
+ "tg": [
+  "tgk",
+  "tg"
+ ],
+ "tgk": [
+  "tgk",
+  "tg"
+ ],
+ "tgl": [
+  "tgl",
+  "tl"
+ ],
+ "th": [
+  "tha",
+  "th"
+ ],
+ "tha": [
+  "tha",
+  "th"
+ ],
+ "thai": [
+  "tha",
+  "th"
+ ],
+ "ti": [
+  "tir",
+  "ti"
+ ],
+ "tibetan": [
+  "bod",
+  "bo"
+ ],
+ "tig": [
+  "tig",
+  null
+ ],
+ "tigre": [
+  "tig",
+  null
+ ],
+ "tigrinya": [
+  "tir",
+  "ti"
+ ],
+ "timne": [
+  "tem",
+  null
+ ],
+ "tir": [
+  "tir",
+  "ti"
+ ],
+ "tiv": [
+  "tiv",
+  null
+ ],
+ "tk": [
+  "tuk",
+  "tk"
+ ],
+ "tkl": [
+  "tkl",
+  null
+ ],
+ "tl": [
+  "tgl",
+  "tl"
+ ],
+ "tlh": [
+  "tlh",
+  null
+ ],
+ "tli": [
+  "tli",
+  null
+ ],
+ "tlingit": [
+  "tli",
+  null
+ ],
+ "tmh": [
+  "tmh",
+  null
+ ],
+ "tn": [
+  "tsn",
+  "tn"
+ ],
+ "to": [
+  "ton",
+  "to"
+ ],
+ "tog": [
+  "tog",
+  null
+ ],
+ "tok pisin": [
+  "tpi",
+  null
+ ],
+ "tokelau": [
+  "tkl",
+  null
+ ],
+ "ton": [
+  "ton",
+  "to"
+ ],
+ "tonga (nyasa)": [
+  "tog",
+  null
+ ],
+ "tonga (tonga islands)": [
+  "ton",
+  "to"
+ ],
+ "tpi": [
+  "tpi",
+  null
+ ],
+ "tr": [
+  "tur",
+  "tr"
+ ],
+ "ts": [
+  "tso",
+  "ts"
+ ],
+ "tsi": [
+  "tsi",
+  null
+ ],
+ "tsimshian": [
+  "tsi",
+  null
+ ],
+ "tsn": [
+  "tsn",
+  "tn"
+ ],
+ "tso": [
+  "tso",
+  "ts"
+ ],
+ "tsonga": [
+  "tso",
+  "ts"
+ ],
+ "tswana": [
+  "tsn",
+  "tn"
+ ],
+ "tt": [
+  "tat",
+  "tt"
+ ],
+ "tuk": [
+  "tuk",
+  "tk"
+ ],
+ "tum": [
+  "tum",
+  null
+ ],
+ "tumbuka": [
+  "tum",
+  null
+ ],
+ "tup": [
+  "tup",
+  null
+ ],
+ "tupi languages": [
+  "tup",
+  null
+ ],
+ "tur": [
+  "tur",
+  "tr"
+ ],
+ "turkish": [
+  "tur",
+  "tr"
+ ],
+ "turkish, ottoman (1500-1928)": [
+  "ota",
+  null
+ ],
+ "turkmen": [
+  "tuk",
+  "tk"
+ ],
+ "tut": [
+  "tut",
+  null
+ ],
+ "tuvalu": [
+  "tvl",
+  null
+ ],
+ "tuvinian": [
+  "tyv",
+  null
+ ],
+ "tvl": [
+  "tvl",
+  null
+ ],
+ "tw": [
+  "twi",
+  "tw"
+ ],
+ "twi": [
+  "twi",
+  "tw"
+ ],
+ "ty": [
+  "tah",
+  "ty"
+ ],
+ "tyv": [
+  "tyv",
+  null
+ ],
+ "udm": [
+  "udm",
+  null
+ ],
+ "udmurt": [
+  "udm",
+  null
+ ],
+ "ug": [
+  "uig",
+  "ug"
+ ],
+ "uga": [
+  "uga",
+  null
+ ],
+ "ugaritic": [
+  "uga",
+  null
+ ],
+ "uig": [
+  "uig",
+  "ug"
+ ],
+ "uighur": [
+  "uig",
+  "ug"
+ ],
+ "uk": [
+  "ukr",
+  "uk"
+ ],
+ "ukr": [
+  "ukr",
+  "uk"
+ ],
+ "ukrainian": [
+  "ukr",
+  "uk"
+ ],
+ "umb": [
+  "umb",
+  null
+ ],
+ "umbundu": [
+  "umb",
+  null
+ ],
+ "uncoded languages": [
+  "mis",
+  null
+ ],
+ "und": [
+  "und",
+  null
+ ],
+ "undetermined": [
+  "und",
+  null
+ ],
+ "upper sorbian": [
+  "hsb",
+  null
+ ],
+ "ur": [
+  "urd",
+  "ur"
+ ],
+ "urd": [
+  "urd",
+  "ur"
+ ],
+ "urdu": [
+  "urd",
+  "ur"
+ ],
+ "uz": [
+  "uzb",
+  "uz"
+ ],
+ "uzb": [
+  "uzb",
+  "uz"
+ ],
+ "uzbek": [
+  "uzb",
+  "uz"
+ ],
+ "vai": [
+  "vai",
+  null
+ ],
+ "ve": [
+  "ven",
+  "ve"
+ ],
+ "ven": [
+  "ven",
+  "ve"
+ ],
+ "venda": [
+  "ven",
+  "ve"
+ ],
+ "vi": [
+  "vie",
+  "vi"
+ ],
+ "vie": [
+  "vie",
+  "vi"
+ ],
+ "vietnamese": [
+  "vie",
+  "vi"
+ ],
+ "vo": [
+  "vol",
+  "vo"
+ ],
+ "vol": [
+  "vol",
+  "vo"
+ ],
+ "volapük": [
+  "vol",
+  "vo"
+ ],
+ "vot": [
+  "vot",
+  null
+ ],
+ "votic": [
+  "vot",
+  null
+ ],
+ "wa": [
+  "wln",
+  "wa"
+ ],
+ "wak": [
+  "wak",
+  null
+ ],
+ "wakashan languages": [
+  "wak",
+  null
+ ],
+ "wal": [
+  "wal",
+  null
+ ],
+ "walloon": [
+  "wln",
+  "wa"
+ ],
+ "war": [
+  "war",
+  null
+ ],
+ "waray": [
+  "war",
+  null
+ ],
+ "was": [
+  "was",
+  null
+ ],
+ "washo": [
+  "was",
+  null
+ ],
+ "welsh": [
+  "cym",
+  "cy"
+ ],
+ "wen": [
+  "wen",
+  null
+ ],
+ "western frisian": [
+  "fry",
+  "fy"
+ ],
+ "wln": [
+  "wln",
+  "wa"
+ ],
+ "wo": [
+  "wol",
+  "wo"
+ ],
+ "wol": [
+  "wol",
+  "wo"
+ ],
+ "wolaitta": [
+  "wal",
+  null
+ ],
+ "wolof": [
+  "wol",
+  "wo"
+ ],
+ "xal": [
+  "xal",
+  null
+ ],
+ "xh": [
+  "xho",
+  "xh"
+ ],
+ "xho": [
+  "xho",
+  "xh"
+ ],
+ "xhosa": [
+  "xho",
+  "xh"
+ ],
+ "yakut": [
+  "sah",
+  null
+ ],
+ "yao": [
+  "yao",
+  null
+ ],
+ "yap": [
+  "yap",
+  null
+ ],
+ "yapese": [
+  "yap",
+  null
+ ],
+ "yi": [
+  "yid",
+  "yi"
+ ],
+ "yid": [
+  "yid",
+  "yi"
+ ],
+ "yiddish": [
+  "yid",
+  "yi"
+ ],
+ "yo": [
+  "yor",
+  "yo"
+ ],
+ "yor": [
+  "yor",
+  "yo"
+ ],
+ "yoruba": [
+  "yor",
+  "yo"
+ ],
+ "ypk": [
+  "ypk",
+  null
+ ],
+ "yupik languages": [
+  "ypk",
+  null
+ ],
+ "za": [
+  "zha",
+  "za"
+ ],
+ "zande languages": [
+  "znd",
+  null
+ ],
+ "zap": [
+  "zap",
+  null
+ ],
+ "zapotec": [
+  "zap",
+  null
+ ],
+ "zaza": [
+  "zza",
+  null
+ ],
+ "zazaki": [
+  "zza",
+  null
+ ],
+ "zbl": [
+  "zbl",
+  null
+ ],
+ "zen": [
+  "zen",
+  null
+ ],
+ "zenaga": [
+  "zen",
+  null
+ ],
+ "zgh": [
+  "zgh",
+  null
+ ],
+ "zh": [
+  "zho",
+  "zh"
+ ],
+ "zha": [
+  "zha",
+  "za"
+ ],
+ "zho": [
+  "zho",
+  "zh"
+ ],
+ "zhuang": [
+  "zha",
+  "za"
+ ],
+ "znd": [
+  "znd",
+  null
+ ],
+ "zu": [
+  "zul",
+  "zu"
+ ],
+ "zul": [
+  "zul",
+  "zu"
+ ],
+ "zulu": [
+  "zul",
+  "zu"
+ ],
+ "zun": [
+  "zun",
+  null
+ ],
+ "zuni": [
+  "zun",
+  null
+ ],
+ "zxx": [
+  "zxx",
+  null
+ ],
+ "zza": [
+  "zza",
+  null
+ ]
+}

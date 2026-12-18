@@ -1,0 +1,337 @@
+{
+  "KHI": [
+    "Khoisan languages",
+    "KHI",
+    "k"
+  ],
+  "PHI": [
+    "Philippine languages",
+    "PHI",
+    "p"
+  ],
+  "alb": [
+    null,
+    null,
+    null
+  ],
+  "ang": [
+    null,
+    null,
+    null
+  ],
+  "arm": [
+    null,
+    null,
+    null
+  ],
+  "awa": [
+    "Awad",
+    null,
+    "awa"
+  ],
+  "bal": [
+    "Baluc",
+    null,
+    "bal"
+  ],
+  "baq": [
+    null,
+    null,
+    null
+  ],
+  "bih": [
+    "Bihari languages",
+    "bh",
+    "bih"
+  ],
+  "bur": [
+    null,
+    null,
+    null
+  ],
+  "cnr": [
+    null,
+    null,
+    null
+  ],
+  "cpe": [
+    null,
+    null,
+    null
+  ],
+  "cpf": [
+    null,
+    null,
+    null
+  ],
+  "cpp": [
+    null,
+    null,
+    null
+  ],
+  "cze": [
+    null,
+    null,
+    null
+  ],
+  "dgr": [
+    "Dogrib",
+    null,
+    "dgr"
+  ],
+  "div": [
+    "Dive",
+    "dv",
+    "div"
+  ],
+  "dum": [
+    null,
+    null,
+    null
+  ],
+  "dv": [
+    "Dive",
+    "dv",
+    "div"
+  ],
+  "el": [
+    "Greek, Modern (1453-)",
+    "el",
+    "ell"
+  ],
+  "ell": [
+    "Greek, Modern (1453-)",
+    "el",
+    "ell"
+  ],
+  "enm": [
+    null,
+    null,
+    null
+  ],
+  "fr": [
+    "French",
+    "fr",
+    "fre"
+  ],
+  "fra": [
+    "French",
+    "fr",
+    "fre"
+  ],
+  "fre": [
+    "French",
+    "fr",
+    "fre"
+  ],
+  "frm": [
+    null,
+    null,
+    null
+  ],
+  "fro": [
+    null,
+    null,
+    null
+  ],
+  "ga": [
+    "Ga",
+    null,
+    "gaa"
+  ],
+  "gem": [
+    null,
+    null,
+    null
+  ],
+  "geo": [
+    null,
+    null,
+    null
+  ],
+  "gmh": [
+    null,
+    null,
+    null
+  ],
+  "goh": [
+    null,
+    null,
+    null
+  ],
+  "gre": [
+    null,
+    null,
+    null
+  ],
+  "hi": [
+    "Hindi",
+    "",
+    "hin"
+  ],
+  "hin": [
+    "Hindi",
+    "",
+    "hin"
+  ],
+  "ice": [
+    null,
+    null,
+    null
+  ],
+  "khi": [
+    "Khoisan languages",
+    "k",
+    "k"
+  ],
+  "mac": [
+    null,
+    null,
+    null
+  ],
+  "mag": [
+    "Maga",
+    null,
+    "mag"
+  ],
+  "mao": [
+    "Māori",
+    "mi",
+    "mri"
+  ],
+  "mar": [
+    "Marat",
+    "mr",
+    "mar"
+  ],
+  "may": [
+    null,
+    null,
+    null
+  ],
+  "mga": [
+    null,
+    null,
+    null
+  ],
+  "mi": [
+    "Māori",
+    "mi",
+    "mri"
+  ],
+  "mr": [
+    "Marat",
+    "mr",
+    "mar"
+  ],
+  "mri": [
+    "Māori",
+    "mi",
+    "mri"
+  ],
+  "nb": [
+    "Bokmål, Norwegian",
+    "nb",
+    "nob"
+  ],
+  "nbl": [
+    "Ndebele, South",
+    "nr",
+    "nbl"
+  ],
+  "nd": [
+    "Ndebele, North",
+    "nd",
+    "nde"
+  ],
+  "nde": [
+    "Ndebele, North",
+    "nd",
+    "nde"
+  ],
+  "nds": [
+    null,
+    null,
+    null
+  ],
+  "nob": [
+    "Bokmål, Norwegian",
+    "nb",
+    "nob"
+  ],
+  "non": [
+    null,
+    null,
+    null
+  ],
+  "nr": [
+    "Ndebele, South",
+    "nr",
+    "nbl"
+  ],
+  "peo": [
+    null,
+    null,
+    null
+  ],
+  "per": [
+    null,
+    null,
+    null
+  ],
+  "phi": [
+    "Philippine languages",
+    "p",
+    "p"
+  ],
+  "pro": [
+    null,
+    null,
+    null
+  ],
+  "qaa-qtz": [
+    null,
+    null,
+    null
+  ],
+  "rum": [
+    null,
+    null,
+    null
+  ],
+  "sd": [
+    "Sind",
+    "sd",
+    "snd"
+  ],
+  "sga": [
+    null,
+    null,
+    null
+  ],
+  "slo": [
+    null,
+    null,
+    null
+  ],
+  "snd": [
+    "Sind",
+    "sd",
+    "snd"
+  ],
+  "tib": [
+    null,
+    null,
+    null
+  ],
+  "wel": [
+    null,
+    null,
+    null
+  ],
+  "zht": [
+    "Chinese Traditional",
+    "zh-Hant",
+    null
+  ]
+}

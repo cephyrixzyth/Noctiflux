@@ -1,0 +1,141 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Blueprints · Hellfiles</title>
+<style>
+:root{--bg:#0E1A2B;--panel:#13233A;--line:#2B4263;--line2:#3A5680;--text:#E6EEF8;--muted:#9DB2CC;--accent:#F2B24C;
+--link:#6FD3F5;--good:#8FE3B0;--warn:#F5C97A;--bad:#FF9E8A;--chip:#172A45;--chip2:#1F3A5F;
+--sans:Inter,"Segoe UI",system-ui,sans-serif;--head:"Space Grotesk",Inter,"Segoe UI",system-ui,sans-serif;
+--mono:"JetBrains Mono",Consolas,ui-monospace,monospace}
+*{box-sizing:border-box}
+html,body{height:100%;margin:0}
+body{background:var(--bg);color:var(--text);font:14px/1.45 var(--sans);display:grid;grid-template-rows:56px 1fr;overflow:hidden}
+button,input,select,textarea{font:inherit;color:inherit}
+button{background:var(--chip);border:1px solid var(--line);border-radius:8px;padding:6px 12px;cursor:pointer}
+button:hover{border-color:var(--line2);background:var(--chip2)}
+button.primary{background:var(--accent);border-color:var(--accent);color:#1A1405;font-weight:600}
+button.quiet{background:none;border-color:transparent;color:var(--muted)}
+button.danger{color:var(--bad)}
+button:disabled{opacity:.45;cursor:default}
+:focus-visible{outline:2px solid var(--link);outline-offset:1px}
+input[type=text],input[type=number],input[type=search],select,textarea{width:100%;background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:7px 9px}
+textarea{resize:vertical;min-height:64px;font-family:var(--mono);font-size:12.5px}
+header{display:flex;align-items:center;gap:12px;padding:0 16px;background:var(--panel);border-bottom:1px solid var(--line)}
+.brand{font:700 18px var(--head);color:var(--accent);text-decoration:none;letter-spacing:.2px}
+.crumb{color:var(--muted)}
+#name{width:260px;font:600 15px var(--head);background:transparent;border-color:transparent}
+#name:hover,#name:focus{border-color:var(--line);background:var(--bg)}
+#kind{width:auto}
+.pill{font-size:12px;padding:3px 10px;border-radius:999px;background:var(--chip);border:1px solid var(--line);color:var(--muted);white-space:nowrap;max-width:36vw;overflow:hidden;text-overflow:ellipsis}
+.pill.good{color:var(--good)}.pill.warn{color:var(--warn)}.pill.bad{color:var(--bad)}
+.grow{flex:1}
+.switch{display:flex;align-items:center;gap:6px;color:var(--muted);font-size:13px}
+main{display:grid;grid-template-columns:248px 1fr 320px;min-height:0}
+aside{background:var(--panel);overflow:auto;min-height:0}
+#palette{border-right:1px solid var(--line);padding:12px}
+#inspector{border-left:1px solid var(--line);padding:16px}
+h2{font:600 12px var(--head);letter-spacing:.08em;text-transform:uppercase;color:var(--muted);margin:14px 0 6px}
+h2:first-child{margin-top:0}
+h3{font:600 17px var(--head);margin:0 0 2px}
+.group>.head{width:100%;text-align:left;display:flex;justify-content:space-between;background:none;border:0;padding:6px 4px;color:var(--muted);font:600 12px var(--head);letter-spacing:.06em;text-transform:uppercase}
+.item{display:flex;align-items:center;gap:8px;width:100%;text-align:left;margin:2px 0;padding:6px 8px;border-radius:8px;background:var(--chip);border:1px solid transparent;cursor:grab}
+.item:hover{border-color:var(--line2)}
+.item small,.mono{font:11.5px var(--mono);color:var(--muted)}
+.dot{width:9px;height:9px;border-radius:50%;flex:none;background:var(--link)}
+#centre{display:grid;grid-template-rows:44px 1fr auto;min-width:0;min-height:0}
+#tabs{display:flex;align-items:center;gap:4px;padding:0 12px;border-bottom:1px solid var(--line)}
+#tabs button{background:none;border:0;border-bottom:2px solid transparent;border-radius:0;padding:11px 12px;color:var(--muted)}
+#tabs button[aria-selected=true]{color:var(--text);border-bottom-color:var(--accent)}
+#stage{position:relative;overflow:auto;min-height:0}
+#surface{position:relative;width:4000px;height:3000px;background-image:linear-gradient(#16263F 1px,transparent 1px),linear-gradient(90deg,#16263F 1px,transparent 1px);background-size:24px 24px}
+#wires{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+#wires path{fill:none;stroke-width:2;pointer-events:stroke;cursor:pointer}
+#wires path:hover{stroke-width:4}
+.node{position:absolute;width:168px;background:var(--panel);border:1px solid var(--line2);border-radius:10px;cursor:grab;user-select:none;box-shadow:0 4px 14px #0006}
+.node.selected{border-color:var(--accent);box-shadow:0 0 0 2px #F2B24C55,0 4px 14px #0006}
+.node.source{border-top:3px solid var(--accent)}
+.node.problem{border-color:var(--bad)}
+.node header{display:block;padding:8px 10px 6px;background:none;border:0;border-bottom:1px solid var(--line);border-radius:0}
+.node b{display:block;font:600 13px var(--head);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.out{display:flex;justify-content:flex-end;align-items:center;gap:6px;padding:3px 0 3px 10px;font-size:12px;color:var(--muted)}
+.out i,.in{width:12px;height:12px;border-radius:50%;border:2px solid var(--panel);background:var(--good);margin-right:-6px;cursor:crosshair;flex:none}
+.out.err i{background:var(--bad)}.out.alt i{background:var(--warn)}
+.in{position:absolute;left:-6px;top:14px;background:var(--link);margin:0;cursor:default}
+.node.target{border-color:var(--link)}
+#outline,#rules{padding:20px 28px;max-width:900px}
+.branch{margin-left:22px;border-left:1px solid var(--line);padding-left:14px}
+.row{display:flex;align-items:center;gap:8px;padding:5px 8px;border-radius:8px;cursor:pointer}
+.row:hover,.row.selected{background:var(--chip)}
+.tag{font-size:11.5px;padding:1px 8px;border-radius:999px;background:var(--chip2);color:var(--good)}
+.tag.err{color:var(--bad)}.tag.alt{color:var(--warn)}
+.rule{display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:8px 10px;border-bottom:1px solid var(--line)}
+.rule select{width:auto;max-width:260px}
+.rule strong{font-family:var(--head)}
+#checks{border-top:1px solid var(--line);background:var(--panel);padding:8px 14px;max-height:140px;overflow:auto;font-size:13px}
+#checks:empty{display:none}
+#checks div{cursor:pointer;padding:2px 0}
+label.field{display:block;margin:12px 0}
+label.field>span{display:block;font-weight:600;margin-bottom:4px}
+label.field>em{display:block;font-style:normal;color:var(--muted);font-size:12.5px;margin-top:4px}
+label.flag{display:flex;gap:8px;align-items:flex-start}
+label.flag>span{margin:0;font-weight:400}
+.chips{display:flex;flex-wrap:wrap;gap:4px;margin-top:5px}
+.chips code{font:11.5px var(--mono);background:var(--chip2);color:var(--accent);padding:1px 6px;border-radius:6px}
+.route{display:grid;grid-template-columns:auto 1fr;gap:8px;align-items:center;margin:6px 0}
+.empty{color:var(--muted);padding:28px;text-align:center}
+menu{position:absolute;top:52px;left:150px;z-index:9;margin:0;padding:6px;width:340px;max-height:70vh;overflow:auto;background:var(--panel);border:1px solid var(--line2);border-radius:10px;box-shadow:0 12px 30px #000a}
+menu button{display:flex;justify-content:space-between;gap:10px;width:100%;text-align:left;background:none;border:0}
+[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<header>
+  <a class="brand" href="/">Hellfiles</a>
+  <button id="open" class="quiet" aria-haspopup="true">Blueprints ▾</button>
+  <span class="crumb">/</span>
+  <input id="name" type="text" aria-label="Blueprint name" placeholder="Name this blueprint">
+  <select id="kind" aria-label="Kind">
+    <option value="process">Process</option><option value="failure">Failure handler</option>
+    <option value="module">Module</option><option value="drop">Drop form</option>
+  </select>
+  <label class="switch"><input id="enabled" type="checkbox"> Enabled</label>
+  <span id="status" class="pill" role="status">Loading</span>
+  <span class="grow"></span>
+  <button id="import" class="quiet">Import</button>
+  <button id="export" class="quiet">Export</button>
+  <button id="remove" class="quiet danger">Delete</button>
+  <button id="run" class="quiet" title="Queue one file through the saved blueprint">Run on a file</button>
+  <button id="check">Check</button>
+  <button id="save" class="primary">Save</button>
+  <input id="file" type="file" accept="application/json,.json" hidden>
+  <input id="sample" type="file" hidden>
+</header>
+<menu id="list" hidden></menu>
+<main>
+  <aside id="palette" aria-label="Elements">
+    <input id="search" type="search" placeholder="Search elements" aria-label="Search elements">
+    <div id="groups"></div>
+  </aside>
+  <section id="centre">
+    <div id="tabs" role="tablist">
+      <button role="tab" data-view="canvas" aria-selected="true">Canvas</button>
+      <button role="tab" data-view="outline" aria-selected="false">Outline</button>
+      <button role="tab" data-view="rules" aria-selected="false">Rules</button>
+      <span class="grow"></span>
+      <button id="tidy" class="quiet" title="Lay the steps out left to right">Tidy</button>
+      <span id="count" class="mono"></span>
+    </div>
+    <div id="stage">
+      <div id="surface"><svg id="wires"></svg></div>
+      <div id="outline" hidden></div>
+      <div id="rules" hidden></div>
+    </div>
+    <div id="checks" aria-live="polite"></div>
+  </section>
+  <aside id="inspector" aria-label="Step settings"></aside>
+</main>
+<script src="/blueprints/editor.js"></script>
+</body>
+</html>

@@ -1,0 +1,41 @@
+{
+  "runtimeTarget": {
+    "name": ".NETCoreApp,Version=v10.0",
+    "signature": ""
+  },
+  "compilationOptions": {},
+  "targets": {
+    ".NETCoreApp,Version=v10.0": {
+      "ForgeLanguage/1.0.0": {
+        "dependencies": {
+          "SearchPioneer.Lingua": "1.0.5"
+        },
+        "runtime": {
+          "ForgeLanguage.dll": {}
+        }
+      },
+      "SearchPioneer.Lingua/1.0.5": {
+        "runtime": {
+          "lib/net9.0/Lingua.dll": {
+            "assemblyVersion": "1.0.0.0",
+            "fileVersion": "1.0.5.0"
+          }
+        }
+      }
+    }
+  },
+  "libraries": {
+    "ForgeLanguage/1.0.0": {
+      "type": "project",
+      "serviceable": false,
+      "sha512": ""
+    },
+    "SearchPioneer.Lingua/1.0.5": {
+      "type": "package",
+      "serviceable": true,
+      "sha512": "sha512-aODACNE/HwAOofPHyJiCUdFvi42Sbxm6L8mY3AOs0APh4/bgdS8SU8tXfKmBznhO0fyEk/0LvIqeMevWEWpJRg==",
+      "path": "searchpioneer.lingua/1.0.5",
+      "hashPath": "searchpioneer.lingua.1.0.5.nupkg.sha512"
+    }
+  }
+}

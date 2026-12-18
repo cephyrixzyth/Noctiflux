@@ -1,0 +1,84 @@
+[
+  {
+    "path": "core/chunk-TAV5CUKK.mjs",
+    "url": "https://cdn.jsdelivr.net/npm/quickjs-emscripten-core@0.32.0/dist/chunk-TAV5CUKK.mjs",
+    "sha256": "b423c720a9deef215b404e4ee212533bcef9de785a11f44aacf1ad8266ae6769"
+  },
+  {
+    "path": "core/chunk-V2S4ZYJR.mjs",
+    "url": "https://cdn.jsdelivr.net/npm/quickjs-emscripten-core@0.32.0/dist/chunk-V2S4ZYJR.mjs",
+    "sha256": "11b103989a7ffcb25429319eba91db7aab66350b0aa32df262dfaf481365fd93",
+    "upstream_sha256": "9601ad84160a56f1321e1ed67910a3b79a4e29312f11de129e6f94a5b3e17b9a"
+  },
+  {
+    "path": "core/index.mjs",
+    "url": "https://cdn.jsdelivr.net/npm/quickjs-emscripten-core@0.32.0/dist/index.mjs",
+    "sha256": "34e3d8d16c6b5a9f7ad4594812684c4e2b6b0578c819134c3b67e3840b891456",
+    "upstream_sha256": "5f7a507ca71ffbff0ec0bad88a9c38f717d34fd8ab9222b58deacc9de5644a3e"
+  },
+  {
+    "path": "core/module-asyncify-2EFITU5U.mjs",
+    "url": "https://cdn.jsdelivr.net/npm/quickjs-emscripten-core@0.32.0/dist/module-asyncify-2EFITU5U.mjs",
+    "sha256": "c8cec04532f68af9aa436ad117defdc686d36a1670691d98cea9263345ba7b2b"
+  },
+  {
+    "path": "core/module-ES6BEMUI.mjs",
+    "url": "https://cdn.jsdelivr.net/npm/quickjs-emscripten-core@0.32.0/dist/module-ES6BEMUI.mjs",
+    "sha256": "289a200ab91f855ed79f75147eb674b81cea7adf032f9344bd8b29ff5e7a7d43"
+  },
+  {
+    "path": "core/LICENSE",
+    "url": "https://cdn.jsdelivr.net/npm/quickjs-emscripten-core@0.32.0/LICENSE",
+    "sha256": "3c6040aa318612a234cc951609b640c0c63d85ae5a98a9330d3116f1553a79db"
+  },
+  {
+    "path": "wasm/chunk-FGV2HSCH.mjs",
+    "url": "https://cdn.jsdelivr.net/npm/@jitl/quickjs-singlefile-mjs-release-sync@0.32.0/dist/chunk-FGV2HSCH.mjs",
+    "sha256": "6dd70060dcfcda101ba8d51cb4b341cc66fef2a58c07ea524b8ef508fd359e32"
+  },
+  {
+    "path": "wasm/emscripten-module.mjs",
+    "url": "https://cdn.jsdelivr.net/npm/@jitl/quickjs-singlefile-mjs-release-sync@0.32.0/dist/emscripten-module.mjs",
+    "sha256": "5b05bf423d19db9cdc08628b7316a8063cf038973bf31666c31830b125686ca3"
+  },
+  {
+    "path": "wasm/emscripten-module-Q67P5WYC.mjs",
+    "url": "https://cdn.jsdelivr.net/npm/@jitl/quickjs-singlefile-mjs-release-sync@0.32.0/dist/emscripten-module-Q67P5WYC.mjs",
+    "sha256": "931aa7ba3694b7a0469c8e6df620e25692302c13b87d758d427203a2ebdad192"
+  },
+  {
+    "path": "wasm/ffi.mjs",
+    "url": "https://cdn.jsdelivr.net/npm/@jitl/quickjs-singlefile-mjs-release-sync@0.32.0/dist/ffi.mjs",
+    "sha256": "3678ed1b43d0751000dad1cda02dc2c7b558677bb2a9fac9c8f49d3b68f0c3a3"
+  },
+  {
+    "path": "wasm/index.mjs",
+    "url": "https://cdn.jsdelivr.net/npm/@jitl/quickjs-singlefile-mjs-release-sync@0.32.0/dist/index.mjs",
+    "sha256": "df829fac8836b902e55c79fc3763b7f55d9fa901ce3b385ec09acdbc0f8d7bbd"
+  },
+  {
+    "path": "wasm/LICENSE",
+    "url": "https://cdn.jsdelivr.net/npm/@jitl/quickjs-singlefile-mjs-release-sync@0.32.0/LICENSE",
+    "sha256": "446a69ae534aa8612d8b16d3bfc670c5a5050597dca3ce9820441a60d5d04fbb"
+  },
+  {
+    "path": "ffi/index.mjs",
+    "url": "https://cdn.jsdelivr.net/npm/@jitl/quickjs-ffi-types@0.32.0/dist/index.mjs",
+    "sha256": "5b6ccfe50a0d0066411135c66964b0c15c05167f5324df2e8066493da807efbe"
+  },
+  {
+    "path": "ffi/LICENSE",
+    "url": "https://cdn.jsdelivr.net/npm/@jitl/quickjs-ffi-types@0.32.0/LICENSE",
+    "sha256": "3c6040aa318612a234cc951609b640c0c63d85ae5a98a9330d3116f1553a79db"
+  },
+  {
+    "path": "module-lexer/lexer.mjs",
+    "url": "https://cdn.jsdelivr.net/npm/es-module-lexer@1.7.0/dist/lexer.js",
+    "sha256": "36dc42b0c379cc7d0911ffbc136844729fe3a529f89194ed672cc911d5357f46"
+  },
+  {
+    "path": "module-lexer/LICENSE",
+    "url": "https://cdn.jsdelivr.net/npm/es-module-lexer@1.7.0/LICENSE",
+    "sha256": "fecc38b5e10d889686b3862e7ade17e8b3e5c94b24b7256b05a354d8524b3274"
+  }
+]

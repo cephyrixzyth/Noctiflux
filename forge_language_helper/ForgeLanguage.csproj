@@ -1,0 +1,33 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="SearchPioneer.Lingua" Version="1.0.5" ExcludeAssets="contentFiles" GeneratePathProperty="true" />
+  </ItemGroup>
+  <ItemGroup>
+    <Content Include="$(PkgSearchPioneer_Lingua)/contentFiles/any/any/Lingua/LanguageModels/en/*.br"
+             Link="Lingua/LanguageModels/en/%(Filename)%(Extension)" />
+    <Content Include="$(PkgSearchPioneer_Lingua)/contentFiles/any/any/Lingua/LanguageModels/de/*.br"
+             Link="Lingua/LanguageModels/de/%(Filename)%(Extension)" />
+    <Content Include="$(PkgSearchPioneer_Lingua)/contentFiles/any/any/Lingua/LanguageModels/fr/*.br"
+             Link="Lingua/LanguageModels/fr/%(Filename)%(Extension)" />
+    <Content Include="$(PkgSearchPioneer_Lingua)/contentFiles/any/any/Lingua/LanguageModels/es/*.br"
+             Link="Lingua/LanguageModels/es/%(Filename)%(Extension)" />
+    <Content Include="$(PkgSearchPioneer_Lingua)/contentFiles/any/any/Lingua/LanguageModels/it/*.br"
+             Link="Lingua/LanguageModels/it/%(Filename)%(Extension)" />
+    <Content Include="$(PkgSearchPioneer_Lingua)/contentFiles/any/any/Lingua/LanguageModels/ru/*.br"
+             Link="Lingua/LanguageModels/ru/%(Filename)%(Extension)" />
+    <Content Include="$(PkgSearchPioneer_Lingua)/contentFiles/any/any/Lingua/LanguageModels/ja/*.br"
+             Link="Lingua/LanguageModels/ja/%(Filename)%(Extension)" />
+    <Content Include="$(PkgSearchPioneer_Lingua)/contentFiles/any/any/Lingua/LanguageModels/ko/*.br"
+             Link="Lingua/LanguageModels/ko/%(Filename)%(Extension)" />
+    <Content Include="$(PkgSearchPioneer_Lingua)/contentFiles/any/any/Lingua/LanguageModels/zh/*.br"
+             Link="Lingua/LanguageModels/zh/%(Filename)%(Extension)" />
+    <Content Update="$(PkgSearchPioneer_Lingua)/contentFiles/any/any/Lingua/LanguageModels/**/*.br"
+             CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+  </ItemGroup>
+</Project>

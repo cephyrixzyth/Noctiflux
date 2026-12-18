@@ -1,0 +1,323 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Hellfiles</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#0E1A2B;color:#E6EEF8;font:16px Inter,-apple-system,sans-serif}header,main{max-width:1100px;margin:auto;padding:25px clamp(18px,5vw,60px)}header{border-bottom:1px solid #2B4263;display:flex;align-items:center;gap:10px;font-size:22px;font-weight:800}header b{background:#F2B24C;color:#0E1A2B;padding:2px 8px;transform:skew(-9deg)}h1{font-size:clamp(40px,7vw,76px);letter-spacing:-.065em;margin:22px 0 32px}h2{font-size:21px;letter-spacing:-.035em;margin:0 0 20px}.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px}section,dialog{border:1px solid #2B4263;border-radius:10px;background:#13233A;padding:24px}dialog{color:inherit;width:min(480px,94vw)}dialog::backdrop{background:#000a}input,select,button,a.button{font:inherit;color:inherit;border:1px solid #3A5680;padding:10px 12px;border-radius:6px;background:#172A45;max-width:100%}a.button{text-decoration:none;display:inline-block}button{cursor:pointer}button:hover{border-color:#F2B24C}button.hot{background:#F2B24C;color:#1A1405;font-weight:700;border:0}label{display:grid;gap:7px;margin:14px 0;color:#9DB2CC;font-size:14px}select,input{width:100%}.row{display:flex;justify-content:space-between;align-items:center;gap:10px}.row h2{margin:0}.item{padding:15px 0;border-bottom:1px solid #2B4263;overflow-wrap:anywhere}.item:last-child{border:0}small{display:block;color:#9DB2CC;margin-top:5px}#queue{margin-top:18px}a{color:#6FD3F5}#error{color:#FF9E8A}.step{display:flex;gap:8px;margin-bottom:8px}dialog footer{display:flex;justify-content:flex-end;gap:8px;margin-top:20px}@media(max-width:680px){.grid{grid-template-columns:minmax(0,1fr)}#desk .row h2{flex-basis:100%}section{padding:18px}}
+nav{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0 20px}nav a{color:#9DB2CC;text-decoration:none;padding:9px 14px;border:1px solid #2B4263;border-radius:24px}nav a[aria-current=page]{background:#E6EEF8;color:#1A1405}.item button,.item a{margin:8px 6px 0 0;font-size:13px}#identity button{font-size:13px}section{margin-bottom:18px}dialog pre{overflow-wrap:anywhere}textarea{background:#0E1A2B;color:inherit;padding:10px;border-radius:5px}[hidden]{display:none!important}.native-editor{width:min(980px,94vw)}.native-board{max-height:45vh;overflow:auto;background:#0E1A2B;border:1px solid #3A5680;margin:12px 0}.native-sheet{position:relative}.native-sheet svg{position:absolute;width:100%;height:100%;pointer-events:none}.native-port{pointer-events:all;cursor:crosshair;touch-action:none;fill:#F2B24C;stroke:#0E1A2B}.native-sheet line{stroke:#F2B24C;stroke-width:2;pointer-events:none}.native-sheet path{stroke:#F2B24C;fill:none;stroke-width:2}.native-sheet text{fill:#E6EEF8;font:12px monospace}.native-sheet button{touch-action:none;cursor:grab;position:absolute;width:180px;height:44px;overflow:hidden;font-size:13px;line-height:1.1}.native-sheet button[aria-pressed=true]{border-color:#F2B24C}.native-editor textarea{width:100%}
+.backup-settings{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-bottom:12px}
+.backup-settings label{margin:0}
+.step-progress{display:flex;align-items:center;gap:8px;margin-top:8px;font-size:13px;font-variant-numeric:tabular-nums}
+.step-progress progress{width:min(160px,60%);height:10px;accent-color:#F2B24C}
+.step-info{overflow-wrap:anywhere}
+.backup-settings label:first-child{grid-column:1/-1;display:flex;align-items:center}
+.backup-settings input[type=checkbox]{width:auto;order:-1}
+.backup-settings button{grid-column:1/-1;justify-self:start}
+.backup-actions{display:flex;flex-wrap:wrap;gap:8px}
+.activation-options label{display:inline-flex;align-items:center;margin:5px 14px 5px 0}
+.activation-options input{width:auto}
+.service-log-dialog{width:min(820px,94vw)}
+.report-schedule-dialog{max-height:calc(100vh - 24px);max-height:calc(100dvh - 24px);overflow:auto}
+.report-schedule-filters{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:12px}
+.report-schedule-dialog footer{position:sticky;bottom:0;background:#13233A;padding:8px 0;margin-top:12px}
+.report-interactive-chart{margin:20px 0;padding:12px;border:1px solid #3A5680;border-radius:6px}
+.report-interactive-chart figcaption{font-weight:600}
+.report-interactive-chart output{display:block;min-height:1.6em;color:#8FE3B0}
+.report-interactive-chart canvas{width:100%;height:auto;display:block;touch-action:none}
+.report-bar-chart{display:flex;gap:8px;overflow-x:auto}
+.report-bar-chart button{display:grid;grid-template-rows:100px minmax(1.4em,auto);align-items:end;flex:1;min-width:54px}
+.report-bar-chart button>span:first-child,.report-bar-track>span{display:block;height:var(--bar-height);min-height:1px;width:100%;background:#6FD3F5}
+.report-scaled-bars{display:flex;gap:8px;align-items:flex-start}
+.report-scaled-bars .report-bar-chart{flex:1;min-width:0}
+.report-bar-axis{position:relative;width:60px;height:100px;flex:none;color:#9DB2CC;font-size:12px;text-align:right}
+.report-bar-axis>span{position:absolute;right:0;white-space:nowrap;transform:translateY(50%)}
+.report-bar-chart button>.report-bar-track{position:relative;height:100%;background:transparent}
+.report-bar-track>span{position:absolute;bottom:var(--bar-bottom);left:0;min-height:0}
+.report-bar-chart button:hover,.report-bar-chart button:focus-visible{outline:2px solid #6FD3F5;outline-offset:-2px}
+.report-chart-controls{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0}
+.report-chart-controls button[aria-pressed="true"]{border-color:#6FD3F5}
+.report-chart-controls button[aria-pressed="false"]{opacity:.65}
+.report-chart-controls button[style]{border-left:4px solid var(--series-color)}
+.report-chart-range{display:block;color:#9DB2CC}
+.report-donut-chart{position:relative;width:140px;height:140px;border-radius:50%;margin:8px auto}
+.report-donut-chart::after{content:"";position:absolute;inset:27%;border-radius:50%;background:#13233A}
+.report-treemap{position:relative;min-width:0;aspect-ratio:5/2}
+.report-treemap button{position:absolute;margin:0;padding:4px;border:2px solid #13233A;
+  background:var(--tile-color);color:#0E1A2B;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.report-treemap button:hover,.report-treemap button:focus-visible{outline:2px solid #0E1A2B;outline-offset:-4px;z-index:1}
+.service-log-dialog pre{max-height:45vh;overflow:auto;white-space:pre-wrap}
+.service-log-dialog input[type=checkbox]{width:auto}
+.job-viewer{width:min(52rem,calc(100vw - 24px));max-height:calc(100dvh - 24px);overflow:auto}
+#queueRescanStatus:empty{display:none}
+.job-viewer h2{margin-top:0;overflow-wrap:anywhere}
+.job-viewer [role=status]:empty{display:none}
+.job-viewer pre{min-height:4rem;max-height:min(49dvh,32rem);overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere}
+.job-viewer pre img{max-width:100%;display:block}
+.backup-mapping{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,200px),1fr));gap:8px;margin-bottom:12px}
+.backup-mapping label{margin:0}
+.backup-mapping button{justify-self:start;grid-column:1/-1}
+.backup-list section{padding:12px;margin:10px 0}
+.backup-list h3{margin:0;font-size:16px}
+.backup-list p{margin:8px 0;color:#9DB2CC}
+.plugin-manager{width:min(40rem,calc(100vw - 3rem));max-height:calc(100dvh - 3rem);overflow:auto}.plugin-manager ul{max-height:13rem;overflow:auto;padding-left:1.5rem}.plugin-manager input[type=search]{display:block;width:100%;box-sizing:border-box}.plugin-manager label{display:inline}.plugin-manager li{padding:.2rem 0}.plugin-manager form>label,.plugin-path-pair label{display:flex;flex-wrap:wrap;gap:.35rem .75rem;align-items:center;margin:.55rem 0}.plugin-manager form input:not([type=checkbox]){min-width:0;flex:1 1 11rem}.plugin-manager fieldset{min-width:0}.plugin-path-pair{border-bottom:1px solid #2B4263;padding:.3rem 0}/* Manual queue controls follow the desk's spacing and display tokens. */
+.manual-queue-heading{gap:12px;flex-wrap:wrap;margin-bottom:14px}
+.manual-queue-heading h2{margin:0}
+.manual-dialog{width:min(42rem,calc(100vw - 24px));max-height:calc(100dvh - 24px);overflow:auto;padding:clamp(14px,4vw,24px)}
+.manual-dialog h2{margin:0 0 14px}
+.manual-dialog label{margin:8px 0}
+.manual-dialog textarea{width:100%;min-height:7rem;resize:vertical;background:#172A45;color:inherit;font:inherit;border:1px solid #3A5680;border-radius:6px;padding:10px}
+.manual-fields,.manual-list-entry,.manual-variable,.manual-path-address{display:grid;gap:8px;align-items:end}
+.manual-fields{grid-template-columns:repeat(2,minmax(0,1fr))}
+.manual-list-entry{grid-template-columns:minmax(0,1fr) auto auto}
+.manual-variable{grid-template-columns:minmax(0,1fr) minmax(0,1fr) auto;margin-bottom:8px}
+.manual-path-address{grid-template-columns:minmax(0,1fr) auto}
+.manual-variable label,.manual-list-entry label,.manual-path-address label{margin:0}
+.manual-items,.manual-path-list{list-style:none;padding:0;margin:10px 0;max-height:min(13rem,28dvh);overflow:auto}
+.manual-items li{display:flex;gap:8px;align-items:center;justify-content:space-between;border-top:1px solid #2B4263;padding:5px 0}
+.manual-items span{overflow-wrap:anywhere}
+.manual-path-list button{width:100%;text-align:left;overflow-wrap:anywhere;margin-bottom:4px}
+.manual-path-list button[aria-pressed=true]{outline:2px solid #F2B24C;outline-offset:-2px}
+.manual-path-options{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.manual-path-options label{display:flex;align-items:center;gap:6px}
+.manual-path-options input[type=checkbox]{width:auto}
+.manual-dialog details{border-top:1px solid #2B4263;margin-top:14px;padding-top:12px}
+.manual-dialog summary{cursor:pointer}
+.manual-actions{display:flex;justify-content:flex-end;gap:8px;flex-wrap:wrap;margin-top:14px}
+.manual-dialog [role=alert]:empty,.manual-dialog [role=status]:empty{display:none}
+.manual-dialog [role=alert]{color:#FF9E8A;overflow-wrap:anywhere}
+.manual-upload-panel{border:1px dashed #3A5680;border-radius:8px;padding:8px 12px}
+.queue-file-actions{gap:8px;flex-wrap:wrap;margin:10px 0 14px}
+.queue-file-choice{display:flex;align-items:center;gap:8px;margin:6px 0}
+.queue-file-choice input{width:auto;margin:0}
+#queueFileList{overflow:auto;max-height:min(12rem,30dvh);padding-left:20px;overflow-wrap:anywhere}
+.queue-tabs{gap:7px;flex-wrap:wrap;margin:12px 0}
+.queue-tabs button[aria-pressed=true]{border-color:#F2B24C;background:#1F3A5F}
+.queue-tabs small{display:inline;margin-left:4px;color:#9DB2CC}
+.queue-filter-fields{display:grid;grid-template-columns:repeat(auto-fit,minmax(155px,1fr));align-items:end;gap:8px}
+.queue-filter-fields label{min-width:0;margin:0}
+.queue-filter-actions{gap:8px;flex-wrap:wrap;margin-top:10px}
+#queueFilters{margin:12px 0}
+#queueFilters summary{cursor:pointer;margin-bottom:8px}
+@media(max-width:500px){.manual-fields{grid-template-columns:1fr}.manual-list-entry{grid-template-columns:1fr 1fr}.manual-list-entry label{grid-column:1/-1}}
+@media(max-height:580px){
+.manual-dialog{max-height:calc(100dvh - 16px);padding:12px 16px}
+.manual-dialog h2{margin-bottom:8px}
+.manual-dialog button{padding:6px 10px}
+.manual-dialog label{margin-top:5px;margin-bottom:5px}
+.manual-dialog details{margin-top:8px;padding-top:7px}
+.manual-items,.manual-path-list{max-height:24dvh;margin:6px 0}
+.manual-items li{padding:3px 0}
+.manual-actions{margin-top:8px}
+.manual-upload-panel{padding:5px 8px}
+}
+.flow-export-choice,.flow-export-controls input{width:auto}
+.flow-export-choice{margin-inline:0 .6rem}
+.flow-export-controls label{display:flex;align-items:center;gap:.5rem;margin:0}
+.flow-export-controls{justify-content:flex-start;flex-wrap:wrap}
+.agent-resource-controls{display:flex;align-items:end;gap:1rem;flex-wrap:wrap;margin-bottom:1rem}
+.agent-resource-controls label{margin:0}
+.agent-resource-controls input[type=checkbox]{width:auto;margin-right:.4rem}
+.agent-resource-controls select{min-width:min(14rem,100%)}
+#agentResourceCharts{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,15rem),1fr));gap:1rem}
+.agent-resource-card{min-width:0;border:1px solid rgba(140,158,183,.28);border-radius:10px;padding:1rem}
+.agent-resource-card h2{margin:0;font-size:1rem;font-weight:600}
+.agent-resource-reading{font-size:1.2rem;margin:.4rem 0;font-variant-numeric:tabular-nums}
+.agent-resource-card canvas{display:block;width:100%;height:96px;margin:.6rem 0 .4rem}
+#agentResourcesError:empty{display:none}
+
+/* console shell */
+body{font:14px/1.45 Inter,"Segoe UI",system-ui,sans-serif;padding-top:56px}
+body>header{position:fixed;inset:0 0 auto 0;max-width:none;margin:0;padding:0 16px;height:56px;background:#13233A;border-bottom:1px solid #2B4263;font:700 18px "Space Grotesk",Inter,"Segoe UI",system-ui,sans-serif;color:#F2B24C;z-index:5}
+body>header b{display:none}
+#rail{position:fixed;left:0;top:56px;bottom:0;width:220px;overflow:auto;padding:12px;background:#13233A;border-right:1px solid #2B4263;z-index:4}
+#rail nav{display:flex;flex-direction:column;flex-wrap:nowrap;gap:2px;margin:0}
+#rail nav a,#identity button,#identity a{display:block;width:100%;text-align:left;border:0;border-radius:8px;padding:7px 12px;margin:0;background:none;color:#9DB2CC;text-decoration:none;font:inherit}
+#rail nav a:hover,#identity button:hover,#identity a:hover{background:#172A45;color:#E6EEF8}
+#rail nav a[aria-current=page]{background:#1F3A5F;color:#E6EEF8;box-shadow:inset 3px 0 #F2B24C}
+#identity{display:flex;flex-direction:column;gap:2px;margin-top:14px;padding-top:12px;border-top:1px solid #2B4263;color:#9DB2CC;font-size:13px}
+#identity:empty{display:none}
+#identity::before{content:"Administration";font:600 11px "Space Grotesk",Inter,system-ui,sans-serif;letter-spacing:.08em;text-transform:uppercase;padding:0 12px 6px}
+body>main{max-width:1240px;margin:0 0 0 220px;padding:8px 28px 40px}
+h1{font:600 26px "Space Grotesk",Inter,"Segoe UI",system-ui,sans-serif;letter-spacing:0;margin:16px 0 18px}
+h2{font:600 16px "Space Grotesk",Inter,"Segoe UI",system-ui,sans-serif;letter-spacing:0;margin:0 0 14px}
+section,dialog{border-radius:12px;padding:20px}
+input,select,button,textarea{border-radius:8px;padding:7px 11px}
+button.hot{color:#1A1405}
+label{font-size:13px}
+:focus-visible{outline:2px solid #6FD3F5;outline-offset:1px}
+#desk .row{flex-wrap:wrap;justify-content:flex-start;margin-bottom:10px}#desk .row h2{flex:1 0 100%;margin-bottom:6px}
+.row{justify-content:flex-start;flex-wrap:wrap}.row>h2{margin-right:auto}
+main label:has(>input[type=checkbox]){display:flex;align-items:center;gap:8px}main label>input[type=checkbox]{width:auto;margin:0}
+main details{margin:10px 0;padding:10px 12px;border:1px solid #2B4263;border-radius:8px}main details>summary{cursor:pointer;font-weight:600}
+main section>button{margin:0 6px 6px 0}main section>h2+*{margin-top:0}main section{margin-bottom:18px}
+main table{border-collapse:collapse;width:100%}main th,main td{text-align:left;padding:7px 10px;border-bottom:1px solid #2B4263}main th{color:#9DB2CC;font-weight:600;font-size:12px;text-transform:uppercase;letter-spacing:.05em}
+@media(max-width:760px){#rail{position:static;width:auto;border-right:0;border-bottom:1px solid #2B4263}body>main{margin-left:0;padding:8px 14px 30px}}
+</style>
+<header>Hellfiles</header><div id="rail"><nav aria-label="Workspace"></nav><div id="identity"></div></div><main><h1 id="viewTitle">Desk</h1><div class="grid" id="desk"><section><h2>Run a blueprint</h2><form id="run"><label id="fileLabel">Input file<input id="file" type="file" required></label><label id="urlLabel" hidden>Input URL<input id="sourceUrl" type="url" placeholder="https://example.org/file"></label><label>Blueprint<select id="pick"></select></label><button class="hot">Queue file</button></form></section><section><div class="row"><h2>Blueprints</h2><button id="create">Linear blueprint</button><button id="graphCreate">Branching blueprint</button><a class="button" href="/blueprints/editor#new:process">New blueprint in the editor</a><a class="button" href="/blueprints/editor#new:module">New module</a><button id="restoreDefaults">Restore defaults</button></div><label>Show<select id="flowGroup"></select></label><label hidden>Filter by tag<select id="flowTag"></select></label><div id="library"></div><label>Import a blueprint<input type="file" id="importFlow" accept=".json"></label></section></div><div id="libraries"></div><section id="queue"><div class="row manual-queue-heading"><h2>Processing queue</h2><div class="row"><button type="button" id="queueRescan" hidden>Rescan</button><button type="button" id="manualOpen" class="hot" hidden>Add jobs</button></div></div><p id="manualQueueStatus" role="status" hidden></p><p id="queueRescanStatus" role="status" hidden></p><div class="row"><button id="pause"></button><label>Local runners<input id="runners" type="number" min="0" max="100" step="1" required></label><label><input id="scanWhenPaused" type="checkbox"> Scan while paused</label></div><div id="nodeList"></div><div id="pluginAuditList"></div><div id="queueViewTabs" class="row queue-tabs" aria-label="File status" role="group">
+  <button type="button" data-status="0" aria-pressed="true">Unprocessed <small aria-hidden="true">0</small></button>
+  <button type="button" data-status="2" aria-pressed="false">Processing <small aria-hidden="true">0</small></button>
+  <button type="button" data-status="1" aria-pressed="false">Processed <small aria-hidden="true">0</small></button>
+  <button type="button" data-status="4" aria-pressed="false">Processing failed <small aria-hidden="true">0</small></button>
+</div>
+<details id="queueFilters" hidden><summary>Filter and sort</summary>
+<form id="queueFilterForm">
+  <div class="queue-filter-fields">
+    <label><span id="queueSearchLabel">Filename or path</span><input id="queueSearchText" type="search" maxlength="2048"></label>
+    <label>Library<select id="queueSearchLibrary"><option value="">Any library</option></select></label>
+    <label class="queue-completed-filter" hidden>Agent<select id="queueSearchAgent">
+      <option value="">Any agent</option>
+    </select></label>
+    <label class="queue-completed-filter" hidden>Blueprint<select id="queueSearchFlow">
+      <option value="">Any blueprint</option>
+    </select></label>
+    <label class="queue-completed-filter" hidden>Sort by<select id="queueSearchSort">
+      <option value="0">Default</option><option value="1">Size ascending</option><option value="2">Size descending</option>
+      <option value="3">Savings ascending</option><option value="4">Savings descending</option>
+      <option value="5">Processing time ascending</option><option value="6">Processing time descending</option>
+    </select></label>
+    <label class="queue-advanced" hidden>Status<select id="queueAdvancedStatus">
+      <option value="">Any status</option><option value="0">Unprocessed</option><option value="2">Processing</option>
+      <option value="1">Processed</option><option value="4">Processing failed</option>
+      <option value="-2">Disabled</option><option value="-3">On hold</option><option value="-1">Out of schedule</option>
+    </select></label>
+    <label class="queue-advanced" hidden>Period<select id="queueSearchPeriod">
+      <option value="">Any time</option><option value="today">Today</option><option value="yesterday">Yesterday</option>
+      <option value="24">Last 24 hours</option><option value="72">Last 3 days</option><option value="custom">Custom range</option>
+    </select></label>
+    <label class="queue-custom-period" hidden>From<input id="queueSearchFrom" type="date"></label>
+    <label class="queue-custom-period" hidden>Through<input id="queueSearchTo" type="date"></label>
+    <label class="queue-advanced" hidden>Limit<input id="queueSearchLimit" type="number" min="1" max="2147483647" value="1000"></label>
+  </div>
+  <div class="row queue-filter-actions"><button type="submit" class="hot">Search</button>
+    <button id="queueAdvancedToggle" type="button" aria-pressed="false">Advanced search</button>
+    <button id="queueSearchClear" type="button">Clear filters</button></div>
+  <p id="queueViewError" role="alert"></p>
+</form></details>
+<div id="queueFileActions" class="row queue-file-actions" hidden><button id="queueMoveTop" type="button" disabled>Move to top</button><button id="queueMark" type="button" disabled>Mark as processed</button><button id="queueToggleForce" type="button" disabled>Toggle force processing</button><button id="queueRemove" type="button" disabled>Remove records</button><button id="queueDelete" type="button" disabled>Delete files</button></div><p id="queueFileStatus" role="status" hidden></p><div id="jobs"></div></section><section id="agentResources" hidden>
+  <div class="agent-resource-controls">
+    <div><label for="resourceAgent">Processing agent</label><select id="resourceAgent"></select></div>
+    <span id="resourceAgentState"></span>
+    <label><input type="checkbox" id="enableAgentCharts">Agent charts</label>
+  </div>
+  <p id="agentResourcesError" role="alert"></p>
+  <div id="agentResourceCharts"></div>
+</section>
+<section id="reports"></section><section id="repository"></section><section id="tasks"></section><section id="failures"></section><section id="webhooks"></section><section id="dropAdmin"></section><p role="alert" id="error"></p></main>
+<dialog id="manualDialog" class="manual-dialog" aria-labelledby="manualTitle">
+<form id="manualForm">
+  <h2 id="manualTitle">Add jobs</h2>
+  <div class="manual-fields">
+    <label>Blueprint<select id="manualFlow" required></select></label>
+    <label>Input mode<select id="manualMode"><option value="list">List</option><option value="bulk">Bulk input</option><option value="upload">Upload</option></select></label>
+  </div>
+  <label id="manualAgentLabel" hidden>Processing agent<select id="manualAgent"></select></label>
+  <div id="manualListPanel">
+    <div class="manual-list-entry">
+      <label>Server path or URL<input id="manualSource" type="text" autocomplete="off" spellcheck="false"></label>
+      <button id="manualBrowse" type="button">Browse server</button>
+      <button id="manualAddSource" type="button">Add item</button>
+    </div>
+    <ul id="manualItems" class="manual-items" aria-label="Queued inputs"></ul>
+  </div>
+  <div id="manualBulkPanel" hidden>
+    <label>Server paths or URLs, one per line<textarea id="manualBulk" rows="5" spellcheck="false"></textarea></label>
+  </div>
+  <div id="manualUploadPanel" class="manual-upload-panel" hidden>
+    <label>Choose or drop local files<input id="manualUpload" type="file" multiple></label>
+    <ul id="manualUploads" class="manual-items" aria-label="Selected uploads"></ul>
+  </div>
+  <details id="manualVariablesPanel">
+    <summary>Custom variables</summary>
+    <div id="manualVariables"></div>
+    <button id="manualAddVariable" type="button">Add variable</button>
+  </details>
+  <p id="manualError" role="alert"></p>
+  <div class="manual-actions"><button id="manualCancel" type="button">Cancel</button><button id="manualSubmit" class="hot" disabled>Queue jobs</button></div>
+</form>
+</dialog>
+<dialog id="manualBrowser" class="manual-dialog" aria-labelledby="manualBrowseTitle">
+<form id="manualBrowseForm">
+  <h2 id="manualBrowseTitle">Browse server</h2>
+  <div class="manual-path-address"><label>Directory<input id="manualDirectory" type="text" spellcheck="false"></label><button id="manualGo">Go</button></div>
+  <div class="manual-path-options"><button id="manualParent" type="button">Up</button><label><input id="manualHidden" type="checkbox">Show hidden</label><label>Filter entries<input id="manualFilter" type="search"></label></div>
+  <ul id="manualPathList" class="manual-path-list" aria-label="Server items"></ul>
+  <p id="manualBrowserMessage" role="status"></p><p id="manualBrowseError" role="alert"></p>
+  <div class="manual-actions"><button id="manualBrowseCancel" type="button">Cancel</button><button id="manualChooseFolder" type="button">Use this folder</button><button id="manualChooseFile" type="button" class="hot">Use file</button></div>
+</form>
+</dialog>
+<dialog id="queueFileDialog" class="manual-dialog" aria-labelledby="queueFileTitle">
+<form id="queueFileForm">
+  <h2 id="queueFileTitle"></h2><p id="queueFileDescription"></p>
+  <ul id="queueFileList"></ul>
+  <label id="queueFileAcknowledgement" class="queue-file-choice" hidden><input id="queueFileAcknowledge" type="checkbox">I understand the selected files will be deleted from disk.</label>
+  <p id="queueFileError" role="alert"></p>
+  <div class="manual-actions"><button type="button" id="queueFileCancel">Cancel</button><button class="hot" id="queueFileConfirm"></button></div>
+</form>
+</dialog>
+<dialog id="editor"><form id="builder"><h2>New blueprint</h2><label>Blueprint name<input id="nameField" maxlength="200" required></label><label>Processing steps</label><div id="steps"></div><button type="button" id="add">Add step</button><footer><button type="button" id="cancel">Cancel</button><button class="hot">Save blueprint</button></footer><p role="alert" id="formError"></p></form></dialog>
+<script src="/graph.js"></script><script src="/libraries.js"></script><script src="/reporting.js"></script><script src="/drop_forms.js"></script><script src="/drop.js"></script><script src="/tasks.js"></script><script src="/interchange.js"></script><script src="/repository.js"></script><script src="/failure_flows.js"></script><script src="/webhooks.js"></script><script src="/audit.js"></script><script src="/formula_editor.js"></script><script src="/docker_mods.js"></script><script src="/flux.js"></script><script src="/maintenance.js"></script><script src="/forge.js"></script><script src="/desk.js"></script><script src="/agent_resources.js"></script><script>
+const el=id=>document.getElementById(id)
+const make=(tag,value)=>{const node=document.createElement(tag);node.textContent=value;return node}
+let ops=[], flowKey='', deskAccess={}
+function item(title,detail){const node=make('div','');node.className='item';node.append(make('strong',title),make('small',detail));return node}
+async function refresh(){
+ const query=queueViews.query()
+ const res=await fetch('/api'+query)
+ if(!res.ok)throw Error((await res.json().catch(()=>null))?.error||'Could not load the processing desk')
+ const data=await res.json()
+ if(query!==queueViews.query())return
+ const changedAccess=deskAccess.role!==data.role || JSON.stringify(deskAccess.permissions)!==JSON.stringify(data.permissions)
+ deskAccess=data
+ if(changedAccess)navigate()
+ loadAgentResources()
+ el('run').closest('section').hidden=!consoleArea(data,'Files')
+ el('library').closest('section').hidden=!consoleArea(data,'Flows')
+ const runnable={...data,flows:data.flows.filter(f=>!f.compatibilityError&&(f.originalAgent||f.pluginHost||!f.steps.nativeDraft))}
+ window.failureGotoTargets=data.failureTargets||[]
+ ops=data.ops;window.auditDesk(data);identityControls(data);window.renderRepository(runnable);window.renderTasks(data);window.renderFailures(data);window.renderWebhooks(data);window.renderDropAdmin(runnable);window.renderReports(data);window.renderGraph(runnable);window.renderLibraries(runnable);updateSettings(data.settings);window.auditReferences(data)
+ const nextFlowKey=JSON.stringify([data.flows,data.deletedFlows,data.formulas,data.role,data.permissions,data.queueFlows])
+ if(nextFlowKey!==flowKey){
+  window.nativeSubflows=data.flows.filter(f=>f.steps.blueprint?.Type===2);flowKey=nextFlowKey;const selected=el('pick').value
+  const choices=data.queueFlows || runnable.flows
+  el('pick').replaceChildren(...choices.map(f=>{const option=new Option(f.name,f.id);option.dataset.uid=f.steps?.blueprint?.Uid||'';option.dataset.url=String(f.url ?? !!f.steps?.blueprint?.steps?.some(p=>p.element==='web.input_url'));return option}))
+  if(choices.some(f=>String(f.id)===selected))el('pick').value=selected
+  updateInputType()
+  updateManualQueue(data,choices)
+  renderFlowLibrary(data.flows,data.deletedFlows,data.role!=='viewer',data.formulas,data.role==='admin')
+ }
+ const focusedSelection=document.activeElement?.dataset.queueSelection
+ const jobs=queueViews.apply(data)
+ queueFileSelection.sync({...data,jobs})
+ el('jobs').replaceChildren(...jobs.map(jobItem))
+ if(focusedSelection)el('jobs').querySelector('[data-queue-selection="' + CSS.escape(focusedSelection) + '"]')?.focus({preventScroll:true})
+ if(!jobs.length)el('jobs').append(make('small',queueViews.emptyMessage()))
+}
+async function post(path,body){const res=await fetch(path,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});if(!res.ok)throw Error((await res.json()).error||'Request failed');await refresh();return res}
+function step(){const n=make('div','');n.className='step';const s=make('select','');s.setAttribute('aria-label','Processing step');ops.forEach(op=>s.add(new Option(op)));const b=make('button','Remove');b.type='button';b.onclick=()=>n.remove();n.append(s,b);el('steps').append(n)}
+el('add').onclick=step;el('cancel').onclick=()=>el('editor').close()
+el('create').onclick=()=>{el('builder').reset();el('formError').textContent='';el('steps').replaceChildren();step();el('editor').showModal()}
+el('builder').onsubmit=async e=>{e.preventDefault();try{await post('/flows',{name:el('nameField').value,steps:[...el('steps').querySelectorAll('select')].map(s=>s.value)});el('editor').close()}catch(x){el('formError').textContent=x.message}}
+function updateInputType(){
+ const usesUrl=el('pick').selectedOptions[0]?.dataset.url==='true'
+ el('fileLabel').hidden=usesUrl;el('file').required=!usesUrl
+ el('urlLabel').hidden=!usesUrl;el('sourceUrl').required=usesUrl
+}
+el('pick').addEventListener('change',updateInputType)
+el('run').onsubmit=async e=>{e.preventDefault();const b=e.submitter;b.disabled=true;el('error').textContent='';try{const f=el('sourceUrl').required?new File([el('sourceUrl').value.trim()],'video.url',{type:'text/plain'}):el('file').files[0];const r=await fetch('/upload',{method:'POST',headers:{'Content-Type':'application/octet-stream','X-Flow':el('pick').value,'X-Filename':encodeURIComponent(f.name)},body:f});if(!r.ok)throw Error('Upload failed');await refresh();el('file').value='';el('sourceUrl').value=''}catch(x){el('error').textContent=x.message}finally{b.disabled=false}}
+const pages=[['desk','Desk'],['libraries','Libraries'],['queue','Queue'],['agentResources','Agents'],['reports','Reports'],['repository','Repository'],['tasks','Tasks'],['failures','Failures'],['webhooks','Webhooks'],['dropAdmin','Drop forms']]
+function navigate(){
+ const required={desk:['Files','Flows'],libraries:['Libraries'],queue:['Files','Log','PauseProcessing'],
+  reports:['Reports'],repository:['Flows','Resources'],tasks:['Tasks','Scripts'],failures:['Flows'],webhooks:['Webhooks'],dropAdmin:[]}
+ const shown=pages.filter(([id])=>id==='agentResources' ? consoleArea(deskAccess,'Agents',deskAccess.role==='admin')
+  : !Array.isArray(deskAccess.permissions) || required[id].some(area=>consoleArea(deskAccess,area)))
+ const active=shown.find(([id])=>location.hash==='#'+id)||shown[0]||['','Workspace']
+ for(const [id] of pages)el(id).hidden=id!==active[0]
+ el('viewTitle').textContent=active[1];document.title=active[1]+' · Hellfiles'
+ document.querySelector('nav').replaceChildren(...shown.map(([id,title])=>{
+  const a=make('a',title);a.href='#'+id;if(id===active[0])a.setAttribute('aria-current','page');return a
+ }))
+ if(!Array.isArray(deskAccess.permissions)||consoleArea(deskAccess,'Flows')){
+  const a=make('a','Blueprint editor');a.href='/blueprints/editor';document.querySelector('nav').children[0]?.after(a)
+ }
+}
+const load=()=>refresh().catch(x=>el('error').textContent=x.message)
+navigate();bindAgentResources();window.addEventListener('hashchange',()=>{navigate();load()})
+load();setInterval(load,2000)
+</script></html>

@@ -1,0 +1,41 @@
+{
+  "runtimeTarget": {
+    "name": ".NETCoreApp,Version=v10.0",
+    "signature": ""
+  },
+  "compilationOptions": {},
+  "targets": {
+    ".NETCoreApp,Version=v10.0": {
+      "TaskParser/1.0.0": {
+        "dependencies": {
+          "Acornima": "1.7.0"
+        },
+        "runtime": {
+          "TaskParser.dll": {}
+        }
+      },
+      "Acornima/1.7.0": {
+        "runtime": {
+          "lib/net8.0/Acornima.dll": {
+            "assemblyVersion": "1.7.0.0",
+            "fileVersion": "1.7.0.0"
+          }
+        }
+      }
+    }
+  },
+  "libraries": {
+    "TaskParser/1.0.0": {
+      "type": "project",
+      "serviceable": false,
+      "sha512": ""
+    },
+    "Acornima/1.7.0": {
+      "type": "package",
+      "serviceable": true,
+      "sha512": "sha512-a2I4O4qkuAdB0oSaGz6/k0n/bXxMbGcLBra5dNTTVSLmTwM7uORA8ebpOrNMmDfFWOMwvuaRL6gPprRV4HTV0w==",
+      "path": "acornima/1.7.0",
+      "hashPath": "acornima.1.7.0.nupkg.sha512"
+    }
+  }
+}

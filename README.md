@@ -1,0 +1,804 @@
+# Hellfiles
+
+Hellfiles processes files for you. It watches folders, runs each new file through a **blueprint**, and delivers the result. A blueprint is a set of steps. Each step is an **element** (copy a file, check a codec, encode video, send a notification), every element ends in a named **outcome** such as Yes or No, and each outcome leads to the next step.
+
+The console has a desk for running and managing blueprints, watched libraries, a queue, reports, scheduled tasks, webhooks, drop forms for outside submissions, and processing agents on other machines.
+
+## Blueprints
+
+Open **Blueprint editor** in the console (`/blueprints/editor`). The editor shows one blueprint three ways:
+
+- **Canvas**: steps as cards on a grid. Drag from an outcome dot to another step to connect them. Click a line to remove it. **Tidy** lays the steps out left to right.
+- **Outline**: the same steps as an indented tree, one branch per outcome.
+- **Rules**: the same steps as sentences, such as "When Is HEVC gives No, go to Encode: Begin". Change a route by choosing a step from the list.
+
+Pick elements from the list on the left, by group or by search. Select a step to change its title, its settings (each with a short explanation) and where its outcomes lead. Every step also has an **On error** route. **Check** lists problems such as a missing source step or a step that is never reached. **Save** stores a new revision. **Export** and **Import** move a blueprint as a file.
+
+A blueprint has one of four kinds: **Process** (handles files), **Failure handler** (runs when a job fails), **Module** (a reusable part called from other blueprints) and **Drop form** (published to the submission portal). Every blueprint needs exactly one source step.
+
+### Blueprint files
+
+A blueprint is saved and exchanged as JSON:
+
+```json
+{"format": "hellfiles.blueprint", "name": "Video to HEVC", "kind": "process", "enabled": true,
+ "steps": [
+  {"id": "a1", "element": "video.input", "at": [96, 96], "routes": {"Done": "a2"}},
+  {"id": "a2", "element": "video.is_hevc", "title": "Already there?", "at": [360, 96], "routes": {"No": "a3"}},
+  {"id": "a3", "element": "library.deliver", "at": [624, 96]}
+ ]}
+```
+
+`element` is an identifier in the form `area.action`. `routes` maps an outcome name to the `id` of the next step, and `on_error` names the step to run if this one fails. An outcome without a route ends the blueprint there. `settings` holds the element's settings, named in lower case with underscores, such as `destination_path`. Text settings can mention job variables in braces, for example `{library.path}/{file.stem}.mkv`. A saved blueprint also carries its `id` (a UUID) and `revision`.
+
+### Blueprint routes
+
+The console and the signed API serve the same routes. In the console they are under `/blueprints` and need the Flows permission. In the signed API they are under `/api/blueprints`.
+
+| Request | Result |
+| --- | --- |
+| `GET /blueprints` | Summaries of all saved blueprints |
+| `GET /blueprints/elements` | Every element with its group, outcomes, settings and help |
+| `GET /blueprints/variables` | The job variables a setting can mention, such as `file.path` |
+| `GET /blueprints/<id>` | One blueprint |
+| `POST /blueprints` | Save a blueprint. With an `id` it becomes a new revision |
+| `DELETE /blueprints/<id>` | Delete a blueprint that is not in use |
+
+Errors come back as `{"error": "..."}` with status 400, 404 or 409.
+
+### Scripts in blueprints
+
+JavaScript in a script element receives three objects:
+
+- `log`: `log.info(text)`, `log.warn(text)`, `log.error(text)`, `log.debug(text)` write to the job log.
+- `job`: the running job, with members in lower case such as `job.working_file`, `job.working_file_name`, `job.get_tool_path(name)` and `job.fail(reason)`.
+- `vars`: job variables by name: `vars.get("file.path")`, `vars.set(name, value)`, `vars.has(name)`, `vars.remove(name)`.
+
+C# scripts get the same three as `Log` (`Log.Info(text)`), `Job` and `Vars` (`Vars.Get("file.path")`).
+
+`vars.get` also reads inside a stored object with a dotted name, and `vars.names()` lists every variable. In C#, `Vars["name"]` reads and writes like `Get` and `Set`. Shell scripts call `Job_SetWorkingFile "<path>"` (PowerShell: `$Job.SetWorkingFile($path)`) to hand a new file to the next step.
+
+Return the number of the outcome to follow, starting at 1.
+
+
+## Run
+
+Use Python 3.11 or later on macOS or Linux. Install FFmpeg and FFprobe on each machine that needs media operations. Available operations depend on the tools present at startup.
+
+```sh
+HELLFILES_DATA="$HOME/.local/share/hellfiles/data" HELLFILES_DROP_PORT=59157 python3 app.py
+```
+
+Open the [desk](http://127.0.0.1:8787). Use the Drop forms page to publish selected blueprints and open the separate submission portal. By default, the desk binds to localhost on port 8787 and FileDrop uses the following port. Set PORT and HELLFILES_DROP_PORT to override these. Use a free port for each. Without HELLFILES_DATA, the server uses the data directory next to app.py.
+
+### Windows server
+
+The standalone server has been tested with Python 3.15 on Windows 11 ARM64. Run it from the extracted Hellfiles directory in PowerShell.
+
+```powershell
+$env:HELLFILES_DATA = Join-Path $env:LOCALAPPDATA 'Hellfiles\data'
+$env:HELLFILES_DROP_PORT = '59157'
+python app.py
+```
+
+The Windows build supports the desk, local uploads, watched file and folder discovery, library output delivery, Batch and PowerShell failure blueprints, service logs, database snapshots, and console and offline restore. Install `python -m pip install -r requirements-library-events.txt` for native Windows library events. JavaScript webhooks and their file streams require Node.js on the server's PATH.
+
+## Processing
+
+- A linear blueprint transforms the current working file in order. A graph can test conditions, set job-local variables, branch, join, and call a saved module. Jobs capture the blueprint and referenced modules when submitted.
+- Library scans find eligible files according to filename, size, timestamps, weekly schedules, and stability settings. Configure a destination to deliver results into a directory. The skip and numbered-copy collision policies protect existing files. Delivery uses hard links on POSIX and file-handle renames on Windows.
+- A folder-input library queues each immediate child folder as one job. Its size filter measures files across that folder's tree, and its age filters use whole seconds.
+- On Linux, creation filters and workflow date variables use the earlier of last write and status change.
+- Install `python3 -m pip install -r requirements-archive-compat.txt` on native workers for the faster ZIP compressor. Hellfiles still writes readable ZIPs with standard Python when this dependency is unavailable. The Docker image includes it.
+- Native filesystem events detect changes between library scans. Docker includes the watcher. For a native installation, install it with `python3 -m pip install -r requirements-library-events.txt` before starting Hellfiles. **Disable file system events** in a library’s Scan settings leaves scheduled scans enabled.
+- Automatic file discovery checks read/write access and skips exclusively locked files. Enable **Skip file access tests** for readable sources that cannot be opened for writing. **File detection interval** delays the access check for files modified in the last ten seconds. **Minimum seconds since last write** controls the library’s independent minimum age.
+- Video, Audio and Image libraries can filter incoming media by codec. Video libraries can also match resolution. Video and audio duration limits use minutes, and image dimension limits use pixels. These filters apply to scheduled scans and filesystem events.
+- **Downloads directory** queues a successfully processed path when it is rediscovered, including a same-size download. **Ignore file size changes** keeps existing records on other libraries. Ordinary completed files use a size allowance of 0.5% of the prior size, with a 32-byte floor and 10 MiB cap.
+- A library can hold newly queued files for a set number of minutes, choose a processing order, and limit simultaneous jobs across workers. Set **Max runners** to zero for unlimited. A held file shows its release time in the queue and can be released without bypassing its schedule.
+- The default server runs one local processing worker. The desk accepts 0–100 local runners. Polling workers accept `--runners 1` through `--runners 100` per node. The queue view controls concurrency, pauses new dispatches, cancels queued files and stops active local jobs at operation boundaries, reprocesses terminal jobs, and displays event logs.
+- The Queue shows progress from FFmpeg Builder Executor, List Iterator, Folder Iterator, C# functions and element plugins. Iterators advance as their child blueprints finish. The signed `GET /api/status` endpoint returns the same percentage as `stepPercent`.
+- Live job details show the iterator item and child element, FFmpeg's estimated time remaining and encoding statistics, and custom details from element plugins and C# functions. Custom details can contain typed JSON values and stay visible for the requested number of steps or until they expire.
+- FileDrop serves published blueprints on a separate loopback port. Each submission gets its own private receipt. The desk administrator can see all jobs.
+- Reports include filters by blueprint, status, filename, and date, measured input/output sizes, elapsed time, and CSV export. Tasks support weekly schedules and file events.
+- Installed plugins and C# functions can record running totals and integer samples during a blueprint. Image File, Video File, and Comic Converter populate their format and media counters automatically. Read the named series through the signed `/api/statistics/running-totals/{name}` and `/api/statistics/average/{name}` endpoints.
+- FFmpeg Builder Executor records the `Encoder` and `Decoder` running totals for recognized encode attempts. Video Encode Optimized and its manual variant publish accepted trials to the `VMAF` series when they choose encoding settings.
+- VMAF scoring uses the HD or 4K model selected for the source. Set the `FFmpegVMAF` variable to use a separate local scoring executable. A connected Forge can measure the samples, with local scoring available if Forge fails or returns an unusable score.
+- The Queue shows sample extraction, the compression setting under test, sample progress, and local VMAF scoring as the optimizer runs.
+- Stopping a job during Video Encode Optimized or its manual variant stops local sample processing and requests cancellation of any active queued Forge score.
+
+The Repository tab stores checksum-verified versions of named resources and blueprint templates. Templates capture their modules and recreate them when instantiated. The reports view can export stored media stream measurements even after the source file is unavailable.
+
+## Signed API
+
+Open **API settings** as an administrator to enable the API, supply a token, or generate and rotate a token. You can also set `HELLFILES_API_TOKEN` as the environment default. Use **API documentation** or open `/api/help` for endpoint examples and an interactive request form. The form signs requests locally in the browser.
+
+The signed routes include `GET /api/status`, `/api/variables` and `/api/tags`. Variables and tags share one shape of routes:
+
+| Request | Result |
+| --- | --- |
+| `GET /api/variables` | every variable |
+| `GET /api/variables/{id}` | one variable, or 404 |
+| `GET /api/variables/by-name/{name}` | the variable with exactly this name, or 404 |
+| `POST /api/variables` | create from `name` and `value`; answers 201, or 409 when the name is taken |
+| `PUT /api/variables/{id}` | change the fields you send |
+| `DELETE /api/variables/{id}` | remove one; answers 204 |
+| `POST /api/variables/delete` | remove several: `{"ids": [...]}` |
+
+A variable is `id`, `name`, `value`, `created`, `modified`. A tag has `description` and `icon` in place of `value`. Unknown fields are refused with 400. Signed JSON responses identify UTF-8. Empty signed replies omit the media type. Global variables are read at dispatch by local runners and polling workers. Tag ids can be used by the Tag element. The internal `/api` endpoint supplies the desk state.
+
+Libraries live at `/api/libraries`:
+
+| Request | Result |
+| --- | --- |
+| `GET /api/libraries` | every library with `files`, `original_bytes` and `final_bytes` |
+| `GET /api/libraries/{id}` | one library, or 404 |
+| `POST /api/libraries` | create; needs `name`, `path` and a `blueprint` or `formula` id; answers 201 |
+| `PUT /api/libraries/{id}` | change only the fields you send |
+| `POST /api/libraries/{id}/enable`, `/disable` | turn a library on or off |
+| `POST /api/libraries/{id}/copy` | `{"name", "path"}`: a new library with the same settings |
+| `POST /api/libraries/{id}/move` | `{"path", "update_output"}`: point it at a new folder |
+| `POST /api/libraries/rescan` | `{"ids": [...]}`, or no body for every enabled library |
+| `POST /api/libraries/reset` | `{"ids": [...]}`: forget file records and scan again |
+| `DELETE /api/libraries/{id}`, `POST /api/libraries/delete` | remove one or several |
+
+A library has `id`, `name`, `path`, `enabled`, `description`, `blueprint` or `formula`, `input` (`files` or `folders`), `recursive`, `file_types`, `extensions`, `include`, `exclude`, `exclude_hidden`, `priority`, `processing_order`, `max_runners`, `hold_minutes`, and four groups: `scan` (`interval`, `schedule`, `watch`, `last`), `detection` (`settle_interval`, `wait_seconds`, `ignore_size_changes`, `skip_access_tests`, `downloads_directory`, and a `created`, `modified` and `size` rule with `mode` and bounds), `output` (`replace_original`, `destination`, `always_move`, `on_completion`) and `media` (codec, resolution, duration and size filters).
+
+The blueprint routes share saved blueprints and their revisions with the desk. Every route speaks the blueprint file format described above.
+
+| Route | What it does |
+| --- | --- |
+| `GET /api/blueprints` | Lists every blueprint, module, failure blueprint and drop form, with `used_by` naming the libraries and blueprints that depend on each. |
+| `GET /api/blueprints/{id}` | Returns one blueprint. |
+| `PUT /api/blueprints` | Saves a blueprint. Send its `id` to update it, or leave `id` out to create one. Sending a different `kind` with the same `id` changes its kind and keeps its revisions. |
+| `POST /api/blueprints/check` | Says whether a blueprint could run, and lists what is missing. |
+| `POST /api/blueprints/{id}/enable`, `/disable` | Switches it on or off. Disabled blueprints reject new submissions and are skipped during library scans. |
+| `POST /api/blueprints/{id}/rename` | Body `{"name": "..."}`. |
+| `POST /api/blueprints/{id}/copy` | Makes a copy with its own identifiers. Send `{"as_drop_form": true}` to copy a process blueprint as a published drop form. A copied drop form keeps its token cost, upload limits and result presentation. |
+| `POST /api/blueprints/{id}/default` | Body `{"default": true}` marks a failure blueprint as the default and clears the others. |
+| `DELETE /api/blueprints/{id}` | Deletes one. The Failures panel can recover a deleted failure blueprint. |
+| `POST /api/blueprints/delete` | Body `{"ids": [...]}` deletes several, all or none. Ids that are already gone are skipped. |
+| `GET /api/blueprints/{id}/export` | Downloads the blueprint as a file. `requires` lists the modules it uses. |
+| `POST /api/blueprints/export` | Body `{"ids": [...]}` downloads one file, or a ZIP of several. Export the modules too when moving a blueprint to another server. |
+| `POST /api/blueprints/import` | Adds a blueprint file as a new blueprint with a free name. Modules keep their id when it is free, and steps get new ids. Send `{"blueprint": {...}, "as_drop_form": true}` to publish it as a drop form. |
+| `GET /api/blueprints/failure-default` | Returns the enabled failure blueprint that runs when a job fails and nothing else is assigned, or 404. |
+| `POST /api/blueprints/restore-starters` | Adds the bundled starter blueprints. `{"replace": true}` also puts edited starters back. Library assignments and revision history are kept. |
+| `GET /api/blueprints/elements`, `/choices`, `/variables` | The element palette (with saved modules and scripts), the workers and libraries a setting can name, and the job variables a template can use. |
+
+A failure blueprint with only its source step can be saved before adding actions, and the first failure blueprint created becomes the default. When several are marked default, Hellfiles runs the earliest saved one.
+
+If a watched library's assigned blueprint changes kind to failure, the library keeps that assignment. New files run the saved actions and then the default failure blueprint. The job reports Processing Failed, with its explicit failure reason when set. The source remains available at its original path.
+
+In the desk, **Export blueprint** and the import button use the same files, and **Restore defaults** adds the starters. Dedicated drop forms are hidden from the new watched-library picker.
+
+Under **Libraries**, choose a blueprint or a failure blueprint when creating or editing a watched library. The signed library API accepts either blueprint type by UUID. Use **Manage** to duplicate a library, point it to a folder you have moved, reset its processing records, or remove the library. The signed `duplicate`, `migrate/{uid}`, `reset`, and delete actions use the same operations. Send the new absolute folder path as a JSON string for migration. Set `updateOutputPath=true` to rewrite saved output paths under the old library root. Move your files before calling it. Reset and delete remove Hellfiles records and retained job snapshots. Source files and delivered output stay on disk. **Rescan enabled** checks all eligible libraries using the current pause and schedule settings.
+
+Files (the queue and everything processed) live at `/api/files`:
+
+| Request | Result |
+| --- | --- |
+| `GET /api/files` | `{"total", "files"}`; filter with `status`, `library`, `blueprint`, `worker`, `tag`, `search`; order with `sort` (`size`, `savings`, `time`, each also with `_desc`); page with `limit` and `offset` |
+| `GET /api/files/counts` | how many files are in each status |
+| `GET /api/files/libraries` | the libraries that have files, by id |
+| `GET /api/files/{id}` | one file with its steps, variables and metadata, or 404 |
+| `GET /api/files/{id}/log` | the processing log as text; `source=server`, or `format=html` with `lines` |
+| `GET /api/files/{id}/log/download`, `/download`, `/thumbnail` | the log as a file, the result (or the original), the preview image |
+| `POST /api/files` | add files by path or URL: `paths`, `blueprint`, optional `worker` and `variables` |
+| `POST /api/files/scan` | `path` and optional `library`: queue one file of a watched library now |
+| `POST /api/files/lookup` | `ids`: several files at once |
+| `POST /api/files/search` | `path`, `library`, `status`, `from`, `to`, `finished_from`, `finished_to`, `order` (`newest` or `savings`), `limit` |
+| `POST /api/files/cancel`, `/prioritize`, `/release`, `/force`, `/unforce` | `ids`: stop, move to the front, end a hold, process regardless of the library's state, take that back |
+| `POST /api/files/reprocess`, `/options` | `ids` with optional `blueprint`, `worker`, `variables`, `variable_mode` (`keep`, `merge`, `replace`), `bottom`; `options` saves them without queueing finished files again |
+| `POST /api/files/status` | `ids` and `status` |
+| `POST /api/files/delete` | `ids`, and `from_disk` to remove the source files too; answers `{"warning"}` when something had to stay |
+| `DELETE /api/files/{id}` | forget one file record |
+| `POST /api/files/playback` | `path` and optional `meta_id`: `{"url"}` for a connected media server |
+
+A status is one of `queued`, `processing`, `done`, `failed`, `on_hold`, `disabled` or `out_of_schedule`. Actions answer 204, a bad request 400 with `{"error"}`.
+
+Media connections accepts an Emby username for playback lookups by TMDB ID or mapped path. It can also read `HELLFILES_EMBY_USER`.
+
+Workers (the machines that process files) live at `/api/workers`:
+
+| Request | Result |
+| --- | --- |
+| `GET /api/workers` | every worker, the built-in one first |
+| `GET /api/workers/{id}` | one worker, or 404 |
+| `POST /api/workers` | add a worker; needs `address`; answers 201 |
+| `POST /api/workers/register` | `address`: the worker with this address, added (201) when it is new |
+| `PUT /api/workers/{id}` | change only the fields you send |
+| `POST /api/workers/{id}/enable`, `/disable` | let the worker take files, or stop giving it files |
+| `DELETE /api/workers/{id}`, `POST /api/workers/delete` | remove one, or several with `ids`; 409 while a file is active |
+
+A worker has `name`, `address`, `icon`, `enabled`, `priority`, `runners`, `processing_order` (`as_found`, `random`, `smallest_first`, `largest_first`, `newest_first`, `oldest_first`, `alphabetical`), `schedule` (672 quarter hours, Sunday first), `ignore_schedule`, `libraries` (`mode`: `all`, `only` or `all_except`, and `ids`), `max_file_mb`, `video` (`codecs`, `resolutions`), `pre_run_script`, `temp_path`, `mappings` (`from`, `to`), `variables`, `permissions` (`files`, `folders`, `keep_owner`, `keep_permissions`) and `costs`. Read-only: `id`, `built_in`, `status` (`offline`, `idle`, `working`, `disabled`, `out_of_schedule`, `no_runners`), `last_seen`, `files_done`, `system`, `created`, `modified`.
+
+Set `HELLFILES_AGENT_UID` on a polling worker to the id returned by `POST /api/workers/register` to use that worker's saved profile.
+
+Resources are versioned files kept at `/api/resources`:
+
+| Request | Result |
+| --- | --- |
+| `GET /api/resources` | every resource, without its bytes |
+| `GET /api/resources/{id}`, `/by-name/{name}` | one resource with its bytes as base64 in `data`, or 404 |
+| `GET /api/resources/{id}/content` | the bytes themselves |
+| `POST /api/resources` | create from `name`, `data` (base64) and optional `mime_type`; answers 201 |
+| `PUT /api/resources/{id}` | change only the fields you send; new `data` becomes a new version |
+| `DELETE /api/resources/{id}`, `POST /api/resources/delete` | remove one, or several with `ids` |
+
+Each file can be up to 1 MiB. A blueprint can use `{resource.Name}` to read the local copy of the resource that the worker received when it claimed the job. Use letters, digits, or underscores in names you plan to reference in blueprint expressions.
+
+The signed script API accepts JavaScript script source with a metadata comment. Use `@name`, `@description`, `@author`, `@param`, and `@output` to supply the metadata. The save response includes the resolved `Name` and `Uid`. The code endpoint serves the source without the metadata comment. A saved JavaScript Blueprint script requires a declared `Script` function when the workflow runs. If the entry point is missing, the runner log reports the module load error and its generated line number. Script exceptions remain in the runner log. Saved JavaScript in a file workflow or a failure blueprint can call `job.set_working_file(path, dontDeletePrevious)` or `job.reset_working_file()`. The working path and size update inside the script and carry into the next workflow step. Use the runner workspace or a configured path mapping for physical selections. The file's failure reason records an explicit `job.fail` message, including one raised by a default failure blueprint. A connected handler error branch keeps its incoming failure context and can use variables assigned before the script failed. The runner log includes the handler diagnostic. Job details report the path and size of the current working file after a script failure or error-branch recovery. Update the server and Hellfiles workers together to use selected-file reporting on remote jobs. Signed exports package script metadata in a `.js` attachment. When importing a native script into Hellfiles, supply a filename extension for its language.
+
+In a file workflow or failure blueprint, use `job.get_property(name)` and
+`job.set_property(name, value)` to read and write properties on the
+current file record. Property names are case-sensitive. Set a property
+to null or a whitespace-only value to clear it. Reprocessing the same
+record preserves the remaining properties.
+
+Use `job.set_original_size(size)` to report a byte count for the
+current input. The count updates the job record. The script's original
+and working file variables retain their measured values.
+
+Scripts can inspect the worker platform, the library path and
+relative file path, and whether the working input is a directory.
+`job.new_guid()` generates a UUID string. `job.runner_uid` identifies
+the current attempt and can be converted to a string. The three
+temporary path properties describe the runner's scratch directory.
+A default failure blueprint receives the primary attempt's runner context.
+Update the server and Hellfiles workers together to carry that context
+from remote jobs.
+
+Use `job.get_directory_size(path)` to count bytes in a directory and
+`job.create_directory_if_not_exists(path)` to create one. These helpers
+use the runner workspace and configured path mappings.
+`job.copy_to_temp(path)` places a copy in the scratch directory and
+returns its path. If a workflow script fails, its default failure blueprint
+can use those scratch files. Pending failure actions retain the files
+until the handler finishes.
+Use `job.map_path(path)` and `job.un_map_path(path)` to translate a path
+with the processing worker's mappings. Use `job.has_plugin(name)` with
+the plugin's display name to check whether it is configured. The name
+comparison ignores case, spaces and punctuation.
+Use `job.move_file(destination)` to move the current working file and
+continue processing it under its new name. It returns a result with
+`Value`, `ValueOrDefault`, `Error`, and `IsFailed` properties. The
+destination can be inside the runner scratch directory, under an
+operator-configured path mapping, or relative to the runner's
+working directory.
+Use `job.set_thumbnail(path)` or `job.set_thumbnail(url)` to save a
+preview on the current job.
+`job.download_file(url)` saves up to 10 MiB in the runner scratch
+directory and returns its path. Use `job.set_working_file(path)` to
+select the downloaded file. A failed download returns an empty string.
+Use `job.add_tags(names)` to append tags to the current job or
+`job.set_tags(names)` to replace them. Names are matched without regard
+to case. Both methods return the number of names supplied. An empty
+array clears the tags when passed to `job.set_tags`.
+Use `job.set_display_name(name)`, `job.set_mime_type(mime)`, and
+`job.set_traits(traits)` to update the current file record. A null
+display name or MIME type clears that override. Pass an empty array or null
+to clear all traits.
+Use `job.set_meta_reference(id, additionalId, metadata)` to associate
+media metadata with the file and publish it under the external ID.
+A missing ID or null metadata leaves the current reference in place.
+Use `job.record_statistic_running_totals(name, value)` for text buckets
+and `job.record_statistic_average(name, value)` for integer buckets.
+Query the series through the signed statistics API. Records written
+before a script fails remain available.
+Use `job.get_tool_path(name)` for a configured tool path, including
+FFmpeg and FFprobe. `job.execute(args)` runs a command on the worker
+and returns completion, exit code, combined output, stdout, and stderr.
+Use either `arguments` or `argumentList`. Use `new ExecuteArgs()` and
+its `add_Output` and `add_Error` callbacks to handle lines while the
+process runs. The worker uses its existing operator approval directory
+for the exact script and its pinned Shared modules.
+
+Use **Tasks** to create a System script in JavaScript, attach it to a scheduled or file-event task, and check its run history. 
+
+Saved scripts live at `/api/scripts`:
+
+| Request | Result |
+| --- | --- |
+| `GET /api/scripts` | every script; `type=flow`, `system` or `shared` for one kind |
+| `GET /api/scripts/{id}` | one script with `used_by`, or 404 |
+| `GET /api/scripts/{id}/code`, `/export` | the source as text, or as a file whose header carries the settings |
+| `POST /api/scripts` | create; answers 201 |
+| `PUT /api/scripts/{id}` | change only the fields you send |
+| `POST /api/scripts/{id}/copy` | a new script with the same source |
+| `POST /api/scripts/validate` | `code` and optional `language`: check the source without saving |
+| `POST /api/scripts/import` | `filename`, `type`, `source`: save an exported file as a new script |
+| `DELETE /api/scripts/{id}`, `POST /api/scripts/delete` | remove one, or several with `ids`; 409 while something uses it |
+
+A script has `name`, `code`, `type` (`flow`, `system`, `shared`), `language` (`javascript`, `shell`, `batch`, `powershell`, `csharp`), `description`, `author`, `parameters` (`name`, `type` of `string`, `int`, `bool`, `select` or `multi_select`, `description`, `options`) and `outputs` (a list of labels). A JavaScript flow script that starts with a header comment takes these from the header.
+
+Tasks live at `/api/tasks`:
+
+| Request | Result |
+| --- | --- |
+| `GET /api/tasks` | every task with its last runs |
+| `GET /api/tasks/{id}`, `/by-name/{name}` | one task, or 404 |
+| `POST /api/tasks` | create from `name` and `script` (a script id); answers 201 |
+| `PUT /api/tasks/{id}` | change only the fields you send |
+| `POST /api/tasks/{id}/enable`, `/disable` | let it run, or stop it from running |
+| `POST /api/tasks/{id}/run` | run it now; answers `ran_at`, `success`, `log`, `result` |
+| `DELETE /api/tasks/{id}`, `POST /api/tasks/delete` | remove one, or several with `ids` |
+
+A task has `name`, `enabled`, `script`, `trigger` (`schedule`, `file_added`, `file_processing`, `file_processed`, `file_succeeded`, `file_failed`, `update_available`, `updating`), `schedule` and `libraries` (ids; empty for every library). For a weekly task, `schedule` is a 672-character Sunday-first string of `0` and `1`, one character for each quarter hour in the server's time zone.
+
+Under **Tasks → Scripts**, import or export a `.js` file. Blueprint scripts declare inputs and output labels in their comment headers and use `function Script(...)` as the entry point. Select a saved script from the native blueprint editor. Use **Function** for inline JavaScript. A saved Blueprint, Function, or System script can statically import helpers from `Shared/Name`. Queued blueprints carry the versions of their scripts and dependencies from submission.
+
+JavaScript scripts can check file existence and thumbnail state, match the runner log, sanitize filenames, and read the configured processing thread count. `job.copy_file` replaces the destination in an admitted worker path. Pass a third argument of `true` to select the copied file for processing. Scripts can also read or update variables by key, expand formatted placeholders, and match values against multiline entries or regular expressions. Use `job.log_image` to add a preview of a worker-accessible image to the job log. `job.set_metadata` shares original and current dictionaries with subsequent blueprint steps. Use `System.Guid` values with `job.set_tags_by_uid` to assign known tags by identifier.
+
+Manual and scheduled System JavaScript tasks record numeric and boolean
+returns. Other successful script completions record true. Returning
+false or throwing an error records a failed run. Open the run history
+for the script's messages and failure details.
+
+The signed file detail includes the original and final dictionaries
+saved by a workflow. The external media reference is available in the
+additional fields and its catalog entry remains available by identifier.
+
+The signed `/api/statistics` routes record named counters and integer frequency tables, return watched-library storage totals, and clear statistic series. Use `days=31` with `storage-saved-raw` for the month window. The Reports desk shows the same all-time watched-library totals. Use `/api/meta-info/{uid}` to retrieve metadata published by a blueprint under its provider reference, such as `tmdb-42`.
+
+Use the signed `/api/file-drop/user` routes to list accounts, set their state, adjust token balances and remove accounts. The list uses account UUIDs and never returns stored credentials. A signed save updates the token balance of an existing account. The portal immediately uses the updated balance or account state. The older `HELLFILES_DROP_ACCESS_TOKEN` endpoint remains available when configured.
+
+FileDrop renders the processing fields declared by a published blueprint. For a signed-in multipart upload, send `POST /service/upload/{publicationUid}` with the FileDrop session cookie and the `formToken` from `GET /account` in the `__RequestVerificationToken` field. Attach the main file as `File`, send options as `field_<variable>`, and attach image options as `image:field_<variable>`. The route returns HTTP 200 and a private token in `X-Hellfiles-Receipt`. The signed-in portal receives upload notifications on its live stream.
+
+`POST /submit` accepts raw file bytes and URL-encoded JSON options in `X-Fields`. Both routes validate options and apply any token surcharge. Values aimed at a node property are bound to the saved graph for that job. Docker and the Flux requirements include the multipart parser. For a standalone server that uses only FileDrop, install it with `python3 -m pip install python-multipart==0.0.34`. The portal uses the raw route when the parser is unavailable.
+
+To require hCaptcha for FileDrop registration, save the site ID and secret under **FileDrop → Portal accounts and tokens**. Clearing the site ID disables the challenge. For a portal served through a TLS reverse proxy, set `HELLFILES_DROP_PUBLIC_ORIGIN` to its HTTPS origin and preserve the public `Host` header when proxying to the FileDrop port. Use the portal hostname configured for the hCaptcha site. · [hCaptcha integration](https://docs.hcaptcha.com/)
+
+FileDrop can also terminate TLS itself. Place a PKCS#12 file containing the certificate, private key and any intermediate chain in `certificates/filedrop.pfx` under the Hellfiles data directory, then restart the server. Use a PKCS#12 file with an empty password. The certificate and the configured FileDrop port determine the listener, and the desk opens the HTTPS portal. For an externally named portal, set `HELLFILES_DROP_PUBLIC_ORIGIN` to match the browser origin. Install `requirements-oidc.txt` for the native TLS dependency. Docker installs already include it.
+
+On a container without a certificate, Hellfiles generates and keeps a self-signed identity unless `HELLFILES_DROP_PUBLIC_ORIGIN` is configured for a TLS reverse proxy. In that case the existing proxy-facing HTTP listener is used until a native identity is installed. A non-container startup without a certificate retains HTTP. A malformed installed identity makes startup fail with the certificate path. Full data archives include an identity stored as a regular file under the data directory. Restore checks the identity and sets private file permissions. Use `HELLFILES_DROP_PORT=19201` to select the reference port.
+
+In the same panel, set the session length in minutes or turn FileDrop off. The default session length is 30 minutes. An authenticated request after a session's midpoint renews a still-valid sign-in. Turning off FileDrop closes the portal to visitors while processing continues for jobs already queued.
+
+On native installs, set **FileDrop port** under **FileDrop → Portal accounts and tokens**. Saving moves the listener and the desk link to the new port without restarting the desk. Leave the field blank to use the launch default. If the port is unavailable, Hellfiles keeps the current listener and settings. Containers show the launch port as read-only. Set `HELLFILES_DROP_PORT` in the container configuration.
+
+Under **Automatic tokens**, set the grant amount, balance limit and interval. The toggle pauses and resumes scheduled grants while keeping those settings. Eligible disabled accounts accrue tokens while sign-in stays disabled. The balance limit applies to automatic credits, so existing balances above the limit are preserved.
+
+When a worker fails a paid FileDrop submission, the portal returns the amount charged for that receipt once. A signed API status change leaves the balance in place. Charges and refunds update the account modification time while automatic grants use their own clock.
+
+Signed multipart uploads can exceed 2 GiB. Set **Maximum bytes** on a published blueprint to impose a smaller limit. With the field blank, signed multipart uploads use the server transport limit. Raw uploads through `/submit` have a 2 GiB ceiling.
+
+The signed-in portal keeps one live connection open as you switch processing blueprints. The selected queue, results, price and balance update without reloading the page. Queue and result events reach the open tabs of the same account. Each tab continues to show its selected blueprint.
+
+Set a **Token purchase URL** to link signed-in users to your checkout from their token balance and the **Buy Tokens** menu item. When the popup option is enabled, desktop windows use a centered checkout popup. Narrow windows open checkout in a new tab.
+
+To offer external sign-in, require a FileDrop account and configure a provider under **FileDrop → Single sign-on**. Google and Microsoft use their client ID and secret. A custom provider also needs a display name and OpenID authority. Register the FileDrop origin plus `/signin-google`, `/signin-microsoft` or `/signin-custom` as the provider callback. For HTTPS deployments, use the origin set in `HELLFILES_DROP_PUBLIC_ORIGIN`. New external accounts follow the portal's registration and initial token settings.
+
+If the provider supplies a profile picture, FileDrop saves and displays supported raster images up to 512 KiB. The portal serves the saved image to the signed-in account. Picture downloads can use the custom issuer’s origin or a publicly reachable HTTPS address. A missing or unavailable picture does not prevent sign-in.
+
+Signed-in users retrieve results through `/download/{jobUid}` and thumbnails through `/thumbnail/{jobUid}`. Downloads use the original submission basename and the processed file extension. After a processing failure, the download returns the retained original upload under its original filename. Each request checks the current account against the submission owner.
+
+The hourly FileDrop worker expires account-owned uploads and managed output copies once each file reaches seven days of age and its job and failure handling have finished. Job history and receipts remain visible. Downloads show as unavailable after their output expires.
+
+Use `POST /api/system/pause?duration=15` to hold new work for fifteen minutes. Add `abort=true` to stop work already running. A duration below one resumes the queue. The deadline survives a server restart. Enable **Scan while paused** in Queue to keep watching libraries while job claims are held.
+
+## Server and processing-node logs
+
+## Server maintenance
+
+Open **Server maintenance** to check the installed version, refresh update availability, or restart. Signed clients can call `GET /api/status/update-available` and `POST /api/system/restart`. A restart holds new claims, waits for active local and polling jobs, requeues expired leases, and restarts with the same data and settings. Queued jobs can resume when the server returns.
+
+Set `HELLFILES_RELEASE_MANIFEST` before launch to a local JSON file or an HTTPS URL serving a document such as `{"version":"0.2.6"}`. Release discovery compares numeric version components with the version in the installed `release.json`. The desk can check immediately. A **Server update available** task runs once per newly observed version and receives `Version` and `CurrentVersion` as script variables.
+
+Choose **Stable** or **Latest** under **Update channel**. Set `HELLFILES_RELEASE_MANIFEST_STABLE` to the stable feed and `HELLFILES_RELEASE_MANIFEST_LATEST` to the feed that lists the newest release, including stable releases. Each setting accepts the same kind of local path or HTTPS URL. `HELLFILES_RELEASE_MANIFEST` remains the fallback for either channel. Hellfiles saves the selection. A fresh installation uses the channel declared in its `release.json` and defaults to Stable for packages with no channel declaration.
+
+### Signed server updates
+
+For a managed installation, install `requirements-worker-updates.txt` in the server's Python environment. Set `HELLFILES_SERVER_UPDATE_DIR` to a private directory writable by the server account and outside `HELLFILES_DATA`. Set `HELLFILES_SERVER_UPDATE_KEY` to the trusted Ed25519 public PEM file. Set `HELLFILES_RELEASE_MANIFEST` to the signed manifest. Publish `Hellfiles.zip` alongside it. Use the release-signing command below with your signing key on the signing machine.
+
+### Automatic worker updates
+
+Install `requirements-worker-updates.txt` on the release-signing machine and each managed worker. Use an Ed25519 signing key and give each worker a copy of only its public PEM file. Put the current server release's `Hellfiles.zip` and its signed `worker-release.json` in the directory named by `HELLFILES_WORKER_RELEASE_DIR`. A server installed through the signed update above can also serve its own package automatically when `HELLFILES_WORKER_RELEASE_DIR` is unset. Use the following command to create the manifest from the release archive.
+
+```sh
+python3 worker_updates.py /path/to/releases/Hellfiles.zip --key /path/to/private-ed25519.pem > /path/to/releases/worker-release.json
+```
+
+The worker checks for a signed package from its server and installs a newer version after all active jobs finish. The same launcher can be used again after a service restart. **Processing agents** shows the version reported by each worker.
+
+## Docker and Docker Mods
+
+Build the local image and publish the desk and FileDrop ports on loopback. Set `HELLFILES_ADMIN_PASSWORD` to your chosen password in the shell before the first launch.
+
+```sh
+docker build -t hellfiles .
+docker run --name hellfiles -p 127.0.0.1:8787:8787 -p 127.0.0.1:8788:8788 \
+  --env HELLFILES_ADMIN_PASSWORD -v hellfiles-data:/data -v hellfiles-common:/app/common hellfiles
+```
+
+Open **Docker Mods** as an administrator to create, import, edit, order, enable or export shell scripts. Native installations need `python3 -m pip install -r requirements-docker-mods.txt` to import scripts with YAML metadata. Signed clients can use `/api/dockermod` for the same definitions. Imports are disabled until you enable them. Enabled scripts run with the container process's permissions. Keep only scripts you trust enabled.
+
+Containerized runners apply enabled scripts in list order before processing. Select **Apply enabled mods at server startup** to apply them during startup and after definitions change. Successful revisions are recorded in the container's writable layer. Recreating a container reapplies enabled mods. The `/app/common` volume preserves files placed there by a mod. Disabling or deleting an installed mod calls its last installed script with `--uninstall` during reconciliation.
+
+A Docker polling worker uses the same image with the command `python remote.py --name worker-one --server URL`. Supply `HELLFILES_NODE_TOKEN` on both sides and use a trusted connection to the server. The worker reads the enabled list before starting its leased job.
+
+For a worker on another host, set `HELLFILES_AGENT_ORIGIN` on the server to
+the HTTP or HTTPS origin the worker uses, including its port when present.
+For a private network listener, bind `HELLFILES_LISTEN` to the server
+address. For a TLS proxy, preserve the agent-facing Host header and forward
+HTTP and WebSocket traffic to the local server. Agent requests still
+require the configured token and follow the agent network access rules.
+
+The File Server checks for an average upload rate of at least 10 bytes
+per second after a five-minute grace period. If the rate falls below that
+minimum, the server closes the request with HTTP 408 and removes the
+temporary upload.
+
+Signed raw uploads return a diagnostic string after the finished file
+is published. The default response is plain text. Clients can request a
+JSON string through Accept. A request that provides the optional hash
+parameter verifies the SHA-256 checksum and returns JSON true on success.
+
+Known File Server routes return HTTP 503 when the service is disabled.
+Their messages can be requested as plain text or JSON strings.
+Unregistered File Server POST routes return an empty HTTP 404.
+
+File information uses fixed field names, including Name, Length
+and LastWriteTimeUtc. Metadata queries return UTF-8 JSON.
+
+File Server append-text removes surrounding whitespace and preserves
+line breaks inside the string. File and directory operations return
+the text or JSON response type for that operation.
+
+File Server downloads use a minimum response rate of 240 bytes per
+second and a five-second grace period. The server allows additional
+write time for queued bytes. If a download exceeds its write deadline,
+the server closes the response and keeps the source available for a
+new download or range request.
+
+The signed download endpoint uses the first byte range in a valid list.
+It serves the complete file when the header is malformed or uses an
+unsupported range unit. A requested byte range outside the file returns
+HTTP 416. Successful partial responses include the selected offsets and
+the total file size in Content-Range.
+
+Signed downloads include the source filename in Content-Disposition.
+Whole-file responses also include Last-Modified. A valid
+If-Unmodified-Since condition can return an empty HTTP 412, and a
+matching If-Modified-Since condition can return an empty HTTP 304.
+
+## Remote processing and batch submission
+
+For a polling node, configure the same high-entropy HELLFILES_NODE_TOKEN on the server and worker before starting them. On a separate machine, use an SSH local port forward to the server's localhost listener, with the same forwarded port as PORT. Install the same Hellfiles source and processing tools on each worker. Set local runners to zero to process jobs only on registered polling workers.
+
+```sh
+python3 remote.py --name worker-one --server http://127.0.0.1:8787
+python3 batch.py --flow 1 --output ./results ./example.txt
+```
+
+Batch outputs are saved under a job-specific directory. The agents use a Hellfiles-specific HTTP protocol. A lease heartbeat lets the server requeue abandoned work.
+
+Named JavaScript parameters can be overridden with a variable named `<part UUID>.<parameter name>`. When both the blueprint and the job define that key, the blueprint's value takes precedence. Named scripts expose their parameters and helpers before Shared modules load. Version 0.2.122 workers can also run standalone parameterless scripts. Server 0.2.124 also freezes dependencies reached through named, wildcard, and namespace re-exports in Shared scripts, including imports declared later in a module. Hellfiles workers need 0.2.125 or later for file-workflow JavaScript that imports Shared modules after declarations or uses paths relative to the Shared directory. Starting with 0.2.126, file-workflow JavaScript can also use relative dynamic imports such as `import("./Tools.js")`. Import callbacks run before the workflow continues. Use an integer return for a blueprint output or FFmpeg exit code. A computed import can select any Shared script in the queued snapshot, so original-agent approval covers the entire captured Shared catalog.
+
+### Element plugins
+
+An element plugin adds your own elements, written in Python. Set `HELLFILES_ELEMENT_PLUGINS` to a directory on the
+server and on every worker, and give each plugin its own folder there with two files. Plugins are loaded at start, so
+restart after installing one. Nothing uploaded through the interface is ever loaded as a plugin.
+
+`plugin.json` describes the elements:
+
+```json
+{"id": "acme", "name": "Acme tools",
+ "elements": [{"id": "acme.size_gate", "label": "Size Gate", "outcomes": ["Small", "Large"],
+               "fields": [{"name": "Limit", "kind": "integer", "default": 10, "help": "Largest small file, in bytes."}]}]}
+```
+
+Setting kinds are `text`, `flag`, `integer`, `decimal`, `choice` (with `options`) and `list`.
+
+`plugin.py` holds one function per element, named after the part of the id that follows the plugin id:
+
+```python
+from pathlib import Path
+
+def size_gate(step):
+    size = Path(step.file).stat().st_size
+    step.variables["acme.Size"] = size
+    step.log(f"{size} bytes")
+    return "Small" if size <= step.settings["Limit"] else "Large"
+```
+
+`step.settings` holds the checked settings, `step.file` the working file, `step.variables` the run's variables,
+`step.log(text)` writes to the run log and `step.use_file(path)` continues the run with another file. Return an
+outcome name, its number counted from 1, or nothing for the first outcome. An exception fails the step.
+
+### Flux desktop connections
+
+The Hellfiles desktop shows those folders in **Deliver to** when a server formula is selected. Enter a relative file path for a single upload or a subfolder for a batch. Leave the field empty to use each input filename. From the CLI, use `python3 batch.py --formula UUID --server-output "Movies" --server-path "Example.mkv" ./input.mkv` to queue server delivery and return after upload.
+
+The optional signed `GET /api/flux` reports the Flux setting and connection metadata with tokens redacted. The desktop connection uses its own bearer and does not require the signed API.
+
+## Accounts, plugins and backups
+
+The desk defaults to local access. Use **Sign-in settings → Local accounts** to create the first administrator and enable local sign-in. Administrators can add, rename and delete accounts, choose a role, set a recovery email and replace a password. A blank password on creation generates a 20-character password, displayed once. A blank password on an edit keeps the current credential. Username, role and password changes retire existing sessions for the affected account. The desk keeps at least one local administrator after setup.
+
+Choose **Custom permissions** to grant individual areas. The desk displays the assigned areas and the server enforces them on direct requests. Files and Log are independent permissions. Pause processing controls queue pause and resume. Select all sixteen permissions to assign Administrator. Permission changes retire existing browser sessions, including linked OpenID Connect sessions.
+
+To create an administrator during startup, set HELLFILES_ADMIN_PASSWORD to a password of at least 12 characters before the first secured launch, then sign in as admin. To add or update an account from the terminal, run `python3 auth.py USERNAME viewer|operator|admin` with the same HELLFILES_DATA. The command prompts for the password. Account changes appear under **Audit** in the desk header.
+
+Install `requirements-oidc.txt` and open **Sign-in settings → OpenID Connect** to configure the authority, client ID, secret, optional callback base address and required group. Register `/oidc/callback` under the callback base address with your provider. A blank callback base uses the console address. The OidcAuthority, OidcClientId, OidcClientSecret, OidcCallbackAddress and OidcRequiredGroup environment variables override their corresponding saved fields. Keep a local administrator or map an identity-provider group to the administrator role through `HELLFILES_OIDC_ROLE_GROUPS`. A provider settings change retires pending OpenID Connect sign-ins and its active sessions.
+
+To assign an OpenID Connect identity a local role, enter its **OpenID Connect subject** under **Sign-in settings → Local accounts**. A signed-in OpenID Connect user can find the issuer and subject under **Sign-in identity**. The link matches the issuer and the case-sensitive subject. The provider’s required group still applies. **Require linked local accounts** restricts OpenID Connect sign-in to assigned identities. When this option is off, unlinked users follow the provider group mapping. A link change retires the affected OpenID Connect sessions.
+
+To enable password recovery, configure **Email settings** and assign a local account's address under **Sign-in settings → Recovery email addresses**. The account command also accepts `--email ADDRESS`. **Forgot password?** accepts a username or recovery email and sends a two-hour reset link. Opening the link sends a temporary password. Sign in with it, then use **Change password** in the desk.
+
+Saved plugin values and media access tokens use authenticated encryption. For a standalone installation with saved plugin or media credentials, install `requirements-plugin-settings.txt` before startup. The first startup on the new version encrypts existing settings and removes their plaintext from the current SQLite file and write-ahead log. The server stores the key in the owner-only `queue.sqlite.plugin-key` file beside its database. Hellfiles backups with encrypted settings contain both the database and the key.
+
+To install trusted custom operations, point HELLFILES_PLUGIN_DIR at an operator-controlled directory before startup. A JSON manifest supplies a name, command argument list, and optional output suffix. For example, on macOS, a manifest with `{"name":"Copy bytes","command":["/bin/cp","{input}","{output}"]}` adds a copy operation. Commands run as the processing worker's OS account. Install matching commands on any node that will use them.
+
+Stop the server for a cold backup. Restore into a new directory.
+
+```sh
+python3 backup.py backup "$HOME/.local/share/hellfiles/data" ./hellfiles.zip
+python3 backup.py restore ./hellfiles.zip ./restored-data
+python3 -m unittest discover -v
+python3 verify_workflow.py
+```
+
+The backup includes the database, queued inputs and job outputs. External library folders, delivered files, plugin executables and environment settings are managed separately.
+
+From **Server maintenance → Database connection**, choose PostgreSQL or MySQL/MariaDB and enable **Merge current data into an existing database** when both catalogs contain records you want to keep. The target keeps its server settings and current copy of shared objects, including each workflow's type. Source libraries follow that saved type. Queued jobs use the workflow snapshot captured at submission. Hellfiles adds source-only records, retains distinct revisions, and updates library assignments when independent workflows used the same local number. If a catalog constraint blocks the merge, Hellfiles reports the conflict and reopens the previous database.
+
+Tags and global variables merge by UID. When two independently created records share a name, they remain individually addressable by UID. Name lookup selects the existing destination record until it is renamed or deleted. Workflows can apply either tag by UID and receive the destination value for a same-name global variable.
+
+Select **Restore** beside a saved archive or **Import backup** to upload a Hellfiles ZIP. Stop or finish active processing before starting the restore. Hellfiles validates the archive and restarts with the restored data. Sign in again with an account from the backup. Online snapshots replace the database and managed plugin directory and use any job files already present. Queued jobs whose stored inputs are missing become cancelled. A cold backup also restores the job inputs and outputs included in its archive.
+
+After a successful upload and restore, the original ZIP appears as **Imported**. It can be filtered, exported, restored again, or deleted. Automatic retention also counts imported backups. Legacy cold ZIPs show that the version is unavailable.
+
+In the restore dialog, **OpenID Connect** can keep the Hellfiles provider, import the archived provider with sign-in disabled, or import it with the archived sign-in state. Keep Hellfiles settings is the default. Restoring enabled sign-in or replacing an active provider requires a local administrator account. When deployment environment variables control the provider, restore keeps its settings together. Review the callback address under **Sign-in settings → OpenID Connect** when the new server uses a different address.
+
+In-place restore uses the AgentPlugins directory inside the server data folder. Hellfiles keeps the existing backup list and retains the replaced data in the private `.restore/<id>/previous` directory. Cold backups skip that recovery directory. The Backups dialog shows the most recent restore result.
+
+To copy only the database while the server is running, use the SQLite snapshot command with a new destination path.
+
+```sh
+python3 app.py --copy-db --src "$HOME/.local/share/hellfiles/data/queue.sqlite" --dest ./queue-copy.sqlite
+```
+
+The command checks database integrity and writes a SQLite file containing committed data, including changes in the source write-ahead log. When it contains encrypted plugin credentials, the command also writes a key beside the copy, for example `queue-copy.sqlite.plugin-key`. Keep the two files together under their corresponding names. Use the full data-directory backup when you need job files along with their records. [SQLite Online Backup API](https://www.sqlite.org/backup.html)
+
+```sh
+python3 server_database.py --restore /path/to/data/queue.sqlite
+python3 server_database.py --backup ./queue-copy.sqlite --key-file /path/to/data/queue.sqlite.plugin-key
+```
+
+Pass `--key-file` when the original database contains encrypted plugin credentials. The transfer stores ciphertext on the database server and validates the supplied key before it publishes the SQLite copy and its key. It verifies the records and their row identifiers in both directions. Job payloads, outputs and other data-directory files travel separately.
+
+For MySQL or MariaDB, the command verifies the staged tables before publishing them together. A retry can discard an interrupted Hellfiles staging set from the same catalog. The portable SQLite export reinstalls the original schema and triggers. [MySQL table rename](https://dev.mysql.com/doc/refman/8.4/en/rename-table.html) · [MariaDB table rename](https://mariadb.com/docs/server/reference/sql-statements/data-definition/rename-table)
+
+New PostgreSQL copies install the durable job, reporting, task, FileDrop and configuration triggers supplied with Hellfiles. To install them on an existing PostgreSQL copy, run `python3 server_database.py --install-triggers` with the same connection setting. The account that exports a PostgreSQL copy needs read access to its tables and identity sequences. SQLite exports preserve the original trigger definitions and the latest allocated IDs for autoincrement tables.
+
+### Run the main server on PostgreSQL
+
+Set `HELLFILES_SERVER_DATABASE` to the PostgreSQL connection for the main server preview. Start Hellfiles normally. A new data directory can initialize an empty schema. For an existing data directory, stop the server and use `server_database.py --restore` to transfer its SQLite database before switching. Keep the same data directory for job files and the credential key. The server holds a PostgreSQL lock while it owns the schema. The startup account needs permission to update the schema and its triggers.
+
+The **Backups** panel restores a saved snapshot or a full Hellfiles archive into the configured PostgreSQL schema through the normal restart blueprint. Hellfiles stages the archive locally and replaces its database tables in one transaction. The restore receipt distinguishes a committed restore from a rollback after an interruption. A full archive can also restore job files in the server data directory.
+
+### Run the main server on MySQL or MariaDB
+
+Set `HELLFILES_SERVER_DATABASE` to a MySQL or MariaDB URL or a connection string with `Provider=mysql` or `Provider=mariadb`. Install `requirements-forge-mysql.txt` and start Hellfiles normally. The preview requires MySQL 8.0.23 or MariaDB 10.6.1 or later and an account that can create and alter tables, views and triggers. A new data directory can initialize an empty database. For existing data, stop the server, transfer `queue.sqlite` into an empty database with `server_database.py --restore`, then start Hellfiles using the same data directory for job files and the credential key.
+
+Restore a saved snapshot or full Hellfiles archive through **Backups**. Hellfiles verifies a second set of tables in the configured database, synchronizes the matching local files, and switches its tables with one InnoDB rename. The restore receipt reports whether the switch completed or the previous installation was recovered. Restoring requires space for both table sets until the switch completes. To restore a snapshot to a different, empty database, extract `queue.sqlite` and any credential key into the same directory and use the transfer command. [MySQL table rename](https://dev.mysql.com/doc/refman/8.4/en/rename-table.html) · [MariaDB table rename](https://mariadb.com/docs/server/reference/sql-statements/data-definition/rename-table)
+
+## Desktop batch client
+
+Launch desktop.py with a Python installation that includes Tk. Drop files onto the desktop file list or use the file picker. The drop hint appears when the desktop can register a native file drop target. The bundled Linux extension uses X11, libXcursor and the glibc ABI. On this Mac run `/usr/bin/python3 desktop.py` from the application directory. Connect to the local desk or an SSH-forwarded desk, select a runnable blueprint, add files and select an output directory. Each result is downloaded into its own job folder. For a desk secured with local accounts, use Sign in. The desktop client keeps its session cookie in memory.
+
+Choose **Local video**, **Local audio**, **Local image**, or **Animated GIF** to process files on the desktop without a server. Set the output folder and conversion options, or use **Open formula** to load an exported formula. Local video includes the four built-in video presets and controls for CPU codec, bitrate, quality, resolution and frame rate. Audio and video processing require FFmpeg and FFprobe. For AV1 the FFmpeg build must include libaom-av1. Existing destination files are preserved with a numbered output name. Local audio uses the original loudness.
+
+The image processor uses .NET 10 with Magick.NET Q16. The helper is installed on this Mac. On another machine with the .NET 10 SDK, run `dotnet publish desktop_image/DesktopImage.csproj -c Release -o ./desktop-image` and set `HELLFILES_DESKTOP_IMAGE` to the absolute path of the published `DesktopImage.dll`. Keep the publish directory together. `HELLFILES_DOTNET` selects the .NET executable.
+
+Failure handlers can send directly to the provider using the settings shown on the Failures page. Locally authored actions also accept an Apprise destination override through the Python apprise package. To use an override, set its Apprise destination URL in HELLFILES_NOTIFY_DISCORD, HELLFILES_NOTIFY_GOTIFY, HELLFILES_NOTIFY_PUSHOVER, HELLFILES_NOTIFY_TELEGRAM or HELLFILES_NOTIFY_APPRISE. Add the matching action to a failure handler. The Failures page shows delivery outcomes. Uncertain deliveries require operator review.
+
+Movie and episode metadata blueprints use the TMDB v3 API. Set HELLFILES_TMDB_TOKEN or HELLFILES_TMDB_API_KEY on each processing node. For NFO sidecar workflows, submit files from a watched library so Hellfiles can verify the source file and destination before writing.
+
+The seeded YouTube Download blueprint takes a video URL in the desk. It uses an operator-installed yt-dlp and FFmpeg, selectable with HELLFILES_YTDLP and HELLFILES_FFMPEG. Set HELLFILES_NATIVE_PATH_MAP to map /media/music-videos to an existing output directory. The managed local instance maps that path into its private data/delivered/music-videos folder.
+
+The native Is Processing On Agent condition compares the configured node UUID with the executing worker UUID. To pin a worker's identity, set HELLFILES_AGENT_UID on its Hellfiles worker process. By default Hellfiles uses a version 5 UUID with the URL namespace and the name `hellfiles:agent:<worker name>`. The local server worker name defaults to `Internal Processing Node`.
+
+PDF text conditions use PdfPig 0.1.16 through the .NET 10 PDF reader. Publish it with `dotnet publish pdf_reader/PdfReader.csproj -c Release -o ./pdf-reader` and set `HELLFILES_PDF_READER` to the published PdfReader.dll on each worker.
+
+HTML Link Parser and HTML Image Parser use HtmlAgilityPack 1.12.4. Publish the .NET 10 helper with `dotnet publish html_parser/HtmlParser.csproj -c Release -o ./html-parser` and set `HELLFILES_HTML_PARSER` to the resulting HtmlParser.dll on each worker.
+
+For the Send Email file-blueprint node, set HELLFILES_SMTP_HOST and HELLFILES_SMTP_FROM on the server. HELLFILES_SMTP_SECURITY accepts starttls (default), tls, plain, or auto. Auto uses implicit TLS on port 465 and upgrades via STARTTLS when advertised on other ports. HELLFILES_SMTP_FROM_NAME sets the optional sender display name. HELLFILES_SMTP_PORT overrides the corresponding default of 587, 465, 25, or 25. Configure HELLFILES_SMTP_USERNAME and HELLFILES_SMTP_PASSWORD when the relay requires authentication.
+
+Administrators can open Email settings in the dashboard to configure the relay for server-local processing and failure-handler deliveries. Saved settings take effect on the next send. An empty password box preserves the existing password unless Clear saved password is selected. Use environment settings removes the saved configuration. Remote processing workers use the server relay for Send Email nodes when the server advertises mail support.
+
+Watched libraries accept audio, image and video formulas, including all four built-in video presets. The worker selects a video profile from the input dimensions. Movie and TV episode lookups use the worker’s configured TMDB credentials. With a connected compute service, subtitle processing can generate, translate, standardize and flag tracks. Without a compute service, the worker can still keep selected subtitle languages. Video profiles can set a maximum size per hour and choose how to handle a larger result. The worker may finish above the requested size after its quality retries and bitrate fallback. In Libraries, choose **Process with → Formula**, select the preset, and save. Changing a library’s processor between a formula and another processor updates its queued jobs. Running jobs retain the settings they started with. Formula edits apply to newly queued files. An assigned formula must be removed from the library before it can be deleted.
+
+To send an individual batch through a server formula, choose the formula under **Server → Process with** in the desktop, or use `python3 batch.py --server http://127.0.0.1:8787 --formula UUID --output ./results FILE`. Update polling workers alongside the server. Server audio normalization, tag cleanup and image resizing use the same installed media tools as the corresponding native workflow operations. A mapped library directory lets a polling worker inspect sibling-file tags and artwork. With only the transferred input, the worker uses the tags in that file.
+
+## Forge compute service
+
+Set `HELLFILES_COMPUTE_TOKEN` to a shared secret in the service environment and start `python3 compute.py --port 8790 --data /path/to/forge-data`. The service defaults to IPv4 loopback and keeps uploaded media and models in that directory. Use `--listen` or `HELLFILES_COMPUTE_LISTEN` to select an IPv4 or IPv6 interface. Task receipts, settings, and provider profiles default to a local SQLite database. Fresh Forge databases start with two concurrent tasks. Existing databases keep the previous default of eight until configured. Use **Forge → Service settings** to change the limit without restarting. Starting the service with `--workers` explicitly sets and saves a limit from 1 to 32. For access outside a trusted network, use an HTTPS reverse proxy or a loopback tunnel.
+
+Add `--console` to open the standalone Forge console on the compute listener.
+Visit the compute URL and create its owner account using a password of at
+least 12 characters. On a non-loopback listener, first-time Forms setup
+also asks for the worker key. On a loopback listener, create the owner
+before exposing the proxy. An HTTPS reverse proxy should preserve the
+public host and set `X-Forwarded-Proto` to `https`. The owner can manage tasks,
+uploads, service settings, providers and speech models from the browser.
+Remembered browser sessions last 30 days and survive a Forge restart.
+Agents continue to authenticate with the configured compute key.
+
+To run Forge as its own Docker Compose service from this source tree, use
+a separate data volume and override the image command.
+
+```yaml
+services:
+  forge:
+    build: .
+    command: ["python", "compute.py", "--listen", "0.0.0.0", "--data", "/forge", "--console"]
+    environment:
+      HELLFILES_COMPUTE_TOKEN: ${HELLFILES_COMPUTE_TOKEN:?Set the Forge worker key}
+    ports:
+      - "127.0.0.1:8790:8790"
+    volumes:
+      - ./forge-data:/forge
+```
+
+Other containers on the Compose network use `http://forge:8790`.
+For browser OIDC through a proxy or directly on a non-loopback
+address, register the public Forge address with the provider.
+
+Use **Settings → Worker API key** in the standalone Forge console to
+reveal or rotate the current worker key. A saved replacement takes
+effect immediately and is stored in the Forge data directory. Keep
+that directory private and update each desk or worker using Forge with
+the new key. A saved key remains available on restart. Event streams
+authenticated with the previous key close before sending further
+updates. Browser sessions keep their independent lifetime.
+
+For Forge OpenID Connect, install `requirements-oidc.txt` in the compute
+interpreter. Set `OidcAuthority`, `OidcClientId` and, for a confidential
+client, `OidcSecret`. The optional `OidcRequiredGroup` restricts browser
+access to members of that exact group. Register `/oauth2/callback` at
+the Forge address with your identity provider. Set `OidcCallbackAddress`
+to the public base URL when serving Forge through a proxy. If the
+provider supports sign-out redirection, register `/signed-out` too.
+The configured provider handles browser sign-in while OIDC is enabled.
+**Sign out of Forge** ends the local Forge session. Choose
+**Sign out of identity provider** to also end the provider session when
+the provider supports sign-out.
+The **Service log** shows Forge events at the chosen severity and above.
+
+To store Forge records in PostgreSQL, install libpq and `python3 -m pip install -r requirements-forge-postgres.txt`. The Docker image includes both. Set `FORGE_DB_CONNECTION` to a PostgreSQL URL or a key-value string such as `Host=localhost;Port=5432;Database=forge;Username=forge;Password=...`. Use a dedicated database and a role that can create and update its tables. Run one Forge service per database and keep the same data directory for its uploads and models across restarts. Switching database types requires a data migration. The main Hellfiles desk uses its SQLite database.
+
+For MySQL or MariaDB, install `python3 -m pip install -r requirements-forge-mysql.txt` or use the Docker image. Set `FORGE_DB_CONNECTION` to a `mysql://` or `mariadb://` URL, or use `Provider=mysql;Server=localhost;Port=3306;Database=forge;Uid=forge;Pwd=...`. Use `Provider=mariadb` for an explicit MariaDB connection. Both engines use the same Forge records and upload directory arrangement as PostgreSQL.
+
+Stop Forge before switching database engines. Run the migration with the existing Forge data directory and an empty server database or a new SQLite filename.
+
+```sh
+# Set FORGE_MIGRATION_TARGET_CONNECTION in the environment first.
+python3 forge_migrate.py --data /path/to/forge-data \
+    --from-sqlite /path/to/forge-data/forge.sqlite --to-server
+```
+
+Use `--from-server` with `FORGE_MIGRATION_SOURCE_CONNECTION` for a PostgreSQL, MySQL or MariaDB source. Use `--to-sqlite /path/to/new.sqlite` for a portable database copy. The command verifies all copied records and reports how many database upload references lack a local file. SQLite copies contain provider credentials and task data. Keep the existing Forge data directory to reuse media and models. After a successful transfer, start Forge with the target connection. For SQLite, place the new copy at `forge.sqlite` in the Forge data directory and clear `FORGE_DB_CONNECTION`.
+
+Open **Forge** on the Hellfiles dashboard as an administrator. Save a URL reachable from the integrated runner and every polling worker that will use it, enter the shared key, and test the connection. An empty key field retains the saved key for the same origin. An empty URL disables delegation. **Use environment settings** restores per-process configuration through `HELLFILES_COMPUTE_URL` and `HELLFILES_COMPUTE_TOKEN`. A saved connection applies when a worker claims its next job.
+
+**Task overview** shows task outcomes, average processing times, common failures
+and recent jobs. Use **Task queue** to switch between processing, upcoming
+and finished work. Filter Recent by task type or outcome to find older
+finished tasks. Open **Log** on a task to see its agent, original file, start
+and completion times, elapsed time, result summary, and processing log.
+Open Forge views update as tasks and uploads change. The queue can also
+refresh automatically on a connection that lacks live events.
+Completed tasks link to the full result and any subtitle downloads. **Refresh Forge
+tasks** shows the latest queued, running and finished asynchronous tasks. Administrators can cancel queued and running tasks in that list. Optimizer VMAF and two-pass audio analysis use the queue and report media-time progress. The saved connection also handles subtitle generation, identification, translation, synchronization, bitmap conversion and audio language detection. Older Hellfiles synchronous compute connections remain supported. Install the FFmpeg filters, OCR, speech, language, translation and synchronization dependencies for the operations the compute host will run.
+
+The agent task endpoints return status, plain-text
+logs, and empty successful cancellation responses. Clients that read the
+Hellfiles JSON status or log envelope can request `?format=hellfiles`.
+Running tasks stay in Processing while their workers stop. A cancellation
+request survives a Forge restart.
+
+Forge Audio Normalization uses `rsgain` 3.6 and FFmpeg on the Forge host. The Docker build includes the scanner. For standalone Forge, install it on `PATH`, place it in `~/.local/share/hellfiles/tools`, or set `HELLFILES_RSGAIN` to the executable. The task reads the uploaded track and uses a temporary FLAC when rsgain rejects the source container. [rsgain 3.6](https://github.com/complexlogic/rsgain/releases/tag/v3.6)
+
+Forge VMAF requires FFmpeg with the `libvmaf` filter. Use `HELLFILES_FORGE_FFMPEG` to select the executable on the Forge host. A task thread setting of `0` uses the default VMAF thread count in **Forge → Service settings**. With that field empty, Forge uses `HELLFILES_FORGE_VMAF_THREADS`, which defaults to one. A fresh task configuration defaults to one explicit VMAF thread. Supply a positive frame rate when submitting a queued VMAF task. A running Forge service can reuse a successful score for 24 hours when the uploaded video bytes and scoring options match.
+
+Queued Subtitle Sync keeps SRT, ASS and SSA in their original formats and reports timing from `ffsubsync`. A nonpositive offset uses the task's configured maximum. **Verbose debug output** writes the synchronized text to the Forge service log. The Docker build installs `ffsubsync` 0.5.1. For standalone Forge, set `HELLFILES_FORGE_SUBSYNC_PYTHON` to a Python interpreter with `ffsubsync` installed, or make `ffsubsync` available on `PATH`. Silero also requires PyTorch and the Silero model.
+
+Use **Forge → Upload storage** to see the bytes in use, recent files, source
+agents and expiry times. The shared limit starts at 20 GiB and accepts 1–50 GiB.
+Forge removes expired uploads and can reclaim older uploads when usage exceeds
+the limit. Files needed by queued or running work are retained until that work
+releases them. Agents can set an expiry in seconds with `x-file-expiry`, which
+defaults to one hour and has a 60-second minimum. The default limit per remote
+upload is 10 GiB. Set `FORGE_MAX_UPLOAD_BYTES` on the Forge host to change it.
+Use **Older uploads** and **Newer uploads** to browse the full list. Download an upload, or remove a single upload or all stored uploads. Jobs holding a media file keep it until they finish.
+
+Stopping a workflow interrupts an active Forge upload or response. If the queued task ID has arrived, Hellfiles also asks Forge to cancel the task. Hellfiles compute servers can stop synchronous work when a workflow client disconnects during a measurement.
+
+Use **Create task** to run one of the eight operations with its own input files or pasted subtitle text. Open **Results** on a completed task to see its measurements and download any subtitle tracks. Synchronized subtitle downloads retain SRT, ASS, or SSA format.
+
+For subtitle identification, translation, and synchronization, use **Load
+subtitle file** to fill the text field from a UTF-8 or UTF-16 file. The
+text remains editable before submission.
+
+**Task settings** sets the concurrent limit for each asynchronous task type. It also sets VMAF threads, the Subtitle Sync voice activity detector and default offset, and the model used for subtitle generation and audio language detection. The default speech-model option uses the compute host's configured backend.
+
+Set a task type's **Concurrent tasks** to zero to disable it. Running jobs
+can finish. Waiting jobs resume when the limit is raised.
+
+Open **LLM providers** and choose Ollama, LM Studio, OpenRouter, or OpenAI-compatible. Enter a name and model. The first three types use their standard endpoints when the URL field is empty. **Find models** lists models advertised by the endpoint, and **Send test message** checks the draft connection before saving. Use HTTPS for a remote provider that requires a key. In **Task settings → Translate subtitles**, choose the provider, set 5–30 cues per request, and choose up to ten context cues on each side. **Installed offline models** continues to use the local language-pair models.
+
+In **Task settings → Translate subtitles**, use **Translation preview** to try the selected provider with pasted SRT and language codes. The preview displays the translated cues without saving settings or adding a job.
+
+The configured provider receives the dialogue and context in each batch. **Create task → Translate subtitles** can test the configuration with pasted SRT. The queue shows the number of processed cues, and the completed result includes the translated text, a download, and the number of cues left unchanged. Ollama, LM Studio, and OpenRouter write a sequentially numbered SRT with the source cue timing. OpenAI-compatible profiles use JSON cue identifiers and preserve the source subtitle layout.
+
+In **Task settings → Convert bitmap subtitles**, select an image-capable model as the vision provider. You can select a second provider and allow installed OCR to run after the configured providers. Installed OCR remains the default. Forge sends the subtitle bitmap and language hint to the selected service. Repeated bitmaps can reuse their result within the same job. Download the timed SRT from the completed task.
+
+For raw Blu-ray PGS uploads, Forge assembles subtitle frames before running OCR. Visually repeated frames and nearby repeated caption text share a cue. The queued result contains the SRT text, cue count and submitted language. A blank language uses English.
+
+### Faster-Whisper
+
+Install `requirements-forge-speech.txt` in a Python environment with Faster-Whisper wheels available for your platform. Set `HELLFILES_FASTER_WHISPER_PYTHON` to its Python executable on the Forge host. The default location is `~/.local/share/hellfiles/tools/faster-whisper/bin/python`.
+
+Put each local CTranslate2 model in its own folder under `forge-data/faster-whisper`, including `model.bin`, `config.json`, `tokenizer.json`, and the files supplied with that model. Select a model for **Generate subtitles**. **Identify audio language** uses that setting and defaults to the multilingual `small` preset. An explicit choice under **Identify audio language** overrides the shared model and device settings. Model files are loaded locally. Standalone GGML `.bin` files still use whisper-cli and take no source-language hint.
+
+Choose the device and precision under **Task settings**. CPU INT8 is available on compatible processors. CUDA requires the NVIDIA libraries supported by your CTranslate2 build. **Include transcription diagnostics** writes transcribed text and per-cue language decisions to the Forge log. [Faster-Whisper requirements](https://github.com/SYSTRAN/faster-whisper#requirements)
+
+In **Task settings → Generate subtitles**, select **whisper-asr** to use an external Whisper ASR-compatible service. Enter the service's base URL and request timeout. The same engine is used by **Identify audio language** unless it has a local model override. Both local and remote speech can produce full or forced tracks. When generating full tracks, the target language is optional. Forced generation defaults to English.
+
+For Argos sentence segmentation and translation, install `requirements-forge-argos.txt` in a compatible Python environment. Set `HELLFILES_FORGE_ARGOS_PYTHON` to its Python executable or use `~/.local/share/hellfiles/tools/forge-argos/bin/python`. Point `ARGOS_PACKAGES_DIR` at the installed Argos language packages. If unset, Argos uses its standard package directory. Forge downloads a missing language pair from the configured Argos catalog on first use and reuses the installed package.
+
+**Identify audio language** accepts an optional Faster-Whisper source-language hint, such as `fr`. The queued task returns a three-letter language code when it can identify the speech. It can also classify the transcribed text using the bundled Lingua models. That fallback uses .NET 10 on the Forge host. Audio with no classifiable speech returns a task failure.
+
+Use **Forge → Speech models** to download a built-in preset to the connected Forge host. The list shows the download size, state, and progress. Forge checks free space and verifies every file against the pinned SHA-256 manifest before making the model selectable in **Task settings**. An existing model folder with the same name is preserved. Cancelling clears the incomplete download. After a service restart, an interrupted download can restart from the beginning. The Faster-Whisper Python environment is set up separately.
+
+## Processing-agent settings
+
+Open **Processing agents** as an administrator to edit an integrated or registered polling agent. Set the maximum size in decimal MB, enter allowed FFmpeg codec names such as `h264` and `hevc`, and select allowed resolutions. An empty codec or resolution list allows all values. Video filters apply to files with a detected video stream.
+
+Runner capacity is the total cost of jobs that can run simultaneously on that agent. A 720p cost of two uses two of those slots. Costs of zero or one both use one slot. 1440p uses the 1080p cost. Hellfiles examines queued input outside the scheduler's write transaction and can assign work to a lower-priority eligible agent when a higher-priority agent lacks the necessary capacity. The signed agent API shares these settings.
+
+For C#, publish `system_csharp/SystemScript.csproj` with a .NET 10 SDK and set `HELLFILES_SYSTEM_CSHARP` to the published `SystemScript.dll` on the processing node. The managed Mac installation discovers the published helper under `~/.local/share/hellfiles/tools/system-csharp`.
+
+An exception defers the job and records the script log. Other eligible agents can take a deferred job. The same agent can retry after 30 seconds, and a saved script edit makes it eligible sooner. Update polling workers to the current bundled `remote.py` before assigning a native script.
+
+Under **Processing agents → Workspace and output files**, set **Temporary directory** to choose a scratch root on the machine that runs the job. Each job gets its own scratch directory, which Hellfiles removes when processing ends. When the root is unavailable, Hellfiles leaves the job queued for an eligible agent. Update polling workers to the current bundled `remote.py` before setting a custom root.
+
+Linux publication supports separate octal modes for output files and folders. Blank mode fields use `644` for files and `755` for folders when permission changes are enabled. Enable **Change output owner on Linux** to use the publishing process's `PUID` and `PGID` values, with `nobody:nogroup` as the fallback. Hellfiles logs permission and ownership errors in the job history.
+
+Saved JavaScript workflows can pass an existing metadata dictionary back
+to job.set_metadata to share its state with the next step. Use iteration
+to read job.metadata.Keys and job.metadata.Values in dictionary order.
+
+### Dictionary-assisted OCR for Forge PGS subtitles
+
+For a raw PGS upload with a vision provider configured, Forge checks the
+subtitle language for a Hunspell dictionary. When a dictionary is available,
+Tesseract runs first and keeps the text if the dictionary and subtitle rules
+accept it. EasyOcrSharp runs next and keeps its text when every line meets the
+confidence threshold. Forge sends the frame to the vision provider if neither
+local result qualifies. If vision returns no text, Forge retains any provisional
+Tesseract text. A language without a dictionary goes directly to vision.
+
+Forge looks for matching `.aff` and `.dic` files in `ocr-dictionaries` under
+the Forge data directory and under `~/.local/share/hellfiles/tools`.
+`HELLFILES_FORGE_OCR_DICTIONARIES` can specify other search roots separated by
+the operating system's path separator. Install Tesseract and its language
+data on the Forge host. Forge uses `tools/forge-tesseract/bin/tesseract` if
+present or looks on `PATH`. Set `HELLFILES_TESSERACT` to select another
+executable and `TESSDATA_PREFIX` to select its language data.
+
+The confidence helper runs on .NET 10. Publish
+`forge_easyocr_helper/ForgeEasyOcr.csproj` with the .NET 10 SDK for the Forge
+host's runtime identifier. Place the published files under
+`~/.local/share/hellfiles/tools/forge-easyocr` or set
+`HELLFILES_FORGE_EASYOCR_HELPER` to the absolute path of `ForgeEasyOcr.dll`.
+EasyOcrSharp caches verified models under `tools/forge-easyocr-models`. Set
+`EASYOCRSHARP_CACHE` to reuse another model cache.
+
+The Linux AMD64 and ARM64 Docker builds publish the EasyOcrSharp helper and
+include Tesseract 5.5.0, Leptonica 1.86.0, and the verified Forge language assets.
+The first EasyOcrSharp request for a script may download an OCR model. Models
+are cached in `/data/ocr-models/easyocr` and can be reused across restarts.
+`HELLFILES_FORGE_OCR_DICTIONARIES` can select a custom dictionary directory.
+Without that override, Forge also reads dictionaries packaged in the image.

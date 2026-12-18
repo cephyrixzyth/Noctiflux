@@ -1,0 +1,109 @@
+FROM mcr.microsoft.com/dotnet/runtime:10.0.15-noble@sha256:64a538092439382d055c87c0f49092efb8bca883c736c54ae523da7fd8e02d18 AS ocr-dotnet-runtime
+FROM --platform=$BUILDPLATFORM mcr.microsoft.com/dotnet/sdk:10.0-noble@sha256:bef136a371963aaa46ec97882845ef6f54dec15728bb4b128b1c2a400ffbc9b4 AS ocr-helper-build
+
+ARG TARGETARCH
+WORKDIR /src
+COPY forge_easyocr_helper/ForgeEasyOcr.csproj forge_easyocr_helper/Program.cs ./
+RUN case "$TARGETARCH" in \
+      amd64) rid=linux-x64 ;; \
+      arm64) rid=linux-arm64 ;; \
+      *) printf 'Unsupported Forge OCR architecture %s\n' "$TARGETARCH" >&2; exit 1 ;; \
+    esac \
+    && dotnet publish ForgeEasyOcr.csproj -c Release -r "$rid" --self-contained false -p:UseAppHost=false -o /ocr-helper
+
+FROM python:3.13-slim-bookworm AS ocr-data-build
+
+RUN apt-get update && apt-get install -y --no-install-recommends binutils ca-certificates libarchive-tools \
+    && rm -rf /var/lib/apt/lists/*
+WORKDIR /src
+COPY forge_ocr_assets.py forge_ocr_asset_manifest.json forge_ocr_cedict_edits.json ./
+COPY forge_ocr_notices ./forge_ocr_notices
+RUN python -B forge_ocr_assets.py /ocr-data
+
+FROM python:3.13-slim-bookworm AS ocr-native-build
+
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    ca-certificates cmake curl g++ libarchive-dev libcurl4-openssl-dev libgif-dev libjpeg62-turbo-dev \
+    libopenjp2-7-dev libpng-dev libtiff-dev libwebp-dev make pkg-config zlib1g-dev \
+    && rm -rf /var/lib/apt/lists/*
+WORKDIR /src
+RUN curl -fsSL https://github.com/DanBloomberg/leptonica/archive/refs/tags/1.86.0.tar.gz -o leptonica.tar.gz \
+    && echo 'b4447faf61a8786a9b211d58d4103d85d47fd3a5dd418d5a6bc525d41db54ccc  leptonica.tar.gz' | sha256sum -c - \
+    && tar -xzf leptonica.tar.gz \
+    && cmake -S leptonica-1.86.0 -B /tmp/leptonica -DCMAKE_BUILD_TYPE=Release -DBUILD_SHARED_LIBS=ON \
+      -DCMAKE_INSTALL_PREFIX=/opt/hellfiles/forge-ocr -DCMAKE_INSTALL_LIBDIR=lib \
+    && cmake --build /tmp/leptonica --parallel 2 \
+    && cmake --install /tmp/leptonica \
+    && curl -fsSL https://github.com/tesseract-ocr/tesseract/archive/refs/tags/5.5.0.tar.gz -o tesseract.tar.gz \
+    && echo 'f2fb34ca035b6d087a42875a35a7a5c4155fa9979c6132365b1e5a28ebc3fc11  tesseract.tar.gz' | sha256sum -c - \
+    && tar -xzf tesseract.tar.gz \
+    && cmake -S tesseract-5.5.0 -B /tmp/tesseract -DCMAKE_BUILD_TYPE=Release -DBUILD_SHARED_LIBS=OFF \
+      -DBUILD_TRAINING_TOOLS=OFF -DENABLE_NATIVE=OFF -DCMAKE_PREFIX_PATH=/opt/hellfiles/forge-ocr \
+      -DCMAKE_INSTALL_PREFIX=/opt/hellfiles/forge-ocr -DCMAKE_INSTALL_RPATH=/opt/hellfiles/forge-ocr/lib \
+    && cmake --build /tmp/tesseract --parallel 2 \
+    && cmake --install /tmp/tesseract
+
+FROM python:3.13-slim-bookworm AS scanner-build
+
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    ca-certificates cmake curl g++ libavcodec-dev libavformat-dev libavutil-dev libebur128-dev \
+    libfmt-dev libinih-dev libswresample-dev libtag1-dev make pkg-config xz-utils \
+    && curl -fsSL https://github.com/complexlogic/rsgain/releases/download/v3.6/rsgain-3.6-source.tar.xz -o /tmp/rsgain.tar.xz \
+    && echo '26d46f1240a83366e82cbc9121a467fc1dcc977c7adfb4e15c99ead6b3d07ec8  /tmp/rsgain.tar.xz' | sha256sum -c - \
+    && tar -xJf /tmp/rsgain.tar.xz -C /tmp \
+    && cmake -S /tmp/rsgain-3.6 -B /tmp/rsgain-build -DCMAKE_BUILD_TYPE=Release \
+    && cmake --build /tmp/rsgain-build --parallel 2
+
+FROM python:3.13-slim-bookworm
+
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    bash bzip2 ca-certificates curl ffmpeg file imagemagick libarchive13 libcurl4 libebur128-1 libfmt9 libgif7 \
+    libicu72 libinih1 libjpeg62-turbo libmagic1 libopenjp2-7 libpng16-16 libpq5 libssl3 libtiff6 libwebp7 \
+    libwebpdemux2 libwebpmux3 \
+    libstdc++6 libtag1v5 nodejs unzip xz-utils zip \
+    && rm -rf /var/lib/apt/lists/*
+COPY --from=scanner-build /tmp/rsgain-build/rsgain /usr/local/bin/rsgain
+COPY --from=scanner-build /tmp/rsgain-3.6/LICENSE /usr/local/share/doc/rsgain/LICENSE
+COPY --from=ocr-dotnet-runtime /usr/share/dotnet /usr/share/dotnet
+COPY --from=ocr-helper-build /ocr-helper /opt/hellfiles/forge-ocr/easyocr
+COPY --from=ocr-native-build /opt/hellfiles/forge-ocr/bin/tesseract /usr/local/bin/tesseract
+COPY --from=ocr-native-build /opt/hellfiles/forge-ocr/lib/libleptonica.so* /opt/hellfiles/forge-ocr/lib/
+COPY --from=ocr-native-build /opt/hellfiles/forge-ocr/share/tessdata/configs /opt/hellfiles/forge-ocr/data/tessdata/configs
+COPY --from=ocr-native-build /opt/hellfiles/forge-ocr/share/tessdata/tessconfigs /opt/hellfiles/forge-ocr/data/tessdata/tessconfigs
+COPY --from=ocr-native-build /src/leptonica-1.86.0/leptonica-license.txt /usr/local/share/doc/leptonica/LICENSE
+COPY --from=ocr-native-build /src/tesseract-5.5.0/LICENSE /usr/local/share/doc/tesseract/LICENSE
+COPY --from=ocr-data-build /ocr-data /opt/hellfiles/forge-ocr/data
+RUN ln -s /usr/share/dotnet/dotnet /usr/local/bin/dotnet \
+    && tesseract --version \
+    && tesseract --list-langs --tessdata-dir /opt/hellfiles/forge-ocr/data/tessdata \
+    && dotnet --list-runtimes
+
+WORKDIR /app
+COPY requirements-oidc.txt requirements-docker-mods.txt requirements-flux.txt requirements-library-events.txt requirements-forge-postgres.txt requirements-forge-mysql.txt requirements-archive-compat.txt ./
+RUN pip install --no-cache-dir -r requirements-oidc.txt -r requirements-docker-mods.txt -r requirements-flux.txt \
+    -r requirements-library-events.txt -r requirements-forge-postgres.txt -r requirements-forge-mysql.txt -r requirements-archive-compat.txt ffsubsync==0.5.1 \
+    && mkdir -p /app/common
+
+COPY *.py *.html *.js *.mjs *.json ./
+COPY webhook_vendor ./webhook_vendor
+COPY task_parser/published ./task_parser/published
+COPY audio_tagger ./audio_tagger
+COPY desktop_image ./desktop_image
+COPY html_parser ./html_parser
+COPY image_encoder ./image_encoder
+COPY pdf_reader ./pdf_reader
+COPY subtitle_language_data ./subtitle_language_data
+COPY forge_language_helper/published ./forge_language_helper/published
+COPY forge_ocr_helper/published ./forge_ocr_helper/published
+
+ENV HELLFILES_DATA=/data \
+    HELLFILES_LISTEN=0.0.0.0 \
+    HELLFILES_MOD_STATE=/var/lib/hellfiles-mods \
+    DOTNET_RUNNING_IN_CONTAINER=true \
+    HELLFILES_FORGE_OCR_BUNDLED_DICTIONARIES=/opt/hellfiles/forge-ocr/data/dictionaries \
+    HELLFILES_FORGE_EASYOCR_HELPER=/opt/hellfiles/forge-ocr/easyocr/ForgeEasyOcr.dll \
+    TESSDATA_PREFIX=/opt/hellfiles/forge-ocr/data/tessdata \
+    EASYOCRSHARP_CACHE=/data/ocr-models/easyocr \
+    PYTHONUNBUFFERED=1
+EXPOSE 8787 8788 8790
+CMD ["python", "app.py"]

@@ -1,0 +1,16 @@
+{
+  "upstream": "https://packages.fedoraproject.org/pkgs/hunspell-ur/hunspell-ur/",
+  "binary_package": "hunspell-ur-0.64-35.fc44.noarch.rpm",
+  "package_sha256": "fab0c3f6d4575d955ab4ca2ccf43744f7b508f816fa4a7ecaa466cf093ca7f7b",
+  "license": "LGPL-2.1-or-later",
+  "files": {
+    "ur_PK.aff": {
+      "upstream_sha256": "2afe2f44e09ab1d2cd49a60d92075a056447a3de1bf8c50a6126e088af45ebe0",
+      "installed_reference_sha256": "2afe2f44e09ab1d2cd49a60d92075a056447a3de1bf8c50a6126e088af45ebe0"
+    },
+    "ur_PK.dic": {
+      "upstream_sha256": "d5db8f4c8887471c5ff18b35cb4852c7271e56644ef5d0677e2bd97741d2d429",
+      "installed_reference_sha256": "d5db8f4c8887471c5ff18b35cb4852c7271e56644ef5d0677e2bd97741d2d429"
+    }
+  }
+}

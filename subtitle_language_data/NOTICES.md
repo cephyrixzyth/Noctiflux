@@ -1,0 +1,5 @@
+# Bundled subtitle language identification
+
+- Native libraries from [Panlingo.LanguageIdentification.FastText.Native 0.8.0](https://www.nuget.org/packages/Panlingo.LanguageIdentification.FastText.Native/0.8.0), by Alexander Gluschenko. These files are unmodified. See `LICENSE_PANLINGO` for the MIT license and [the pinned package source](https://github.com/gluschenko/panlingo/tree/b00a21a5ad5624e17ea2a778e07e317e5e61b805).
+- The native libraries include [FastText](https://github.com/facebookresearch/fastText), copyright Meta Platforms, Inc. See `LICENSE_FASTTEXT` for its MIT license.
+- `lid.176.ftz` is the unmodified [FastText language identification model](https://fasttext.cc/docs/en/language-identification.html) by Facebook AI Research. The model is licensed under [Creative Commons Attribution-ShareAlike 3.0 Unported](https://creativecommons.org/licenses/by-sa/3.0/). The [original model file](https://dl.fbaipublicfiles.com/fasttext/supervised-models/lid.176.ftz) has SHA-256 `8f3472cfe8738a7b6099e8e999c3cbfae0dcd15696aac7d7738a8039db603e83`.

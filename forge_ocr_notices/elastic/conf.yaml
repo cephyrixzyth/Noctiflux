@@ -1,0 +1,768 @@
+urls:
+    loe:    http://extensions.libreoffice.org/extension-center/{id}
+    oo:     http://archive.services.openoffice.org/pub/mirror/OpenOffice.org/contrib/dictionaries/{id}
+    ooe:    http://extensions.openoffice.org/en/project/{id}
+    moz:    https://addons.mozilla.org/thunderbird/downloads/latest/{id}/addon-{id}-latest.xpi
+
+# also check
+# libre extensions: http://extensions.libreoffice.org/extension-center?getCategories=Dictionary&getCompatibility=any&sort_on=positive_ratings&path=%2FLibreOffice-Extensions-and-Templates%2Fextension-center&portal_type=PSCProject&SearchableText=
+# and libre source: http://cgit.freedesktop.org/libreoffice/dictionaries/tree/
+# mozilla list https://wiki.mozilla.org/L10n:Dictionaries
+skip:
+    loe:     ["**xml","**xcu","**xml","**dat","**idx"]
+    oo:      []
+    ooe:     ["**.xml", "**.xcu", "**.dat"]
+    moz:     ["**install.*"]
+paths:
+    dicts_dir:      dicts
+    zips_dir:       zips
+
+langs:
+    af_ZA:
+        name:           Afrikaans (South Africa)
+        license:        LGPL
+        source:         moz:5127
+    ak_GH:
+        name:           Akan (Ghana)
+        license:        GPL
+        source:         oo:ak_GH
+    am_ET:
+        name:           Amharic (Ethiopia)
+        license:        Public domain
+        source:         moz:222211
+        skip:           ["**Readme_RescueLanguage.txt"]
+    an_ES:
+        name:           Aragonese (Spain)
+        license:        MPL1.1/GPLv3+/LGPLv3+ Tri-licence
+        source:         moz:337264
+    ar-moz:
+        name:           Arabic
+        license:        GPLv2
+        source:         moz:3677
+    ar-ooe:
+        name:           Arabic
+        license:        None
+        source:         ooe:arabic-ayaspell-spell-checker
+        skip:           ["**th_**"]
+    ar-ooe-2:
+        name:           Arabic
+        license:        GPL 2.0/LGPL 2.1/MPL 1.1 tri-license
+        source:         ooe:arabic-spellchecker-dictionary-30
+        skip:           ["**install**","**png","**idx"]
+    az_AZ-latin:
+        name:           Azerbaijan (Azerbaijan) - Latin
+        license:        GPL
+        source:         moz:222212
+    be:
+        name:           Belarusian (Belarus)
+        license:        GPL
+        source:         moz:4852
+        skip:           ["**chrome.manifest"]
+    be_classic:
+        name:           Belarusian (Belarus) - Classic
+        license:        GPL
+        source:         moz:4853
+    be_BY:
+        name:           Belarusian (Belarus)
+        license:        CC BY-SA 3.0
+        source:         http://downloads.sourceforge.net/project/spell-be/hunspell-be-0.56.zip?r=http%3A%2F%2Fsourceforge.net%2Fprojects%2Fspell-be%2Ffiles%2F&ts=1405414727&use_mirror=iweb
+    bg_BG:
+        name:           Bulgarian (Bulgaria)
+        license:        GPL 2.0/LGPL 2.1/MPL1.1
+        source:         moz:3623
+    bn_BD:
+        name:           Bengali (Bangladesh)
+        license:        GPL 2
+        source:         moz:13660
+    br_FR:
+        name:           Breton (France)
+        license:        GPL 2.0/LGPL 2.1/MPL1.1
+        source:         moz:482428
+    ca_ES:
+        name:           Catalan (Spain)
+        license:        GPL 2
+        source:         moz:3369
+    ca_ES_valencia:
+        name:           Valencian (Spain)
+        license:        GPL 2
+        source:         moz:9192
+    cop_EG:
+        name:           Coptic (Egypt)
+        license:        GPL
+        source:         oo:cop_EG
+    cs:
+        name:           Czech
+        license:        GPL 2
+        source:         oo:cs_CZ
+        custom:
+          - [ mv, cs_CZ.aff, cs.aff ]
+          - [ mv, cs_CZ.dic, cs.dic ]
+          - [ mv, README_cs_CZ.txt, README.txt ]
+    csb_PL:
+        name:           Kashubian (Poland)
+        license:        GPL 2
+        source:         moz:222511
+    cy_GB:
+        name:           Welsh
+        license:        GPL
+        source:         moz:231175
+    da_DK:
+        name:           Danish (Denmark)
+        license:        GPL 2.0/LGPL 2.1/MPL1.1
+        source:         moz:3596
+        skip:           ["**png"]
+
+
+    de_AT:
+        name:           German, Austria
+        license:        None
+        source:         moz:3079
+    de_AT_frami-ooe:
+        name:           German (Austria) - Frami
+        license:        GPL 2.0, 3.0 / LGPL 2.1/3.0
+        source:         ooe:german-de-frami-dictionaries
+        skip:           [ "**th_**", "**hyph_**"]
+    de_AT_frami:
+        name:           German (Austria) neu 08/2006 (frami)
+        license:        GPL 2.0
+        source:         oo:de_AT_frami
+
+    de_CH-moz:
+        name:           German, Switzerland
+        license:        None
+        source:         moz:3049
+    de_CH_frami-ooe:
+        name:           German (Switzerland) - Frami
+        license:        GPL 2.0, 3.0 / LGPL 2.1/3.0
+        source:         ooe:german-de-ch-frami-dictionaries
+        skip:           [ "**th_**", "**hyph_**"]
+    de_CH:
+        name:           German (Switzerland)
+        license:        GPL 2.0
+        source:         oo:de_CH
+    de_CH_frami:
+        name:           German (Switzerland) neu 08/2006 (frami)
+        license:        GPL 2.0
+        source:         oo:de_CH_frami
+
+    de_DE-moz:
+        name:           German, Germany
+        license:        None
+        source:         moz:3077
+    de_DE-1901:
+        name:           German classical, Germany
+        license:        GPL 2.0, 3.0 / LGPL 2.1/3.0
+        source:         moz:360545
+    de_DE-1901-ooe:
+        name:           German classical, Germany
+        license:        GPL 2.0, 3.0 / LGPL 2.1/3.0
+        source:         ooe:german-de-de-1901-old-spelling-dictionaries
+        skip:           ["**th_**","**hyph**"]
+    de_DE:
+        name:           German (Germany)
+        license:        GPL 2.0
+        source:         oo:de_DE
+    de_DE_frami-ooe:
+        name:           German (Germany) - Frami
+        license:        GPL 2.0, 3.0 / LGPL 2.1/3.0
+        source:         ooe:german-de-de-frami-dictionaries
+        skip:           [ "**th_**", "**hyph_**"]
+
+    dsb:
+        name:           Lower Sorbian (Germany)
+        license:        GPL 2.0
+        source:         moz:13201
+    el_GR:
+        name:           Greek (Greece)
+        license:        GPL 2.0/LGPL 2.1/MPL1.1
+        source:         moz:3439
+    el_GR-ooe:
+        name:           Greek (Greece)
+        license:        GPL
+        source:         ooe:greekcapsenglishus
+        skip:           ["**hyph**","**th_**","**ico"]
+    en_AU-moz:
+        name:           English, Australia
+        license:        GPL 2.0
+        source:         moz:3099
+        skip:           [changelog.txt]
+    en_AU:
+        name:           English (Australia)
+        license:        GPL 2.0/LGPL 2.1/MPL1.1
+        source:         ooe:english-dictionaries-apache-openoffice
+        skip:           ["**hyph**","**CA**","**GB**","**US**","**ZA**"]
+    en_CA:
+        name:           English, Canada
+        license:        Public domain
+        source:         ooe:canadian-english-spell-checking-hyphenation-and-thesaurus
+        skip:           ["**hyph**","**th_**"]
+    en_GB:
+        name:           English, United Kingdom
+        license:        LGPL
+        source:         moz:461570
+        skip:           ["**png"]
+    en_NZ:
+        name:           English (New Zealand)
+        license:        LGPL 2.1
+        source:         ooe:english-new-zealand-dictionary
+        skip:           ["**hyph**","**th_**","**US**","**GB**"]
+    en_US:
+        name:           English (USA)
+        license:        LGPL
+        source:         ooe:us-english-spell-checking-dictionary
+    en_ZA:
+        name:           English (South Africa)
+        license:        LGPL
+        source:         ooe:english-dictionaries-apache-openoffice
+        skip:           ["**hyph**","**CA**","**GB**","**US**","**AU**","**png"]
+
+    eo_EO:
+        name:           Esperanto
+        license:        GPL
+        source:         moz:3684
+
+    es_AR-moz:
+        name:           Spanish, Argentina
+        license:        None
+        source:         moz:3059
+    es_AR:
+        name:           Spanish (Argentina)
+        license:        LGPL
+        source:         oo:es_AR
+    es_BO:
+        name:           Spanish (Bolivia)
+        license:        LGPL
+        source:         oo:es_BO
+    es_CL:
+        name:           Spanish (Chile)
+        license:        LGPL
+        source:         oo:es_CL
+    es_CO:
+        name:           Spanish (Colombia)
+        license:        LGPL
+        source:         oo:es_CO
+    es_CR:
+        name:           Spanish (Costa Rica)
+        license:        LGPL
+        source:         oo:es_CR
+    es_CU:
+        name:           Spanish (Cuba)
+        license:        LGPL
+        source:         oo:es_CU
+    es_DO:
+        name:           Spanish (Dominican Republic)
+        license:        LGPL
+        source:         oo:es_DO
+    es_EC:
+        name:           Spanish (Ecuador)
+        license:        LGPL
+        source:         oo:es_EC
+    es_ES:
+        name:           Spanish (Spain)
+        license:        LGPL
+        source:         oo:es_ES
+    es_ES-moz:
+        name:           Spanish, Spain
+        license:        GPL 3.0/LGPL 3.0/MPL 1.1
+        source:         moz:3554
+    es_GT:
+        name:           Spanish (Guatemala)
+        license:        LGPL
+        source:         oo:es_GT
+    es_HN:
+        name:           Spanish (Honduras)
+        license:        LGPL
+        source:         oo:es_HN
+    es_MX:
+        name:           Spanish (Mexico)
+        license:        LGPL
+        source:         oo:es_MX
+    es_MX-moz:
+        name:           Spanish, Mexico
+        license:        None
+        source:         moz:7020
+    es_NI:
+        name:           Spanish (Nicaragua)
+        license:        LGPL
+        source:         oo:es_NI
+    es_PA:
+        name:           Spanish (Panama)
+        license:        LGPL
+        source:         oo:es_PA
+    es_PE:
+        name:           Spanish (Peru)
+        license:        LGPL
+        source:         oo:es_PE
+    es_PR:
+        name:           Spanish (Puerto Rico)
+        license:        LGPL
+        source:         oo:es_PR
+    es_PY:
+        name:           Spanish (Paraguay)
+        license:        LGPL
+        source:         oo:es_PY
+    es_SV:
+        name:           Spanish (El Salvador)
+        license:        LGPL
+        source:         oo:es_SV
+    es_UY:
+        name:           Spanish (Uruguay)
+        license:        LGPL
+        source:         oo:es_UY
+    es_VE:
+        name:           Spanish (Venezuela)
+        license:        LGPL
+        source:         oo:es_VE
+    es_VE-moz:
+        name:           Spanish, Venezuela
+        license:        GPL 3.0
+        source:         moz:11356
+
+    et_EE:
+        name:           Estonian (Estonia)
+        license:        LGPL
+        source:         ooe:estonian-spellchecking-and-hyphenation
+        skip:           ["**hyph**"]
+    eu:
+        name:           Basque
+        license:        None
+        source:         moz:4020
+    fo_FO:
+        name:           Faroese (Faroe Islands)
+        license:        GPL 2.0
+        source:         moz:222500
+    fr:
+        name:           French
+        license:        MPL 2.0
+        source:         http://www.dicollecte.org/download/fr/hunspell-french-dictionaries-v5.1.zip
+        skip:           ["**reform*", "**modern*", "**toutesvariantes*"]
+        custom:
+          - [ mv, README_dict_fr.txt, README.txt ]
+          - [ mv, fr-classique.aff, fr.aff ]
+          - [ mv, fr-classique.dic, fr.dic ]
+    fur_IT:
+        name:           Friulian (Italy)
+        license:        None
+        source:         moz:4742
+    fy_NL:
+        name:           Frisian (Netherlands)
+        license:        None
+        source:         moz:5679
+    ga_IE:
+        name:           Irish (Ireland)
+        license:        GPL2
+        source:         moz:3090
+    gd_GB:
+        name:           Scots Gaelic (Scotland)
+        license:        GPL3
+        source:         moz:260204
+    gl:
+        name:           Galician
+        license:        GPL3
+        source:         http://extensions.libreoffice.org/extension-center/corrector-ortografico-para-galego/releases/13.10/corrector-13-10-para-galego.oxt
+        skip:           ["**changelog*","**.xml","**.xcu","**hyph*","**license-gl.txt","**package-description.txt","**.png","**readme-gl.txt","**readme_th_gl.txt","**thesaurus*"]
+        custom:
+          - [ mv, readme.txt, README.txt ]
+          - [ mv, gl_ES.aff, gl.aff ]
+          - [ mv, gl_ES.dic, gl.dic ]
+    gsc_FR:
+        name:           Gascon (France)
+        license:        CC BY-NC-ND 2.0
+        source:         oo:gsc_FR
+    gu_IN:
+        name:           Gujarati (India)
+        license:        GPL
+        source:         oo:gu_IN
+    ha_GH:
+        name:           Hausa (Ghana)
+        license:        None
+        source:         moz:85790
+    he_IL:
+        name:           Hebrew (Israel)
+        license:        GPL
+        source:         oo:he_IL
+    he_IL-moz:
+        name:           Hebrew (Israel)
+        license:        AGPL 3.0
+        source:         moz:3646
+    he_IL-ooe:
+        name:           Hebrew (Israel)
+        license:        GPL2
+        source:         ooe:hebrew-he-spell-check-dictionary
+    # Just a list of words...
+    # hil_PH:
+    #    name:           Hiligaynon (Philippines)
+    #    license:        GPL2
+    #    source:         oo:hil_PH
+    hi_IN:
+        name:           Hindi
+        license:        GPL2
+        source:         moz:221506
+    hr_HR:
+        name:           Croatian (Croatia)
+        license:        LGPL/SISSL 2003
+        source:         oo:hr_HR
+    hsb:
+        name:           Upper Sorbian (Germany)
+        license:        GPL2
+        source:         moz:3956
+        skip:           ["**png", "**manifest"]
+    # Just a list of words...
+    # ht_HT:
+    #    name:           Haitian Creole (Haiti)
+    #    license:        GPL3
+    #    source:         moz:48577
+    hu:
+        name:           Hungarian
+        license:        GPL 2.0
+        source:         http://tkltrans.sourceforge.net/tklspell/hu_HU_comb.zip
+        custom:
+          - [ mv, readme, README.txt ]
+          - [ mv, hu_HU.aff, hu.aff ]
+          - [ mv, hu_HU.dic, hu.dic ]
+    hy_AM:
+        name:           Armenian (Armenia)
+        license:        GPL 2.0
+        source:         moz:5051
+    ia_ANY:
+        name:           Interlingua (ANY locale)
+        license:        GPL2
+        source:         oo:ia
+        readme:         README_ia.txt
+        skip:           ["**zip","**hyph.txt","**spell.txt","**thes.txt"]
+    id_ID:
+        name:           Indonesian (Indonesia)
+        license:        GPL2
+        source:         moz:6818
+        skip:           ["**README_permissions.txt", "**mozilla_words.diff"]
+    is:
+        name:           Icelandic (Iceland)
+        license:        CC-BY-SA-3.0 Unported
+        source:         loe:hunspell-is-the-icelandic-spelling-dictionary-project
+    it_IT:
+        name:           Italian (Italy)
+        license:        GPL2
+        source:         oo:it_IT
+        skip:           ["**sxc"]
+    it_IT-ooe:
+        name:           Italian (Italy)
+        license:        GPL3
+        source:         ooe:italian-dictionaries-spell-checker-thesaurus-and-hyphenation
+        skip:           ["**th_**","**ods", "**hyph**"]
+    it_IT-moz:
+        name:           Italian (Italy)
+        license:        GPL3
+        source:         moz:3053
+    kk:
+        name:           Kazakh
+        license:        MPL 1.1/GPL 2.0/LGPL 2.1
+        source:         http://sourceforge.net/projects/aoo-extensions/files/1172/12/dict-kk.oxt/download
+        skip:           ["**.xml", "**.xcu"]
+        custom:     
+          - [ mv, kk_KZ.aff, kk.aff ]
+          - [ mv, kk_KZ.dic, kk.dic ]
+          - [ mv, README_kk_KZ.txt, README.txt ]
+    kn_ID:
+        name:           Kannada (India)
+        license:        GPL2
+        source:         moz:402994
+    ko:
+        name:           Korean
+        license:        MPL 1.1/GPL 2.0/LGPL 2.1
+        source:         http://github.com/changwoo/hunspell-dict-ko/releases/download/0.5.6/ko-aff-dic-0.5.6.zip
+    ku_TR:
+        name:           Kurdish (Turkey)
+        license:        GPL2
+        source:         oo:ku_TR
+    la-ooe:
+        name:           Latin
+        source:         ooe:dict-la
+        license:        GPL2
+        skip:           ["**hyph**"]
+    ln_CD:
+        name:           Lingala (Chad)
+        license:        GPL2
+        source:         moz:204312
+    # Just a list of words...
+    # lo_LA:
+    #     name:           Lao (Lao)
+    #    license:        None
+    #    source:         moz:476993
+    lt:
+        name:           Lithuanian
+        license:        BSD
+        source:         http://launchpad.net/ispell-lt/main/1.3/+download/myspell-lt-1.3.zip
+        custom:
+          - [ rm, ChangeLog, AUTHORS, dictionary.lst ]
+          - [ mv, lt_LT.aff, lt.aff ]
+          - [ mv, lt_LT.dic, lt.dic ]
+          - [ mv, README, README.txt ]
+    lv:
+        name:           Latvian
+        license:        GPL2.1
+        source:         http://dict.dv.lv/download/lv_LV-1.0.0.zip
+        custom:
+          - [rm, Changelog.txt, README_hyph_lv_LV.txt, hyph_lv_LV.dic, lin-lv_LV_add.sh, win-lv_LV_add.bat, version.txt]
+          - [mv, lv_LV.aff, lv.aff]
+          - [mv, lv_LV.dic, lv.dic]
+          - [mv, README_lv_LV.txt, README.txt]
+    mg_MG:
+        name:           Malagasy
+        license:        GPL2
+        source:         moz:217294
+    mi_NZ:
+        name:           Maori (New Zealand)
+        license:        GPL3
+        source:         moz:7130
+        skip:           ["**manifest", "**png"]
+    # Just a list of words...
+    # mk_MK:
+    #    name:           Macedonian (Macedonia)
+    #    license:        GPL
+    #    source:         oo:mk_MK
+    # Just a list of words...
+    # mk_MK-moz:
+    #    name:           Macedonian (Cyrillic and Latin)
+    #    license:        GPL3
+    #    source:         moz:283744
+    mr_IN:
+        name:           Marathi (India)
+        license:        GPL 2.1
+        source:         oo:mr_IN
+    mr_IN-moz:
+        name:           Marathi
+        license:        None
+        source:         moz:12797
+    ms_MY:
+        name:           Malay (Malaysia)
+        license:        Gnu FDL
+        source:         oo:ms_MY
+    my_MW:
+        name:           Chichewa
+        license:        None
+        source:         moz:222213
+    nb_NO:
+        name:           Norwegian Bokmaal (Norway)
+        license:        GPL
+        source:         moz:6868
+    ne_NP:
+        name:           Nepali (Nepal)
+        license:        LGPL 2.1
+        source:         http://nepalinux.org/downloads/ne_NP_dict.zip
+    nl_NL:
+        name:           Dutch (Netherlands)
+        license:        BSD, CC Attr
+        source:         moz:3291
+    nn_NO:
+        name:           Norwegian (Nynorsk)
+        license:        GPL
+        source:         moz:6869
+   # Just a list of words...
+   # nr_ZA:
+   #     name:           Ndebele, South Africa
+   #     license:        LGPL
+   #     source:         moz:46609
+   # Just a list of words...
+   # ns_ZA:
+   #     name:           Northern Sotho (South Africa)
+   #     license:        LGPL
+   #     source:         moz:46519
+    oc_FR:
+        name:           Occitan (Languedoc)
+        license:        GPL2
+        source:         oo:oc_FR
+    or_IN:
+        name:           Oriya (India)
+        license:        LGPL
+        source:         moz:232704
+    pa_IN:
+        name:           Punjabi (India)
+        license:        GPL2
+        source:         moz:232706
+    pap_AW:
+        name:           Papiamento (Aruba)
+        license:        None
+        source:         moz:408638
+    pap_CW:
+        name:           Papiamento (Curaçao)
+        license:        Creative Commons Attribution-NonCommercial-ShareAlike 3.0
+        source:         moz:353517
+    pl:
+        name:           Polish
+        license:        GPL, LGPL, MPL, CC ShareAlike
+        source:         http://sjp.pl/slownik/ort/sjp-myspell-pl.zip
+        custom:
+          - [unzip, pl_PL.zip]
+          - [rm, pl_PL.zip, spell.txt]
+          - [mv, pl_PL.dic, pl.dic]
+          - [mv, pl_PL.aff, pl.aff]
+          - [mv, README_pl_PL.txt, README.txt]
+    pt_BR:
+        name:           Portuguese (Brazilian)
+        license:        LGPL 3.0
+        source:         http://pt-br.libreoffice.org/assets/ptBR-2013-10-30AOC.zip
+        skip:           ["**README_pt_BR.TXT"]
+        custom:
+          - [mv, README_en.TXT, README.txt]
+    pt_PT:
+        name:           Portuguese (European)
+        license:        LGPL 3.0
+        source:         http://pt-br.libreoffice.org/assets/ptPT-2013-10-30AOC.zip
+        custom:
+          - [mv, README_pt_PT.TXT, README.txt]
+    ro_RO:
+        name:           Romanian (Romania)
+        source:         ooe:romanian-dictionary-pack-spell-checker-hyphenation-thesaurus
+        license:        GPL 2.0/LGPL 2.1/MPL 1.1 tri-license
+        skip:           ["**hyph**"]
+    ro_RO-classic:
+        name:           Romanian (Romania) Classic
+        source:         ooe:classic-romanian-dictionary-pack-spell-checker-hyphenation-thesaurus
+        license:        GPL 2.0/LGPL 2.1/MPL 1.1 tri-license
+        skip:           ["**hyph**"]
+    ru:
+        name:           Russian
+        license:        None
+        source:         moz:347439
+        custom:
+          - [mv, ru_RU.dic, ru.dic]
+          - [mv, ru_RU.aff, ru.aff]
+          - [mv, readme.txt, README.txt]
+    sa_IN:
+        name:           Sanskrit (India)
+        license:        LGPL 2.1
+        source:         moz:337161
+    sk:
+        name:           Slovak (Slovakia)
+        license:        GPL 2.0/LGPL 2.1/MPL 1.1 tri-license
+        source:         http://www.sk-spell.sk.cx/files/hunspell-sk-20110228.zip
+        skip:           ["**manifest", "**png", "**AUTHORS", "**TODO", "**Changelog", "**GPL", "**LGPL", "**MPL"]
+        custom:
+          - [mv, Flagy.README, README.txt]
+          - [mv, sk_SK.aff, sk.aff]
+          - [mv, sk_SK.dic, sk.dic]
+    sl_SI-ooe:
+        name:           Slovenian (Slovenia)
+        license:        LGPL 2.1
+        source:         ooe:slovenian-dictionary-package-slovenski-paket-slovarjev
+        skip:           ["**hyph**","**th_**"]
+   # Just a list of words...
+   # son_ML:
+   #     name:           Songhai
+   #     license:        GPL 3.0
+   #     source:         moz:11940
+    sq_AL:
+        name:           Albanian (Albania)
+        license:        GPL
+        source:         http://www.shkenca.org/shkarkime/myspell-sq_AL-1.6.4.zip
+        # see http://www.shkenca.org/k6i/albanian_dictionary_for_myspell_en.html
+   # Just a list of words...
+   # sr_RS:
+   #     name:           Serbian (Serbia) Cyrillic & Latin
+   #     license:        GPL2
+   #     source:         moz:10894
+   # Just a list of words...
+   # ss_ZA:
+   #     name:           Swati (South Africa)
+   #     license:        LGPL
+   #     source:         moz:46614
+   # Just a list of words...
+   # st_ZA:
+   #     name:           Southern Sotho
+   #     license:        LGPL
+   #     source:         moz:46610
+    sv_SE:
+        name:           Swedish (Sweden)
+        license:        LGPL 3.0
+        source:         moz:474623
+    sw:
+        name:           Swahili (Africa)
+        license:        LGPL 2.1
+        source:         ooe:swahili-dictionary
+    ta_TA:
+        name:           Tamil
+        license:        None
+        source:         moz:337368
+        skip:           ["**manifest", "**jar"]
+    te_IN:
+        name:           Telegu
+        license:        GPL2
+        source:         moz:269588
+        skip:           ["**png"]
+    tg:
+        name:           Tajik
+        license:        Apache 2.0
+        source:         http://www.tajlingvo.tj/project/TajikHunSpellDictionary/tg_TG.oxt
+        skip:           ["**.dat", "**.idx", "**.xcu", "**.png", "**.xml", "**hyph*", "META-INF"]
+        custom:
+          - [mv, readme.txt, README.txt]
+          - [mv, tj_TJ.aff, tg.aff]
+          - [mv, tj_TJ.dic, tg.dic]
+    # autogenerated?
+    # tk_TM:
+    #    name:           Turkmen
+    #    license:        None
+    #    source:         moz:204314
+    # just a list of words...
+    # tn_ZA:
+    #    name:           Tswana
+    #    license:        GPL
+    #    source:         moz:46617
+    # auto-generated affix list...
+    # tr:
+    #    name:           Turkish
+    #    license:        None
+    #    source:         moz:277036
+    # just a list of words...
+    # ts_ZA:
+    #    name:           Tsonga (South Africa)
+    #    license:        LGPL
+    #    source:         moz:46611
+    uk:
+        name:           Ukrainian
+        license:        LGPL 2.1
+        source:         http://sourceforge.net/projects/ispell-uk/files/spell-uk/1.7.1/myspell-uk_UA-1.7.1.zip/download
+        skip:           ["**png"]
+        custom:
+          - [mv, README_uk_UA.txt, README.txt]
+          - [mv, uk_UA.aff, uk.aff]
+          - [mv, uk_UA.dic, uk.dic]
+    # just a list of words...
+    # ur_IN:
+    #    name:           Urdu (India)
+    #    license:        None
+    #    source:         moz:7981
+    #
+    # just a list of words...
+    # uz:
+    #    name:           Uzbek
+    #    license:        None
+    #    source:         moz:306383
+    # just a list of words...
+    # ve_ZA:
+    #    name:           Venda (South Africa)
+    #    license:        LGPL
+    #    source:         moz:46601
+    #
+    # just a list of words...
+    # vi_VN:
+    #    name:           Vietnamese (Viet-Nam)
+    #    license:        GPL3
+    #    source:         moz:7479
+    #
+    # just a list of words...
+    # xh_ZA:
+    #    name:           Xhosa (South Africa)
+    #    license:        LGPL
+    #    source:         moz:46599
+    #
+    # just a list of words...
+    # yi:
+    #    name:           Yiddish
+    #    license:        LGPLv2+ or MPLv1.1 or GPLv2+
+    #    source:         ooe:yiddish-spell-checker
+    zu_ZA:
+        name:           Zulu (South Africa)
+        license:        LGPL
+        source:         moz:46490
+
