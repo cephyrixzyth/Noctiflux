@@ -60,7 +60,7 @@ def backfill_creation_order(con):
         kind, key, encoded = row
         saved = json.loads(encoded) if encoded else None
         doc = (saved if kind else saved.get("blueprint")) if isinstance(saved,dict) else None
-        created = doc.get("DateCreated") if isinstance(doc,dict) else None
+        created = doc.get("created") if isinstance(doc,dict) else None
         return (created if isinstance(created,str) else "", kind, key)
     for kind, key, _ in sorted(rows,key=sort_key):
         con.execute("INSERT INTO flow_creation_order(kind,flow) VALUES(?,?)", (kind,key))

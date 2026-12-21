@@ -247,16 +247,16 @@ def output_fields(fields, move_id):
         common = {"Required":False, "IfNot":False}
         save = dict(common, IfName="Output_File", IfValue="Save to Folder")
         result.extend([
-            dict(common, Name="Output_File", Type=4, Description="Where the newly converted file should be saved to",
+            dict(common, Name="Output_File", Type=4, description="Where the newly converted file should be saved to",
                  Options=["Replace Original","Save to Folder"], IfName="", IfValue=""),
-            dict(save, Name="Destination_Folder", Type=3, Description="The folder where the converted file will be saved to",
+            dict(save, Name="Destination_Folder", Type=3, description="The folder where the converted file will be saved to",
                  FlowElementField=move_id + ".destination_path"),
-            dict(save, Name="Delete_Original", Type=2, Description="If the original file should be deleted or not",
+            dict(save, Name="Delete_Original", Type=2, description="If the original file should be deleted or not",
                  FlowElementField=move_id + ".delete_original"),
         ])
         if field.get("Options"):
             result.append(dict(common, Name="Delete_Directory_If_Empty", Type=2,
-                               Description="If the source directory should be deleted if it is now empty",
+                               description="If the source directory should be deleted if it is now empty",
                                IfName="Delete_Original", IfValue="true"))
     return result
 
@@ -330,9 +330,9 @@ def resolve_output_path(steps, options):
                 _, ins, outs, typ, image = interchange.TYPES[target_kind]
                 branches.append(dict(Uid=uid, Name="", Label="", element=target_kind,
                                      x=part.get("x",0), y=part.get("y",0),
-                                     Inputs=ins, Outputs=outs, Type=typ, Icon=image, settings=target_model))
+                                     Inputs=ins, Outputs=outs, Type=typ, icon=image, settings=target_model))
             part.update(Name="Output_File", Label="", element="logic.if_text",
-                        Inputs=1, Outputs=2, Type=3, Icon="fas fa-question",
+                        Inputs=1, Outputs=2, Type=3, icon="fas fa-question",
                         settings={"outputs":2,"options":["Replace Original","Save to Folder"],"variable":"Output_File"},
                         links=[{"Input":1,"Output":n,"target":branch["Uid"]}
                                            for n,branch in enumerate(branches,1)])
@@ -349,7 +349,7 @@ def resolve_output_path(steps, options):
                     _,ins,outs,typ,image = interchange.TYPES[target_kind]
                     branches.append(dict(Uid=uid,Name=title,Label="",element=target_kind,settings=model,
                                          x=part.get("x",0),y=part.get("y",0)+220,
-                                         Inputs=ins,Outputs=outs,Type=typ,Icon=image))
+                                         Inputs=ins,Outputs=outs,Type=typ,icon=image))
                 branches[-2]["links"] = [{"Input":1,"Output":1,"target":delete_id}]
             if part is parts[0] and props.get("Fields"):
                 props["Fields"] = output_fields(props["Fields"], branches[1]["Uid"])

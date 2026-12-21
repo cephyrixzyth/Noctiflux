@@ -281,15 +281,15 @@ def save_graph(con, obj):
             raise ValueError("This flow is read-only.")
         change = dict(previous)
 
-    for key in ("Name","Description","Tags","properties","steps","Enabled","Default"):
+    for key in ("Name","description","tags","properties","steps","enabled","default"):
         if key in doc:
             change[key] = doc[key]
-    if any(type(change[key]) is not bool for key in ("Enabled","Default")):
+    if any(type(change[key]) is not bool for key in ("enabled","default")):
         raise ValueError("Choose valid failure handler settings.")
-    tags = change.get("Tags", [])
+    tags = change.get("tags", [])
     if not isinstance(tags,list) or any(not isinstance(tag,str) for tag in tags):
         raise ValueError("Flow tags must be a list of strings.")
-    description = change.get("Description")
+    description = change.get("description")
     if description is not None and not isinstance(description, str):
         raise ValueError("Enter a valid flow description.")
     properties = change.get("properties")

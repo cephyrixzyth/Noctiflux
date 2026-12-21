@@ -910,7 +910,7 @@ def native_file_flow(encoded):
 
 def library_graph_snapshot(con, flow, encoded):
     native = native_file_flow(encoded) if encoded is not None else None
-    return graph.snapshot(con, flow, allow_disabled=native is not None and native.get("Enabled") is False)
+    return graph.snapshot(con, flow, allow_disabled=native is not None and native.get("enabled") is False)
 
 
 def processing_plan(con, flow, options):

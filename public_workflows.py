@@ -17,26 +17,26 @@ from native_variables import Single
 from operations import OPS
 
 
-FLOW_FIELDS = ("Uid", "Name", "Enabled", "revision", "Type", "Tags", "read_only", "steps",
-               "Default", "Description", "Icon", "properties", "Fields", "drop_options",
-               "DateCreated", "DateModified", "SubFlows")
-FLOW_WIRE_FIELDS = tuple(key for key in FLOW_FIELDS if key != "SubFlows")
-PART_FIELDS = ("Uid", "Name", "Color", "read_only", "element", "x", "y", "Icon",
+FLOW_FIELDS = ("Uid", "Name", "enabled", "revision", "Type", "tags", "read_only", "steps",
+               "default", "description", "icon", "properties", "Fields", "drop_options",
+               "created", "modified", "modules")
+FLOW_WIRE_FIELDS = tuple(key for key in FLOW_FIELDS if key != "modules")
+PART_FIELDS = ("Uid", "Name", "Color", "read_only", "element", "x", "y", "icon",
                "Label", "Inputs", "Outputs", "CustomColor", "links", "error_link",
                "Type", "settings")
 LINK_FIELDS = ("Input", "Output", "target")
 SINGLE_LITERAL = re.compile(r"[+-]?(?:[0-9]+(?:\.[0-9]*)?|\.[0-9]+)(?:[eE][+-]?[0-9]+)?")
-PROPERTY_FIELDS = ("Description", "Author", "Outputs", "Fields", "Variables")
-FLOW_FIELD_TEXT = ("Name", "Description", "FlowElementField", "Suffix", "IfName", "IfValue")
+PROPERTY_FIELDS = ("description", "Author", "Outputs", "Fields", "Variables")
+FLOW_FIELD_TEXT = ("Name", "description", "FlowElementField", "Suffix", "IfName", "IfValue")
 FLOW_FIELD_TEXT_DEFAULTS = {"Name": "", "IfName": "", "IfValue": ""}
 FLOW_FIELD_INTEGERS = ("Type", "IntMinimum", "IntMaximum")
 FLOW_FIELD_FLAGS = ("Required", "Inverse", "IfNot")
 FLOW_FIELD_KEYS = (*FLOW_FIELD_TEXT, *FLOW_FIELD_INTEGERS, *FLOW_FIELD_FLAGS, "Options", "DefaultValue")
 DROP_OPTION_FIELDS = ("Tokens", "Extensions", "MaxFileSize", "PreviewMode")
-DROP_FIELD_MEMBERS = ("Name", "Variable", "Description", "ConditionField", "ConditionValue", "Type", "Data")
+DROP_FIELD_MEMBERS = ("Name", "Variable", "description", "ConditionField", "ConditionValue", "Type", "Data")
 DROP_OPTION_DEFAULTS = {"Tokens": 0, "Extensions": [], "MaxFileSize": 0, "PreviewMode": 0}
-FLOW_DEFAULTS = {"Enabled": True, "revision": 0, "read_only": False, "Default": False}
-SIGNED_SAVE_DEFAULTS = {**FLOW_DEFAULTS, "Enabled": False, "Type": 0}
+FLOW_DEFAULTS = {"enabled": True, "revision": 0, "read_only": False, "default": False}
+SIGNED_SAVE_DEFAULTS = {**FLOW_DEFAULTS, "enabled": False, "Type": 0}
 PART_WIRE_DEFAULTS = {"read_only": False, "x": 0, "y": 0, "Inputs": 0, "Outputs": 0, "Type": 0}
 FLOW_TEXT_WHITESPACE = (" \t\n\v\f\r\u0085\u00a0\u1680"
                         "\u2000\u2001\u2002\u2003\u2004\u2005\u2006\u2007\u2008\u2009\u200a"
@@ -200,14 +200,14 @@ def signed_flow_output(doc):
 
 def description_fields(doc):
     result = dict(doc)
-    value = doc.get("Description")
+    value = doc.get("description")
     if value is None:
-        result.pop("Description", None)
+        result.pop("description", None)
     elif isinstance(value, str):
-        result["Description"] = value.strip(FLOW_TEXT_WHITESPACE)
+        result["description"] = value.strip(FLOW_TEXT_WHITESPACE)
     properties = doc.get("properties")
-    if isinstance(properties, dict) and "Description" in properties:
-        result["properties"] = {key: value for key, value in properties.items() if key != "Description"}
+    if isinstance(properties, dict) and "description" in properties:
+        result["properties"] = {key: value for key, value in properties.items() if key != "description"}
     return result
 
 
@@ -309,8 +309,8 @@ def flow_record(name, encoded, key, namespace, reserved=None):
         doc["Uid"] = uid(doc.get("Uid"))
     except ValueError:
         doc["Uid"] = assigned
-    doc.setdefault("DateCreated", MIN_DATE)
-    doc.setdefault("DateModified", MIN_DATE)
+    doc.setdefault("created", MIN_DATE)
+    doc.setdefault("modified", MIN_DATE)
     return {**FLOW_DEFAULTS, **doc}
 
 
@@ -349,7 +349,7 @@ def flow_ref(doc):
 
 def summary(doc, used):
     doc = description_fields(doc)
-    fields = ("Uid", "Name", "Type", "Tags", "Default", "read_only", "Description", "Icon")
+    fields = ("Uid", "Name", "Type", "tags", "default", "read_only", "description", "icon")
     result = {**wire_members(doc, fields), "FolderFlow": False}
     if used:
         ordered = sorted(used, key=lambda reference: reference["type"] != "Noctiflux.Shared.Models.Flow")
@@ -393,8 +393,8 @@ def flow_revision(doc, previous, *, bump_revision=False):
     doc = dict(doc)
     doc["Name"] = valid_name(doc.get("Name"))
     now = utc_now()
-    doc["DateCreated"] = previous["DateCreated"] if previous else now
-    doc["DateModified"] = now
+    doc["created"] = previous["created"] if previous else now
+    doc["modified"] = now
     if bump_revision:
         revision = doc["revision"]
         if type(revision) is not int or not 0 <= revision < 2**31 - 1:
@@ -418,7 +418,7 @@ def write_flow(con, key, doc, previous=None, *, bump_revision=False, check_refer
     if not graph.is_native_draft(steps):
         if check_references:
             graph.snapshot(con, key, allow_disabled=True)
-        if doc["Type"]==3 and doc.get("Enabled", True):
+        if doc["Type"]==3 and doc.get("enabled", True):
             import drop
             drop.publish_native(con,key,doc["Uid"],doc.get("drop_options"))
     return doc
@@ -572,7 +572,7 @@ def store_document(con, handler, doc, catalog, failures, *, unique=False):
     if not previous and flow_lifecycle.linked_id(con, doc["Uid"]) is not None:
         raise flow_lifecycle.Conflict("Recover the deleted workflow before saving it.")
     doc["Name"] = save_flow_name(con, valid_name(doc.get("Name")), key, was_failure, unique=unique)
-    if type(doc["Enabled"]) is not bool or type(doc["read_only"]) is not bool or type(doc["Default"]) is not bool:
+    if type(doc["enabled"]) is not bool or type(doc["read_only"]) is not bool or type(doc["default"]) is not bool:
         raise ValueError("Expected boolean flow settings")
     doc = interchange.clear_part_editor_fields(interchange.normalize_part_names(doc, authored=True))
     signed_audit(con, handler, "/failures" if failure else "/flows", "save")
@@ -580,7 +580,7 @@ def store_document(con, handler, doc, catalog, failures, *, unique=False):
         doc = convert_flow(con, key, previous, doc, was_failure=was_failure, bump_revision=True)
     elif failure:
         if implicit_uid and not con.execute("SELECT 1 FROM failure_flows LIMIT 1").fetchone():
-            doc["Default"] = True
+            doc["default"] = True
         doc = flow_revision(doc, previous, bump_revision=True)
         native_notifications.save_handler(con, key, doc)
     else:

@@ -28,7 +28,7 @@ def starter(name, summary, icon, steps, kind=0, drop=None, fields=None):
         known = table[element]
         model = {**known["model"], **settings} if known["model"] or settings else None
         parts.append({"Uid": identity[key], "Name": title, "Color": None, "read_only": False,
-                      "element": element, "x": 96 + 264 * row, "y": 96, "Icon": None, "Label": None,
+                      "element": element, "x": 96 + 264 * row, "y": 96, "icon": None, "Label": None,
                       "Inputs": known["inputs"], "Outputs": known["outputs"], "CustomColor": None,
                       "links": [{"Input": 1, "Output": outcome, "target": identity[target]}
                                             for outcome, target in sorted(routes.items())] or None,
@@ -36,9 +36,9 @@ def starter(name, summary, icon, steps, kind=0, drop=None, fields=None):
     bound = [{**field, "Variable": identity[field["Variable"][0]] + "." + field["Variable"][1],
               "ConditionField": identity[field["ConditionField"][0]] + "." + field["ConditionField"][1]
               if field["ConditionField"] else ""} for field in fields] if fields is not None else None
-    return {"Uid": str(uuid5(NAMESPACE, name)), "Name": name, "DateCreated": UNSET, "DateModified": UNSET,
-            "Enabled": False, "revision": 1, "Type": kind, "Tags": None, "read_only": False, "Default": False,
-            "Description": summary, "Icon": icon, "properties": {"Outputs": None, "Fields": [], "Variables": {}},
+    return {"Uid": str(uuid5(NAMESPACE, name)), "Name": name, "created": UNSET, "modified": UNSET,
+            "enabled": False, "revision": 1, "Type": kind, "tags": None, "read_only": False, "default": False,
+            "description": summary, "icon": icon, "properties": {"Outputs": None, "Fields": [], "Variables": {}},
             "Fields": bound, "drop_options": drop, "steps": parts}
 
 
@@ -107,20 +107,20 @@ def definitions():
                 kind=3,
                 drop={"Tokens": 5, "Extensions": ["jpeg", "jpe", "jpg", "png", "tiff", "bmp", "webp", "heic", "tga", "avif"],
                       "MaxFileSize": 10000000, "PreviewMode": 1},
-                fields=[{"Name": "format", "Variable": ("convert", "format"), "Description": "",
+                fields=[{"Name": "format", "Variable": ("convert", "format"), "description": "",
                          "ConditionField": None, "ConditionValue": "", "Type": 6,
                          "Data": {"Options": [{"Name": "WebP", "Value": "WebP", "Tokens": 0},
                                               {"Name": "JPEG", "Value": "Jpeg", "Tokens": 0},
                                               {"Name": "GIF", "Value": "Gif", "Tokens": 1},
                                               {"Name": "PNG", "Value": "Png", "Tokens": 2}]}},
-                        {"Name": "quality", "Variable": ("convert", "quality"), "Description": "",
+                        {"Name": "quality", "Variable": ("convert", "quality"), "description": "",
                          "ConditionField": ("convert", "format"), "ConditionValue": "/(jpeg|webp)/", "Type": 5,
                          "Data": {"Minimum": 1, "Maximum": 100, "Default": 70}}]),
     ]
 
 
 def same_definition(previous, document):
-    omitted = {"DateCreated", "DateModified"}
+    omitted = {"created", "modified"}
     return ({k:value for k,value in previous.items() if k not in omitted}
             == {k:value for k,value in document.items() if k not in omitted})
 
@@ -146,14 +146,14 @@ def restore_failure(con, wanted, existing):
     state = native_notifications.handler_state(con,key)
     saved = json.loads(state[2]) if state[2] is not None else {}
     steps = native_notifications.compile_handler(wanted, authored=True)
-    if (existing["name"] == wanted["Name"] and existing["enabled"] == wanted["Enabled"]
-            and existing["default"] == wanted["Default"] and same_definition(saved,wanted)
+    if (existing["name"] == wanted["Name"] and existing["enabled"] == wanted["enabled"]
+            and existing["default"] == wanted["default"] and same_definition(saved,wanted)
             and json.loads(state[1])==steps):
         return False
     native_notifications.record_revision(con,key,state)
     native_notifications.store_working_document(con, key, json.dumps(wanted))
     con.execute("UPDATE failure_flows SET name=?,steps=?,enabled=?,is_default=? WHERE id=?",
-                (wanted["Name"],json.dumps(steps),wanted["Enabled"],wanted["Default"],key))
+                (wanted["Name"],json.dumps(steps),wanted["enabled"],wanted["default"],key))
     return True
 
 

@@ -18,7 +18,7 @@ class InterchangeTests(unittest.TestCase):
         ]:
             label, inputs, outputs, typ, icon = ff.TYPES[kind]
             self.doc["steps"].append(dict(Uid=key, Name=label, element=kind, Type=typ, Inputs=inputs,
-                                          Outputs=outputs, settings=model, Icon=icon,
+                                          Outputs=outputs, settings=model, icon=icon,
                                           links=[dict(Input=1, Output=n, target=dst) for n, dst in links]))
 
     def test_literal_script_ports_and_draft_preservation(self):
@@ -310,7 +310,7 @@ class InterchangeTests(unittest.TestCase):
         import runner
 
         music=self.doc["steps"][1]
-        music.update(element=native_music.KIND,Type=2,Outputs=1,Icon="fas fa-music",settings={},
+        music.update(element=native_music.KIND,Type=2,Outputs=1,icon="fas fa-music",settings={},
                      links=[dict(Input=1,Output=1,target="ok")])
         self.doc["steps"][2].update(element=ff.LOG,Type=3,Outputs=1,settings={"log_type":2,
             "message":"{music.artist}|{music.album}|{music.year}|{music.track.number}|{music.track.name}"})
@@ -368,7 +368,7 @@ class InterchangeTests(unittest.TestCase):
 
         if not shutil.which("ffmpeg"):
             self.skipTest("Requires FFmpeg")
-        self.doc["steps"][1].update(element=native_trickplay.KIND,Type=2,Icon="svg:jellyfin",
+        self.doc["steps"][1].update(element=native_trickplay.KIND,Type=2,icon="svg:jellyfin",
                                     settings={"destination_path":"/archive/previews","destination_name":"seek"})
         flow=ff.from_native(self.doc)
         self.assertFalse(graph.is_native_draft(flow["steps"]))
@@ -424,7 +424,7 @@ class InterchangeTests(unittest.TestCase):
         if not shutil.which("ffmpeg"):
             self.skipTest("Requires FFmpeg")
         part=self.doc["steps"][1]
-        part.update(element=native_bif.KIND,Type=2,Icon="svg:emby",
+        part.update(element=native_bif.KIND,Type=2,icon="svg:emby",
                     settings={"destination_path":"/archive/previews","destination_file":"seek"})
         flow=ff.from_native(self.doc)
         steps=flow["steps"]
@@ -536,7 +536,7 @@ class InterchangeTests(unittest.TestCase):
         uid = str(uuid4())
         target = ff.to_native("Target", {"start":"log","nodes":[dict(id="log",native=ff.LOG,
                             model={"message":"Received {marker} on {file.name}","log_type":2},ports={"1":None})]})
-        target.update(Uid=uid,Enabled=False)
+        target.update(Uid=uid,enabled=False)
         source = {"start":"set","nodes":[{"id":"set","set":"marker","value":"value","next":"goto"},
                   dict(id="goto",native=ff.GOTO_FLOW,model={"blueprint":{"Uid":uid,"Name":"Old target name"}},ports={})]}
         outer = {"start":"child","nodes":[{"id":"child","subflow":2,"next":"unexpected"},

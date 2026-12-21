@@ -38,7 +38,7 @@ OWNER_KEY = "hashtext(current_database() || ' noctiflux server'),hashtext(curren
 OWNER_LOCK = f"SELECT pg_try_advisory_lock({OWNER_KEY})"
 BINDINGS = re.compile(r"""'(?:[^']|'')*'|"(?:[^"]|"")*"|--[^\n]*|/\*.*?\*/|\?\d*""", re.DOTALL)
 JSON_MEMBER = re.compile(r"\bjson_extract\(([\w.]+),\s*'\$\.([\w.]+)'\)", re.IGNORECASE)
-BOOLEAN_MEMBERS = {"blueprint.Enabled", "ImportedSuccess"}
+BOOLEAN_MEMBERS = {"blueprint.enabled", "ImportedSuccess"}
 INTEGER_MEMBERS = {"type", "blueprint.Type"}
 
 

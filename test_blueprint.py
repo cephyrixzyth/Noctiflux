@@ -82,7 +82,7 @@ class BlueprintTests(unittest.TestCase):
                 self.assertEqual(before.get("settings") or None, after.get("settings") or None, doc["Name"])
 
     def test_inputs_use_plain_names_and_survive_a_round_trip(self):
-        stored = [{"Name": "Quality", "Type": 6, "Description": "Lower is smaller", "DefaultValue": 60,
+        stored = [{"Name": "Quality", "Type": 6, "description": "Lower is smaller", "DefaultValue": 60,
                    "IntMinimum": 1, "IntMaximum": 100, "Required": False},
                   {"Name": "Keep", "Type": 2, "DefaultValue": False}, {"Name": "Mode", "Type": 4, "Options": ["Fast|f", "Slow|s"]}]
         doc = copy.deepcopy(next(d for d in flow_defaults.definitions() if d["Type"] == 0))

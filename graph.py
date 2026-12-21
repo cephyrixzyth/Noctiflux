@@ -1094,7 +1094,7 @@ def snapshot(con, flow_id, *, allow_disabled=False, portable=False):
         name, encoded = rows[root]
         document = agent_flow_plans.native_document(json.loads(encoded))
         if agent_flow_plans.possible(document, allow_subflow=allow_disabled):
-            if not allow_disabled and document.get("Enabled") is False:
+            if not allow_disabled and document.get("enabled") is False:
                 raise ValueError(f"Flow is disabled: {name}")
     definitions = {}
     costs = {}
@@ -1137,7 +1137,7 @@ def snapshot(con, flow_id, *, allow_disabled=False, portable=False):
             steps = definitions.get(key) or json.loads(rows[key][1])
             doc = steps.get("blueprint", {}) if isinstance(steps, dict) else {}
             linked = key != root and (doc.get("Type") == 2 or linked_native and doc.get("Type") in (0, 3))
-            if not allow_disabled and not linked and doc.get("Enabled") is False:
+            if not allow_disabled and not linked and doc.get("enabled") is False:
                 raise ValueError(f"Flow is disabled: {rows[key][0]}")
         else:
             raise ValueError(f"Unknown saved flow {key}")

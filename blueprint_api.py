@@ -220,9 +220,9 @@ def change(con, handler, identifier, action, fields):
             else:
                 doc = workflows.write_flow(con, key, doc, previous)
         return doc
-    doc["Enabled"] = action == "enable"
+    doc["enabled"] = action == "enable"
     if failure:
-        con.execute("UPDATE failure_flows SET enabled=? WHERE id=?", (doc["Enabled"], key))
+        con.execute("UPDATE failure_flows SET enabled=? WHERE id=?", (doc["enabled"], key))
         return doc
     return workflows.write_flow(con, key, doc, previous)
 
@@ -311,7 +311,7 @@ def serve(handler, con, suffix, body):
                     raise ValueError("as_drop_form must be true or false")
             doc = blueprint.decode(incoming)
             if isinstance(incoming, dict) and "enabled" not in incoming:
-                doc["Enabled"] = True
+                doc["enabled"] = True
             guard_drop(handler, doc, as_drop=as_drop)
             workflows.signed_audit(con, handler, "/failures" if doc["Type"] == 1 else "/flows", "import")
             with con:

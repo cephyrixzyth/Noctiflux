@@ -724,7 +724,7 @@ def manual_file_flow(steps):
     if isinstance(steps, dict) and "definitions" in steps:
         steps = steps["definitions"][steps["root"]]
     document = agent_flow_plans.native_document(steps)
-    return document is None or (document.get("Type") == 0 and document.get("Enabled") is not False)
+    return document is None or (document.get("Type") == 0 and document.get("enabled") is not False)
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -2034,13 +2034,13 @@ class Handler(BaseHTTPRequestHandler):
                         return self.send_error(403)
                     if previous["read_only"]:
                         raise ValueError("Flow is read-only")
-                    public_workflows.write_flow(con,key,{**previous,"Enabled":enabled},previous)
+                    public_workflows.write_flow(con,key,{**previous,"enabled":enabled},previous)
                 return self.reply({"enabled":enabled})
             if self.path == "/flows" and obj.get("action") == "definition-import":
                 import blueprint
                 document = blueprint.decode(obj.get("document"))
                 if "enabled" not in obj["document"]:
-                    document["Enabled"] = True
+                    document["enabled"] = True
                 route = "/failures" if document.get("Type") == 1 else "/flows"
                 with closing(db()) as con, con:
                     audit_log.watch(con, route, self.actor, self.client_address[0], "import")

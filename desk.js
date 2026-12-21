@@ -20,7 +20,7 @@ function updateManualQueue(data, choices) {
     const selected = picker.value || saved?.flow || el('pick').value
     const allowed = choices.filter(flow => {
         const document = flow.steps?.blueprint
-        return flow.manual ?? (!document || (document.Type === 0 && document.Enabled !== false))
+        return flow.manual ?? (!document || (document.Type === 0 && document.enabled !== false))
     })
     picker.replaceChildren(...allowed.map(flow => new Option(flow.name, flow.id)))
     if (allowed.some(flow => String(flow.id) === selected)) picker.value = selected
@@ -516,7 +516,7 @@ function templateInputs(doc,host){
             input.addEventListener('input',showValue)
             label.append(display)
         }
-        if(field.Description) label.append(make('small',field.Description))
+        if(field.description) label.append(make('small',field.description))
         host.append(label)
         if(percent) host.append(percent)
         controls.set(field.Name,{field,input,label,type,percent})
@@ -589,7 +589,7 @@ function createFromTemplate(flow){
     name.select()
 }
 function flowTags(flow){
-    const tags=flow.steps.blueprint?.Tags
+    const tags=flow.steps.blueprint?.tags
     return Array.isArray(tags)?tags.filter(tag=>typeof tag==='string' && tag):[]
 }
 const inputGroups=new Map([
@@ -784,7 +784,7 @@ function flowItem(flow,canEdit,canPublish) {
     if(canPublish && (!doc || doc.Type===0))
         row.append(actionButton('Duplicate as drop form',()=>duplicate(true)))
     if(canEdit && doc && doc.Type!==3 && !doc.read_only){
-        const enabled = doc.Enabled!==false
+        const enabled = doc.enabled!==false
         row.append(actionButton(enabled?'Disable blueprint':'Enable blueprint',
             ()=>post('/flows',{action:'flow-state',uid:doc.Uid,enabled:!enabled})))
     }

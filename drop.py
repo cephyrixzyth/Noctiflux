@@ -118,7 +118,7 @@ def published(con, *, with_uid=False):
     for key,name,uid,extensions,limit,mode,steps,cost in con.execute("""SELECT f.id,f.name,p.uid,p.extensions,p.max_bytes,
             p.preview_mode,f.steps,COALESCE(c.cost,0) FROM flows f JOIN drop_flows p ON f.id=p.flow
             LEFT JOIN drop_prices c ON c.flow=f.id
-            WHERE COALESCE(json_extract(f.steps,'$.blueprint.Enabled'),1)<>0
+            WHERE COALESCE(json_extract(f.steps,'$.blueprint.enabled'),1)<>0
             ORDER BY f.name,f.id"""):
         item = dict(id=key,name=name)
         if with_uid:
@@ -1031,7 +1031,7 @@ def handler(db, data, wake):
                     row = con.execute("""SELECT p.flow,p.uid,p.extensions,p.max_bytes FROM drop_flows p
                                       JOIN flows f ON f.id=p.flow
                                       WHERE lower(replace(p.uid,'-',''))=?
-                                      AND COALESCE(json_extract(f.steps,'$.blueprint.Enabled'),1)<>0""",
+                                      AND COALESCE(json_extract(f.steps,'$.blueprint.enabled'),1)<>0""",
                                       (uid.replace("-", "") if uid else "",)).fetchone()
                 if not row:
                     raise drop_multipart.Rejected("Invalid flow.")

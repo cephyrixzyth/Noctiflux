@@ -475,8 +475,8 @@ def native_outputs(kind, model, declared=None):
 def compile_native(doc, extension_elements=None):
     if not isinstance(doc, dict) or doc.get("Type") not in (0, 1, 2, 3) or not isinstance(doc.get("steps"), list):
         raise ValueError("Expected a Noctiflux blueprint with steps")
-    envelope = {"Name", "Uid", "Type", "revision", "Description", "Icon", "properties", "steps", "SubFlows", "Tags",
-                "Enabled", "read_only", "Default", "DateCreated", "DateModified"}
+    envelope = {"Name", "Uid", "Type", "revision", "description", "icon", "properties", "steps", "modules", "tags",
+                "enabled", "read_only", "default", "created", "modified"}
     unknown = set(doc) - envelope - {"Fields", "drop_options"}
     unsupported = unknown | ({"Fields"} if doc.get("Fields") and doc["Type"] != 3 else set())
     if doc.get("drop_options") and doc["Type"] != 3:
@@ -488,14 +488,14 @@ def compile_native(doc, extension_elements=None):
         schema(doc)
     if not isinstance(doc.get("Name"), str) or not doc["Name"].strip():
         raise ValueError("Expected a Noctiflux flow name")
-    tags = doc.get("Tags")
+    tags = doc.get("tags")
     if tags is not None and (not isinstance(tags,list) or not all(isinstance(tag,str) for tag in tags)):
         raise ValueError("Flow tags must be a list of strings")
     props = doc.get("properties", {})
-    supported_properties = {"Description", "Author", "Variables", "Fields"}
+    supported_properties = {"description", "Author", "Variables", "Fields"}
     if doc["Type"] == 2:
         supported_properties.add("Outputs")
-    if not isinstance(props, dict) or any(v for k, v in props.items() if k not in supported_properties) or doc.get("SubFlows"):
+    if not isinstance(props, dict) or any(v for k, v in props.items() if k not in supported_properties) or doc.get("modules"):
         raise ValueError("Flow parameters, bundled subflows or other execution properties require a native implementation")
     output_labels = props.get("Outputs") if doc["Type"] == 2 else None
     if output_labels is not None and (not isinstance(output_labels, list) or not all(
@@ -602,7 +602,7 @@ def compile_native(doc, extension_elements=None):
                 actual = (part.get("Inputs"), declared_outputs, part.get("Type"))
             if actual != (inputs, outputs, node_type):
                 raise ValueError("unsupported port or element type")
-            supported = {"Uid", "Name", "element", "x", "y", "Icon", "Label", "Inputs",
+            supported = {"Uid", "Name", "element", "x", "y", "icon", "Label", "Inputs",
                          "Outputs", "links", "Type", "settings", "read_only", "Color", "CustomColor"}
             error_target = None
             if reference or script or kind in NATIVE_TYPES or kind == FAIL or extension:
@@ -724,7 +724,7 @@ def clear_part_editor_fields(doc):
     for part in parts:
         if isinstance(part, dict):
             part = {**part, "read_only": False}
-            part.pop("Icon", None)
+            part.pop("icon", None)
             part.pop("CustomColor", None)
         clean.append(part)
     return {**doc, "steps": clean}
@@ -782,7 +782,7 @@ def to_native(name, steps, *, namespace=None):
         elif outputs is None:
             outputs = native_outputs(kind,model)
         parts.append(dict(Uid=key, Name="", Label=label, element=kind,
-                          Inputs=inputs, Outputs=outputs, Type=node_type, Icon=icon,
+                          Inputs=inputs, Outputs=outputs, Type=node_type, icon=icon,
                           x=80, y=60 + 90 * len(parts), settings=model,
                           links=[{"Input": 1, "Output": n, "target": uid[target]}
                                              for n, target in links if target is not None]))
@@ -810,5 +810,5 @@ def to_native(name, steps, *, namespace=None):
             raise ValueError(f"Node {key} has no supported Noctiflux equivalent")
         if node.get("error"):
             parts[-1]["error_link"] = {"Input":1, "Output":-1, "target":uid[node["error"]]}
-    return dict(Name=name, Type=0, revision=1, Description="", Icon="fas fa-file",
+    return dict(Name=name, Type=0, revision=1, description="", icon="fas fa-file",
                 properties={"Fields": [], "Variables": {}}, steps=parts)

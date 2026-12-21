@@ -22,8 +22,8 @@ def failure_catalog(con):
             doc = native_notifications.export_handler(con, key)
         except ValueError:
             continue
-        doc = {**workflows.FLOW_DEFAULTS, "DateCreated":workflows.MIN_DATE,
-               "DateModified":workflows.MIN_DATE, **doc, "Enabled":bool(enabled), "Default":bool(default)}
+        doc = {**workflows.FLOW_DEFAULTS, "created":workflows.MIN_DATE,
+               "modified":workflows.MIN_DATE, **doc, "enabled":bool(enabled), "default":bool(default)}
         doc["Uid"] = workflows.uid(doc["Uid"])
         items[key] = doc
     return items
@@ -64,7 +64,7 @@ def import_blueprint(con, incoming, as_drop=False):
     """Add a blueprint file as a new saved design and return the stored document."""
     doc = blueprint.decode(incoming)
     if "enabled" not in incoming:
-        doc["Enabled"] = True
+        doc["enabled"] = True
     return import_flow(con, doc, as_drop=as_drop)
 
 
@@ -127,7 +127,7 @@ def import_flow(con, incoming, as_drop=False):
     doc = json.loads(UID_PATTERN.sub(lambda match: replacements.get(match[0].lower(), match[0]), json.dumps(doc)))
     doc = {**workflows.FLOW_DEFAULTS, **doc}
     doc = interchange.clear_part_editor_fields(doc)
-    doc.pop("SubFlows", None)
+    doc.pop("modules", None)
     identifier = workflows.uid(doc.get("Uid", EMPTY_UID))
     taken = {flow["Uid"] for flow in workflows.flow_catalog(con).values()}
     taken.update(flow["Uid"] for flow in failure_catalog(con).values())
@@ -138,15 +138,15 @@ def import_flow(con, incoming, as_drop=False):
     kind = doc.get("Type", 0)
     if type(kind) is not int or kind not in (0, 1, 2, 3):
         raise ValueError("Invalid flow type")
-    if type(doc["Enabled"]) is not bool:
+    if type(doc["enabled"]) is not bool:
         raise ValueError("Expected boolean flow settings")
     if as_drop and kind == 0:
         kind = 3
     doc.update(Uid=identifier, Name=unique_name(con, workflows.valid_name(doc.get("Name"))),
-               Type=kind, read_only=False, Default=False)
+               Type=kind, read_only=False, default=False)
     if kind == 1:
         now = workflows.utc_now()
-        doc.update(DateCreated=now, DateModified=now)
+        doc.update(created=now, modified=now)
         native_notifications.import_handler(con, doc, None)
     else:
         doc = workflows.write_flow(con, None, doc, check_references=False)

@@ -580,10 +580,10 @@ def import_handler(con,doc,revisions):
                 revisions.append(baseline)
         con.execute("DELETE FROM failure_working_documents WHERE handler=?",(handler,))
         con.execute("UPDATE failure_flows SET name=?,steps=?,enabled=COALESCE(?,enabled) WHERE id=?",
-                    (doc["Name"],json.dumps(steps),doc.get("Enabled"),handler))
+                    (doc["Name"],json.dumps(steps),doc.get("enabled"),handler))
     else:
         handler,=con.execute("INSERT INTO failure_flows(name,steps,is_default,enabled) VALUES(?,?,0,?) RETURNING id",
-                             (doc["Name"],json.dumps(steps),doc.get("Enabled",True))).fetchone()
+                             (doc["Name"],json.dumps(steps),doc.get("enabled",True))).fetchone()
     con.execute("""INSERT INTO native_failure_imports(uid,handler,document,revisions) VALUES(?,?,?,?)
         ON CONFLICT(uid) DO UPDATE SET handler=excluded.handler,document=excluded.document,revisions=excluded.revisions""",
         (uid,handler,json.dumps(doc),json.dumps(revisions or [])))
@@ -601,9 +601,9 @@ def save_handler(con, handler, doc, *, rename_only=False):
         record_revision(con, handler, current)
         store_working_document(con, handler, json.dumps(doc))
         con.execute("UPDATE failure_flows SET name=?,steps=?,enabled=? WHERE id=?",
-                    (doc["Name"], steps, doc["Enabled"], handler))
+                    (doc["Name"], steps, doc["enabled"], handler))
     con.execute("UPDATE failure_flows SET is_default=? WHERE id=? AND is_default<>?",
-                (doc["Default"], handler, doc["Default"]))
+                (doc["default"], handler, doc["default"]))
     return handler
 
 
@@ -636,7 +636,7 @@ def duplicate_handler(con,handler):
         con.execute("INSERT INTO failure_flows(name,steps,is_default) VALUES(?,?,0)",(name,json.dumps(actions)))
         return
     doc.update(Name=name,Uid=str(uuid4()),revision=1)
-    doc.pop("Default",None)
+    doc.pop("default",None)
     ids = {part["Uid"]:str(uuid4()) for part in doc["steps"]}
     for part in doc["steps"]:
         part["Uid"] = ids[part["Uid"]]
@@ -758,7 +758,7 @@ def encode_handler(identifier, name, steps, document=None):
             parts[uid] = dict(Uid=uid,element=kind,Inputs=inputs,Outputs=outputs,Type=typ,
                               Label=label,x=80,y=bottom,settings=step["model"])
             if icon:
-                parts[uid]["Icon"] = icon
+                parts[uid]["icon"] = icon
             doc["steps"].append(parts[uid])
             matched[i] = uid
     start = next(p for p in doc["steps"] if p["element"]=="flow.failure_input")

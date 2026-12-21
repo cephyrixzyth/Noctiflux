@@ -4,7 +4,7 @@
   window.renderDropAdmin = data => {
     const root=byId('dropAdmin')
     if(!root || !data.drop) return
-    const signature=JSON.stringify([data.flows.map(f=>[f.id,f.name,f.steps.blueprint?.Enabled]),data.drop])
+    const signature=JSON.stringify([data.flows.map(f=>[f.id,f.name,f.steps.blueprint?.enabled]),data.drop])
     if(signature===choices)return
     choices=signature
     const title=document.createElement('h2');title.textContent='FileDrop'

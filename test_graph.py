@@ -302,7 +302,7 @@ class GraphTests(unittest.TestCase):
                     "Type": category, "settings": model or {}, "links": [
                         {"Input": 1, "Output": 1, "target": output}] if output else []}
 
-        child = {"Type": 2, "Uid": child_uid, "Name": "Disabled child", "Enabled": False, "steps": [
+        child = {"Type": 2, "Uid": child_uid, "Name": "Disabled child", "enabled": False, "steps": [
             part("start", interchange.SUBFLOW_INPUT, (0,1,0), output="end"),
             part("end", interchange.SUBFLOW_OUTPUT, (1,0,1), model={"output": 1}),
         ]}

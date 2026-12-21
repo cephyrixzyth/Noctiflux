@@ -160,7 +160,7 @@ def pinned_scripts(bundle, plans):
 
 
 def pin_failure_assignment(steps, document):
-    document = {**document, "Default":False}
+    document = {**document, "default":False}
     plan = {**steps, "blueprint":document}
     if not all(trusted_failure_command(part.get("element"),part.get("settings"))
                for part in document["steps"]):
