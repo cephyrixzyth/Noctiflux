@@ -141,7 +141,7 @@ def provider_request(provider, path, body=None, *, send_key=True, error_details=
     if send_key and provider["key"]:
         headers["Authorization"] = "Bearer " + provider["key"]
     if provider.get("kind")=="openrouter":
-        headers["X-Title"] = "Hellfiles Forge"
+        headers["X-Title"] = "Noctiflux Forge"
     try:
         if body is None:
             conn.request("GET",path,headers=headers)

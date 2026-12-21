@@ -64,7 +64,7 @@ def execute(kind,model,path,is_directory):
         if pair["Key"]:
             directory=directory.replace(pair["Key"],pair.get("Value") or "")
     tls = {}
-    if server.lower().startswith("https://") and media_connections.current("Plex").get("IgnoreCertificateErrors", False):
+    if server.lower().startswith("https://") and media_connections.current("Plex").get("ignore_certificate_errors", False):
         context = ssl.SSLContext(ssl.PROTOCOL_TLS_CLIENT)
         context.check_hostname = False
         context.verify_mode = ssl.CERT_NONE

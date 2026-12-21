@@ -165,7 +165,7 @@ class ServerFormulaTests(unittest.TestCase):
             self.assertTrue(server_formulas.server_ready(doc))
             _,raw = server_formulas.snapshot(con,doc["Uid"])
             for url in ("","http://127.0.0.1:1"):
-                with self.subTest(compute=bool(url)), patch.dict(os.environ,HELLFILES_COMPUTE_URL=url):
+                with self.subTest(compute=bool(url)), patch.dict(os.environ,NOCTIFLUX_COMPUTE_URL=url):
                     run_with_outcome(json.loads(raw),"clip.mkv",root,"clip.mkv",lambda *args:None)
                     streams = json.loads(subprocess.check_output(["ffprobe","-v","error","-select_streams","s",
                                  "-show_streams","-of","json",str(root/"output")]))["streams"]

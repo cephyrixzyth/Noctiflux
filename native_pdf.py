@@ -10,7 +10,7 @@ import native_files
 
 def read(path, expression=None, *, matches=False):
     dotnet, _ = image_helper()
-    helper = os.environ.get("HELLFILES_PDF_READER") or Path.home()/".local/share/hellfiles/tools/pdf-reader/PdfReader.dll"
+    helper = os.environ.get("NOCTIFLUX_PDF_READER") or Path.home()/".local/share/noctiflux/tools/pdf-reader/PdfReader.dll"
     args = [dotnet, str(helper), str(path)]
     if expression is not None:
         args.append(expression)

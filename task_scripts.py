@@ -439,16 +439,16 @@ def used_failure_flows(con, name, uid=None):
 
 def usage(con, doc):
     if doc["type"]==0:
-        references = [dict(uid=item["Uid"],name=name,type="Hellfiles.Shared.Models.Flow")
+        references = [dict(uid=item["Uid"],name=name,type="Noctiflux.Shared.Models.Flow")
                       for _,name,steps in used_flows(con,doc["name"],doc["uid"])
                       if (item:=json.loads(steps).get("blueprint",{})).get("Uid")]
-        references.extend(dict(uid=str(UUID(uid)),name=name,type="Hellfiles.Shared.Models.Flow")
+        references.extend(dict(uid=str(UUID(uid)),name=name,type="Noctiflux.Shared.Models.Flow")
                           for _,name,uid in used_failure_flows(con,doc["name"],doc["uid"]))
     elif doc["type"]==1:
-        references = [dict(uid=uid,name=name,type="Hellfiles.Shared.Models.HellfilesTask")
+        references = [dict(uid=uid,name=name,type="Noctiflux.Shared.Models.NoctifluxTask")
                       for uid,name in con.execute("SELECT uid,name FROM system_tasks WHERE script=?",
                                                   (doc["uid"],))]
-        references.extend(dict(uid=uid,name=name,type="Hellfiles.Shared.Models.Agent")
+        references.extend(dict(uid=uid,name=name,type="Noctiflux.Shared.Models.Agent")
                           for uid,name in con.execute("SELECT uid,json_extract(document,'$.name') FROM agent_profiles "
                                                       "WHERE json_extract(document,'$.preExecuteScript')=?",(doc["uid"],)))
     else:

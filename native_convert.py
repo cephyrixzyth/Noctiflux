@@ -377,15 +377,15 @@ def encoders(path):
 
 
 def encoder(codec):
-    configured=os.environ.get("HELLFILES_CONVERT_FFMPEG")
+    configured=os.environ.get("NOCTIFLUX_CONVERT_FFMPEG")
     if configured:
         candidates=[configured]
     else:
-        candidates=[shutil.which("ffmpeg"),Path.home()/".local/share/hellfiles/tools/ffmpeg-convert"]
+        candidates=[shutil.which("ffmpeg"),Path.home()/".local/share/noctiflux/tools/ffmpeg-convert"]
     for candidate in candidates:
         if candidate and Path(candidate).is_file() and codec in encoders(str(candidate)):
             return str(candidate)
-    raise ValueError(f"Install an FFmpeg build with {codec} or set HELLFILES_CONVERT_FFMPEG")
+    raise ValueError(f"Install an FFmpeg build with {codec} or set NOCTIFLUX_CONVERT_FFMPEG")
 
 
 def probe(path):
@@ -467,18 +467,18 @@ def image_info(path):
 
 
 def image_helper():
-    root = Path.home()/".local/share/hellfiles/tools"
-    helper = Path(os.environ.get("HELLFILES_IMAGE_ENCODER",root/"image-encoder/ImageEncoder.dll"))
-    dotnet = os.environ.get("HELLFILES_DOTNET") or shutil.which("dotnet") or str(root/"dotnet/dotnet")
+    root = Path.home()/".local/share/noctiflux/tools"
+    helper = Path(os.environ.get("NOCTIFLUX_IMAGE_ENCODER",root/"image-encoder/ImageEncoder.dll"))
+    dotnet = os.environ.get("NOCTIFLUX_DOTNET") or shutil.which("dotnet") or str(root/"dotnet/dotnet")
     return dotnet, helper
 
 
 def audio_helper():
     dotnet,_ = image_helper()
-    default = Path.home()/".local/share/hellfiles/tools/audio-tagger/AudioTagger.dll"
-    helper = Path(os.environ.get("HELLFILES_AUDIO_TAGGER",default))
+    default = Path.home()/".local/share/noctiflux/tools/audio-tagger/AudioTagger.dll"
+    helper = Path(os.environ.get("NOCTIFLUX_AUDIO_TAGGER",default))
     if not helper.is_file():
-        raise ValueError("Build audio_tagger/AudioTagger.csproj and set HELLFILES_AUDIO_TAGGER to the published AudioTagger.dll")
+        raise ValueError("Build audio_tagger/AudioTagger.csproj and set NOCTIFLUX_AUDIO_TAGGER to the published AudioTagger.dll")
     return dotnet,helper
 
 
@@ -525,7 +525,7 @@ def is_image(model,path,variables):
 
 def imagemagick():
     installed = shutil.which("magick") or shutil.which("convert")
-    bundled = Path.home()/".local/share/hellfiles/tools/imagemagick/bin/magick"
+    bundled = Path.home()/".local/share/noctiflux/tools/imagemagick/bin/magick"
     return installed or (str(bundled) if bundled.is_file() else None)
 
 
@@ -746,7 +746,7 @@ class ConvertOperation(str):
                             os.replace(output,dst)
                             return Path(name).stem+"."+ext
                 if not has_image_sharp:
-                    raise ValueError("Image transforms require the Hellfiles ImageSharp helper")
+                    raise ValueError("Image transforms require the Noctiflux ImageSharp helper")
                 result=run([dotnet,str(helper),str(src),str(dst),str(model.get("quality",100)),
                             (model.get("format") or "source").lower(),operation])
                 return Path(name).stem+"."+result.stdout.decode().strip()
@@ -1037,7 +1037,7 @@ def prepare_album_art(path,name,source,model,variables):
     import native_files as files
     from native_variables import expand
     dotnet,helper = audio_helper()
-    staging = tempfile.TemporaryDirectory(prefix="hellfiles-album-")
+    staging = tempfile.TemporaryDirectory(prefix="noctiflux-album-")
     stack = ExitStack()
     keep = False
     try:
@@ -1158,7 +1158,7 @@ def prepare_artwork(name,source):
         for candidate in sorted(candidates,key=rank):
             if rank(candidate)==3:
                 break
-            staging = tempfile.TemporaryDirectory(prefix="hellfiles-art-")
+            staging = tempfile.TemporaryDirectory(prefix="noctiflux-art-")
             keep = False
             try:
                 art = Path(staging.name)/("cover"+Path(candidate).suffix.lower())
@@ -1289,7 +1289,7 @@ def hardware_available(value, variables, log, *, ffmpeg=None, gpu_index=None, pr
         return False
     if device == "vaapi" and sys.platform == "win32":
         return False
-    ffmpeg = ffmpeg or os.environ.get("HELLFILES_CONVERT_FFMPEG")
+    ffmpeg = ffmpeg or os.environ.get("NOCTIFLUX_CONVERT_FFMPEG")
     if not ffmpeg:
         from native_optimize import encoder_executable
 
@@ -1306,7 +1306,7 @@ def hardware_available(value, variables, log, *, ffmpeg=None, gpu_index=None, pr
     if gpu_index is None:
         gpu_index = builder.get("GpuIndex",1) if isinstance(builder,dict) else 1
     gpu = max(0,gpu_index-1) if type(gpu_index) is int else 0
-    render_device = f"/dev/dri/renderD{128+gpu}" if gpu else variables.get("_hellfiles_vaapi_device","/dev/dri/renderD128")
+    render_device = f"/dev/dri/renderD{128+gpu}" if gpu else variables.get("_noctiflux_vaapi_device","/dev/dri/renderD128")
     setup = []
     filters = []
     if device == "vaapi":
@@ -1394,7 +1394,7 @@ def remove_ads(model,path,name,variables,provenance,log):
         segments.append((previous_end, final_length))
     if not segments:
         return 2,None
-    staging = tempfile.TemporaryDirectory(prefix="hellfiles-comskip-")
+    staging = tempfile.TemporaryDirectory(prefix="noctiflux-comskip-")
     folder = Path(staging.name)
     try:
         files = []
@@ -1658,7 +1658,7 @@ def video_has_errors(path, model, variables, log):
     from native_optimize import encoder_executable
 
     path = Path(path)
-    ffmpeg = os.environ.get("HELLFILES_CONVERT_FFMPEG")
+    ffmpeg = os.environ.get("NOCTIFLUX_CONVERT_FFMPEG")
     if not ffmpeg:
         ffmpeg = shutil.which(encoder_executable(variables))
         if not ffmpeg:
@@ -1809,7 +1809,7 @@ def prepare(kind,model,path,name,variables,*,original=None,original_name=None,pr
         op = ConvertOperation(kind,fields)
         url = fields.get("cover_art","")
         if url.lower().startswith("http"):
-            staging = tempfile.TemporaryDirectory(prefix="hellfiles-tag-cover-")
+            staging = tempfile.TemporaryDirectory(prefix="noctiflux-tag-cover-")
             try:
                 parsed = urlsplit(url)
                 if parsed.scheme not in ("http","https") or not parsed.hostname:
@@ -1992,7 +1992,7 @@ def prepare(kind,model,path,name,variables,*,original=None,original_name=None,pr
         extension = IMAGE[requested][0] if requested in IMAGE else Path(name).suffix.lstrip(".")
         if not extension.isascii() or not extension.isalnum():
             return 2,None
-        staging = tempfile.TemporaryDirectory(prefix="hellfiles-crop-")
+        staging = tempfile.TemporaryDirectory(prefix="noctiflux-crop-")
         output = Path(staging.name)/("trimmed."+extension.lower())
         threshold = model.get("threshold",0)
         args = [magick,str(Path(path).resolve())]

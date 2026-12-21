@@ -24,7 +24,7 @@ async function editDockerMods() {
         startup.checked = data.onServer
         target.textContent = data.container
             ? 'Enabled scripts run inside this container before processing.'
-            : 'Enabled scripts run on configured Hellfiles containers.'
+            : 'Enabled scripts run on configured Noctiflux containers.'
         listing.replaceChildren()
         if (!data.mods.length) listing.append(make('p', 'No Docker Mods saved.'))
         data.mods.forEach((mod, index) => {

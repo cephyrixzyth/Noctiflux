@@ -141,7 +141,7 @@ class ConditionalDeliveryTests(unittest.TestCase):
                     context["FluxFile"] = True
                 else:
                     context.update(LibraryOutputPath=str(target), RenamePattern="renamed.mp3")
-                with patch.dict(os.environ, HELLFILES_NATIVE_PATH_MAP=json.dumps({str(self.root):str(self.root)})):
+                with patch.dict(os.environ, NOCTIFLUX_NATIVE_PATH_MAP=json.dumps({str(self.root):str(self.root)})):
                     logs = []
                     result = runner.run_with_outcome(steps, source.name, job, str(source),
                                                      lambda *args:None, facts, library_context=context,
@@ -170,7 +170,7 @@ class ConditionalDeliveryTests(unittest.TestCase):
         context = {"libraryFile.Name":str(source), "LibraryOutput":{"ReplaceOriginal":True},
                    "RenamePattern":"finished/{file.stem}-final.mp3"}
         logs = []
-        with patch.dict(os.environ, HELLFILES_NATIVE_PATH_MAP=json.dumps({str(watch):str(watch)})):
+        with patch.dict(os.environ, NOCTIFLUX_NATIVE_PATH_MAP=json.dumps({str(watch):str(watch)})):
             outcome = runner.run_with_outcome(steps, source.name, job, str(source), lambda *args:None,
                                               facts, library_context=context, source_relative="album/track.mp3",
                                               on_log=lambda key,line:logs.append(line))
@@ -204,7 +204,7 @@ class ConditionalDeliveryTests(unittest.TestCase):
                     context = {"libraryFile.Name":str(source), "RenamePattern":"final.mp3",
                                "LibraryOutput":{"OutputDestination":str(target), "OnCompletion":2},
                                "LibraryExtensions":{"FileTypes":2}}
-                    with patch.dict(os.environ, HELLFILES_NATIVE_PATH_MAP=json.dumps({str(base):str(base)})):
+                    with patch.dict(os.environ, NOCTIFLUX_NATIVE_PATH_MAP=json.dumps({str(base):str(base)})):
                         runner.run_with_outcome({"start":"copy","nodes":nodes}, source.name, job, str(source),
                                                 lambda *args:None, facts, library_context=context, source_relative=relative)
                     self.assertEqual((target/"artist"/"album"/"final.mp3").read_bytes(), b"track")
@@ -248,7 +248,7 @@ class ConditionalDeliveryTests(unittest.TestCase):
             if metrics is not None:
                 req.headers["X-Optimization"] = json.dumps(metrics)
             req.rfile=io.BytesIO(b"out")
-            with patch.dict(os.environ,HELLFILES_NODE_TOKEN="secret"), patch.object(remote.libraries,"deliver",return_value=None) as deliver, patch.object(remote.reporting,"measure_media"), patch.object(remote.reporting,"record_sizes"):
+            with patch.dict(os.environ,NOCTIFLUX_NODE_TOKEN="secret"), patch.object(remote.libraries,"deliver",return_value=None) as deliver, patch.object(remote.reporting,"measure_media"), patch.object(remote.reporting,"record_sizes"):
                 remote.handle(req,con,self.root,"")
             self.assertEqual(deliver.called,published)
             self.assertEqual((self.root/key/"output").read_bytes(),b"out")

@@ -783,7 +783,7 @@ def optimize(plan,model,variables,*,manual_template=None,cancelled=None,on_progr
     on_status = partial(on_step_info, "Status") if on_step_info else None
     windows=sample_windows(duration,model["sample_length_seconds"],model["samples"])
     started = time.monotonic()
-    with tempfile.TemporaryDirectory(prefix="hellfiles-vmaf-") as directory:
+    with tempfile.TemporaryDirectory(prefix="noctiflux-vmaf-") as directory:
         root=Path(directory)
         sample_sources=extract_sample_files(src,sample_track["index"],start,windows,root,sample_plan.get("source_ext"),
                                            ffmpeg=encode_ffmpeg,cancelled=cancelled)

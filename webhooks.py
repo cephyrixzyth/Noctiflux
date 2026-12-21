@@ -191,21 +191,21 @@ def fail_ip(con,ip,now):
 
 def fenrus_configuration(con):
     row = con.execute("SELECT document FROM fenrus_settings WHERE name=?", (FENRUS_SETTINGS,)).fetchone()
-    return json.loads(row[0]) if row else {"enabled": False, "AccessToken": ""}
+    return json.loads(row[0]) if row else {"enabled": False, "access_token": ""}
 
 
 def fenrus_settings(con, *, show_token=False):
     config = fenrus_configuration(con)
-    result = {"enabled": config["enabled"], "hasToken": bool(config["AccessToken"]), "route": FENRUS_ROUTE}
+    result = {"enabled": config["enabled"], "hasToken": bool(config["access_token"]), "route": FENRUS_ROUTE}
     if show_token and result["hasToken"]:
-        result["token"] = credential_store.load(con, "fenrus_settings", FENRUS_SETTINGS)["AccessToken"]
+        result["token"] = credential_store.load(con, "fenrus_settings", FENRUS_SETTINGS)["access_token"]
     return result
 
 
 def configure_fenrus(con, options):
     if options.keys() - {"enabled", "rotate", "token"}:
         raise ValueError("Unknown Fenrus setting")
-    previous = credential_store.load(con, "fenrus_settings", FENRUS_SETTINGS) or {"enabled": False, "AccessToken": ""}
+    previous = credential_store.load(con, "fenrus_settings", FENRUS_SETTINGS) or {"enabled": False, "access_token": ""}
     enabled = options.get("enabled", previous["enabled"])
     rotate = options.get("rotate", False)
     token = options.get("token", "")
@@ -215,11 +215,11 @@ def configure_fenrus(con, options):
         raise ValueError("Enter up to 512 printable ASCII characters without spaces")
     if rotate and token:
         raise ValueError("Choose a generated token or enter an existing one")
-    generated = rotate or (enabled and not (token or previous["AccessToken"]))
+    generated = rotate or (enabled and not (token or previous["access_token"]))
     if generated:
         token = secrets.token_hex(16)
     credential_store.save(con, "fenrus_settings", FENRUS_SETTINGS,
-                          {"enabled": enabled, "AccessToken": token or previous["AccessToken"]})
+                          {"enabled": enabled, "access_token": token or previous["access_token"]})
     result = fenrus_settings(con)
     if generated:
         result["token"] = token
@@ -253,7 +253,7 @@ def fenrus_admit(con, handler, query, ip, now):
         supplied = fenrus_token(handler.headers, query)
     except ValueError:
         supplied = ""
-    token = credential_store.load(con, "fenrus_settings", FENRUS_SETTINGS)["AccessToken"]
+    token = credential_store.load(con, "fenrus_settings", FENRUS_SETTINGS)["access_token"]
     if not token or not hmac.compare_digest(token.encode(), supplied.encode()):
         fail_ip(con, ip, now)
         return 401

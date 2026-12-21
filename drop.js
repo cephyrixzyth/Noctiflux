@@ -70,7 +70,7 @@
   if(!form) return
   const themeToggle=byId('darkMode')
   let theme='dark'
-  try{theme=localStorage.getItem('hellfiles.drop.theme')||theme}catch{}
+  try{theme=localStorage.getItem('noctiflux.drop.theme')||theme}catch{}
   function applyTheme(dark){
     themeToggle.checked=dark
     document.documentElement.dataset.theme=dark?'dark':'light'
@@ -78,7 +78,7 @@
   applyTheme(theme!=='light')
   themeToggle.onchange=()=>{
     applyTheme(themeToggle.checked)
-    try{localStorage.setItem('hellfiles.drop.theme',document.documentElement.dataset.theme)}catch{}
+    try{localStorage.setItem('noctiflux.drop.theme',document.documentElement.dataset.theme)}catch{}
   }
   const statusMessage=byId('error')
   let current='', timer, previewUrl, imageMime
@@ -331,7 +331,7 @@
           const message=isJson?await res.json():await res.text()
           throw Error(message||'Submission failed. Check the account and file.')
         }
-        token=res.headers.get('X-Hellfiles-Receipt')
+        token=res.headers.get('X-Noctiflux-Receipt')
       }else{
         const headers={'Content-Type':'application/octet-stream','X-Flow':flowSelect.value,'X-Filename':encodeURIComponent(f.name)}
         if(controls.size){

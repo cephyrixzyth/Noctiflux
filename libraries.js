@@ -282,7 +282,7 @@
             </select></label>
             <label>Minimum video duration in minutes<input name="video_min_duration" type="number" min="0" data-media-number></label>
             <label>Maximum video duration in minutes<input name="video_max_duration" type="number" min="0" data-media-number></label>
-            <label style="display:block"><input style="width:auto" type="checkbox" name="skip_already_processed"> Skip files marked as processed by Hellfiles</label>
+            <label style="display:block"><input style="width:auto" type="checkbox" name="skip_already_processed"> Skip files marked as processed by Noctiflux</label>
             </details>
             <details data-media-type="audio" hidden><summary>Audio filters</summary>
             <label>Audio codecs, comma separated<input name="audio_codecs" placeholder="FLAC, M4A, MPEG1 Layer III"></label>
@@ -298,7 +298,7 @@
             </details>
             <details><summary>Library identity</summary>
             <label>Library UUID<input name="library_uid" placeholder="Generated when saved" spellcheck="false" aria-describedby="lib-uid-help"></label>
-            <small id="lib-uid-help">Use the library UUID from Hellfiles to match this folder in imported blueprints.</small>
+            <small id="lib-uid-help">Use the library UUID from Noctiflux to match this folder in imported blueprints.</small>
             </details><details><summary>Output destination</summary>
             <label>Output mode<select name="output_mode"><option value="existing">Configured destination or download only</option><option value="replace">Replace original</option><option value="new_location">New location</option></select></label>
             <label>Output folder (required for New location)<input name="destination" placeholder="/path/to/finished"></label>
@@ -326,9 +326,9 @@
             <label>Minimum bytes<input name="min_size" type="number" min="0" value="0" required></label>
             <label>Maximum bytes (0 for unlimited)<input name="max_size" type="number" min="0" value="0" required></label>
             <label>Include rules, one per line<textarea name="include"></textarea></label>
-            <label><span id="lib-include-syntax">Include syntax</span><select name="include_syntax" aria-labelledby="lib-include-syntax"><option value="simple">Hellfiles expressions</option><option value="glob">Relative path globs</option></select></label>
+            <label><span id="lib-include-syntax">Include syntax</span><select name="include_syntax" aria-labelledby="lib-include-syntax"><option value="simple">Noctiflux expressions</option><option value="glob">Relative path globs</option></select></label>
             <label>Exclude rules, one per line<textarea name="exclude"></textarea></label>
-            <label><span id="lib-exclude-syntax">Exclude syntax</span><select name="exclude_syntax" aria-labelledby="lib-exclude-syntax"><option value="simple">Hellfiles expressions</option><option value="glob">Relative path globs</option></select></label>
+            <label><span id="lib-exclude-syntax">Exclude syntax</span><select name="exclude_syntax" aria-labelledby="lib-exclude-syntax"><option value="simple">Noctiflux expressions</option><option value="glob">Relative path globs</option></select></label>
             <label style="display:block"><input style="width:auto" type="checkbox" name="recursive" checked> Scan subfolders</label>
             <label style="display:block"><input style="width:auto" type="checkbox" name="exclude_hidden" checked> Exclude hidden files and folders</label>
             </details><details><summary>Weekly schedule</summary>

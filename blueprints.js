@@ -7,7 +7,7 @@ const el = (tag, props = {}, ...kids) => {
     return node
 }
 const state = {elements: new Map(), list: [], choices: {workers: [], libraries: []}, doc: null, selected: null, view: "canvas", dirty: false, problems: new Map()}
-const FORMAT = "hellfiles.blueprint"
+const FORMAT = "noctiflux.blueprint"
 
 async function call(method, path, body) {
     const reply = await fetch(path, {method, credentials: "same-origin",
@@ -492,7 +492,7 @@ async function start() {
         if (!file || !leave()) return
         try {
             const doc = JSON.parse(await file.text())
-            if (!doc || doc.format !== FORMAT || !Array.isArray(doc.steps)) throw new Error("That file is not a Hellfiles blueprint")
+            if (!doc || doc.format !== FORMAT || !Array.isArray(doc.steps)) throw new Error("That file is not a Noctiflux blueprint")
             show(doc); touch()
         } catch (error) { status(error.message, "bad") }
     })

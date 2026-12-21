@@ -1,4 +1,4 @@
-"""Transfer the Hellfiles server database between SQLite and database servers."""
+"""Transfer the Noctiflux server database between SQLite and database servers."""
 
 import argparse
 from contextlib import closing, contextmanager, suppress
@@ -17,10 +17,10 @@ from forge_db import connection_fields, postgres_parameters
 import server_database_audit
 import server_database_triggers
 
-CONNECTION_SETTING = "HELLFILES_SERVER_DATABASE_TRANSFER"
-SERVER_CONNECTION = "HELLFILES_SERVER_DATABASE"
+CONNECTION_SETTING = "NOCTIFLUX_SERVER_DATABASE_TRANSFER"
+SERVER_CONNECTION = "NOCTIFLUX_SERVER_DATABASE"
 PANEL_PORTS = {"mysql": 3306, "postgres": 5432}
-MANIFEST = "hellfiles_sqlite_manifest"
+MANIFEST = "noctiflux_sqlite_manifest"
 IDENTIFIER = re.compile(r"[A-Za-z_][A-Za-z_0-9]*\Z")
 TYPE_MAP = {"INTEGER": "bigint", "REAL": "double precision", "TEXT": 'text COLLATE "C"', "BLOB": "bytea"}
 FRACTIONAL_EXPIRY = {"sessions", "oidc_sessions", "drop_sessions", "drop_resets", "drop_registrations"}
@@ -34,7 +34,7 @@ INDEX_PREDICATES = {
 ASCII_UPPER = "ABCDEFGHIJKLMNOPQRSTUVWXYZ"
 ASCII_LOWER = ASCII_UPPER.lower()
 WRITE_LOCK = "SELECT pg_advisory_xact_lock(hashtext(current_database()), hashtext(current_schema()))"
-OWNER_KEY = "hashtext(current_database() || ' hellfiles server'),hashtext(current_schema())"
+OWNER_KEY = "hashtext(current_database() || ' noctiflux server'),hashtext(current_schema())"
 OWNER_LOCK = f"SELECT pg_try_advisory_lock({OWNER_KEY})"
 BINDINGS = re.compile(r"""'(?:[^']|'')*'|"(?:[^"]|"")*"|--[^\n]*|/\*.*?\*/|\?\d*""", re.DOTALL)
 JSON_MEMBER = re.compile(r"\bjson_extract\(([\w.]+),\s*'\$\.([\w.]+)'\)", re.IGNORECASE)
@@ -147,7 +147,7 @@ class PostgresConnection:
 
     @contextmanager
     def stream(self, statement, parameters):
-        with self.connection.cursor(name="hellfiles_file_query") as cursor:
+        with self.connection.cursor(name="noctiflux_file_query") as cursor:
             cursor.execute(postgres_bindings(runtime_statement(statement)), parameters)
             yield cursor
 
@@ -159,7 +159,7 @@ class PostgresConnection:
             return cursor
 
     def set_audit_context(self, context):
-        self.connection.execute("SELECT set_config('hellfiles.audit_context',%s,true)", (json.dumps(context),))
+        self.connection.execute("SELECT set_config('noctiflux.audit_context',%s,true)", (json.dumps(context),))
 
     @property
     def in_transaction(self):
@@ -225,7 +225,7 @@ def panel_form(document):
     if type(port) is not int or not 1 <= port <= 65535:
         raise ValueError("Enter a database port from 1 to 65535.")
     return {"provider": provider, "host": host, "port": port, "user": user, "password": password,
-            "name": name or "Hellfiles"}
+            "name": name or "Noctiflux"}
 
 
 def test_panel_connection(document):
@@ -300,7 +300,7 @@ def open_server(config, data, guard, *, reserve_filedrop=None, seed=None, upgrad
     if not owner.execute("SELECT current_schema()").fetchone()[0]:
         raise ValueError("Choose an existing PostgreSQL schema")
     if not owner.execute(OWNER_LOCK).fetchone()[0]:
-        raise ValueError("Another Hellfiles server already owns this PostgreSQL schema")
+        raise ValueError("Another Noctiflux server already owns this PostgreSQL schema")
     owner.commit()
     from psycopg import Error
 
@@ -778,9 +778,9 @@ def inventory(source):
     entries = [row for row in entries if row[1] not in LOCAL_SCHEMA]
     tables = {name for kind, name, _, _ in entries if kind == "table"}
     if not {"flows", "jobs", "settings"} <= tables or MANIFEST in tables:
-        raise ValueError("Choose a Hellfiles server SQLite database")
+        raise ValueError("Choose a Noctiflux server SQLite database")
     if any(kind not in ("table", "index", "trigger") for kind, _, _, _ in entries):
-        raise ValueError("Unsupported objects in the Hellfiles SQLite schema")
+        raise ValueError("Unsupported objects in the Noctiflux SQLite schema")
     return entries
 
 
@@ -957,7 +957,7 @@ def write_postgres(source, dest, entries, *, restore=None, seed_owner=None):
         dest.execute(f"DROP TABLE {projection([*tables, MANIFEST])}")
     elif dest.execute("""SELECT 1 FROM pg_catalog.pg_class c JOIN pg_catalog.pg_namespace n ON n.oid=c.relnamespace
                       WHERE n.nspname=current_schema() LIMIT 1""").fetchone():
-        raise ValueError("Choose an empty PostgreSQL schema for the Hellfiles database")
+        raise ValueError("Choose an empty PostgreSQL schema for the Noctiflux database")
     sequences = dict(sqlite_sequence(source))
     counts = {}
     for kind, table, _, ddl in entries:
@@ -1003,7 +1003,7 @@ def write_postgres(source, dest, entries, *, restore=None, seed_owner=None):
 def sqlite_snapshot(path):
     path = path.expanduser().resolve()
     if not path.is_file():
-        raise ValueError("Choose an existing Hellfiles server SQLite database")
+        raise ValueError("Choose an existing Noctiflux server SQLite database")
     uri = path.as_uri() + "?mode=ro"
     with closing(sqlite3.connect(uri, uri=True, timeout=10)) as source:
         source.execute("BEGIN")
@@ -1052,11 +1052,11 @@ def read_manifest(source):
 
 def parse_manifest(rows):
     if len(rows) != 1:
-        raise ValueError("Expected one Hellfiles database transfer manifest")
+        raise ValueError("Expected one Noctiflux database transfer manifest")
     manifest = json.loads(rows[0][0])
     if (not isinstance(manifest, dict) or manifest.get("version") != 1
             or not isinstance(manifest.get("schema"), list) or not isinstance(manifest.get("sequence"), list)):
-        raise ValueError("Unsupported Hellfiles database transfer format")
+        raise ValueError("Unsupported Noctiflux database transfer format")
     return manifest
 
 
@@ -1087,7 +1087,7 @@ def restore_sqlite(source, dest, manifest, *, rows=postgres_snapshot_rows, highw
         identifier(name)
         if kind not in ("table", "index", "trigger") or not re.match(
                 rf"\ACREATE\s+(?:UNIQUE\s+)?{kind}\s+", ddl, re.IGNORECASE):
-            raise ValueError("Invalid Hellfiles schema in the PostgreSQL snapshot")
+            raise ValueError("Invalid Noctiflux schema in the PostgreSQL snapshot")
         if kind == "table":
             dest.execute(ddl)
     tables = inventory(dest)

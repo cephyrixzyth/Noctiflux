@@ -194,7 +194,7 @@ def has_processed_marker(fd, suffix):
     if suffix not in PROCESSED_MARKER_SUFFIXES:
         return False
     try:
-        return b"hellfiles" in file_header(fd, PROCESSED_MARKER_BYTES).lower()
+        return b"noctiflux" in file_header(fd, PROCESSED_MARKER_BYTES).lower()
     except OSError:
         return False
 

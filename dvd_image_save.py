@@ -26,7 +26,7 @@ def save(disc, destination, *, check=lambda: None, progress=lambda written, tota
     if total <= 0 or total > disc.volume.capacity():
         raise ValueError("The DVD image is shorter than its recorded data track.")
     disc.require_source()
-    with TemporaryDirectory(prefix=".hellfiles-dvd-", dir=destination.parent) as temporary:
+    with TemporaryDirectory(prefix=".noctiflux-dvd-", dir=destination.parent) as temporary:
         stage = Path(temporary)
         staged_binary = stage / "image"
         with disc.volume.open() as source, staged_binary.open("wb") as target:

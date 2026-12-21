@@ -11,19 +11,19 @@ import media_connections as connections
 class MediaConnectionTests(unittest.TestCase):
     def test_defaults_overrides_token_retention_and_reset(self):
         with tempfile.TemporaryDirectory() as directory, patch.object(connections,"server_db",None), patch.dict(
-                os.environ, {"HELLFILES_EMBY_SERVER":"http://environment","HELLFILES_EMBY_TOKEN":"env-token"}):
+                os.environ, {"NOCTIFLUX_EMBY_SERVER":"http://environment","NOCTIFLUX_EMBY_TOKEN":"env-token"}):
             def connect():
                 return sqlite3.connect(Path(directory)/"db")
             con = connect()
             self.addCleanup(con.close)
             connections.setup(con,connect)
-            config = {"service":"Emby","ServerUrl":"https://library","AccessToken":"saved",
-                      "Mapping":[{"Key":"/source","Value":"/dest"}]}
+            config = {"service":"Emby","server_url":"https://library","access_token":"saved",
+                      "mapping":[{"Key":"/source","Value":"/dest"}]}
             with con:
                 connections.save(con,config)
             with con:
-                connections.save(con,{k:v for k,v in config.items() if k!="AccessToken"})
-            self.assertEqual(connections.resolve("Emby",{}),("https://library","saved",config["Mapping"]))
+                connections.save(con,{k:v for k,v in config.items() if k!="access_token"})
+            self.assertEqual(connections.resolve("Emby",{}),("https://library","saved",config["mapping"]))
             self.assertEqual(connections.resolve("Emby",{"server_url":"https://other"}),("https://other","",[]))
             self.assertEqual(connections.resolve("Emby",{"server_url":"https://library/node","mapping":[]}),
                              ("https://library/node","saved",[]))
@@ -47,8 +47,8 @@ class MediaConnectionTests(unittest.TestCase):
             for service in ("Plex", "Sonarr", "Radarr"):
                 with self.subTest(service=service):
                     with con:
-                        connections.save(con, {"service": service, "ServerUrl": "http://fixture",
-                                           "AccessToken": service, "Mapping": [{"Key":"/src","Value":"/library"}]})
+                        connections.save(con, {"service": service, "server_url": "http://fixture",
+                                           "access_token": service, "mapping": [{"Key":"/src","Value":"/library"}]})
                     if service == "Plex":
                         section = {"MediaContainer":{"Directory":[{"key":"7","Location":[{"path":"/library"}]}]}}
                         with patch("native_plex.urlopen", side_effect=[io.BytesIO(json.dumps(section).encode()),io.BytesIO()]) as send:

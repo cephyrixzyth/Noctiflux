@@ -558,7 +558,7 @@ def watch_folder(con, raw_path):
     folder = folder.resolve()
     root = storage_root(con)
     if root and folder.is_relative_to(root):
-        raise ValueError("Choose a folder outside the Hellfiles data directory")
+        raise ValueError("Choose a folder outside the Noctiflux data directory")
     return folder
 
 
@@ -719,7 +719,7 @@ def create(con, obj, *, activate_dispatch=None, retain_disabling_scan=False):
         if folder.is_relative_to(target):
             raise ValueError("Choose a separate output folder or a subfolder of the watched library")
         if (root := storage_root(con)) and target.is_relative_to(root):
-            raise ValueError("Choose an output folder outside Hellfiles data")
+            raise ValueError("Choose an output folder outside Noctiflux data")
         options["destination"] = str(target)
     # Legacy clients may edit a library without posting the newer policy keys.
     options["input_type"] = obj.get("input_type",stored.get("input_type","file"))
@@ -1689,7 +1689,7 @@ def stage_delivery(folder, output, name, checkpoint):
 
 def stage_delivery_from_reader(folder, source, name, checkpoint):
     suffix = ".fftemp" if isinstance(folder, Path) else ".part"
-    stage = ".hellfiles-" + uuid.uuid4().hex + suffix
+    stage = ".noctiflux-" + uuid.uuid4().hex + suffix
     target = create_delivery_stage(folder, stage)
     record = None
     try:

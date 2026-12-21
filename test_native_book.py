@@ -48,7 +48,7 @@ class BookTests(unittest.TestCase):
             root=Path(temp).resolve()
             dest=root/"published"
             dest.mkdir()
-            with patch.dict(os.environ,HELLFILES_NATIVE_PATH_MAP=json.dumps({"/archive":str(dest)})):
+            with patch.dict(os.environ,NOCTIFLUX_NATIVE_PATH_MAP=json.dumps({"/archive":str(dest)})):
                 for select in (True,False):
                     job=root/str(select)
                     job.mkdir()
@@ -94,7 +94,7 @@ class BookTests(unittest.TestCase):
             content = b"".join(rng.choice(patterns) for _ in range(6400))
             queued = root / "input"
             queued.write_bytes(content)
-            with patch.dict(os.environ, HELLFILES_NATIVE_PATH_MAP=json.dumps({str(root): str(root)})):
+            with patch.dict(os.environ, NOCTIFLUX_NATIVE_PATH_MAP=json.dumps({str(root): str(root)})):
                 published, _ = native_book.create_zip(
                     queued, original.name, {}, {"file.original.path": str(original)}, None)
             self.assertEqual(Path(published), original.with_name(original.name + ".zip"))
@@ -117,7 +117,7 @@ class BookTests(unittest.TestCase):
             source = root / "input"
             source.write_bytes(b"content")
             model = {"destination_path": str(root), "destination_file": "selected.zip"}
-            with patch.dict(os.environ, HELLFILES_NATIVE_PATH_MAP=json.dumps({str(root): str(root)})):
+            with patch.dict(os.environ, NOCTIFLUX_NATIVE_PATH_MAP=json.dumps({str(root): str(root)})):
                 for modified in (0, 4382380800):
                     with self.subTest(timestamp=modified):
                         logical, _ = native_book.create_zip(
@@ -134,7 +134,7 @@ class BookTests(unittest.TestCase):
             source = root / "input"
             source.write_bytes(b"content" * 100)
             model = {"destination_path": str(root), "destination_file": "selected.zip"}
-            with (patch.dict(os.environ, HELLFILES_NATIVE_PATH_MAP=json.dumps({str(root):str(root)})),
+            with (patch.dict(os.environ, NOCTIFLUX_NATIVE_PATH_MAP=json.dumps({str(root):str(root)})),
                   patch.object(native_book.zipfile, "ZIP64_LIMIT", 128)):
                 logical, _ = native_book.create_zip(source, "example.txt", model, {}, None)
             archive = Path(logical)
@@ -154,7 +154,7 @@ class BookTests(unittest.TestCase):
             (tree / "zero").touch()
             (tree / "first.txt").write_bytes(b"first bytes")
             (nest / "Naïve Δ.txt").write_bytes(b"unicode")
-            for dirname in (f".hellfiles-move-{'a'*64}", f".hellfiles-move-stage-{'b'*32}"):
+            for dirname in (f".noctiflux-move-{'a'*64}", f".noctiflux-move-stage-{'b'*32}"):
                 private = tree / dirname
                 private.mkdir()
                 (private / "held.txt").write_bytes(b"move recovery data")
@@ -163,7 +163,7 @@ class BookTests(unittest.TestCase):
                 path.chmod(0o640)
                 os.utime(path,(946684805,946684805))
             model = {"path": str(tree), "destination_path": str(root), "destination_file": "selected.zip"}
-            with patch.dict(os.environ, HELLFILES_NATIVE_PATH_MAP=json.dumps({str(root):str(root)})):
+            with patch.dict(os.environ, NOCTIFLUX_NATIVE_PATH_MAP=json.dumps({str(root):str(root)})):
                 filename, _ = native_book.create_zip(root/"queued", "original.txt", model, {}, None)
             with zipfile.ZipFile(filename) as archive:
                 self.assertEqual(archive.namelist(), [*root_files, "Nested/Naïve Δ.txt"])
@@ -221,7 +221,7 @@ class BookTests(unittest.TestCase):
                             substitute.replace(initial)
 
                 mappings = {str(folder): str(folder) for folder in (library, destination)}
-                with patch.dict(os.environ, HELLFILES_NATIVE_PATH_MAP=json.dumps(mappings)):
+                with patch.dict(os.environ, NOCTIFLUX_NATIVE_PATH_MAP=json.dumps(mappings)):
                     if replaced:
                         with self.assertRaisesRegex(ValueError, "Source identity changed"):
                             runner.run_with_outcome(steps, source.name, job, str(source), observe, provenance=facts)
@@ -346,7 +346,7 @@ with native_files.directory_fd(source.parent) as parent, native_files.directory_
                         with self.assertRaisesRegex(ValueError, "Destination changed"):
                             native_files.move_published(parent, source.name, expected, dest, target.name, None, None)
                         self.assertEqual(target.read_bytes(), b"operator replacement")
-                        held, = root.glob(".hellfiles-move-*/claimed")
+                        held, = root.glob(".noctiflux-move-*/claimed")
                         self.assertEqual(held.read_bytes(), b"verified archive")
                     else:
                         installed = native_files.move_published(parent, source.name, expected, dest, target.name, None, None)
@@ -471,10 +471,10 @@ with native_files.directory_fd(source.parent) as parent, native_files.directory_
                         self.assertEqual(archive.read("art/page.jpg"), b"page bytes")
                         self.assertEqual("comicinfo.xml" in archive.namelist(), not existing)
 
-    @unittest.skipUnless(os.environ.get("HELLFILES_REFERENCE_DB"),"Requires original seeded fixture database")
+    @unittest.skipUnless(os.environ.get("NOCTIFLUX_REFERENCE_DB"),"Requires original seeded fixture database")
     def test_five_real_seeds(self):
-        with closing(sqlite3.connect(Path(os.environ["HELLFILES_REFERENCE_DB"]).as_uri()+"?mode=ro",uri=True)) as db:
-            rows=db.execute("select Name,Uid,Data from DbObject where Type='Hellfiles.Shared.Models.Flow' and (Name like 'Convert Comic to %' or Name like 'Convert eBook to %')").fetchall()
+        with closing(sqlite3.connect(Path(os.environ["NOCTIFLUX_REFERENCE_DB"]).as_uri()+"?mode=ro",uri=True)) as db:
+            rows=db.execute("select Name,Uid,Data from DbObject where Type='Noctiflux.Shared.Models.Flow' and (Name like 'Convert Comic to %' or Name like 'Convert eBook to %')").fetchall()
         flows={}
         for name,uid,data in rows:
             doc={**json.loads(data),"Name":name,"Uid":uid}

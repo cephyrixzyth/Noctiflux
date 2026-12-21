@@ -20,7 +20,7 @@ import drop
 import drop_accounts
 import drop_pictures
 import drop_sso
-import public_drop_users
+import drop_user_api
 
 
 class FileDropSignInTests(unittest.TestCase):
@@ -124,7 +124,7 @@ class FileDropSignInTests(unittest.TestCase):
                     with closing(self.db()) as con, con:
                         drop_accounts.login(con,account["email"],"fixture-password")
                 with closing(self.db()) as con, con:
-                    self.assertEqual(public_drop_users.documents(con,account["id"])[0]["provider"],
+                    self.assertEqual(drop_user_api.documents(con,account["id"])[0]["sign_in"],
                                      drop_sso.LABELS[provider])
                     con.execute("UPDATE drop_policy SET allow_registrations=0")
                 existing=self.oauth(provider,identity)
@@ -251,9 +251,8 @@ class FileDropSignInTests(unittest.TestCase):
             self.assertEqual((status,dict(headers)["Content-Type"],raw),(200,"image/png",image))
             self.assertEqual(dict(headers)["Cross-Origin-Resource-Policy"],"same-origin")
             with closing(self.db()) as con, con:
-                document=public_drop_users.documents(con,account["id"])[0]
-                self.assertEqual(document["pictureBase64"],drop_pictures.data_uri("image/png",image))
-                self.assertIsNone(document["picture"])
+                document=drop_user_api.documents(con,account["id"])[0]
+                self.assertEqual(document["picture"],drop_pictures.data_uri("image/png",image))
                 drop_accounts.register(con,"second@gmail.com","Second User","fixture-password")
                 second=drop_accounts.login(con,"second@gmail.com","fixture-password")
             self.assertEqual(self.request("GET","/account/picture",cookie="hf_drop="+second)[0],404)

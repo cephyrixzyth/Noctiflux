@@ -1,7 +1,7 @@
 """TMDB v3 movie/episode lookup and Kodi NFO sidecars for scanned libraries.
 
-Set HELLFILES_TMDB_TOKEN to an operator-provided TMDB API read access token
-or HELLFILES_TMDB_API_KEY to a v3 application key on the node doing the lookup.
+Set NOCTIFLUX_TMDB_TOKEN to an operator-provided TMDB API read access token
+or NOCTIFLUX_TMDB_API_KEY to a v3 application key on the node doing the lookup.
 The seeded NFO creators publish a sibling of the verified original library file.
 """
 import json
@@ -70,9 +70,9 @@ class TMDBRequestError(ValueError):
 
 
 def fetch(endpoint,**params):
-    token=os.environ.get("HELLFILES_TMDB_TOKEN")
-    key=os.environ.get("HELLFILES_TMDB_API_KEY")
-    if not token and not key:raise ValueError("Configure HELLFILES_TMDB_TOKEN or HELLFILES_TMDB_API_KEY")
+    token=os.environ.get("NOCTIFLUX_TMDB_TOKEN")
+    key=os.environ.get("NOCTIFLUX_TMDB_API_KEY")
+    if not token and not key:raise ValueError("Configure NOCTIFLUX_TMDB_TOKEN or NOCTIFLUX_TMDB_API_KEY")
     headers={"Accept":"application/json"}
     if token:headers["Authorization"]="Bearer "+token
     else:params["api_key"]=key
@@ -614,7 +614,7 @@ def evaluate(kind,model,path,name,variables,source_name=None,provenance=None,log
             fd = native_files.descend(directory,components,stack,create=True)[-1]
         if source_fd is not None and target == filename and os.path.samestat(os.fstat(fd),os.fstat(source_fd)):
             raise ValueError("NFO destination overlaps the library source")
-        temp=".hellfiles-"+uuid.uuid4().hex
+        temp=".noctiflux-"+uuid.uuid4().hex
         with os.fdopen(os.open(temp,os.O_WRONLY|os.O_CREAT|os.O_EXCL,0o644,dir_fd=fd),"wb") as file:
             try:
                 file.write(variables["NFO"].encode("utf-8"));file.flush();os.fsync(file.fileno())

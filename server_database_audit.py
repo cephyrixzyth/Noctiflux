@@ -37,7 +37,7 @@ END;
 
 CAPTURE = """
 DECLARE
-    scope jsonb := nullif(current_setting('hellfiles.audit_context',true),'')::jsonb;
+    scope jsonb := nullif(current_setting('noctiflux.audit_context',true),'')::jsonb;
     previous_row jsonb;
     current_row jsonb;
     changes jsonb := '[]'::jsonb;

@@ -27,7 +27,7 @@
     const dialog=tags('dialog');dialog.style.width='min(740px,95vw)';
     dialog.append(tags('h2','Audit event '+data.id));
     const lines=[['Time (UTC)',data.stamp],['Action',data.action],['Operator',data.actor],['Operator type',data.operator_type],['Operator UID',data.operator_uid],['Role',data.actor_type],
-      ['IP address',data.ip],['Object type',data.kind],['Object ID',data.object_key],['Object UID',data.uid],['Flow revision',data.revision],['Revision UID',data.revision_uid],['Hellfiles record ID',data.source_row_id],['Route',data.parameters?.route],['Requested action',data.parameters?.operation],['Archived parameters',data.parameters?.archived]];
+      ['IP address',data.ip],['Object type',data.kind],['Object ID',data.object_key],['Object UID',data.uid],['Flow revision',data.revision],['Revision UID',data.revision_uid],['Noctiflux record ID',data.source_row_id],['Route',data.parameters?.route],['Requested action',data.parameters?.operation],['Archived parameters',data.parameters?.archived]];
     const dl=tags('dl');
     for(const [k,v] of lines)if(v!==null && v!==undefined){dl.append(tags('dt',k),tags('dd',String(v)));}
     dialog.append(dl);

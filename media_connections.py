@@ -25,12 +25,12 @@ def settings(service, con=None):
         saved = credential_store.load(con, "media_connections", service)
         if saved is not None:
             return saved
-    prefix = "HELLFILES_" + service.upper() + "_"
+    prefix = "NOCTIFLUX_" + service.upper() + "_"
     credential = "API_KEY" if service in ("Radarr", "Sonarr") else "TOKEN"
-    config = {"ServerUrl": os.getenv(prefix+"SERVER", ""), "AccessToken": os.getenv(prefix+credential, ""),
-              "Mapping": json.loads(os.getenv(prefix+"MAPPING", "[]"))}
+    config = {"server_url": os.getenv(prefix+"SERVER", ""), "access_token": os.getenv(prefix+credential, ""),
+              "mapping": json.loads(os.getenv(prefix+"MAPPING", "[]"))}
     if service == "Emby" and (user := os.getenv(prefix+"USER")):
-        config["User"] = user
+        config["user"] = user
     return config
 
 
@@ -65,7 +65,7 @@ def for_plan(con, plan):
     if uses_plex and "Plex" not in needed:
         saved = credential_store.load(con, "media_connections", "Plex")
         if saved is not None:
-            configs["Plex"] = {"IgnoreCertificateErrors": saved.get("IgnoreCertificateErrors", False)}
+            configs["Plex"] = {"ignore_certificate_errors": saved.get("ignore_certificate_errors", False)}
     for service in needed:
         saved = credential_store.load(con, "media_connections", service)
         if saved is not None:
@@ -97,9 +97,9 @@ def resolve(service, model):
     if override.strip() and model.get("access_token"):
         return override, model["access_token"], model.get("mapping") or []
     config = current(service)
-    server = override or config["ServerUrl"]
-    token = model.get("access_token") or (config["AccessToken"] if origin(server) == origin(config["ServerUrl"]) else "")
-    mapping = model.get("mapping") or [] if override.strip() else config["Mapping"]
+    server = override or config["server_url"]
+    token = model.get("access_token") or (config["access_token"] if origin(server) == origin(config["server_url"]) else "")
+    mapping = model.get("mapping") or [] if override.strip() else config["mapping"]
     return server, token, mapping
 
 
@@ -111,26 +111,26 @@ def save(con, data):
     if data.get("reset") is True:
         con.execute("DELETE FROM media_connections WHERE service=?", (service,))
         return
-    server = data.get("ServerUrl")
+    server = data.get("server_url")
     if not isinstance(server, str) or urlsplit(server).scheme not in ("http", "https") or not urlsplit(server).hostname:
         raise ValueError("Enter an HTTP or HTTPS server address")
-    mapping = data.get("Mapping", [])
+    mapping = data.get("mapping", [])
     if not isinstance(mapping, list) or not all(isinstance(p, dict) and isinstance(p.get("Key"), str)
             and (p.get("Value") is None or isinstance(p["Value"], str)) for p in mapping):
         raise ValueError("Enter path mappings with Key and Value fields")
     previous = settings(service, con)
-    token = data.get("AccessToken", previous["AccessToken"] if origin(server) == origin(previous["ServerUrl"]) else "")
+    token = data.get("access_token", previous["access_token"] if origin(server) == origin(previous["server_url"]) else "")
     if not isinstance(token, str) or not token.strip() or any(ord(c)<32 for c in token):
         raise ValueError("Enter an access token")
-    config = {"ServerUrl": server, "AccessToken": token, "Mapping": mapping}
-    if service == "Emby" and ("User" in data or "User" in previous):
-        user = data.get("User", previous.get("User", ""))
+    config = {"server_url": server, "access_token": token, "mapping": mapping}
+    if service == "Emby" and ("user" in data or "user" in previous):
+        user = data.get("user", previous.get("user", ""))
         if not isinstance(user,str) or any(ord(char)<32 for char in user):
             raise ValueError("Enter an Emby username")
-        config["User"] = user.strip()
+        config["user"] = user.strip()
     if service == "Plex":
-        ignore = data.get("IgnoreCertificateErrors", previous.get("IgnoreCertificateErrors", False))
+        ignore = data.get("ignore_certificate_errors", previous.get("ignore_certificate_errors", False))
         if type(ignore) is not bool:
-            raise ValueError("Expected a boolean for IgnoreCertificateErrors")
-        config["IgnoreCertificateErrors"] = ignore
+            raise ValueError("Expected a boolean for ignore_certificate_errors")
+        config["ignore_certificate_errors"] = ignore
     credential_store.save(con, "media_connections", service, config)

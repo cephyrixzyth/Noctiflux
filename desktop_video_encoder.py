@@ -94,7 +94,7 @@ def input_options(device):
     if device == "vaapi":
         return ["-vaapi_device", "/dev/dri/renderD128"]
     if device == "vulkan":
-        return ["-init_hw_device", "vulkan=hellfiles", "-filter_hw_device", "hellfiles"]
+        return ["-init_hw_device", "vulkan=noctiflux", "-filter_hw_device", "noctiflux"]
     return []
 
 

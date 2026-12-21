@@ -84,7 +84,7 @@ def generate(movie, extras, duration, *, ffmpeg=None):
     bif = extras.get("EmbyBif") is True
     trickplay = extras.get("JellyfinTrickplay") is True
 
-    with TemporaryDirectory(prefix=".hellfiles-extras-", dir=movie.parent) as directory:
+    with TemporaryDirectory(prefix=".noctiflux-extras-", dir=movie.parent) as directory:
         work = Path(directory)
         args = [ffmpeg, "-nostdin", "-hide_banner", "-y", "-v", "error"]
         if keyframes_only(ffmpeg, movie, cancelled):

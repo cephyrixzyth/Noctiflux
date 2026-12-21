@@ -18,9 +18,9 @@ SAMPLE_RATE = 16000
 
 
 def run(path, model, settings, task, target, progress):
-    interpreter = Path(os.environ.get("HELLFILES_FASTER_WHISPER_PYTHON", DEFAULT_PYTHON))
+    interpreter = Path(os.environ.get("NOCTIFLUX_FASTER_WHISPER_PYTHON", DEFAULT_PYTHON))
     if not interpreter.is_file():
-        raise ValueError("Install the Faster-Whisper Python environment or set HELLFILES_FASTER_WHISPER_PYTHON")
+        raise ValueError("Install the Faster-Whisper Python environment or set NOCTIFLUX_FASTER_WHISPER_PYTHON")
     job = {"audio":str(path),"model":str(model),"task":task,"target":target,
            "device":settings["device"],"compute_type":settings["compute_type"],"verbose":settings.get("verbose", False)}
     env = {**os.environ,"HF_HUB_OFFLINE":"1"}

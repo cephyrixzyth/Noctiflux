@@ -135,7 +135,7 @@ NATIVE_TYPES = {
     GOTIFY: ("Gotify",1,2,8,"svg:gotify"),
     PUSHBULLET: ("Pushbullet",1,2,8,"svg:pushbullet"),
     NOTIFICATION: ("Notification",1,1,8,"fas fa-bell"),
-    SET_THUMBNAIL: ("Set Hellfiles Thumbnail",1,1,2,"fas fa-image"),
+    SET_THUMBNAIL: ("Set Noctiflux Thumbnail",1,1,2,"fas fa-image"),
     LOG_IMAGE: ("Log Image",1,1,3,"far fa-image"),
     LOG_VARIABLES: ("Log Variables",1,1,3,"fas fa-at"),
     LOG: ("Log",1,1,3,"far fa-file-alt"),
@@ -474,7 +474,7 @@ def native_outputs(kind, model, declared=None):
 
 def compile_native(doc, extension_elements=None):
     if not isinstance(doc, dict) or doc.get("Type") not in (0, 1, 2, 3) or not isinstance(doc.get("steps"), list):
-        raise ValueError("Expected a Hellfiles blueprint with steps")
+        raise ValueError("Expected a Noctiflux blueprint with steps")
     envelope = {"Name", "Uid", "Type", "Revision", "Description", "Icon", "Properties", "steps", "SubFlows", "Tags",
                 "Enabled", "ReadOnly", "Default", "DateCreated", "DateModified"}
     unknown = set(doc) - envelope - {"Fields", "FileDropOptions"}
@@ -482,12 +482,12 @@ def compile_native(doc, extension_elements=None):
     if doc.get("FileDropOptions") and doc["Type"] != 3:
         unsupported.add("FileDropOptions")
     if unsupported:
-        raise ValueError("Unsupported Hellfiles settings: " + ", ".join(sorted(unsupported)))
+        raise ValueError("Unsupported Noctiflux settings: " + ", ".join(sorted(unsupported)))
     if doc["Type"] == 3:
         from drop_fields import schema
         schema(doc)
     if not isinstance(doc.get("Name"), str) or not doc["Name"].strip():
-        raise ValueError("Expected a Hellfiles flow name")
+        raise ValueError("Expected a Noctiflux flow name")
     tags = doc.get("Tags")
     if tags is not None and (not isinstance(tags,list) or not all(isinstance(tag,str) for tag in tags)):
         raise ValueError("Flow tags must be a list of strings")
@@ -513,7 +513,7 @@ def compile_native(doc, extension_elements=None):
     parts = doc["steps"]
     extensions = extension_elements or {}
     if not parts:
-        raise ValueError("Expected at least one Hellfiles part")
+        raise ValueError("Expected at least one Noctiflux part")
     part_ids = {part["Uid"] for part in parts if isinstance(part, dict) and isinstance(part.get("Uid"), str)}
     nodes, errors, starts = [], [], []
     for i, part in enumerate(parts):
@@ -575,7 +575,7 @@ def compile_native(doc, extension_elements=None):
                     if kind in FILE_TYPES:
                         from native_files import COPY, MOVE, VARIABLE_TOKEN, mapping, mappings
                         if not mappings():
-                            raise ValueError("No filesystem roots configured in HELLFILES_NATIVE_PATH_MAP")
+                            raise ValueError("No filesystem roots configured in NOCTIFLUX_NATIVE_PATH_MAP")
                         destination=model.get("destination_path")
                         if kind in (COPY,MOVE) and isinstance(destination,str) and not VARIABLE_TOKEN.search(destination):
                             mapping(destination.replace(chr(92),"/"))
@@ -656,7 +656,7 @@ def compile_native(doc, extension_elements=None):
         except (TypeError, ValueError) as exc:
             errors.append(f"{label}: {exc}")
     if errors:
-        raise ValueError("Cannot import Hellfiles flow. " + "; ".join(errors))
+        raise ValueError("Cannot import Noctiflux flow. " + "; ".join(errors))
     if len(starts) != 1:
         raise ValueError("Expected exactly one supported file input")
     steps = {"start": starts[0], "nodes": nodes}
@@ -733,11 +733,11 @@ def clear_part_editor_fields(doc):
 def from_native(doc):
     """Keep the native source authoritative. Compile only supported semantics."""
     if not isinstance(doc, dict) or type(doc.get("Type")) is not int or not isinstance(doc.get("steps"), list):
-        raise ValueError("Expected a Hellfiles definition with integer Type and a steps array")
+        raise ValueError("Expected a Noctiflux definition with integer Type and a steps array")
     if not isinstance(doc.get("Name"), str) or not doc["Name"].strip():
-        raise ValueError("Expected a Hellfiles flow name")
+        raise ValueError("Expected a Noctiflux flow name")
     if not all(isinstance(part, dict) for part in doc["steps"]):
-        raise ValueError("Every Hellfiles part must be an object")
+        raise ValueError("Every Noctiflux part must be an object")
     try:
         compiled = compile_native(doc)
     except ValueError as exc:
@@ -767,7 +767,7 @@ def to_native(name, steps, *, namespace=None):
         return doc
     if isinstance(steps, list):
         if steps != ["Copy file"]:
-            raise ValueError("Only a single copy step can export as a pass-through Hellfiles file flow")
+            raise ValueError("Only a single copy step can export as a pass-through Noctiflux file flow")
         steps = {"start": "copy", "nodes": [{"id": "copy", "op": "Copy file", "next": None}]}
     nodes = {n["id"]: n for n in steps["nodes"]}
     def part_uid(key):
@@ -807,7 +807,7 @@ def to_native(name, steps, *, namespace=None):
         elif "fail" in node:
             part(uid[key], FAIL, {"reason": node["fail"]}, [])
         else:
-            raise ValueError(f"Node {key} has no supported Hellfiles equivalent")
+            raise ValueError(f"Node {key} has no supported Noctiflux equivalent")
         if node.get("error"):
             parts[-1]["error_link"] = {"Input":1, "Output":-1, "target":uid[node["error"]]}
     return dict(Name=name, Type=0, Revision=1, Description="", Icon="fas fa-file",

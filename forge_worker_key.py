@@ -23,7 +23,7 @@ class WorkerKey:
 
     def snapshot(self):
         saved, revision = self.state
-        return saved or os.environ.get("HELLFILES_COMPUTE_TOKEN", ""), revision
+        return saved or os.environ.get("NOCTIFLUX_COMPUTE_TOKEN", ""), revision
 
     def load(self):
         try:

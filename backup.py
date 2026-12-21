@@ -1,4 +1,4 @@
-"""Back up the SQLite database or the complete Hellfiles data directory."""
+"""Back up the SQLite database or the complete Noctiflux data directory."""
 import argparse
 import contextlib
 import errno
@@ -32,7 +32,7 @@ def exclusive(data, *, operation="taking a cold backup"):
         except OSError as exc:
             if not isinstance(exc, BlockingIOError) and not (os.name == "nt" and exc.errno == errno.EACCES):
                 raise
-            raise ValueError(f"Stop the Hellfiles server before {operation}") from exc
+            raise ValueError(f"Stop the Noctiflux server before {operation}") from exc
         yield
 
 
@@ -87,7 +87,7 @@ def staged_database(output):
     output = output.expanduser().absolute()
     if output.exists() or output.is_symlink():
         raise ValueError("Choose a new path for the database copy")
-    with tempfile.TemporaryDirectory(prefix=".hellfiles-db-copy-", dir=output.parent) as folder:
+    with tempfile.TemporaryDirectory(prefix=".noctiflux-db-copy-", dir=output.parent) as folder:
         staged = Path(folder) / "snapshot.sqlite"
         with contextlib.closing(sqlite3.connect(staged)) as dst:
             yield dst

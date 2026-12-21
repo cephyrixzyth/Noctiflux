@@ -30,8 +30,8 @@ ACTOR = ("API", "api")
 TYPES = script_documents.TYPES
 LANGUAGES = ("javascript", "shell", "batch", "powershell", "csharp")
 PARAMETER_TYPES = ("string", "int", "bool", "select", "multi_select")
-USERS = {"Hellfiles.Shared.Models.Flow": "blueprint", "Hellfiles.Shared.Models.HellfilesTask": "task",
-         "Hellfiles.Shared.Models.Agent": "worker"}
+USERS = {"Noctiflux.Shared.Models.Flow": "blueprint", "Noctiflux.Shared.Models.NoctifluxTask": "task",
+         "Noctiflux.Shared.Models.Agent": "worker"}
 FIELDS = ("name", "code", "type", "language", "description", "author", "parameters", "outputs")
 
 

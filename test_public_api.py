@@ -37,7 +37,7 @@ class SigningTests(unittest.TestCase):
         con = sqlite3.connect(":memory:")
         self.addCleanup(con.close)
         public_api.setup(con)
-        with patch.dict(os.environ, {"HELLFILES_API_TOKEN":"fixture-token"}):
+        with patch.dict(os.environ, {"NOCTIFLUX_API_TOKEN":"fixture-token"}):
             stamp = str(int(time.time()))
             signed = f"GET:/api/status:{stamp}:unique:"
             signature = hmac.new(b"fixture-token", signed.encode(), hashlib.sha256).hexdigest()
@@ -55,7 +55,7 @@ class SigningTests(unittest.TestCase):
             self.assertEqual(public_api.serve(req,con), (401, b"Unauthorized: Invalid timestamp"))
             del req.headers["X-Nonce"]
             self.assertEqual(public_api.serve(req,con), (401, b"Unauthorized: The request is not signed"))
-        with patch.dict(os.environ, {"HELLFILES_API_TOKEN":""}):
+        with patch.dict(os.environ, {"NOCTIFLUX_API_TOKEN":""}):
             self.assertEqual(public_api.serve(req,con)[0],404)
 
 
@@ -218,7 +218,7 @@ class PublicObjectsTests(SignedRequests, unittest.TestCase):
 
         self.con.execute("CREATE TABLE jobs(id TEXT PRIMARY KEY,status TEXT,flow TEXT)")
         file_properties.setup(self.con)
-        environment = patch.dict(os.environ, {"HELLFILES_API_TOKEN": ""})
+        environment = patch.dict(os.environ, {"NOCTIFLUX_API_TOKEN": ""})
         environment.start()
         self.addCleanup(environment.stop)
         self.token = public_api.configure(self.con, {"enabled": True})["token"]
@@ -328,10 +328,10 @@ class PublicWorkflowTests(SignedRequests, unittest.TestCase):
         reporting.begin_step(job, "attempt", 3, caption, percent=40, total_parts=5, signed_title="Sleep")
         code, overview = self.send("GET", "/api/status")
         self.assertEqual(code, 200)
-        self.assertEqual(set(overview), {"queue", "processing", "processed", "time", "processingFiles"})
-        item, = overview["processingFiles"]
-        self.assertEqual(item, {"name": "input.txt", "relativePath": "input.txt", "library": "Manually Added",
-                                "step": "Sleep", "stepPercent": 40})
+        self.assertEqual(set(overview), {"queued", "processing", "done", "elapsed_seconds", "files"})
+        item, = overview["files"]
+        self.assertEqual(item, {"name": "input.txt", "relative_path": "input.txt", "library": "Manually Added",
+                                "step": "Sleep", "step_percent": 40})
         detail = job_records.details(self.con, self.folder, job)
         self.assertEqual(detail["stepPercent"], 40)
         self.assertAlmostEqual(detail["overallPercent"], 68)
@@ -339,8 +339,8 @@ class PublicWorkflowTests(SignedRequests, unittest.TestCase):
 
         with self.con:
             self.con.execute("UPDATE jobs SET stage='Saving' WHERE id=?", (job,))
-        item, = self.send("GET", "/api/status")[1]["processingFiles"]
-        self.assertEqual((item["step"], item["stepPercent"]), ("Saving", 0))
+        item, = self.send("GET", "/api/status")[1]["files"]
+        self.assertEqual((item["step"], item["step_percent"]), ("Saving", 0))
 
     def test_signed_overview_counts_the_unprocessed_and_success_buckets(self):
         jobs = {name: uuid.uuid4() for name in ("ready", "held", "disabled", "finished", "failed")}
@@ -355,13 +355,13 @@ class PublicWorkflowTests(SignedRequests, unittest.TestCase):
             self.assertEqual(self.send("POST", "/api/files/status",
                                        {"ids": [str(jobs[name])], "status": state}), (204, b""))
         self.assertEqual(self.send("GET", "/api/status"), (200, {
-            "queue": 1, "processing": 0, "processed": 1, "time": "", "processingFiles": [],
+            "queued": 1, "processing": 0, "done": 1, "elapsed_seconds": None, "files": [],
         }))
         self.assertEqual(self.send("GET", "/api/files/counts"), (200, {
             "queued": 1, "done": 1, "processing": 0, "failed": 1, "on_hold": 1, "disabled": 1, "out_of_schedule": 0}))
         self.assertEqual(self.send("POST", "/api/files/status",
                                    {"ids": [str(jobs["ready"])], "status": "out_of_schedule"}), (204, b""))
-        self.assertEqual(self.send("GET", "/api/status")[1]["queue"], 0)
+        self.assertEqual(self.send("GET", "/api/status")[1]["queued"], 0)
 
     def test_signed_integrated_overview_orders_runner_buckets_and_shared_bucket_entries(self):
         cohort = ((1, "later-bucket.txt"), (37, "first-collision.txt"),
@@ -375,7 +375,7 @@ class PublicWorkflowTests(SignedRequests, unittest.TestCase):
             code, overview = self.send("GET", "/api/status")
         self.assertEqual(code, 200)
         self.assertEqual(overview["processing"], 4)
-        self.assertEqual([row["name"] for row in overview["processingFiles"]],
+        self.assertEqual([row["name"] for row in overview["files"]],
                          ["first-collision.txt", "second-collision.txt", "later-bucket.txt", "last-bucket.txt"])
 
     def test_native_polling_late_log_is_selected_only_for_the_completed_lease(self):
@@ -404,7 +404,7 @@ class PublicWorkflowTests(SignedRequests, unittest.TestCase):
             self.con.commit()
             return remote.handle(request, self.con, self.data, CLAIM)
 
-        with patch.dict(os.environ, HELLFILES_NODE_TOKEN=node_token):
+        with patch.dict(os.environ, NOCTIFLUX_NODE_TOKEN=node_token):
             code, claimed = post("claim", {remote.POLLING_LOG_RELAY: "1"})
             self.assertEqual(code, 200)
             self.assertEqual(claimed["polling_log_job"], key)
@@ -457,7 +457,7 @@ class PublicWorkflowTests(SignedRequests, unittest.TestCase):
             self.con.commit()
             return remote.handle(request, self.con, self.data, CLAIM)
 
-        with patch.dict(os.environ, HELLFILES_NODE_TOKEN=node_token):
+        with patch.dict(os.environ, NOCTIFLUX_NODE_TOKEN=node_token):
             feature = {remote.POLLING_LOG_RELAY: "1", remote.POLLING_LOG_EVENTS: "1", remote.POLLING_LOG_OUTCOME: "1"}
             code, claim = post("claim", feature)
             self.assertEqual(code, 200)
@@ -546,7 +546,7 @@ class PublicWorkflowTests(SignedRequests, unittest.TestCase):
                     relay_at_database.set()
                 return result
 
-        with patch.dict(os.environ, HELLFILES_NODE_TOKEN=token), patch.object(app, "DATA", self.data):
+        with patch.dict(os.environ, NOCTIFLUX_NODE_TOKEN=token), patch.object(app, "DATA", self.data):
             connect = getattr(self, "polling_connection_factory", app.db)
             features = {remote.POLLING_LOG_RELAY: "1", remote.POLLING_LOG_EVENTS: "1",
                         remote.POLLING_LOG_OUTCOME: "1"}
@@ -1066,9 +1066,9 @@ class PublicWorkflowTests(SignedRequests, unittest.TestCase):
         self.assertTrue((self.data / active / "input").is_file())
         overview = public_api.status(self.con, self.data)
         self.assertEqual(overview["processing"], 1)
-        self.assertEqual(overview["processingFiles"], [{"name": str(paths["active"]), "relativePath": "",
+        self.assertEqual(overview["files"], [{"name": str(paths["active"]), "relative_path": "",
                                                         "library": "Manually Added", "step": "Sleep",
-                                                        "stepPercent": 25}])
+                                                        "step_percent": 25}])
         reporting.finish_manual_run(scope, active, attempt)
         self.assertEqual(job_lifecycle.reap(self.con, self.data, job=active), set())
         self.assertFalse((self.data / active).exists())
@@ -1493,7 +1493,7 @@ class PublicWorkflowTests(SignedRequests, unittest.TestCase):
         status, raw = self.send("GET",root+"/export?uids="+first["uid"])
         self.assertEqual(status,200)
         portable = json.loads(raw)
-        self.assertEqual((portable["format"], portable["requires"]), ("hellfiles.blueprint", [child_id]))
+        self.assertEqual((portable["format"], portable["requires"]), ("noctiflux.blueprint", [child_id]))
         self.assertNotIn("id",portable)
         status, raw = self.send("GET",root+"/export?uids="+first["uid"]+"&uids="+child_id)
         self.assertEqual(status,200)
@@ -1657,7 +1657,7 @@ class PublicWorkflowTests(SignedRequests, unittest.TestCase):
                                  (job.hex, interchange.INPUT))
             code, overview = self.send("GET", "/api/status")
             self.assertEqual(code, 200, overview)
-            self.assertIn("File Source", [row["step"] for row in overview["processingFiles"]])
+            self.assertIn("File Source", [row["step"] for row in overview["files"]])
             with self.con:
                 self.con.execute("UPDATE jobs SET status='Failed',stage='Initial failure' WHERE id=?", (job.hex,))
             return job
@@ -1684,7 +1684,7 @@ class PublicWorkflowTests(SignedRequests, unittest.TestCase):
                 job = submit()
                 if recover:
                     configure(recover, "Changed while pending", "Changed intake")
-                pending, = self.send("GET", "/api/status")[1]["processingFiles"]
+                pending, = self.send("GET", "/api/status")[1]["files"]
                 self.assertEqual(pending["step"], "Failure intake" if recover else "Flow Failure")
                 self.assertEqual(failure_flows.tick(self.con), 1)
                 with self.con:
@@ -1695,7 +1695,7 @@ class PublicWorkflowTests(SignedRequests, unittest.TestCase):
                 code, overview = self.send("GET", "/api/status")
                 self.assertEqual(code, 200, overview)
                 self.assertEqual(overview["processing"], 1)
-                active, = overview["processingFiles"]
+                active, = overview["files"]
                 self.assertEqual((active["name"], active["step"]),
                                  ("input.txt", "Hold for review" if recover else "Pause"))
                 with self.con:
@@ -2010,7 +2010,7 @@ class PublicWorkflowTests(SignedRequests, unittest.TestCase):
             row = self.con.execute("SELECT facts FROM library_live_outputs WHERE job=?", (job,)).fetchone()
             return json.loads(row[0]) if row else None
 
-        with patch.dict(os.environ, HELLFILES_NATIVE_PATH_MAP=json.dumps({str(allowed): str(allowed)})):
+        with patch.dict(os.environ, NOCTIFLUX_NATIVE_PATH_MAP=json.dumps({str(allowed): str(allowed)})):
             with self.con:
                 self.con.execute("UPDATE jobs SET status='Complete',result='result.txt' WHERE id=?", (job,))
                 libraries.report_published_output(self.con, job, str(unlisted), unlisted.name,
@@ -2107,7 +2107,7 @@ class PublicWorkflowTests(SignedRequests, unittest.TestCase):
                     request.rfile = BytesIO(body)
                     request.headers = {"Content-Length": str(len(body)), "Authorization": "Bearer fixture-worker",
                                        "X-Lease": lease, **headers}
-                    with patch.dict(os.environ, HELLFILES_NODE_TOKEN="fixture-worker"):
+                    with patch.dict(os.environ, NOCTIFLUX_NODE_TOKEN="fixture-worker"):
                         return remote.handle(request, self.con, self.data, None)
 
                 def visited(part, kind, output):
@@ -2180,7 +2180,7 @@ class PublicWorkflowTests(SignedRequests, unittest.TestCase):
             self.con.execute("UPDATE report_jobs SET attempt=attempt+1 WHERE job=?", (job,))
 
         route = "/api/files/" + str(uuid.UUID(job)) + "/download" + "?test=true"
-        with patch.dict(os.environ, HELLFILES_NATIVE_PATH_MAP=json.dumps({str(destination): str(destination)})):
+        with patch.dict(os.environ, NOCTIFLUX_NATIVE_PATH_MAP=json.dumps({str(destination): str(destination)})):
             self.assertEqual(self.send("GET", route), (200, b""))
             self.assertIsNone(self.con.execute("SELECT path FROM library_live_outputs WHERE job=?", (job,)).fetchone())
             with self.con:
@@ -2233,8 +2233,8 @@ class PublicWorkflowTests(SignedRequests, unittest.TestCase):
         job = uuid.uuid4().hex
         inline = interchange.CSHARP
         saved = f"Script:{uuid.uuid4()}"
-        with patch.dict(os.environ, HELLFILES_TRUSTED_SHELL_DIR=str(root),
-                        HELLFILES_NATIVE_PATH_MAP=json.dumps({str(root): str(root)})):
+        with patch.dict(os.environ, NOCTIFLUX_TRUSTED_SHELL_DIR=str(root),
+                        NOCTIFLUX_NATIVE_PATH_MAP=json.dumps({str(root): str(root)})):
             with self.con:
                 self.con.execute("INSERT INTO jobs VALUES(?,?,?,?,'Complete','','selected.txt')",
                                  (job, "input.txt", "Legacy", "{}"))
@@ -3168,7 +3168,7 @@ class PublicWorkflowTests(SignedRequests, unittest.TestCase):
 
     def test_signed_filedrop_users_share_balances_sessions_and_receipts(self):
         import drop_accounts
-        root = "/api/file-drop/user"
+        root = "/api/drop-users"
         with self.con:
             self.con.execute("UPDATE drop_policy SET required=1,initial_tokens=5")
             self.assertTrue(drop_accounts.register(self.con, "fixture@gmail.com", "Fixture", "test-pass"))
@@ -3176,30 +3176,38 @@ class PublicWorkflowTests(SignedRequests, unittest.TestCase):
         status, users = self.send("GET", root)
         self.assertEqual(status, 200)
         user, = users
-        self.assertEqual((user["name"], user["displayName"], user["tokens"]), ("fixture@gmail.com", "Fixture", 5))
-        self.assertIsNone(user["passwordHash"])
-        uid = user["uid"]
-        self.assertEqual(self.send("POST", f"{root}/{uid}/give-tokens/7"), (200, 12))
-        self.assertEqual(self.send("POST", f"{root}/{uid}/give-tokens/0")[0], 400)
-        self.assertEqual(self.send("POST", f"{root}/{uid}/set-tokens/-1")[0], 400)
-        self.assertEqual(self.send("POST", f"{root}/{uid}/set-tokens/3"), (200, 3))
-        status, updated = self.send("POST", root, {"Uid":uid, "Tokens":8, "Name":"Ignored","Enabled":False})
-        self.assertEqual((status, updated["name"], updated["enabled"], updated["tokens"]),
+        self.assertEqual((user["email"], user["name"], user["tokens"], user["sign_in"]),
+                         ("fixture@gmail.com", "Fixture", 5, "password"))
+        self.assertNotIn("passwordHash", user)
+        uid = user["id"]
+        one = f"{root}/{uid}"
+        self.assertEqual(self.send("GET", one), (200, user))
+        self.assertEqual(self.send("POST", one+"/tokens", {"add": 7}), (200, {"tokens": 12}))
+        self.assertEqual(self.send("POST", one+"/tokens", {"add": 0})[0], 400)
+        self.assertEqual(self.send("POST", one+"/tokens", {"set": -1})[0], 400)
+        self.assertEqual(self.send("POST", one+"/tokens", {"set": 3, "add": 1})[0], 400)
+        self.assertEqual(self.send("POST", one+"/tokens", {"set": 3}), (200, {"tokens": 3}))
+        self.assertEqual(self.send("PUT", one, {"email": "other@gmail.com"})[0], 400)
+        status, updated = self.send("PUT", one, {"tokens": 8})
+        self.assertEqual((status, updated["email"], updated["enabled"], updated["tokens"]),
                          (200, "fixture@gmail.com", True, 8))
-        self.assertEqual(updated["lastAutoTokensUtc"], user["lastAutoTokensUtc"])
+        self.assertEqual(updated["last_token_grant"], user["last_token_grant"])
         self.assertEqual(drop_accounts.user(self.con, session)["tokens"], 8)
         with self.con:
             drop_accounts.charge(self.con, session, 1, "fixture-receipt")
-        self.assertEqual(self.send("PUT", f"{root}/state/{uid}"), (200, b""))
+        self.assertEqual(self.send("POST", one+"/enable"), (204, b""))
         self.assertIsNotNone(drop_accounts.user(self.con, session))
-        self.assertEqual(self.send("PUT", f"{root}/state/{uid}?enable=false"), (200, b""))
+        self.assertEqual(self.send("POST", one+"/disable"), (204, b""))
         self.assertIsNone(drop_accounts.user(self.con, session))
-        self.assertEqual(self.send("PUT", f"{root}/state/{uid}?enable=true"), (200, b""))
+        self.assertFalse(self.send("GET", one)[1]["enabled"])
+        self.assertEqual(self.send("PUT", one, {"enabled": True})[1]["enabled"], True)
         self.assertIsNone(drop_accounts.user(self.con, session))
-        self.assertEqual(self.send("DELETE", root, {"Uids": [uid, "bad"]})[0], 400)
-        self.assertEqual(self.send("DELETE", root, {"Uids": [uid, uid]}), (200, b""))
+        self.assertEqual(self.send("POST", root+"/delete", {"ids": [uid, "bad"]})[0], 400)
+        self.assertEqual(self.send("POST", root+"/delete", {"ids": [uid, uid]}), (204, b""))
         self.assertEqual(self.send("GET", root), (200, []))
-        self.assertEqual(self.send("POST", f"{root}/{uid}/set-tokens/8")[0], 404)
+        self.assertEqual(self.send("POST", one+"/tokens", {"set": 8})[0], 404)
+        self.assertEqual(self.send("GET", one)[0], 404)
+        self.assertEqual(self.send("DELETE", one)[0], 404)
         self.assertEqual(self.con.execute("SELECT user FROM drop_owners").fetchone(), (uuid.UUID(uid).hex,))
         self.assertNotIn("test-pass", str(self.con.execute("SELECT changes FROM audit_events").fetchall()))
         import drop_sso
@@ -3208,9 +3216,9 @@ class PublicWorkflowTests(SignedRequests, unittest.TestCase):
             old_uid=drop_sso.account(self.con,*identity)
             self.con.execute("INSERT INTO drop_sso_pictures VALUES(?,?,?)",(old_uid,"image/png",b"fixture"))
         signed_user,=self.send("GET",root)[1]
-        self.assertEqual((signed_user["provider"],signed_user["providerUid"]),("Google","fixture-subject"))
-        self.assertEqual(signed_user["pictureBase64"],"data:image/png;base64,Zml4dHVyZQ==")
-        self.assertEqual(self.send("DELETE",root,{"Uids": [signed_user["uid"]]}),(200,b""))
+        self.assertEqual((signed_user["sign_in"],signed_user["sign_in_subject"]),("Google","fixture-subject"))
+        self.assertEqual(signed_user["picture"],"data:image/png;base64,Zml4dHVyZQ==")
+        self.assertEqual(self.send("DELETE",root+"/"+signed_user["id"]),(204,b""))
         with self.con:
             self.assertFalse(self.con.execute("SELECT 1 FROM drop_sso_pictures WHERE user_id=?",(old_uid,)).fetchone())
             self.assertNotEqual(drop_sso.account(self.con,*identity),old_uid)
@@ -3223,11 +3231,14 @@ class PublicWorkflowTests(SignedRequests, unittest.TestCase):
             self.con.execute("INSERT INTO jobs VALUES('active','active','','[]','Running','','')")
             self.con.execute("INSERT INTO jobs VALUES('waiting','waiting','','[]','Queued','','')")
         now = time.time()
-        status, until = self.send("POST", root+"?duration=10&abort=true")
+        self.assertEqual(self.send("GET", root), (200, {"paused": False, "until": None}))
+        status, held = self.send("POST", root, {"minutes": 10, "cancel_running": True})
         self.assertEqual(status, 200)
+        self.assertTrue(held["paused"])
         expires = self.con.execute("SELECT paused_until FROM settings").fetchone()[0]
         self.assertAlmostEqual(expires-now, 600, delta=2)
-        self.assertEqual(self.send("POST", root+"?duration=20"), (200, until))
+        self.assertEqual(self.send("POST", root, {"minutes": 20}), (200, held))
+        self.assertEqual(self.send("GET", root), (200, held))
         self.assertEqual(dict(self.con.execute("SELECT id,status FROM jobs")),
                          {"active":"Stopping","waiting":"Queued"})
         with self.con:
@@ -3237,9 +3248,13 @@ class PublicWorkflowTests(SignedRequests, unittest.TestCase):
                 return agents.claim(self.con, app.CLAIM, self.data, uid, 0, stamp, local=local)[0]
             self.assertIsNone(claim(expires - 1))
             self.assertEqual(claim(expires)[0], "waiting")
-        self.assertEqual(self.send("POST", root+"?duration=0"), (200, "0001-01-01T00:00:00"))
+        self.assertEqual(self.send("POST", "/api/system/resume"), (200, {"paused": False, "until": None}))
         self.assertIsNone(self.con.execute("SELECT paused_until FROM settings").fetchone()[0])
-        self.assertEqual(self.send("POST", root+"?duration=one")[0], 400)
+        self.assertEqual(self.send("POST", root, {"minutes": "one"})[0], 400)
+        self.assertEqual(self.send("POST", root, {"duration": 5})[0], 400)
+        self.assertEqual(self.send("POST", root), (200, {"paused": True, "until": None}))
+        self.assertEqual(self.send("POST", "/api/system/resume")[1]["paused"], False)
+        self.assertIn("available", self.send("GET", "/api/system/update")[1])
 
     def test_pause_lets_enabled_library_scans_queue_without_releasing_claims(self):
         import agents
@@ -3253,7 +3268,7 @@ class PublicWorkflowTests(SignedRequests, unittest.TestCase):
         os.utime(source, (time.time()-30, time.time()-30))
         status, library = self.send("POST", "/api/libraries", {"name": "Paused scan", "path": str(watch), "blueprint": flow["uid"], "enabled": True})
         self.assertEqual(status, 201, library)
-        self.assertEqual(self.send("POST", "/api/system/pause?duration=10")[0], 200)
+        self.assertEqual(self.send("POST", "/api/system/pause", {"minutes": 10})[0], 200)
         with patch.object(app, "DATA", self.data):
             libraries.scan_due(app.db, self.data, Event(), respect_pause=True)
             self.assertIsNone(self.con.execute("SELECT id FROM jobs").fetchone())
@@ -3266,17 +3281,21 @@ class PublicWorkflowTests(SignedRequests, unittest.TestCase):
     def test_signed_statistics_preserve_typed_buckets_and_clear_by_name(self):
         api = "/api/statistics/"
         for value in ("AAC","HEVC","AAC"):
-            self.assertEqual(self.send("POST",api+"record-running-total?name=Codecs&value="+value), (200,b""))
-        self.assertEqual(self.send("GET",api+"running-totals/Codecs"),(200,{"AAC":2,"HEVC":1}))
-        self.assertEqual(self.send("GET",api+"running-totals/codecs"),(200,{}))
+            self.assertEqual(self.send("POST",api+"counts/Codecs",{"value":value}), (204,b""))
+        self.assertEqual(self.send("GET",api+"counts/Codecs"),(200,{"AAC":2,"HEVC":1}))
+        self.assertEqual(self.send("GET",api+"counts/codecs"),(200,{}))
         for value in (12,-1,12):
-            self.assertEqual(self.send("POST",api+f"record-average?name=Count&value={value}")[0],200)
-        self.assertEqual(self.send("GET",api+"average/Count"),(200,{"12":2,"-1":1}))
-        self.assertEqual(self.send("POST",api+"clear?name=Codecs"),(200,b""))
-        self.assertEqual(self.send("GET",api+"running-totals/Codecs"),(200,{}))
-        self.assertEqual(self.send("GET",api+"average/Count"),(200,{"12":2,"-1":1}))
-        self.assertEqual(self.send("POST",api+"record-running-total?name=Count&value=negative")[0],200)
-        self.assertEqual(self.send("GET",api+"average/Count"),(200,{}))
+            self.assertEqual(self.send("POST",api+"samples/Count",{"value":value})[0],204)
+        self.assertEqual(self.send("POST",api+"samples/Count",{"value":"12"})[0],400)
+        self.assertEqual(self.send("POST",api+"counts/Codecs",{"value":3})[0],400)
+        self.assertEqual(self.send("GET",api+"samples/Count"),(200,{"12":2,"-1":1}))
+        self.assertEqual(self.send("DELETE",api+"counts/Codecs"),(204,b""))
+        self.assertEqual(self.send("GET",api+"counts/Codecs"),(200,{}))
+        self.assertEqual(self.send("GET",api+"samples/Count"),(200,{"12":2,"-1":1}))
+        self.assertEqual(self.send("POST",api+"counts/Count",{"value":"negative"})[0],204)
+        self.assertEqual(self.send("GET",api+"samples/Count"),(200,{}))
+        self.assertEqual(self.send("DELETE","/api/statistics"),(204,b""))
+        self.assertEqual(self.send("GET",api+"counts/Count"),(200,{}))
 
     def test_storage_counts_all_files_and_sums_only_paired_positive_sizes(self):
         import public_statistics
@@ -3296,15 +3315,15 @@ class PublicWorkflowTests(SignedRequests, unittest.TestCase):
                 self.con.execute("INSERT INTO report_library VALUES(?,?,?)",(name,uid,"Old library label"))
                 self.con.execute("UPDATE report_jobs SET input_bytes=?,output_bytes=?,finished=? WHERE job=?",
                                  (original,final,finished,name))
-        self.assertEqual(self.send("GET","/api/statistics/storage-saved-raw"),(200,[
-            dict(library="Fixture",totalFiles=4,originalSize=1500,finalSize=500)]))
+        self.assertEqual(self.send("GET","/api/statistics/storage"),(200,[
+            dict(library="Fixture",files=4,original_bytes=1500,final_bytes=500)]))
         month=public_statistics.storage(self.con,31,datetime(2026,11,19,10,45,tzinfo=timezone.utc))
         self.assertEqual(month,[dict(library="Fixture",totalFiles=2,originalSize=800,finalSize=400)])
-        self.assertEqual(self.send("POST","/api/statistics/clear?name=STORAGE_SAVED")[0],200)
-        self.assertEqual(self.send("GET","/api/statistics/storage-saved-raw"),(200,[]))
+        self.assertEqual(self.send("DELETE","/api/statistics/storage")[0],204)
+        self.assertEqual(self.send("GET","/api/statistics/storage"),(200,[]))
         with self.con:
             self.con.execute("UPDATE jobs SET status='Failed' WHERE id='pending'")
-        self.assertEqual(self.send("GET","/api/statistics/storage-saved")[1]["items"],[4,4])
+        self.assertEqual(self.send("GET","/api/statistics/storage/chart")[1]["files"],[4,4])
 
     def test_signed_storage_keeps_published_totals_until_the_scheduled_refresh(self):
         import public_statistics
@@ -3334,14 +3353,13 @@ class PublicWorkflowTests(SignedRequests, unittest.TestCase):
             self.con.execute("INSERT INTO report_library VALUES('old',?,'Fixture')", (uid,))
             self.con.execute("UPDATE report_jobs SET input_bytes=300,output_bytes=100,finished='2000-01-01' WHERE job='old'")
             public_statistics.sync_storage(BatchCursor(self.con), 2_000_000_000)
-        path = "/api/statistics/storage-saved-raw"
-        expected = [dict(library="Fixture",totalFiles=1,originalSize=300,finalSize=100)]
+        path = "/api/statistics/storage"
+        expected = [dict(library="Fixture",files=1,original_bytes=300,final_bytes=100)]
         self.assertEqual(self.send("GET", path), (200, expected))
-        for query, rows in (("days=", expected), ("days=month", expected), ("days=2147483648", expected),
-                            ("days=31", []), ("days=31&Days=0", []), ("Days=0&days=31", expected),
-                            ("days=month&days=31", expected), ("days=30", expected)):
-            with self.subTest(query=query):
-                self.assertEqual(self.send("GET", f"{path}?{query}"), (200, rows))
+        self.assertEqual(self.send("GET", path+"?period=all"), (200, expected))
+        self.assertEqual(self.send("GET", path+"?period=month"), (200, []))
+        self.assertEqual(self.send("GET", path+"?period=week")[0], 400)
+        self.assertEqual(self.send("GET", path+"?days=31")[0], 400)
         with self.con:
             self.con.execute("DELETE FROM libraries WHERE name='Fixture'")
             self.con.execute("DELETE FROM jobs WHERE id='old'")
@@ -3374,7 +3392,7 @@ class PublicWorkflowTests(SignedRequests, unittest.TestCase):
         self.assertEqual(result["metadata"]["original"], original)
         self.assertEqual(result["metadata"]["final"], {})
         self.assertEqual(result["media"]["metaId"], "publication-fixture")
-        self.assertEqual(self.send("GET","/api/meta-info/publication-fixture")[1]["title"],"Catalog entry")
+        self.assertEqual(self.send("GET","/api/metadata/publication-fixture")[1]["title"],"Catalog entry")
         with self.con:
             self.con.execute("UPDATE jobs SET status='Queued' WHERE id=?", (job,))
         self.assertEqual(self.send("GET", route)[1]["metadata"]["original"], {})
@@ -3396,12 +3414,13 @@ class PublicWorkflowTests(SignedRequests, unittest.TestCase):
         self.assertEqual(file["metadata"]["final"]["cast"],[{"actor":"A","role":"Pilot","photo":None}])
         with self.con:
             self.con.execute("DELETE FROM jobs WHERE id=?",(job,))
-        status,data=self.send("GET","/api/meta-info/fixture-%C3%A9pisode")
+        status,data=self.send("GET","/api/metadata/fixture-%C3%A9pisode")
         self.assertEqual(status,200)
-        self.assertEqual((data["title"],data["type"],data["episodeNumber"],data["duration"]),
-                         ("Episode",1,3,"00:22:00"))
+        self.assertEqual((data["reference"],data["title"],data["type"],data["episode_number"],data["duration"]),
+                         ("fixture-épisode","Episode","show",3,"00:22:00"))
+        self.assertIsNone(data["release_date"])
         self.assertEqual(data["cast"],[{"actor":"A","role":"Pilot","photo":None}])
-        self.assertEqual(self.send("GET","/api/meta-info/fixture-season"),(204,b""))
+        self.assertEqual(self.send("GET","/api/metadata/fixture-season")[0],404)
 
     @unittest.skipUnless(shutil.which("node"), "Requires the bundled QuickJS host")
     def test_native_script_job_retains_a_pinned_shared_dependency(self):
@@ -3695,7 +3714,7 @@ return 0;
         trust = self.folder / "trusted"
         trust.mkdir()
         installed = trust / (native_shell.digest(original_code) + ".sh")
-        with patch.dict(os.environ, HELLFILES_TRUSTED_SHELL_DIR=str(trust)):
+        with patch.dict(os.environ, NOCTIFLUX_TRUSTED_SHELL_DIR=str(trust)):
             queued = json.loads(graph.snapshot(self.con, flow)[1])
             installed.write_text(original_code)
             new_code = "exit 1"
@@ -3848,7 +3867,7 @@ return typeof file.Uid === 'object' &&
     def test_signed_task_manual_javascript_and_history(self):
         code, script = self.script_request("POST", "/api/scripts",{
             "type": "system", "language": "javascript", "name":"Task logic",
-            "code":"log.info(vars.get('Example')); return {queue: Hellfiles.GetStatus().queue};"})
+            "code":"log.info(vars.get('Example')); return {queue: Noctiflux.GetStatus().queued};"})
         self.assertEqual(code,201,script)
         self.assertEqual(self.send("POST","/api/variables",{"name":"Example","value":"fixture"})[0],201)
         code, task = self.send("POST","/api/tasks",{"name":"Script task","trigger": "file_processed",
@@ -3881,7 +3900,7 @@ return typeof file.Uid === 'object' &&
             return sqlite3.connect(self.data / "queue.sqlite", timeout=5)
 
         code = """if (typeof Notification.Critical !== 'undefined') throw Error('critical exposed');
-if (typeof __hellfilesNotificationRequest !== 'undefined') throw Error('bridge exposed');
+if (typeof __noctifluxNotificationRequest !== 'undefined') throw Error('bridge exposed');
 if (Notification.Info('Task started') !== null) throw Error('wrong return');
 Notification.Success('Update copied', 'source data');
 Notification.Warning('Check files', '   ');
@@ -4217,7 +4236,7 @@ return import('./System test module.js').then(module => {
             request.send_error = lambda status, message=None: (status,message)
             return remote.handle(request,self.con,self.data,None)
 
-        with patch.dict(os.environ, {"HELLFILES_NODE_TOKEN":"notify-fixture"}):
+        with patch.dict(os.environ, {"NOCTIFLUX_NODE_TOKEN":"notify-fixture"}):
             self.assertEqual(deliver("notify-worker","wrong-token")[0],403)
             self.assertEqual(deliver("other-worker","notify-fixture")[0],409)
             self.assertEqual(deliver("notify-worker","notify-fixture"),(200,None))

@@ -6,7 +6,7 @@ KIND = "flow.reprocess"
 
 
 def agent_uid(name, configured=None):
-    return uuid.UUID(configured) if configured else uuid.uuid5(uuid.NAMESPACE_URL, "hellfiles:agent:" + name)
+    return uuid.UUID(configured) if configured else uuid.uuid5(uuid.NAMESPACE_URL, "noctiflux:agent:" + name)
 
 
 def settings(model):

@@ -471,7 +471,7 @@ class NativeMediaTests(unittest.TestCase):
                         '&& Vars["video_info.audio.channels"] is float && Vars["video.duration"] is double '
                         '&& Vars["video_info.width"] is int && Vars["video_info.original_duration"] is TimeSpan '
                         '&& Vars["probeDuration"] is TimeSpan ? 1 : 2;')
-                with patch.dict(os.environ,HELLFILES_TRUSTED_SHELL_DIR=temp):
+                with patch.dict(os.environ,NOCTIFLUX_TRUSTED_SHELL_DIR=temp):
                     (root/(digest(code)+".cs")).write_text(code)
                     self.assertEqual(native_csharp.execute({"code":code,"outputs":2},state,temp,
                                                            lambda _:None,identities=identities),1)

@@ -61,12 +61,12 @@ folder_input.remove_source(facts)
                     facts = dict(root=str(library), relative="Album", input_type="folder",
                                  signature=native_files.signature(os.fstat(opened)),
                                  entries=folder_input.inventory(opened))
-                with patch.dict(os.environ, HELLFILES_NATIVE_PATH_MAP=json.dumps({str(library): str(library)})):
+                with patch.dict(os.environ, NOCTIFLUX_NATIVE_PATH_MAP=json.dumps({str(library): str(library)})):
                     dead = subprocess.run([sys.executable, "-c", crash, json.dumps((facts, phase))],
                                           cwd=Path(__file__).resolve().parent)
                     self.assertEqual(dead.returncode, 29)
                     self.assertFalse(album.exists())
-                    hold, = library.glob(".hellfiles-move-*")
+                    hold, = library.glob(".noctiflux-move-*")
                     album.mkdir()
                     (album / "replacement").write_text("operator replacement")
                     if changed:
@@ -90,7 +90,7 @@ folder_input.remove_source(facts)
                 {"id": "delete", "native": native_files.DELETE_PATH, "model": {}, "ports": {"1": None}},
             ]}
             with patch.object(app, "DATA", data), patch.object(app, "PORT", server.server_port), \
-                    patch.dict(os.environ, HELLFILES_NODE_TOKEN="fixture"):
+                    patch.dict(os.environ, NOCTIFLUX_NODE_TOKEN="fixture"):
                 app.setup()
                 key = str(uuid.uuid4())
                 folder = data/key
@@ -131,7 +131,7 @@ folder_input.remove_source(facts)
                 subprocess.run(["ffmpeg","-nostdin","-v","error","-f","lavfi","-i","sine=duration=0.12",
                                 str(album/(title+".flac"))],check=True)
             data = root/"data"
-            with patch.object(app,"DATA",data), patch.dict(os.environ,HELLFILES_NODE_TOKEN="fixture"):
+            with patch.object(app,"DATA",data), patch.dict(os.environ,NOCTIFLUX_NODE_TOKEN="fixture"):
                 app.setup()
                 steps = {"start":"folder","nodes":[
                     {"id":"folder","native":native_audiobook.FOLDER,"model":{},"ports":{"1":"folderinfo"}},
@@ -196,7 +196,7 @@ folder_input.remove_source(facts)
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp).resolve()
             (root/"track.wav").touch()
-            with patch.dict(os.environ, HELLFILES_NATIVE_PATH_MAP=json.dumps({"/library":str(root)})):
+            with patch.dict(os.environ, NOCTIFLUX_NATIVE_PATH_MAP=json.dumps({"/library":str(root)})):
                 self.assertFalse(remote.needs_remote_input("/library/track.wav"))
                 self.assertTrue(remote.needs_remote_input("/library/missing.wav"))
                 self.assertTrue(remote.needs_remote_input("upload.wav"))
@@ -215,8 +215,8 @@ folder_input.remove_source(facts)
                 {"id":"copy", "op":"Copy file", "next":"output"},
                 {"id":"output", "native":"library.deliver", "model":{}, "ports":{"1":"observe"}},
                 {"id":"observe", "native":interchange.LOG, "model":{"message":"Delivered {file.path}"}, "ports":{"1":None}}]}
-            with patch.object(app, "DATA", data), patch.dict(os.environ, HELLFILES_NODE_TOKEN="fixture",
-                                                              HELLFILES_NATIVE_PATH_MAP=json.dumps({str(root):str(root)})):
+            with patch.object(app, "DATA", data), patch.dict(os.environ, NOCTIFLUX_NODE_TOKEN="fixture",
+                                                              NOCTIFLUX_NATIVE_PATH_MAP=json.dumps({str(root):str(root)})):
                 app.setup()
                 with closing(app.db()) as con, con:
                     output_node = steps["nodes"][1]
@@ -271,13 +271,13 @@ folder_input.remove_source(facts)
         with tempfile.TemporaryDirectory() as tmp, ThreadingHTTPServer(("127.0.0.1",0),Receiver) as media:
             root = Path(tmp)
             data = root/"data"
-            with patch.object(app,"DATA",data), patch.dict(os.environ,HELLFILES_NODE_TOKEN="fixture"), patch.object(media_connections,"server_db",None):
+            with patch.object(app,"DATA",data), patch.dict(os.environ,NOCTIFLUX_NODE_TOKEN="fixture"), patch.object(media_connections,"server_db",None):
                 app.setup()
                 steps = {"start":"refresh","nodes":[{"id":"refresh","native":native_jellyfin.EMBY,
                          "model":{},"ports":{"1":None,"2":None}}]}
                 with closing(app.db()) as con, con:
-                    media_connections.save(con,{"service":"Emby","ServerUrl":f"http://127.0.0.1:{media.server_port}",
-                        "AccessToken":"saved","Mapping":[{"Key":"clip.mkv","Value":"/media/clip.mkv"}]})
+                    media_connections.save(con,{"service":"Emby","server_url":f"http://127.0.0.1:{media.server_port}",
+                        "access_token":"saved","mapping":[{"Key":"clip.mkv","Value":"/media/clip.mkv"}]})
                     con.execute("INSERT INTO jobs VALUES(?,?,?,?,?,?,?)",
                                 ("test","clip.mkv","refresh",json.dumps(steps),"Queued","",""))
                 folder = data/"test"

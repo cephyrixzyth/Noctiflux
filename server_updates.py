@@ -21,7 +21,7 @@ import server_backups
 import worker_updates as packages
 
 
-PENDING = "HELLFILES_PENDING_SERVER_RELEASE"
+PENDING = "NOCTIFLUX_PENDING_SERVER_RELEASE"
 controller = None
 configuration_error = None
 
@@ -61,7 +61,7 @@ def open_release(source, *, archive=False):
     origin = urlsplit(source)
     if not origin.scheme:
         path = Path(source).expanduser()
-        with (path.with_name("Hellfiles.zip") if archive else path).open("rb") as file:
+        with (path.with_name("Noctiflux.zip") if archive else path).open("rb") as file:
             yield file
         return
     local = origin.hostname in ("localhost", "127.0.0.1", "::1")
@@ -69,7 +69,7 @@ def open_release(source, *, archive=False):
             or not origin.hostname or origin.username is not None or origin.password is not None
             or origin.fragment):
         raise ValueError("Use a local file or an HTTPS URL for signed server releases")
-    target = urljoin(source, "Hellfiles.zip") if archive else source
+    target = urljoin(source, "Noctiflux.zip") if archive else source
     with build_opener(packages.NoRedirect()).open(target, timeout=20) as response:
         yield response
 
@@ -81,7 +81,7 @@ class Controller:
         namespace = hashlib.sha256(os.fsencode(self.data)).hexdigest()[:24]
         self.directory = directory.expanduser().resolve() / namespace
         if self.directory.is_relative_to(self.data):
-            raise ValueError("Place server releases outside the Hellfiles data directory")
+            raise ValueError("Place server releases outside the Noctiflux data directory")
         self.directory.mkdir(parents=True, exist_ok=True, mode=0o700)
         self.active = self.directory / "active.json"
         self.key = packages.load_key(key.expanduser())
@@ -120,7 +120,7 @@ class Controller:
             packages.write_selection(self.active, document)
 
     def exec(self, entry, pending=None):
-        env = {**os.environ, "HELLFILES_DATA": str(self.data)}
+        env = {**os.environ, "NOCTIFLUX_DATA": str(self.data)}
         if pending is not None:
             env[PENDING] = json.dumps(pending)
         os.execve(sys.executable, [sys.executable, str(entry), *sys.argv[1:]], env)
@@ -133,7 +133,7 @@ class Controller:
             server_backups.snapshot_database(self.data, snapshot, config)
             probe = "import app, maintenance, server_updates; app.setup(); print(maintenance.VERSION)"
             result = subprocess.run([sys.executable, "-c", probe], cwd=directory,
-                                    env={**os.environ, "HELLFILES_DATA": sandbox},
+                                    env={**os.environ, "NOCTIFLUX_DATA": sandbox},
                                     capture_output=True, timeout=60, check=False)
             if result.returncode or result.stdout.splitlines()[-1:] != [version.encode("ascii")]:
                 raise ValueError("The signed server release failed its database startup check")
@@ -194,8 +194,8 @@ class Controller:
 
 def startup(database, data):
     global controller, configuration_error
-    directory = os.environ.get("HELLFILES_SERVER_UPDATE_DIR")
-    key = os.environ.get("HELLFILES_SERVER_UPDATE_KEY")
+    directory = os.environ.get("NOCTIFLUX_SERVER_UPDATE_DIR")
+    key = os.environ.get("NOCTIFLUX_SERVER_UPDATE_KEY")
     if directory and key:
         try:
             controller = Controller(Path(directory), Path(key), database, data)

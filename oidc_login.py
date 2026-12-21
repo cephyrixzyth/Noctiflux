@@ -1,7 +1,7 @@
 """Optional OAuth authorization-code login with OIDC discovery, PKCE and PyJWT.
 
 Configure the provider in Sign-in settings or through the Oidc environment variables.
-Optional OidcRequiredGroup restricts access. HELLFILES_OIDC_ROLE_GROUPS maps
+Optional OidcRequiredGroup restricts access. NOCTIFLUX_OIDC_ROLE_GROUPS maps
 exact IdP group names to local role names as a JSON object. The default role
 is viewer. Install requirements-oidc.txt into the server interpreter.
 """
@@ -193,7 +193,7 @@ def save_settings(con, data):
         if effective["linkedOnly"]:
             raise SignInError("Set up a local administrator before requiring linked OpenID Connect accounts")
         if "enabled" not in managed and "admin" not in role_groups().values():
-            raise SignInError("Set up a Hellfiles administrator or an OpenID Connect administrator group before enabling sign-in")
+            raise SignInError("Set up a Noctiflux administrator or an OpenID Connect administrator group before enabling sign-in")
     if values == previous:
         return False
     store_settings(con, values, revision + 1)
@@ -209,7 +209,7 @@ def store_settings(con, values, revision):
 
 
 def role_groups():
-    groups=json.loads(os.environ.get("HELLFILES_OIDC_ROLE_GROUPS","{}"))
+    groups=json.loads(os.environ.get("NOCTIFLUX_OIDC_ROLE_GROUPS","{}"))
     if not isinstance(groups,dict) or any(not isinstance(k,str) or not k or v not in ROLES for k,v in groups.items()):
         raise SignInError("Invalid OIDC role configuration")
     return groups

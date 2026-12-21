@@ -88,8 +88,8 @@ elif '--skip-download' in args:
 else: Path('media.mkv').write_bytes(b'test video bytes')
 """)
             fake.chmod(0o700)
-            env = {"HELLFILES_YTDLP":str(fake),"HELLFILES_FFMPEG":str(fake),
-                   "HELLFILES_NATIVE_PATH_MAP":json.dumps({"/media/music-videos":str(out)})}
+            env = {"NOCTIFLUX_YTDLP":str(fake),"NOCTIFLUX_FFMPEG":str(fake),
+                   "NOCTIFLUX_NATIVE_PATH_MAP":json.dumps({"/media/music-videos":str(out)})}
             with patch.dict(os.environ,env):
                 source = job/"input"
                 source.write_text("https://youtu.be/abcdefghijk&fixture=1")
@@ -156,15 +156,15 @@ else: Path('media.mkv').write_bytes(b'test video bytes')
                             self.assertEqual(effects, [("set-display-name", None, "A/clip..."),
                                                        ("set-original-size", None, len(b"recoverable"))])
 
-    @unittest.skipUnless(os.environ.get("HELLFILES_REFERENCE_DB"),"Requires installed Hellfiles seed")
+    @unittest.skipUnless(os.environ.get("NOCTIFLUX_REFERENCE_DB"),"Requires installed Noctiflux seed")
     def test_seed(self):
         from interchange import from_native
         from native_files import needs_provenance
-        with closing(sqlite3.connect(Path(os.environ["HELLFILES_REFERENCE_DB"]).as_uri()+"?mode=ro",uri=True)) as db:
+        with closing(sqlite3.connect(Path(os.environ["NOCTIFLUX_REFERENCE_DB"]).as_uri()+"?mode=ro",uri=True)) as db:
             uid,name,data = db.execute("select Uid,Name,Data from DbObject where Name='YouTube Download'").fetchone()
         doc = json.loads(data)
         doc.update(Uid=uid,Name=name)
-        with tempfile.TemporaryDirectory() as tmp, patch.dict(os.environ,{"HELLFILES_NATIVE_PATH_MAP":json.dumps({"/media/music-videos":tmp})}):
+        with tempfile.TemporaryDirectory() as tmp, patch.dict(os.environ,{"NOCTIFLUX_NATIVE_PATH_MAP":json.dumps({"/media/music-videos":tmp})}):
             steps = from_native(doc)["steps"]
             self.assertFalse(steps.get("nativeDraft"),steps.get("diagnostics"))
             self.assertEqual(len(steps["nodes"]),13)

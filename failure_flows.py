@@ -215,11 +215,11 @@ def recover_handler(con,deleted_id):
     canonical=public_uid.replace("-","").lower()
     flow = linked_id(con, str(UUID(public_uid)))
     if flow is not None and con.execute("SELECT 1 FROM flows WHERE id=?", (flow,)).fetchone():
-        raise native.RevisionConflict("A flow with this Hellfiles identifier already exists.")
+        raise native.RevisionConflict("A flow with this Noctiflux identifier already exists.")
     if con.execute("""SELECT 1 FROM native_failure_imports WHERE lower(replace(uid,'-',''))=?
                       UNION ALL SELECT 1 FROM failure_export_ids WHERE lower(replace(uid,'-',''))=?""",
                    (canonical,canonical)).fetchone():
-        raise native.RevisionConflict("A handler with this Hellfiles identifier already exists.")
+        raise native.RevisionConflict("A handler with this Noctiflux identifier already exists.")
     default=saved["default"] and not con.execute("SELECT 1 FROM failure_flows WHERE is_default=1").fetchone()
     handler,=con.execute("INSERT INTO failure_flows(name,steps,is_default,enabled) VALUES(?,?,?,?) RETURNING id",
                          (name,saved["steps"],default,saved.get("enabled",1))).fetchone()

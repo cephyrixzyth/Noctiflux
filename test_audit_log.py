@@ -157,7 +157,7 @@ class AuditHistory(unittest.TestCase):
             self.assertEqual([change["field"] for change in detail["changes"]], [field])
             return detail["changes"][0]
 
-        with patch.dict(os.environ, HELLFILES_API_TOKEN=token.decode()):
+        with patch.dict(os.environ, NOCTIFLUX_API_TOKEN=token.decode()):
             base = {"type": 1, "language": language, "code": original_code}
             first = request("/system-scripts", {**base, "name": "Private first script"})
             second_model = {**base, "name": "Private second script"}
@@ -254,9 +254,9 @@ class AuditHistory(unittest.TestCase):
             req("/flows",{"name":"Bad","id":key,"version":0,"steps":["Copy file"]})
         stale.exception.close()
         self.assertEqual(len(req(flow_page)["events"]),2)
-        connection = {"service":"Plex","ServerUrl":"https://private.fixture","AccessToken":"private-token","Mapping":[]}
+        connection = {"service":"Plex","server_url":"https://private.fixture","access_token":"private-token","mapping":[]}
         req("/media-connections",connection)
-        connection["IgnoreCertificateErrors"] = True
+        connection["ignore_certificate_errors"] = True
         req("/media-connections",connection)
         req("/media-connections",connection)
         req("/media-connections",{"service":"Plex","reset":True})
@@ -267,7 +267,7 @@ class AuditHistory(unittest.TestCase):
             detail = req("/audit/events/"+str(row["id"]))
             self.assertNotIn("private",json.dumps(detail))
             if row["action"] == "Updated":
-                self.assertEqual(detail["changes"],[{"field":"config.IgnoreCertificateErrors","before":False,"after":True}])
+                self.assertEqual(detail["changes"],[{"field":"config.ignore_certificate_errors","before":False,"after":True}])
         schedule = dict(recipient="private@example.invalid",frequency="weekly",day=2,time="10:30",report_type="codecs")
         req("/report-schedules",schedule)
         saved = req("/api")["reportSchedules"][0]
@@ -337,7 +337,7 @@ class AuditHistory(unittest.TestCase):
         self.assertEqual(req("/audit/events?until=1990-01-01")["events"],[])
         req("/tasks",{"name":"private-task","trigger":"File added","action":"Pause queue","enabled":True})
         self.assertEqual(req("/audit/events?type=Task")["events"][0]["action"],"Created")
-        with patch.dict(os.environ,HELLFILES_NODE_TOKEN="node-secret"):
+        with patch.dict(os.environ,NOCTIFLUX_NODE_TOKEN="node-secret"):
             req("/node/claim",{},headers={"Authorization":"Bearer node-secret","X-Node":"worker"})
             req("/node/claim",{},headers={"Authorization":"Bearer node-secret","X-Node":"worker"})
         self.assertEqual(len(req("/audit/events?type=Agent")["events"]),1)
@@ -358,7 +358,7 @@ class AuditHistory(unittest.TestCase):
             signature=hmac.new(b"local-audit-fixture-token",message.encode(),hashlib.sha256).hexdigest()
             return req(path,data,headers={"X-Timestamp":stamp,"X-Nonce":nonce,"X-Signature":signature},method=method)
 
-        with patch.dict(os.environ,HELLFILES_API_TOKEN="local-audit-fixture-token"):
+        with patch.dict(os.environ,NOCTIFLUX_API_TOKEN="local-audit-fixture-token"):
             other=signed("POST","/api/workers/register",{"address":"separate-agent"})
             self.assertNotEqual(other["id"],uid)
             signed("POST","/api/workers/"+uid+"/disable")

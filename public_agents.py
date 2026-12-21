@@ -1,4 +1,4 @@
-"""Administration for active Hellfiles processing agents."""
+"""Administration for active Noctiflux processing agents."""
 import json
 import time
 from datetime import datetime, timezone
@@ -184,7 +184,7 @@ def library_references(con, raw):
         label = current.get(uid) or text(values.get("name"),"library name",200)
         if not label:
             raise ValueError("Library not found")
-        references[uid] = {"uid":uid,"name":label,"type":"Hellfiles.Shared.Models.Library"}
+        references[uid] = {"uid":uid,"name":label,"type":"Noctiflux.Shared.Models.Library"}
     return list(references.values())
 
 
@@ -275,7 +275,7 @@ def agent_settings(con, model, uid, existing):
         if "flowRunners" in result:
             con.execute("UPDATE settings SET runners=?",(result.pop("flowRunners"),))
     elif result["address"].casefold() == agents.LOCAL_ADDRESS.casefold():
-        raise ValueError("Use the internal agent identifier for HellfilesServer")
+        raise ValueError("Use the internal agent identifier for NoctifluxServer")
     if any(item["address"].casefold()==result["address"].casefold() and item["uid"]!=uid for item in catalog(con).values()):
         raise ValueError("Agent address already in use")
     return result

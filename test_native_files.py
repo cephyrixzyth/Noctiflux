@@ -45,7 +45,7 @@ class FileNodes(unittest.TestCase):
         self.out=self.root/"destination"
         self.out.mkdir()
         self.mapping={str(self.library):str(self.library),"/media":str(self.out)}
-        mapping=patch.dict(os.environ,HELLFILES_NATIVE_PATH_MAP=json.dumps(self.mapping))
+        mapping=patch.dict(os.environ,NOCTIFLUX_NATIVE_PATH_MAP=json.dumps(self.mapping))
         mapping.start()
         self.addCleanup(mapping.stop)
         from library_inputs import current_file_stat, parent_directory
@@ -133,7 +133,7 @@ class FileNodes(unittest.TestCase):
         with f.agent_mappings({"/media": "/server"}, script={"/media": "/worker"}):
             self.assertEqual(f.script_path_mapping("/Media/file", separator="/"), "/worker/file")
             self.assertEqual(f.script_path_mapping("/WORKER/file", reverse=True), "/media/file")
-        with patch.dict(os.environ, HELLFILES_NATIVE_PATH_MAP="invalid JSON"):
+        with patch.dict(os.environ, NOCTIFLUX_NATIVE_PATH_MAP="invalid JSON"):
             self.assertEqual(f.script_path_mapping("/media/file", separator="/"), "/media/file")
         self.assertEqual(f.script_path_mapping(r"\\STORE\share\file",
                                                rules={r"\\store\share": "/work"}, separator="/"),
@@ -202,7 +202,7 @@ class FileNodes(unittest.TestCase):
         steps = {"start": "delete", "nodes": [
             {"id": "delete", "native": f.DELETE_PATH, "model": {}, "ports": {"1": None}},
         ]}
-        with patch.dict(os.environ, HELLFILES_NATIVE_PATH_MAP="{}"):
+        with patch.dict(os.environ, NOCTIFLUX_NATIVE_PATH_MAP="{}"):
             private = runner.run_with_outcome(steps, self.source.name, self.job, str(self.source),
                                               lambda *_: None, provenance=self.record)
         self.assertFalse(private.has_output)
@@ -274,7 +274,7 @@ return 1;
         work = self.job / "csharp-deletion"
         work.mkdir()
         (work / "input").write_bytes(b"original")
-        with patch.dict(os.environ, HELLFILES_TRUSTED_SHELL_DIR=str(self.root)):
+        with patch.dict(os.environ, NOCTIFLUX_TRUSTED_SHELL_DIR=str(self.root)):
             outcome = runner.run_with_outcome(steps, self.source.name, work, str(self.source), lambda *_: None,
                                               provenance=self.record)
         self.assertFalse(outcome.has_output)
@@ -315,7 +315,7 @@ return 1;
         work = self.job / "javascript-folder-variables"
         work.mkdir()
         (work / "input").write_bytes(b"original")
-        with patch.dict(os.environ, HELLFILES_NATIVE_PATH_MAP=json.dumps({str(self.root): str(self.root)})):
+        with patch.dict(os.environ, NOCTIFLUX_NATIVE_PATH_MAP=json.dumps({str(self.root): str(self.root)})):
             outcome = runner.run_with_outcome(steps, self.source.name, work, str(self.source), lambda *_: None,
                                               provenance=self.record)
         self.assertTrue(outcome.has_output)
@@ -376,8 +376,8 @@ return 1;
         work = self.job / "csharp-folder-variables"
         work.mkdir()
         (work / "input").write_bytes(b"original")
-        with patch.dict(os.environ, HELLFILES_TRUSTED_SHELL_DIR=str(self.root),
-                        HELLFILES_NATIVE_PATH_MAP=json.dumps({str(self.root): str(self.root)})):
+        with patch.dict(os.environ, NOCTIFLUX_TRUSTED_SHELL_DIR=str(self.root),
+                        NOCTIFLUX_NATIVE_PATH_MAP=json.dumps({str(self.root): str(self.root)})):
             outcome = runner.run_with_outcome(steps, self.source.name, work, str(self.source), lambda *_: None,
                                               provenance=self.record)
         self.assertTrue(outcome.has_output)
@@ -415,7 +415,7 @@ return 1;
                     {"id": "check", "native": interchange.CSHARP, "model": {"code": check, "outputs": 1},
                      "ports": {"1": None}},
                 ]}
-                with patch.dict(os.environ, HELLFILES_TRUSTED_SHELL_DIR=str(self.root)):
+                with patch.dict(os.environ, NOCTIFLUX_TRUSTED_SHELL_DIR=str(self.root)):
                     outcome = runner.run_with_outcome(steps, self.source.name, work, str(self.source), lambda *_: None,
                                                       provenance=facts)
                 self.assertEqual(outcome.csharp_edited_size, 8)
@@ -465,7 +465,7 @@ return 1;
         ]}
         facts = {"input_type": "folder", "root": str(self.library), "relative": album.name,
                  "signature": f.signature(album.stat())}
-        with patch.dict(os.environ, HELLFILES_TRUSTED_SHELL_DIR=str(self.root)):
+        with patch.dict(os.environ, NOCTIFLUX_TRUSTED_SHELL_DIR=str(self.root)):
             for path_available in (True, False):
                 with self.subTest(path_available=path_available):
                     if not path_available:
@@ -541,7 +541,7 @@ return 1;
 
     def test_default_delete_reports_success_without_output(self):
         for model in ({}, {"file_name": None}, {"file_name": ""}):
-            with self.subTest(model=model), patch.dict(os.environ, HELLFILES_NATIVE_PATH_MAP="{}"):
+            with self.subTest(model=model), patch.dict(os.environ, NOCTIFLUX_NATIVE_PATH_MAP="{}"):
                 steps = {"start": "delete", "nodes": [
                     {"id": "delete", "native": f.DELETE_PATH, "model": model, "ports": {"1": "exists"}},
                     {"id": "exists", "native": native_tmdb.EXISTS, "model": {}, "ports": {"1": "fail", "2": None}},

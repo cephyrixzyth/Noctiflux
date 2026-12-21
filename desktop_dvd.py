@@ -117,7 +117,7 @@ class DiscTitles(tk.Toplevel):
         ttk.Button(actions, text="Close", command=self.destroy).pack(side="left", padx=(6, 0))
         self.bind("<Escape>", lambda event: self.destroy())
         self.refresh()
-        if not self.match and (os.environ.get("HELLFILES_TMDB_TOKEN") or os.environ.get("HELLFILES_TMDB_API_KEY")):
+        if not self.match and (os.environ.get("NOCTIFLUX_TMDB_TOKEN") or os.environ.get("NOCTIFLUX_TMDB_API_KEY")):
             self.auto_match()
 
     def refresh(self):

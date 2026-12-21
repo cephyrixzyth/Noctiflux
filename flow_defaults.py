@@ -95,10 +95,10 @@ def definitions():
         _reading("Comic to CBZ", "Repacks comics that are not CBZ yet.", "cbz", "comic.convert", {"format": "CBZ"}),
         _reading("Book to EPUB", "Converts books that are not EPUB yet.", "epub", "book.convert", {"format": "epub"}),
         _alert("Failure to Discord", "Posts the failed file to Discord.", "notify.discord",
-               {"title": "Hellfiles: a file failed", "message_type": "Warning"}),
+               {"title": "Noctiflux: a file failed", "message_type": "Warning"}),
         _alert("Failure to Telegram", "Sends the failed file to Telegram.", "notify.telegram", {}),
         _alert("Failure to Gotify", "Sends the failed file to Gotify.", "notify.gotify",
-               {"title": "Hellfiles: a file failed"}),
+               {"title": "Noctiflux: a file failed"}),
         starter("Drop: Convert Picture", "Lets a visitor drop a picture and pick the format to get back.",
                 "fas fa-image:#8FB8FF", [
                     ("source", "image.input", None, {}, {1: "convert"}),

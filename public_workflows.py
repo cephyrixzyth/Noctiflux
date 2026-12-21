@@ -344,7 +344,7 @@ def find_saved_flow(catalog, failures, identifier):
 
 
 def flow_ref(doc):
-    return dict(uid=doc["Uid"], name=doc["Name"], type="Hellfiles.Shared.Models.Flow")
+    return dict(uid=doc["Uid"], name=doc["Name"], type="Noctiflux.Shared.Models.Flow")
 
 
 def summary(doc, used):
@@ -352,7 +352,7 @@ def summary(doc, used):
     fields = ("Uid", "Name", "Type", "Tags", "Default", "ReadOnly", "Description", "Icon")
     result = {**wire_members(doc, fields), "FolderFlow": False}
     if used:
-        ordered = sorted(used, key=lambda reference: reference["type"] != "Hellfiles.Shared.Models.Flow")
+        ordered = sorted(used, key=lambda reference: reference["type"] != "Noctiflux.Shared.Models.Flow")
         result["UsedBy"] = [model_fields(reference, ("Uid", "Name", "Type")) for reference in ordered]
     return result
 
@@ -362,7 +362,7 @@ def flow_uses(con, catalog, *, signed_summary=False):
     keys = {str(doc["Uid"]).lower(): key for key, doc in catalog.items()}
     for key, name, options in con.execute("SELECT flow_id,name,options FROM libraries ORDER BY id"):
         if key in uses:
-            uses[key].append(dict(uid=json.loads(options)["library_uid"], name=name, type="Hellfiles.Shared.Models.Library"))
+            uses[key].append(dict(uid=json.loads(options)["library_uid"], name=name, type="Noctiflux.Shared.Models.Library"))
     for doc in catalog.values():
         seen = set()
         for part in doc["steps"]:
@@ -666,7 +666,7 @@ def set_detection(existing, fields):
 
 def formula_ref(con, identifier):
     row = con.execute("SELECT name FROM formulas WHERE uid=?", (identifier,)).fetchone()
-    return dict(uid=identifier, name=row[0], type="Hellfiles.Shared.Models.Formula") if row else None
+    return dict(uid=identifier, name=row[0], type="Noctiflux.Shared.Models.Formula") if row else None
 
 
 def library_time(timestamp, *, fractional=False):

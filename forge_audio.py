@@ -15,15 +15,15 @@ UNSUPPORTED_AUDIO = ("not of a supported type", "No valid files were specified")
 
 
 def scanner_executable():
-    if configured := os.environ.get("HELLFILES_RSGAIN"):
+    if configured := os.environ.get("NOCTIFLUX_RSGAIN"):
         return configured
     command = "rsgain.exe" if os.name == "nt" else "rsgain"
-    installed = Path.home() / ".local/share/hellfiles/tools" / command
+    installed = Path.home() / ".local/share/noctiflux/tools" / command
     if installed.is_file():
         return str(installed)
     if tool := shutil.which(command):
         return tool
-    raise ValueError("Forge Audio Normalization requires rsgain. Install it or set HELLFILES_RSGAIN.")
+    raise ValueError("Forge Audio Normalization requires rsgain. Install it or set NOCTIFLUX_RSGAIN.")
 
 
 def normalization_filter(report, targets):

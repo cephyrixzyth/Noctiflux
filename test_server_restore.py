@@ -60,14 +60,14 @@ class ServerRestoreTests(unittest.TestCase):
         import plugin_settings
 
         key_file = self.data / credential_store.KEY_NAME
-        archived, previous = {"AccessToken":"archived-plugin-token"}, {"AccessToken":"live-plugin-token"}
+        archived, previous = {"access_token":"archived-plugin-token"}, {"access_token":"live-plugin-token"}
         with closing(app.db()) as con, con:
             plugin_settings.store(con, "Gotify", archived)
         archived_key = key_file.read_bytes()
         record, content = self.online_archive()
         with ZipFile(BytesIO(content)) as archive:
             self.assertIn(credential_store.KEY_NAME, archive.namelist())
-            self.assertNotIn(archived["AccessToken"].encode(), archive.read("queue.sqlite"))
+            self.assertNotIn(archived["access_token"].encode(), archive.read("queue.sqlite"))
 
         with closing(app.db()) as con, con:
             plugin_settings.clear(con, "Gotify")

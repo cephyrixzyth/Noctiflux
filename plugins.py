@@ -6,7 +6,7 @@ from pathlib import Path
 
 
 def load():
-    configured = os.environ.get("HELLFILES_PLUGIN_DIR")
+    configured = os.environ.get("NOCTIFLUX_PLUGIN_DIR")
     if not configured:
         return {}
     directory = Path(configured).resolve(strict=True)

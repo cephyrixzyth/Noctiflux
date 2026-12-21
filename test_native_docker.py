@@ -16,7 +16,7 @@ class DockerExecuteTests(unittest.TestCase):
             cli.write_text("#!/bin/sh\nexit 125\n")
             cli.chmod(0o700)
             for model in ({}, {"image": None, "command": None}, {"image": "", "command": ""}):
-                with self.subTest(model=model), patch.dict(os.environ, HELLFILES_DOCKER_CLI=str(cli)):
+                with self.subTest(model=model), patch.dict(os.environ, NOCTIFLUX_DOCKER_CLI=str(cli)):
                     self.assertEqual(native_outputs(docker.KIND, model), 1)
                     with self.assertRaisesRegex(ValueError, "Invalid exit code received: 125"):
                         docker.execute(model, {}, folder, lambda _: None)
@@ -35,7 +35,7 @@ class DockerExecuteTests(unittest.TestCase):
                      "additional_outputs": ["other", "finished"]}
             variables = {"image": "example", "file.path": folder + "/a b"}
             self.assertEqual(native_outputs(docker.KIND, model), 3)
-            with patch.dict(os.environ, HELLFILES_DOCKER_CLI=str(cli)):
+            with patch.dict(os.environ, NOCTIFLUX_DOCKER_CLI=str(cli)):
                 self.assertEqual(docker.execute(model, variables, folder, lambda _: None), 3)
                 model["additional_outputs"] = []
                 with self.assertRaisesRegex(ValueError, "Invalid exit code received: 7"):
@@ -63,7 +63,7 @@ class DockerExecuteTests(unittest.TestCase):
             cli.chmod(0o700)
             uid = uuid4()
             model = {"image":"example", "command":"copy"}
-            with patch.dict(os.environ, HELLFILES_DOCKER_CLI=str(cli), TempPathHost=str(host_root)):
+            with patch.dict(os.environ, NOCTIFLUX_DOCKER_CLI=str(cli), TempPathHost=str(host_root)):
                 self.assertEqual(docker.execute(model, {}, job, lambda _:None, runner_uid=uid), 1)
             self.assertEqual((job/"output").read_bytes(), b"original")
             self.assertFalse((worker_root/("Runner-"+str(uid))).is_symlink())
@@ -101,7 +101,7 @@ class DockerExecuteTests(unittest.TestCase):
             uid = uuid4()
             model = {"image":"example", "command":'tool "{file.path}" "{file.original.path}" "{folder.path}"'}
             variables = {"file.original.path":"/source/" + filename}
-            with (patch.dict(os.environ, HELLFILES_DOCKER_CLI="/fixture/docker", TempPathHost=str(host)),
+            with (patch.dict(os.environ, NOCTIFLUX_DOCKER_CLI="/fixture/docker", TempPathHost=str(host)),
                   patch.object(docker.subprocess, "run", side_effect=run)):
                 self.assertEqual(docker.execute(model, variables, download, lambda _: None, runner_uid=uid,
                                                workspace=workspace, working=selected, filename=filename), 1)

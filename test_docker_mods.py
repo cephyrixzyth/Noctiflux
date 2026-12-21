@@ -53,7 +53,7 @@ class DockerModsTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as folder:
             trace = Path(folder) / "trace"
             with patch.dict(os.environ, {"TRACE":str(trace), "DOTNET_RUNNING_IN_CONTAINER":"true",
-                                         "HELLFILES_MOD_STATE":str(Path(folder) / "state")}):
+                                         "NOCTIFLUX_MOD_STATE":str(Path(folder) / "state")}):
                 with self.assertRaisesRegex(RuntimeError, "second exited with status 23"):
                     docker_mods.reconcile(lambda: mods)
                 self.assertEqual(trace.read_text().splitlines(), ["first:install"])

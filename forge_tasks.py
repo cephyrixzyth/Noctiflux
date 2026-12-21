@@ -140,7 +140,7 @@ def run(task, data, root, settings, progress=None, *, upload_name=None, workspac
         if (settings.get("transcription_engine") == "whisper-asr"
                 or model_name not in forge_catalog.models(root.parent) or not selected.is_file()):
             return forge_generate.generate(audio, fields, root.parent, settings, progress, task_log=task_log)
-        os.environ["HELLFILES_WHISPER_MODEL"] = str(selected)
+        os.environ["NOCTIFLUX_WHISPER_MODEL"] = str(selected)
         want_forced = fields.get("forcesubtitles") is True
         target = fields.get("translatelanguage") if want_forced else None
         result = compute.measure("subtitle-speech", {"forced_language":target} if target else {}, [audio])

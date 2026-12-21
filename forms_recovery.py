@@ -28,7 +28,7 @@ def addresses(con):
 
 def page(handler, title, body, *, status=200, referrer="no-referrer"):
     content = f"""<!doctype html><html lang="en"><meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1"><title>{escape(title)} · Hellfiles</title>
+<meta name="viewport" content="width=device-width,initial-scale=1"><title>{escape(title)} · Noctiflux</title>
 <style>body{{background:#171715;color:#f5f1e9;font:16px system-ui;padding:24px;max-width:420px;margin:8vh auto}}
 label,input{{display:block}}input,button{{font:inherit;padding:10px;margin:8px 0;max-width:100%;box-sizing:border-box}}
 input{{width:100%}}a{{color:#ffa17b}}</style>
@@ -78,8 +78,8 @@ def request_link(con, identity, base, ip):
         con.execute("DELETE FROM forms_password_resets WHERE expires<=?", (now,))
         con.execute("INSERT INTO forms_password_resets VALUES(?,?,?,?)", (digest, name, destination, now + LIFETIME))
     link = base + LINK + code
-    subject = "Hellfiles Password Reset"
-    body = f"Open this link within two hours to reset your Hellfiles password:\n\n{link}\n"
+    subject = "Noctiflux Password Reset"
+    body = f"Open this link within two hours to reset your Noctiflux password:\n\n{link}\n"
     html = f'<p><a href="{escape(link)}">Reset your password</a></p><p>The link expires in two hours.</p>'
     delivered = native_email.send_configured(config, [destination], subject, body, html_body=html) == 1
     with con:
@@ -113,7 +113,7 @@ def redeem(handler, con, code):
         name, address = row
         password = temporary_password()
         credentials = auth.new_password(password)
-        subject = "Hellfiles Temporary Password"
+        subject = "Noctiflux Temporary Password"
         body = f"Username: {name}\nTemporary password: {password}\n\nChange your password after signing in.\n"
         html = f"<p>Username: {escape(name)}</p><p>Temporary password: <strong>{escape(password)}</strong></p>"
         if native_email.send_configured(native_email.settings(con), [address], subject, body, html_body=html) != 1:

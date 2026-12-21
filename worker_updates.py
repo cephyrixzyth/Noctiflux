@@ -1,4 +1,4 @@
-"""Signed Hellfiles worker releases and managed installation."""
+"""Signed Noctiflux worker releases and managed installation."""
 
 import argparse
 import base64
@@ -27,7 +27,7 @@ ARCHIVE_LIMIT = 512 * 1024 * 1024
 EXTRACT_LIMIT = 2 * ARCHIVE_LIMIT
 CHUNK = 1024 * 1024
 CHECK_INTERVAL = 15
-PREFIX = b"Hellfiles worker release v1\n"
+PREFIX = b"Noctiflux worker release v1\n"
 MANIFEST_ROUTE = "/node/worker-update"
 ARCHIVE_ROUTE = MANIFEST_ROUTE + "/archive"
 DEVICE_NAMES = {"CON", "PRN", "AUX", "NUL", *(f"{prefix}{n}" for prefix in ("COM", "LPT") for n in range(1, 10))}
@@ -76,9 +76,9 @@ def read_document(path):
 
 
 def published():
-    raw = os.environ.get("HELLFILES_WORKER_RELEASE_DIR", "").strip()
+    raw = os.environ.get("NOCTIFLUX_WORKER_RELEASE_DIR", "").strip()
     directory = Path(raw).expanduser() if raw else maintenance.VERSION_FILE.parent / ".release-publication"
-    archive = directory / "Hellfiles.zip"
+    archive = directory / "Noctiflux.zip"
     try:
         document = read_document(directory / "worker-release.json")
         info = archive.stat()
@@ -140,7 +140,7 @@ def sign(archive, private_key):
         if not 0 < size <= ARCHIVE_LIMIT:
             raise ValueError("Worker archive exceeds the supported size")
         with ZipFile(raw) as package:
-            release = package.getinfo("hellfiles/release.json")
+            release = package.getinfo("noctiflux/release.json")
             if release.file_size > MANIFEST_LIMIT:
                 raise ValueError("Worker package version declaration is too large")
             declaration = json.loads(package.read(release))
@@ -165,7 +165,7 @@ def unpack(source, destination, version):
             filename = info.filename.removesuffix("/") if info.is_dir() else info.filename
             parts = filename.split("/")
             kind = stat.S_IFMT(info.external_attr >> 16)
-            if (parts[0] != "hellfiles" or any(not part or part.endswith((".", " ")) for part in parts)
+            if (parts[0] != "noctiflux" or any(not part or part.endswith((".", " ")) for part in parts)
                     or any(part.split(".", 1)[0].upper() in DEVICE_NAMES for part in parts)
                     or any(ord(char) < 32 or char in ':\\<>"|?*' for char in filename)
                     or info.orig_filename != info.filename
@@ -261,7 +261,7 @@ def stage_release(target, document, source, check_entry, *, publish=False):
         if publish:
             publication = candidate / ".release-publication"
             publication.mkdir()
-            archive.replace(publication / "Hellfiles.zip")
+            archive.replace(publication / "Noctiflux.zip")
             (publication / "worker-release.json").write_text(json.dumps(document), encoding="utf-8")
         try:
             candidate.rename(target)
@@ -276,7 +276,7 @@ class Updater:
         origin = urlsplit(server)
         if (origin.scheme not in ("http", "https") or not origin.hostname or origin.username is not None
                 or origin.password is not None or origin.query or origin.fragment):
-            raise ValueError("Use the HTTP or HTTPS address of the Hellfiles server for worker updates")
+            raise ValueError("Use the HTTP or HTTPS address of the Noctiflux server for worker updates")
         self.key = load_key(public_key)
         self.server = server.rstrip("/")
         self.token = token
@@ -331,7 +331,7 @@ class Updater:
     def check_entry(directory, version):
         result = subprocess.run([sys.executable, str(directory / "remote.py"), "--version"],
                                 cwd=directory, capture_output=True, timeout=30, check=False)
-        if result.returncode or result.stdout.strip() != ("Hellfiles worker " + version).encode():
+        if result.returncode or result.stdout.strip() != ("Noctiflux worker " + version).encode():
             raise ValueError("The installed worker could not start with the signed version")
 
     def monitor(self, stopping):
@@ -353,7 +353,7 @@ class Updater:
 
 
 if __name__ == "__main__":
-    parser = argparse.ArgumentParser(description="Sign a Hellfiles archive for automatic worker updates")
+    parser = argparse.ArgumentParser(description="Sign a Noctiflux archive for automatic worker updates")
     parser.add_argument("archive", type=Path)
     parser.add_argument("--key", required=True, type=Path, help="Ed25519 private key in PEM format")
     arguments = parser.parse_args()

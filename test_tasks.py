@@ -235,7 +235,7 @@ class SystemTaskTests(unittest.TestCase):
           },2.5);
           const cyclic = {}; cyclic.self = cyclic;
           try { CacheStore.SetObject(vars.get("extra"),cyclic); }
-          catch(error) { return {existing, hidden: typeof __hellfilesCacheRequest, circular: String(error)}; }
+          catch(error) { return {existing, hidden: typeof __noctifluxCacheRequest, circular: String(error)}; }
           return null;
         """
         variables = {"key": key, "extra": extra}
@@ -304,7 +304,7 @@ class SystemTaskTests(unittest.TestCase):
         """
         dependency = "export const label = 'fixture';"
         variables = {SCRIPTS: {"modules": {"Shared/Label": dependency}}}
-        with TemporaryDirectory() as directory, patch.dict(os.environ, HELLFILES_TRUSTED_SHELL_DIR=directory):
+        with TemporaryDirectory() as directory, patch.dict(os.environ, NOCTIFLUX_TRUSTED_SHELL_DIR=directory):
             root = Path(directory)
             source = root / "input"
             (root / (digest(code) + ".js")).write_bytes(code.encode())

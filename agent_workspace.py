@@ -40,12 +40,12 @@ def pattern_recovery_root():
     directory = Path(state) if state else Path.home() / ".local/state"
     if not directory.is_absolute():
         directory = Path.home() / ".local/state"
-    root = directory / "hellfiles" / "worker"
+    root = directory / "noctiflux" / "worker"
     root.mkdir(mode=0o700, parents=True, exist_ok=True)
     return root
 
 
-SCRIPT_SCRATCH_LAYOUT = b"Hellfiles script workspace 1"
+SCRIPT_SCRATCH_LAYOUT = b"Noctiflux script workspace 1"
 SCRIPT_TEMP = "temp"
 SCRIPT_CWD = "cwd"
 

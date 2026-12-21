@@ -22,8 +22,8 @@ class ReleaseDiscoveryTests(unittest.TestCase):
             stable.write_text('{"version":"0.1.0"}')
             latest.write_text('{"version":"99.2.1"}')
             with patch.object(app, "DATA", root / "data"), patch.dict(os.environ, {
-                "HELLFILES_RELEASE_MANIFEST_STABLE": str(stable),
-                "HELLFILES_RELEASE_MANIFEST_LATEST": str(latest),
+                "NOCTIFLUX_RELEASE_MANIFEST_STABLE": str(stable),
+                "NOCTIFLUX_RELEASE_MANIFEST_LATEST": str(latest),
             }), patch.object(maintenance, "DEFAULT_CHANNEL", "stable"):
                 app.setup()
                 with closing(app.db()) as con:
@@ -64,7 +64,7 @@ class ReleaseDiscoveryTests(unittest.TestCase):
             root = Path(folder)
             manifest = root / "release.json"
             with patch.object(app, "DATA", root / "data"), patch.dict(os.environ, {
-                "HELLFILES_RELEASE_MANIFEST": str(manifest),
+                "NOCTIFLUX_RELEASE_MANIFEST": str(manifest),
             }), patch.object(maintenance, "announced_release", None):
                 app.setup()
                 with closing(app.db()) as con:

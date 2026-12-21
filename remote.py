@@ -68,7 +68,7 @@ MISSING_MANUAL_SOURCE = "X-Missing-Manual-Source"
 VERIFIED_MANUAL_SOURCE = "X-Verified-Manual-Source"
 READ_MANUAL_SOURCE_LOCALLY = "X-Read-Manual-Source-Locally"
 MANUAL_ORIGINAL_BYTES = "X-Manual-Original-Bytes"
-DEFERRED_LIBRARY_SOURCE = "X-Hellfiles-Deferred-Library-Source"
+DEFERRED_LIBRARY_SOURCE = "X-Noctiflux-Deferred-Library-Source"
 POLLING_LOG_RELAY = "X-Polling-Log-Relay"
 POLLING_LOG_EVENTS = "X-Polling-Log-Events"
 POLLING_LOG_OUTCOME = "X-Polling-Log-Outcome"
@@ -296,7 +296,7 @@ def failed_flac_sample_format(con, job, part):
 
 
 def handle(handler, con, data, claim_query):
-    token = os.environ.get("HELLFILES_NODE_TOKEN", "")
+    token = os.environ.get("NOCTIFLUX_NODE_TOKEN", "")
     if not token or not hmac.compare_digest(handler.headers.get("Authorization", ""), "Bearer " + token):
         return handler.send_error(403)
     if handler.path == "/node/log-relay":
@@ -369,7 +369,7 @@ def handle(handler, con, data, claim_query):
                         native_javascript.SCOPE_CAPABILITY: handler.headers.get(native_javascript.SCOPE_HEADER) == "1",
                         native_javascript.DYNAMIC_CAPABILITY: handler.headers.get(native_javascript.DYNAMIC_HEADER) == "1",
                         native_javascript.IMPORT_CAPABILITY: handler.headers.get(native_javascript.IMPORT_HEADER) == "1"}
-            if version := handler.headers.get("X-Hellfiles-Version"):
+            if version := handler.headers.get("X-Noctiflux-Version"):
                 maintenance.components(version)
                 metadata["version"] = version
             for wire, field, allowed in (("X-Agent-OS","operatingSystem",range(6)),
@@ -1445,8 +1445,8 @@ def work(server, node, token, once, shutdown=None, capacity=None):
     shutdown = shutdown or threading.Event()
     polling_started = time.monotonic()
     host = agents.host_information()
-    claim_headers = {"X-Media-Connections":"1", "X-Plugin-Settings":"1", "X-Job-Resources":"1", "X-Forge-Settings":"1", "X-Agent-Uid":agents.agent_uid(node,os.environ.get("HELLFILES_AGENT_UID")),
-                     "X-Hellfiles-Version":maintenance.VERSION,
+    claim_headers = {"X-Media-Connections":"1", "X-Plugin-Settings":"1", "X-Job-Resources":"1", "X-Forge-Settings":"1", "X-Agent-Uid":agents.agent_uid(node,os.environ.get("NOCTIFLUX_AGENT_UID")),
+                     "X-Noctiflux-Version":maintenance.VERSION,
                      "X-Agent-OS":str(host["operatingSystem"]),"X-Agent-Arch":str(host["architecture"]),
                      "X-Agent-Preflight":"1","X-Agent-Native-Checks":"1","X-Agent-Workspace":"1",
                      source_recovery.HEADER:"1",source_recovery.REPLACEMENT_HEADER:"1",
@@ -1872,7 +1872,7 @@ def send_resources(server, name, token, stop):
     sampler = Sampler(tempfile.gettempdir())
     origin = server.rstrip("/") + "/node/resources"
     headers = {"Authorization": "Bearer " + token, "X-Node": quote(name),
-               "X-Agent-Uid": agents.agent_uid(name, os.environ.get("HELLFILES_AGENT_UID")),
+               "X-Agent-Uid": agents.agent_uid(name, os.environ.get("NOCTIFLUX_AGENT_UID")),
                "Content-Type": "application/json"}
     while not stop.wait(agent_resources.INTERVAL):
         if reading := agent_resources.normalize(sampler.sample()):
@@ -1888,27 +1888,27 @@ def send_resources(server, name, token, stop):
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
-    parser.add_argument("--version", action="version", version=f"Hellfiles worker {maintenance.VERSION}")
+    parser.add_argument("--version", action="version", version=f"Noctiflux worker {maintenance.VERSION}")
     parser.add_argument("--server",default="http://127.0.0.1:8787")
     parser.add_argument("--name",required=True)
     parser.add_argument("--once",action="store_true")
     parser.add_argument("--runners", type=int, default=1, metavar="1-100")
-    parser.add_argument("--update-directory", type=Path, default=os.environ.get("HELLFILES_WORKER_UPDATE_DIR"),
+    parser.add_argument("--update-directory", type=Path, default=os.environ.get("NOCTIFLUX_WORKER_UPDATE_DIR"),
                         help="Private directory for managed worker releases")
-    parser.add_argument("--update-key", type=Path, default=os.environ.get("HELLFILES_WORKER_UPDATE_KEY"),
+    parser.add_argument("--update-key", type=Path, default=os.environ.get("NOCTIFLUX_WORKER_UPDATE_KEY"),
                         help="Trusted Ed25519 public key in PEM format")
     args = parser.parse_args()
     if not 1 <= args.runners <= 100:
         parser.error("--runners must be between 1 and 100")
     from concurrent.futures import ThreadPoolExecutor, as_completed
-    token = os.environ["HELLFILES_NODE_TOKEN"]
+    token = os.environ["NOCTIFLUX_NODE_TOKEN"]
     stopping = threading.Event()
     updater = None
     if args.update_directory or args.update_key:
         if not args.update_directory or not args.update_key:
             parser.error("Specify both the update directory and the trusted public key")
         try:
-            identity = agents.agent_uid(args.name, os.environ.get("HELLFILES_AGENT_UID"))
+            identity = agents.agent_uid(args.name, os.environ.get("NOCTIFLUX_AGENT_UID"))
             updater = worker_updates.Updater(args.server, identity, token, args.update_directory, args.update_key)
         except (ImportError, OSError, ValueError) as error:
             parser.error(str(error))

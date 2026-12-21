@@ -65,7 +65,7 @@ class RepositoryTests(unittest.TestCase):
         doc = interchange.to_native("Example",placeholder)
         doc["Properties"]["Fields"] = [{"Name":"Output","Type":5,"Options":["video"]}]
         mapping = json.dumps({"/first":"/tmp/first","/second":"/tmp/second"})
-        with patch.dict("os.environ",HELLFILES_NATIVE_PATH_MAP=mapping):
+        with patch.dict("os.environ",NOCTIFLUX_NATIVE_PATH_MAP=mapping):
             first = repository.resolve_output_path(interchange.from_native(doc)["steps"],
                                                    {"outputMode":"Save to Folder","outputFolder":"/first"})
             self.db.execute("INSERT INTO flows VALUES(1,?,?)",("First",json.dumps(first)))

@@ -78,7 +78,7 @@ class VideoHasErrorsTests(unittest.TestCase):
         self.ffmpeg = root / "test ffmpeg"
         self.path.touch()
         self.ffmpeg.touch()
-        self.enterContext(patch.dict(os.environ, HELLFILES_CONVERT_FFMPEG=str(self.ffmpeg)))
+        self.enterContext(patch.dict(os.environ, NOCTIFLUX_CONVERT_FFMPEG=str(self.ffmpeg)))
         from native_media import VIDEO_SNAPSHOT
         self.variables = {
             VIDEO_SNAPSHOT: (str(self.path), 160, 120, []),
@@ -119,12 +119,12 @@ class VideoHasErrorsTests(unittest.TestCase):
 
 
 def source_docs():
-    db_path=os.environ.get("HELLFILES_REFERENCE_DB")
+    db_path=os.environ.get("NOCTIFLUX_REFERENCE_DB")
     if not db_path:
         return []
     path=Path(db_path).resolve()
     with closing(sqlite3.connect(path.as_uri()+"?mode=ro",uri=True)) as con:
-        rows=con.execute(("""SELECT Name,Uid,Data FROM DbObject WHERE Type='Hellfiles.Shared.Models.Flow'""")).fetchall()
+        rows=con.execute(("""SELECT Name,Uid,Data FROM DbObject WHERE Type='Noctiflux.Shared.Models.Flow'""")).fetchall()
     return [{**json.loads(data),"Name":name,"Uid":uid} for name,uid,data in rows if name in EXPECTED]
 
 
@@ -186,7 +186,7 @@ class SeededConversionTests(unittest.TestCase):
             (folder/"input.txt").write_text(frame_report)
             (folder/"input.edl").write_text(edit_list)
         root = self.root.resolve()
-        with patch.dict(os.environ,HELLFILES_NATIVE_PATH_MAP=json.dumps({str(root):str(root)})):
+        with patch.dict(os.environ,NOCTIFLUX_NATIVE_PATH_MAP=json.dumps({str(root):str(root)})):
             provenance = native_files.provenance(root,source.name,source.stat())
             with patch("shutil.which",return_value="comskip"),patch("subprocess.run",side_effect=detect) as run:
                 staged = self.root/"input"
@@ -230,7 +230,7 @@ class SeededConversionTests(unittest.TestCase):
         tool.touch(mode=0o755)
         variables = {"FFmpeg": str(tool)}
         completed = subprocess.CompletedProcess([], 0, b"")
-        with patch.dict(os.environ, {"HELLFILES_CONVERT_FFMPEG": ""}), \
+        with patch.dict(os.environ, {"NOCTIFLUX_CONVERT_FFMPEG": ""}), \
              patch.object(subprocess, "run", return_value=completed) as call:
             self.assertTrue(native.hardware_available(1, variables, self.fail))
             self.assertEqual(call.call_args.args[0][0], str(tool))
@@ -259,15 +259,15 @@ class SeededConversionTests(unittest.TestCase):
         fake.write_bytes(self.wav.read_bytes())
         for path,expected in ((disguised,1),(fake,2)):
             self.assertEqual(native.prepare(native.IS_IMAGE,{},path,path.name,{}),(expected,None))
-        with patch.dict(os.environ,HELLFILES_NATIVE_PATH_MAP=json.dumps({"/pictures":str(self.root.resolve())})):
+        with patch.dict(os.environ,NOCTIFLUX_NATIVE_PATH_MAP=json.dumps({"/pictures":str(self.root.resolve())})):
             self.assertEqual(native.prepare(native.IS_IMAGE,{"file":"/pictures/{name}"},fake,fake.name,
                                             {"name":disguised.name}),(1,None))
             with self.assertRaises(FileNotFoundError):
                 native.prepare(native.IS_IMAGE,{"file":"/pictures/missing"},fake,fake.name,{})
 
     def test_rotation_preserves_png_pixels_and_output_name(self):
-        helper = Path(os.environ.get("HELLFILES_IMAGE_ENCODER",
-                                    Path.home()/".local/share/hellfiles/tools/image-encoder/ImageEncoder.dll"))
+        helper = Path(os.environ.get("NOCTIFLUX_IMAGE_ENCODER",
+                                    Path.home()/".local/share/noctiflux/tools/image-encoder/ImageEncoder.dll"))
         if not helper.is_file():
             self.skipTest("ImageSharp helper is required for rotation")
         for angle, filters in [(0, "null"), (90, "transpose=clock"),
@@ -468,7 +468,7 @@ class SeededConversionTests(unittest.TestCase):
     def test_seven_untouched_seed_documents(self):
         docs=source_docs()
         if not docs:
-            self.skipTest("Point HELLFILES_REFERENCE_DB at the initialized Hellfiles.sqlite fixture")
+            self.skipTest("Point NOCTIFLUX_REFERENCE_DB at the initialized Noctiflux.sqlite fixture")
         self.assertEqual({d["Name"] for d in docs},set(EXPECTED))
         for doc in docs:
             with self.subTest(flow=doc["Name"]):

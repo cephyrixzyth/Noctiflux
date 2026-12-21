@@ -26,7 +26,7 @@ import server_database
 import server_mysql
 
 
-MYSQL = os.environ.get("HELLFILES_TEST_SERVER_MYSQL", "")
+MYSQL = os.environ.get("NOCTIFLUX_TEST_SERVER_MYSQL", "")
 
 
 @contextmanager
@@ -253,17 +253,17 @@ class ServerMySQLTests(unittest.TestCase):
                 except OSError:
                     pass
                 time.sleep(.1)
-            self.fail("Hellfiles did not restart and report the restore receipt")
+            self.fail("Noctiflux did not restart and report the restore receipt")
 
         @contextmanager
         def server(data, config):
             assigned, drop = port(), port()
             while drop == assigned:
                 drop = port()
-            env = {**os.environ, "HELLFILES_DATA": str(data), "HELLFILES_SERVER_DATABASE": config,
-                   "PORT": assigned, "HELLFILES_DROP_PORT": drop, "HELLFILES_LISTEN": "127.0.0.1",
-                   "HELLFILES_NODE_TOKEN": node_token}
-            env.pop("HELLFILES_ADMIN_PASSWORD", None)
+            env = {**os.environ, "NOCTIFLUX_DATA": str(data), "NOCTIFLUX_SERVER_DATABASE": config,
+                   "PORT": assigned, "NOCTIFLUX_DROP_PORT": drop, "NOCTIFLUX_LISTEN": "127.0.0.1",
+                   "NOCTIFLUX_NODE_TOKEN": node_token}
+            env.pop("NOCTIFLUX_ADMIN_PASSWORD", None)
             endpoint = "http://127.0.0.1:" + assigned
             with tempfile.TemporaryFile(mode="w+") as logs:
                 process = subprocess.Popen([sys.executable, "app.py"], cwd=app.ROOT, env=env, stdout=logs, stderr=logs)
@@ -274,10 +274,10 @@ class ServerMySQLTests(unittest.TestCase):
                             break
                         except OSError:
                             if process.poll() is not None:
-                                raise RuntimeError("Hellfiles exited during MySQL-family startup")
+                                raise RuntimeError("Noctiflux exited during MySQL-family startup")
                             time.sleep(.1)
                     else:
-                        raise TimeoutError("Hellfiles did not serve the MySQL-family console")
+                        raise TimeoutError("Noctiflux did not serve the MySQL-family console")
                     yield endpoint
                 except Exception:
                     logs.seek(0)
@@ -294,7 +294,7 @@ class ServerMySQLTests(unittest.TestCase):
 
         with tempfile.TemporaryDirectory() as folder, disposable_database() as config:
             data = Path(folder)
-            sample = b"Hellfiles MySQL-family HTTP workflow"
+            sample = b"Noctiflux MySQL-family HTTP workflow"
 
             def archive(endpoint, content, *, poll=False):
                 key = json.loads(call(endpoint, "/upload", content, {
@@ -303,7 +303,7 @@ class ServerMySQLTests(unittest.TestCase):
                 if poll:
                     subprocess.run([sys.executable, "remote.py", "--server", endpoint, "--name", "External runner", "--once"],
                                    check=True, cwd=app.ROOT, timeout=12,
-                                   env={**os.environ, "HELLFILES_NODE_TOKEN": node_token})
+                                   env={**os.environ, "NOCTIFLUX_NODE_TOKEN": node_token})
                 for _ in range(80):
                     status = json.loads(call(endpoint, "/job-status/" + key))
                     if status["status"] in ("Complete", "Failed"):
@@ -363,7 +363,7 @@ class ServerMySQLTests(unittest.TestCase):
                 with closing(app.db()) as con, con:
                     flow, steps = con.execute("SELECT name,steps FROM flows WHERE id=1").fetchone()
                     con.execute("INSERT INTO jobs VALUES(?,'sample.txt',?,?,'Queued','','')", (job, flow, steps))
-                    plugin_settings.store(con, "Archive Fixture", {"AccessToken": "fixture ♥"})
+                    plugin_settings.store(con, "Archive Fixture", {"access_token": "fixture ♥"})
                     con.execute("CREATE TABLE copy_probe(id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT COLLATE NOCASE UNIQUE, item BLOB)")
                     con.execute("INSERT INTO copy_probe VALUES(0,?,?)", ("Straße 🧪 " + "x" * 4200, bytes(range(256)) * 500))
                     con.execute("INSERT INTO copy_probe VALUES(9,'Ä',X'00')")
@@ -394,7 +394,7 @@ class ServerMySQLTests(unittest.TestCase):
                 with closing(connect()) as con:
                     self.assertEqual(con.execute("SELECT * FROM copy_probe WHERE id=?", (new_id,)).fetchone(),
                                      (new_id, "after migration", b"\x00\xff"))
-                    self.assertEqual(plugin_settings.values(con, "Archive Fixture"), {"AccessToken": "fixture ♥"})
+                    self.assertEqual(plugin_settings.values(con, "Archive Fixture"), {"access_token": "fixture ♥"})
                     self.assertEqual(con.execute("SELECT status FROM jobs WHERE id=?", (job,)).fetchone(), ("Queued",))
             output = Path(folder) / "restored" / "queue.sqlite"
             output.parent.mkdir()
@@ -406,7 +406,7 @@ class ServerMySQLTests(unittest.TestCase):
             self.assertEqual(credential_store.key_path(output).read_bytes(), credential_store.key_path(source).read_bytes())
             with closing(sqlite3.connect(output)) as con, closing(sqlite3.connect(source)) as before:
                 self.assertEqual(con.execute("PRAGMA user_version").fetchone(), (42,))
-                self.assertEqual(plugin_settings.values(con, "Archive Fixture"), {"AccessToken": "fixture ♥"})
+                self.assertEqual(plugin_settings.values(con, "Archive Fixture"), {"access_token": "fixture ♥"})
                 self.assertEqual(con.execute("SELECT * FROM copy_probe ORDER BY id").fetchall(),
                                  before.execute("SELECT * FROM copy_probe ORDER BY id").fetchall()
                                  + [(new_id, "after migration", b"\x00\xff")])

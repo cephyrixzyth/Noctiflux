@@ -12,7 +12,7 @@ from uuid import uuid4
 
 KEY_SUFFIX = ".plugin-key"
 KEY_NAME = "queue.sqlite" + KEY_SUFFIX
-MARKER = "$hellfiles-sealed-v1"
+MARKER = "$noctiflux-sealed-v1"
 TABLES = {"plugin_settings": ("package", "document"), "media_connections": ("service", "config"),
           "fenrus_settings": ("name", "document")}
 
@@ -147,7 +147,7 @@ def decode(con, table, identity, raw, *, key=None):
 def encode(con, table, identity, model, *, retained=None):
     protected = dict(model)
     retained = retained or {}
-    selected = protected.keys() if table == "plugin_settings" else ("AccessToken",)
+    selected = protected.keys() if table == "plugin_settings" else ("access_token",)
     cipher = None
     for field in selected:
         if field not in protected or protected[field] in ("", None):
@@ -210,7 +210,7 @@ def migrate(con):
         for table, identity, raw in list(rows(con)):
             model = decode(con, table, identity, raw)
             stored = json.loads(raw)
-            selected = stored.keys() if table == "plugin_settings" else ("AccessToken",)
+            selected = stored.keys() if table == "plugin_settings" else ("access_token",)
             if not any(stored.get(field) not in ("", None) and not encrypted(stored[field]) for field in selected):
                 continue
             identifier, document = TABLES[table]

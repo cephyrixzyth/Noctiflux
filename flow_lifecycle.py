@@ -246,7 +246,7 @@ def recover(con,key):
     definition=json.loads(steps)
     uid=definition.get("blueprint",{}).get("Uid") if isinstance(definition,dict) else None
     if uid and con.execute("""SELECT 1 FROM flows WHERE lower(json_extract(steps,'$.blueprint.Uid'))=lower(?)""",(uid,)).fetchone():
-        raise Conflict("Another flow is using this Hellfiles identifier.")
+        raise Conflict("Another flow is using this Noctiflux identifier.")
     if audit_uid:
         con.execute("INSERT OR IGNORE INTO audit_objects VALUES('Flow',?,?)",(str(key),audit_uid))
     con.execute("INSERT INTO flows(id,name,steps) VALUES(?,?,?)",(key,name,steps))

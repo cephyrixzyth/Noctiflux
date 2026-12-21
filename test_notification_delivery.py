@@ -45,8 +45,8 @@ class Delivery(unittest.TestCase):
             worker = threading.Thread(target=server.serve_forever,daemon=True)
             worker.start()
             try:
-                env = {"HELLFILES_GOTIFY_URL":f"http://127.0.0.1:{server.server_port}",
-                       "HELLFILES_GOTIFY_TOKEN":"fixture"}
+                env = {"NOCTIFLUX_GOTIFY_URL":f"http://127.0.0.1:{server.server_port}",
+                       "NOCTIFLUX_GOTIFY_TOKEN":"fixture"}
                 with patch.dict(os.environ,env,clear=True), closing(sqlite3.connect(":memory:")) as con:
                     con.execute("CREATE TABLE jobs(id,name,flow,status,stage)")
                     failure_flows.setup(con)
@@ -57,8 +57,8 @@ class Delivery(unittest.TestCase):
                     self.assertEqual(settings(),list(env))
                     self.assertEqual(out.send("Gotify","Fixture","broken"),"Delivered")
                     self.assertEqual(received,[("/message","fixture",{"title":"Fixture","message":"broken","priority":2})])
-                    with patch.dict(os.environ,{"HELLFILES_NOTIFY_GOTIFY":"configured"}):
-                        self.assertEqual(settings(),["HELLFILES_NOTIFY_GOTIFY"])
+                    with patch.dict(os.environ,{"NOCTIFLUX_NOTIFY_GOTIFY":"configured"}):
+                        self.assertEqual(settings(),["NOCTIFLUX_NOTIFY_GOTIFY"])
             finally:
                 server.shutdown()
                 worker.join()
@@ -70,7 +70,7 @@ class Delivery(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory:
             def db():
                 return sqlite3.connect(Path(directory)/"queue")
-            with closing(db()) as con, patch.dict(os.environ,{"HELLFILES_NOTIFY_GOTIFY":"fixture"}):
+            with closing(db()) as con, patch.dict(os.environ,{"NOCTIFLUX_NOTIFY_GOTIFY":"fixture"}):
                 con.executescript("CREATE TABLE jobs(id,name,flow,status,stage); CREATE TABLE events(job,message);")
                 failure_flows.setup(con)
                 failure_flows.configure(con,{"name":"Original","steps":[{"action":"Gotify","message":"{Filename}"}],"default":True})
@@ -79,7 +79,7 @@ class Delivery(unittest.TestCase):
                 failure_flows.configure(con,{"action":"duplicate","id":source})
                 con.commit()
                 copy = next(f for f in failure_flows.snapshot(con)["flows"] if f["id"]!=source)
-                self.assertEqual(copy["configuration"],["HELLFILES_NOTIFY_GOTIFY"])
+                self.assertEqual(copy["configuration"],["NOCTIFLUX_NOTIFY_GOTIFY"])
                 failure_flows.configure(con,{"action":"default","id":copy["id"]})
                 con.execute("INSERT INTO jobs VALUES('job','clip','Fixture','Running','Encoder')")
                 con.execute("UPDATE jobs SET status='Failed'")
@@ -99,7 +99,7 @@ class Delivery(unittest.TestCase):
         from unittest.mock import patch
         class Reply(io.BytesIO):
             status = 200
-        with patch.dict(os.environ,{"HELLFILES_PUSHBULLET_TOKEN":"fixture"},clear=True):
+        with patch.dict(os.environ,{"NOCTIFLUX_PUSHBULLET_TOKEN":"fixture"},clear=True):
             with patch.object(out.native_notifications,"urlopen",return_value=Reply(b'{}')) as opened:
                 self.assertEqual(out.send("Pushbullet","Failed","Missing input"),"Delivered")
                 request = opened.call_args.args[0]
@@ -137,14 +137,14 @@ class Delivery(unittest.TestCase):
             worker = threading.Thread(target=server.serve_forever,daemon=True)
             worker.start()
             try:
-                with patch.dict(os.environ,{"HELLFILES_GOTIFY_URL":f"http://127.0.0.1:{server.server_port}/gotify/",
-                                            "HELLFILES_GOTIFY_TOKEN":"fixture"},clear=True):
+                with patch.dict(os.environ,{"NOCTIFLUX_GOTIFY_URL":f"http://127.0.0.1:{server.server_port}/gotify/",
+                                            "NOCTIFLUX_GOTIFY_TOKEN":"fixture"},clear=True):
                     for expected in ("Copy file","Gzip compress"):
                         self.assertEqual(list(graph.iterate(flow,lambda:"clip.mp4",lambda:None)),[expected])
             finally:
                 server.shutdown()
                 worker.join()
-        self.assertEqual(received,[("/gotify/message",{"title":"Hellfiles","message":"File clip.mp4","priority":75})]*2)
+        self.assertEqual(received,[("/gotify/message",{"title":"Noctiflux","message":"File clip.mp4","priority":75})]*2)
 
     def test_pushover_emergency_form_and_file_flow_output(self):
         import io
@@ -164,7 +164,7 @@ class Delivery(unittest.TestCase):
             return list(graph.iterate(flow,lambda:"clip.mp4",lambda:None))
         with patch.dict(os.environ,{},clear=True):
             self.assertEqual(run(),["Gzip compress"])
-        with patch.dict(os.environ,{"HELLFILES_PUSHOVER_TOKEN":"token","HELLFILES_PUSHOVER_USER":"user"},clear=True):
+        with patch.dict(os.environ,{"NOCTIFLUX_PUSHOVER_TOKEN":"token","NOCTIFLUX_PUSHOVER_USER":"user"},clear=True):
             for settings,expected in [({},{"priority":["2"],"retry":["30"],"expire":["2"]}),
                                       ({"priority":2,"retry":90000,"expire":-1},{"priority":["2"],"retry":["86400"],"expire":["1"]}),
                                       ({"priority":0},{"priority":["0"]})]:

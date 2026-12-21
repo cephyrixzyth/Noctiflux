@@ -239,8 +239,8 @@ class Download(str):
         if urlsplit(url).netloc.lower() == "youtu.be":
             url = url.partition("&")[0]
         url = canonical(url)
-        args = [tool("HELLFILES_YTDLP", "yt-dlp"), "--ignore-config", "--no-plugin-dirs",
-                "--no-playlist", "--ffmpeg-location", tool("HELLFILES_FFMPEG", "ffmpeg")]
+        args = [tool("NOCTIFLUX_YTDLP", "yt-dlp"), "--ignore-config", "--no-plugin-dirs",
+                "--no-playlist", "--ffmpeg-location", tool("NOCTIFLUX_FFMPEG", "ffmpeg")]
         store = self.variables.get(ACCESS)
         with tempfile.TemporaryDirectory(dir=Path(dst).parent) as scratch:
             def run(options, capture=False):

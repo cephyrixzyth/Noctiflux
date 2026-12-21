@@ -37,13 +37,13 @@ def playback_url(con, path, meta_id):
     if not path or not isinstance(path,str):
         return None
     config = media_connections.settings("Emby", con)
-    server = config["ServerUrl"].strip().rstrip("/")
-    token = config["AccessToken"]
-    user = config.get("User", "").strip()
+    server = config["server_url"].strip().rstrip("/")
+    token = config["access_token"]
+    user = config.get("user", "").strip()
     base = urlsplit(server)
     if not server or not token or not user or base.scheme not in ("http","https") or not base.hostname:
         return None
-    for pair in config["Mapping"]:
+    for pair in config["mapping"]:
         if pair["Key"]:
             path = path.replace(pair["Key"], pair["Value"])
     client = build_opener(_NoRedirect())

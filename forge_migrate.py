@@ -1,4 +1,4 @@
-"""Copy stopped Hellfiles Forge database records between supported engines."""
+"""Copy stopped Noctiflux Forge database records between supported engines."""
 
 import argparse
 from contextlib import ExitStack, closing

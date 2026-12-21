@@ -71,7 +71,7 @@ class InterchangeTests(unittest.TestCase):
                     (ff.BATCH, 'ECHO fixture\nEXIT /B 2', ".bat"),
                     (ff.POWERSHELL, 'Write-Output "fixture"\nexit 2', ".ps1"),
                     (ff.CSHARP, 'Console.WriteLine("fixture");\nreturn 2;', ".cs"))
-        with TemporaryDirectory() as directory, patch.dict(os.environ, HELLFILES_TRUSTED_SHELL_DIR=directory):
+        with TemporaryDirectory() as directory, patch.dict(os.environ, NOCTIFLUX_TRUSTED_SHELL_DIR=directory):
             with patch("native_csharp.sdk", return_value="/fixture/dotnet"):
                 for kind, code, suffix in examples:
                     with self.subTest(kind=kind):
@@ -141,7 +141,7 @@ class InterchangeTests(unittest.TestCase):
                     part.pop("error_link", None)
                     source = Path(directory) / "input"
                     source.write_bytes(b"fixture")
-                    with patch.dict(os.environ, {"HELLFILES_NATIVE_PATH_MAP": "{}"}):
+                    with patch.dict(os.environ, {"NOCTIFLUX_NATIVE_PATH_MAP": "{}"}):
                         flow = ff.from_native(self.doc)["steps"]
                         self.assertFalse(graph.is_native_draft(flow))
                         self.assertFalse(native_files.needs_provenance(flow))
@@ -215,7 +215,7 @@ class InterchangeTests(unittest.TestCase):
             command.write_text("#!/bin/sh\nprintf '%s' \"$2\"\nprintf issue >&2\nexit 7\n")
             command.chmod(0o700)
             (job/"input").write_bytes(b"fixture")
-            with patch.dict(os.environ, HELLFILES_EXECUTOR_COMMANDS=json.dumps({"inspect":str(command)})):
+            with patch.dict(os.environ, NOCTIFLUX_EXECUTOR_COMMANDS=json.dumps({"inspect":str(command)})):
                 runner.run_with_outcome(flow["steps"], "sample.txt", job, "/library/sample.txt", lambda *args:None)
                 variables, logs = {}, []
                 self.assertEqual(native_executor.execute(dict(model, success_code=0), variables, job, logs.append), 2)
@@ -245,7 +245,7 @@ class InterchangeTests(unittest.TestCase):
             source = root/"input"
             source.write_text("fixture")
             messages, failures = [], []
-            with patch.dict(os.environ, HELLFILES_EXECUTOR_COMMANDS=json.dumps({"slow":str(command)})):
+            with patch.dict(os.environ, NOCTIFLUX_EXECUTOR_COMMANDS=json.dumps({"slow":str(command)})):
                 list(graph.iterate(flow["steps"], lambda:"sample.txt", lambda:source,
                                    on_log=lambda node,msg:messages.append(msg),
                                    on_error=lambda node,msg:failures.append((node,msg))))
@@ -283,7 +283,7 @@ class InterchangeTests(unittest.TestCase):
             cli.chmod(0o700)
             (job / "input").write_bytes(b"document")
             logs = []
-            with patch.dict(os.environ, HELLFILES_DOCKER_CLI=str(cli)):
+            with patch.dict(os.environ, NOCTIFLUX_DOCKER_CLI=str(cli)):
                 runner.run_with_outcome(flow["steps"], "sample.txt", job, "/library/sample.txt",
                                         lambda *args: None, agent_name="worker A", source_relative="nested/sample.txt",
                                         library_context={"library.name":"Music", "libraryFile.Uid":"fixture-uid"},
@@ -375,7 +375,7 @@ class InterchangeTests(unittest.TestCase):
         self.assertEqual(ff.to_native(flow["name"],flow["steps"]),self.doc)
         with tempfile.TemporaryDirectory() as temp:
             root=Path(temp).resolve()
-            with patch.dict(os.environ,HELLFILES_NATIVE_PATH_MAP=json.dumps({"/archive":str(root)})):
+            with patch.dict(os.environ,NOCTIFLUX_NATIVE_PATH_MAP=json.dumps({"/archive":str(root)})):
                 for frames,expected in [(101,{"0.jpg","1.jpg"}),(2,{"0.jpg"})]:
                     job=root/str(frames)
                     job.mkdir()
@@ -436,7 +436,7 @@ class InterchangeTests(unittest.TestCase):
             job.mkdir()
             subprocess.run(["ffmpeg","-v","error","-f","lavfi","-i","color=size=160x90:rate=1",
                             "-t","20","-f","matroska",str(job/"input")],check=True)
-            with patch.dict(os.environ,HELLFILES_NATIVE_PATH_MAP=json.dumps({"/archive":str(root)})):
+            with patch.dict(os.environ,NOCTIFLUX_NATIVE_PATH_MAP=json.dumps({"/archive":str(root)})):
                 messages=[]
                 runner.run_with_outcome(steps,"movie.mkv",job,"/archive/movie.mkv",lambda *args:None,
                                         on_log=lambda node,message:messages.append(message))
@@ -448,7 +448,7 @@ class InterchangeTests(unittest.TestCase):
                 self.assertEqual(struct.unpack_from("<8sIII",preview),(bytes.fromhex("894249460d0a1a0a"),0,2,10000))
                 self.assertEqual(struct.unpack_from("<II",preview,80),(0xffffffff,len(preview)))
                 for name, expected in [("", "-320-10.bif"), ("/seek.BIF", "seek.BIF")]:
-                    with patch.dict(os.environ, HELLFILES_CONVERT_FFMPEG="  " + shutil.which("ffmpeg") + "  "):
+                    with patch.dict(os.environ, NOCTIFLUX_CONVERT_FFMPEG="  " + shutil.which("ffmpeg") + "  "):
                         status = native_bif.execute({"destination_file":name}, job/"input",
                                                     {"file.original.path":"/archive/plain"}, messages.append)
                     self.assertEqual(status, 1)
@@ -482,7 +482,7 @@ class InterchangeTests(unittest.TestCase):
                     error_link=dict(Input=1,Output=-1,target="ok"))
         steps=ff.from_native(self.doc)["steps"]
         errors=[]
-        with patch.dict(os.environ,HELLFILES_CONVERT_FFMPEG="/missing/fixture/ffmpeg"):
+        with patch.dict(os.environ,NOCTIFLUX_CONVERT_FFMPEG="/missing/fixture/ffmpeg"):
             list(graph.iterate(steps,lambda:"movie.mkv",lambda:None,
                                on_error=lambda key,msg:errors.append((key,msg))))
         self.assertEqual(errors,[("match","FFmpeg tool not found.")])
@@ -663,7 +663,7 @@ class InterchangeTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "cannot run"):
                 graph.snapshot(con, flow_id)
         del edited["steps"]["nativeDraft"]
-        with self.assertRaisesRegex(ValueError, "native Hellfiles document"):
+        with self.assertRaisesRegex(ValueError, "native Noctiflux document"):
             graph.validate(edited["steps"], ["Copy file"])
 
     def test_safe_native_preserves_ids_coordinates_optional_fields(self):
@@ -731,7 +731,7 @@ class InterchangeTests(unittest.TestCase):
             snapshot = workspace/"input"
             snapshot.write_bytes(source.read_bytes())
             facts = native_files.provenance(library, source.name, source.stat())
-            with patch.dict(os.environ, HELLFILES_NATIVE_PATH_MAP=json.dumps({str(library):str(library)})):
+            with patch.dict(os.environ, NOCTIFLUX_NATIVE_PATH_MAP=json.dumps({str(library):str(library)})):
                 outcome = runner.run_with_outcome(ff.from_native(self.doc)["steps"], source.name, workspace,
                                                   str(source), lambda *_:None, provenance=facts)
             self.assertFalse(outcome.has_output)

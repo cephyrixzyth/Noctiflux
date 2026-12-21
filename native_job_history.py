@@ -150,7 +150,7 @@ def store(con, key, row):
     name = document["relativePath"].rsplit("/",1)[-1] or document["name"]
     con.execute("INSERT INTO jobs(id,name,flow,steps,status,stage,result) VALUES(?,?,?,NULL,?,?,?)",
                 (key,name,row.get("FlowName") or "",status,failure,""))
-    # Older Hellfiles databases created a File added receipt for every inserted row.
+    # Older Noctiflux databases created a File added receipt for every inserted row.
     con.execute("DELETE FROM task_runs WHERE job=? AND status='Pending' AND cause='File added'",(key,))
     con.execute("INSERT INTO native_job_history VALUES(?,?)", (key,encoded))
     # Media snapshots are unavailable, so probing the local job directory would invent a measurement.

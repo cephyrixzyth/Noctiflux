@@ -12,7 +12,7 @@ from urllib.parse import parse_qs, urlencode, urlsplit
 import forge_db
 import oidc_login
 
-LOG = logging.getLogger("hellfiles.forge")
+LOG = logging.getLogger("noctiflux.forge")
 CALLBACK = "/oauth2/callback"
 STATE_COOKIE = "hf_forge_oidc"
 STATE_LIFETIME = 600

@@ -26,7 +26,7 @@ def translate_line(text, source, target):
         return text
     source_code = original_language_codes(source)[1]
     target_code = original_language_codes(target)[1]
-    configured = os.environ.get("HELLFILES_FORGE_ARGOS_PYTHON")
+    configured = os.environ.get("NOCTIFLUX_FORGE_ARGOS_PYTHON")
     interpreter = Path(configured) if configured else subtitle_ops.TOOLS / "forge-argos/bin/python"
     if configured or interpreter.is_file():
         completed = subprocess.run(

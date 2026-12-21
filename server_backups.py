@@ -1,4 +1,4 @@
-"""Scheduled and manual snapshots of the Hellfiles server database."""
+"""Scheduled and manual snapshots of the Noctiflux server database."""
 
 from contextlib import closing, contextmanager, nullcontext
 from datetime import datetime, timedelta, timezone
@@ -300,7 +300,7 @@ def download(handler, data, key):
             handler.send_header("Content-Type", "application/zip")
             handler.send_header("Content-Length", str(record["bytes"]))
             handler.send_header("Cache-Control", "no-store")
-            handler.send_header("Content-Disposition", f'attachment; filename="hellfiles-backup-{key}.zip"')
+            handler.send_header("Content-Disposition", f'attachment; filename="noctiflux-backup-{key}.zip"')
             handler.end_headers()
             shutil.copyfileobj(source, handler.wfile)
     except (OSError, ValueError, TypeError, AttributeError, BadZipFile, KeyError, RuntimeError, zlib.error):

@@ -13,7 +13,7 @@ if (process.argv[2] === 'flow') {
     if (declarations.length) {
         const parts = [];
         let previous = 0;
-        let binding = '__hellfilesImportCheck';
+        let binding = '__noctifluxImportCheck';
         while (source.includes(binding)) binding += '_';
         for (const [index, entry] of declarations.entries()) {
             parts.push(source.slice(previous, entry.ss), `const ${binding}${index} = 0`);

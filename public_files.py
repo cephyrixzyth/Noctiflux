@@ -1,4 +1,4 @@
-"""Library-file contracts projected from the Hellfiles queue."""
+"""Library-file contracts projected from the Noctiflux queue."""
 import json
 import os
 import re
@@ -326,7 +326,7 @@ def agent_guid(name):
     if not name:
         return None
     if name == "Local":
-        return str(reprocess.agent_uid(LOCAL_AGENT, os.environ.get("HELLFILES_AGENT_UID") or None))
+        return str(reprocess.agent_uid(LOCAL_AGENT, os.environ.get("NOCTIFLUX_AGENT_UID") or None))
     return str(reprocess.agent_uid(name))
 
 
@@ -616,7 +616,7 @@ def source_extension(source):
 
 
 def reference(identifier, name, kind):
-    return {"uid": identifier, "name": name, "type": f"Hellfiles.Shared.Models.{kind}"} if identifier else None
+    return {"uid": identifier, "name": name, "type": f"Noctiflux.Shared.Models.{kind}"} if identifier else None
 
 
 def projected_final_metadata(detail):
@@ -1179,7 +1179,7 @@ def search_path_snapshot(con):
 
 def oracle_savings_rows(con, filters, values, limit):
     # MySQL chooses its LIMIT strategy from the declared sort record width.
-    # Preserve the native file layout here and use Hellfiles rows for the reply.
+    # Preserve the native file layout here and use Noctiflux rows for the reply.
     charset = "CHARACTER SET utf8mb3"
     path, uid, label = (f"VARCHAR({length}) {charset}" for length in (1024, 36, 100))
     metadata = f"TEXT {charset}"

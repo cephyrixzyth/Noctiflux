@@ -10,7 +10,7 @@ def free():
 with tempfile.TemporaryDirectory() as t:
  port=free();base='http://127.0.0.1:'+port; data=Path(t)/'data'
  remote_uid=str(uuid.uuid4())
- env=dict(os.environ,PORT=port,HELLFILES_DATA=str(data),HELLFILES_NODE_TOKEN=uuid.uuid4().hex,HELLFILES_DROP_PORT=free())
+ env=dict(os.environ,PORT=port,NOCTIFLUX_DATA=str(data),NOCTIFLUX_NODE_TOKEN=uuid.uuid4().hex,NOCTIFLUX_DROP_PORT=free())
  def read(path):return u.urlopen(base+path).read()
  def post(path,obj):
   return json.load(u.urlopen(u.Request(base+path,data=json.dumps(obj).encode(),headers={'Content-Type':'application/json'})))
@@ -32,7 +32,7 @@ with tempfile.TemporaryDirectory() as t:
   k=upload();post('/job-action',dict(id=k,action='cancel'));post('/job-action',dict(id=k,action='retry'))
   post('/settings',dict(paused=False,runners=0))
   second=upload()
-  subprocess.run([sys.executable,'remote.py','--server',base,'--name','fixture','--once','--runners','2'],env=dict(env,HELLFILES_AGENT_UID=remote_uid),check=True)
+  subprocess.run([sys.executable,'remote.py','--server',base,'--name','fixture','--once','--runners','2'],env=dict(env,NOCTIFLUX_AGENT_UID=remote_uid),check=True)
   for job in (k,second):assert gzip.decompress(read('/output/'+job))==b'hello'
   a=json.loads(read('/api'));assert a['reports'][0]['input_bytes']==5 and a['nodes'][0]['name']=='fixture'
   tag_a,tag_b=str(uuid.uuid4()),str(uuid.uuid4())
@@ -54,7 +54,7 @@ with tempfile.TemporaryDirectory() as t:
   a,b=upload(),upload()
   for job in (a,b):os.utime(data/job/"input",ns=(1000000000123456789,1000000000123456789))
   def remote_once():
-   subprocess.run([sys.executable,'remote.py','--server',base,'--name','fixture','--once','--runners','2'],env=dict(env,HELLFILES_AGENT_UID=remote_uid),check=True)
+   subprocess.run([sys.executable,'remote.py','--server',base,'--name','fixture','--once','--runners','2'],env=dict(env,NOCTIFLUX_AGENT_UID=remote_uid),check=True)
   remote_once()
   assert read('/output/'+a)==read('/output/'+b)==b'hello'
   for job in (a,b):
@@ -89,7 +89,7 @@ with tempfile.TemporaryDirectory() as t:
   (nested/"track.txt").write_bytes(b"nested library fixture")
   os.utime(nested/"track.txt",(1000000000,1000000000))
   os.link(nested/"track.txt",Path(t)/"second-track-link")
-  env["HELLFILES_NATIVE_PATH_MAP"]=json.dumps({"/fixture-library":str(watch.resolve())})
+  env["NOCTIFLUX_NATIVE_PATH_MAP"]=json.dumps({"/fixture-library":str(watch.resolve())})
   os.utime(nested,(1100000000,1100000000))
   relative_flow={"start":"folder-date","nodes":[
     {"id":"folder-date","native":interchange.FOLDER_DATE,"model":{"date":1,"date_comparision":{"Comparison":64,"DateValue":"2004-11-09T11:33:20Z"}},"ports":{"1":"folder-via-file","2":None}},

@@ -40,7 +40,7 @@ class ElementPluginTests(unittest.TestCase):
         plugin.mkdir(parents=True)
         (plugin / "plugin.json").write_text(json.dumps(MANIFEST))
         (plugin / "plugin.py").write_text(SOURCE)
-        self.enterContext(patch.dict(os.environ, HELLFILES_ELEMENT_PLUGINS=str(plugin.parent)))
+        self.enterContext(patch.dict(os.environ, NOCTIFLUX_ELEMENT_PLUGINS=str(plugin.parent)))
         for cached in (element_plugins.installed, elements.registry, elements.table):
             cached.cache_clear()
             self.addCleanup(cached.cache_clear)

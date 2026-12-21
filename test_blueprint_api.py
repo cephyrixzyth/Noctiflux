@@ -117,7 +117,7 @@ class BlueprintApiTests(SignedRequests, unittest.TestCase):
         code, exported = self.send("GET", root + "/export")
         exported = json.loads(exported)
         self.assertEqual(code, 200)
-        self.assertEqual((exported["format"], exported["name"]), ("hellfiles.blueprint", "Pictures, smaller"))
+        self.assertEqual((exported["format"], exported["name"]), ("noctiflux.blueprint", "Pictures, smaller"))
         self.assertNotIn("id", exported)
         self.assertNotIn("enabled", exported)
         code, imported = self.send("POST", "/api/blueprints/import", exported)
@@ -158,7 +158,7 @@ class BlueprintApiTests(SignedRequests, unittest.TestCase):
         self.assertEqual((code, saved["kind"]), (200, "failure"))
         self.assertEqual(self.con.execute("SELECT COUNT(*) FROM failure_flows").fetchone()[0], 1)
         for change, reason in (({"steps": []}, "exactly one source step"), ({"kind": "loop"}, "kind must be"),
-                               ({"format": "x"}, "Not a Hellfiles blueprint")):
+                               ({"format": "x"}, "Not a Noctiflux blueprint")):
             code, reply = self.send("POST", "/api/blueprints", {**alert, **change})
             self.assertEqual(code, 400)
             self.assertIn(reason, reply["error"])
@@ -226,7 +226,7 @@ class BlueprintConsoleTests(unittest.TestCase):
                     self.assertIn(b'src="/blueprints/editor.js"', body)
                     code, headers, body = request("GET", "/blueprints/editor.js", designer)
                     self.assertEqual((code, headers["Content-Type"]), (200, "text/javascript"))
-                    self.assertIn(b"hellfiles.blueprint", body)
+                    self.assertIn(b"noctiflux.blueprint", body)
                     palette = {row["id"]: row for row in json.loads(request("GET", "/blueprints/elements", designer)[2])}
                     self.assertTrue(palette["file.input"].get("source"))
                     self.assertNotIn("source", palette["file.copy"])

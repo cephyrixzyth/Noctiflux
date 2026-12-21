@@ -50,7 +50,7 @@ class TMDBTests(unittest.TestCase):
         thread=threading.Thread(target=server.serve_forever,daemon=True);thread.start()
         self.addCleanup(server.server_close);self.addCleanup(server.shutdown)
         patcher=patch.object(tmdb,"BASE",f"http://127.0.0.1:{server.server_port}");patcher.start();self.addCleanup(patcher.stop)
-        env=patch.dict(os.environ,{"HELLFILES_TMDB_TOKEN":"fixture"});env.start();self.addCleanup(env.stop)
+        env=patch.dict(os.environ,{"NOCTIFLUX_TMDB_TOKEN":"fixture"});env.start();self.addCleanup(env.stop)
 
     def test_movie_remote_errors_use_the_not_found_port(self):
         messages = []
@@ -60,8 +60,8 @@ class TMDBTests(unittest.TestCase):
         self.assertIn("Error searching for movie by TMDB ID '43': TMDB returned HTTP 503", messages[-1])
         with self.assertRaisesRegex(ValueError, "TMDB returned HTTP 503"):
             tmdb.evaluate(tmdb.TV, {}, None, "Service Down S02E03.mkv", {}, log=messages.append)
-        with patch.dict(os.environ, {"HELLFILES_TMDB_TOKEN":"", "HELLFILES_TMDB_API_KEY":""}):
-            with self.assertRaisesRegex(ValueError, "Configure HELLFILES_TMDB_TOKEN"):
+        with patch.dict(os.environ, {"NOCTIFLUX_TMDB_TOKEN":"", "NOCTIFLUX_TMDB_API_KEY":""}):
+            with self.assertRaisesRegex(ValueError, "Configure NOCTIFLUX_TMDB_TOKEN"):
                 tmdb.evaluate(tmdb.MOVIE, {}, None, "Service Down.mkv", {})
 
     def test_movie_search_identity_is_available_when_enrichment_fails(self):
@@ -236,7 +236,7 @@ class TMDBTests(unittest.TestCase):
             state = {}
             tmdb.lookup(tmdb.MOVIE, {}, source.name, state)
             model = {"destination_path":"/mapped/{movie.genre}", "destination_file":"{movie.tmdb_id}.nfo"}
-            with patch.dict(os.environ, HELLFILES_NATIVE_PATH_MAP=json.dumps({"/mapped":str(dest)})):
+            with patch.dict(os.environ, NOCTIFLUX_NATIVE_PATH_MAP=json.dumps({"/mapped":str(dest)})):
                 self.assertEqual(tmdb.evaluate(tmdb.NFO, model, source, source.name, state, str(source), prov), 1)
             data = (dest / "Action" / "42.nfo").read_bytes()
             self.assertEqual(data, state["NFO"].encode())
@@ -255,7 +255,7 @@ class TMDBTests(unittest.TestCase):
                 {"id":"movie","native":tmdb.MOVIE,"model":{},"ports":{"1":"save","2":None}},
                 {"id":"save","native":tmdb.NFO,"model":{"destination_path":"/sidecars/{movie.genre}"},
                  "ports":{"1":None,"2":None}}]}
-            with patch.dict(os.environ, HELLFILES_NATIVE_PATH_MAP=json.dumps({"/sidecars":str(out)})):
+            with patch.dict(os.environ, NOCTIFLUX_NATIVE_PATH_MAP=json.dumps({"/sidecars":str(out)})):
                 runner.run(steps,"Example.mkv",work,"Example.mkv",lambda *args:None)
             self.assertEqual(ET.parse(out/"Action"/"Example.nfo").findtext("title"),"Example")
 
@@ -345,7 +345,7 @@ class TMDBTests(unittest.TestCase):
                 search.assert_called_once_with("Example",expected,0)
 
     def test_operator_credentials_required(self):
-        with patch.dict(os.environ,{},clear=True), self.assertRaisesRegex(ValueError,"Configure HELLFILES_TMDB"):
+        with patch.dict(os.environ,{},clear=True), self.assertRaisesRegex(ValueError,"Configure NOCTIFLUX_TMDB"):
             tmdb.fetch("/search/movie",query="Example")
 
     def test_server_formula_movie_and_episode_set_missing_audio_language(self):
@@ -389,10 +389,10 @@ class TMDBTests(unittest.TestCase):
         self.assertEqual(state["episode.season"],2)
         self.assertEqual(tmdb.lookup(tmdb.MOVIE,{},"Unavailable.mkv",{}),2)
 
-    @unittest.skipUnless(os.environ.get("HELLFILES_REFERENCE_DB"),"Requires original seeded reference database")
+    @unittest.skipUnless(os.environ.get("NOCTIFLUX_REFERENCE_DB"),"Requires original seeded reference database")
     def test_both_seeded_nfo_creators(self):
-        with closing(sqlite3.connect(Path(os.environ["HELLFILES_REFERENCE_DB"]).as_uri()+"?mode=ro",uri=True)) as db:
-            rows=db.execute("select Name,Uid,Data from DbObject where Type='Hellfiles.Shared.Models.Flow' and Name like '%NFO Creator'").fetchall()
+        with closing(sqlite3.connect(Path(os.environ["NOCTIFLUX_REFERENCE_DB"]).as_uri()+"?mode=ro",uri=True)) as db:
+            rows=db.execute("select Name,Uid,Data from DbObject where Type='Noctiflux.Shared.Models.Flow' and Name like '%NFO Creator'").fetchall()
         self.assertEqual(len(rows),2)
         with tempfile.TemporaryDirectory() as directory:
             root=Path(directory).resolve()
@@ -415,11 +415,11 @@ class TMDBTests(unittest.TestCase):
                 self.assertEqual(run(),[])
                 self.assertEqual(len(self.requests),before)
 
-    @unittest.skipUnless(os.environ.get("HELLFILES_REFERENCE_DB"),"Requires original seeded reference database")
+    @unittest.skipUnless(os.environ.get("NOCTIFLUX_REFERENCE_DB"),"Requires original seeded reference database")
     def test_four_metadata_optimization_seeds(self):
         from operations import apply
-        with closing(sqlite3.connect(Path(os.environ["HELLFILES_REFERENCE_DB"]).as_uri()+"?mode=ro",uri=True)) as db:
-            rows=db.execute("select Name,Uid,Data from DbObject where Type='Hellfiles.Shared.Models.Flow' and (Name like 'Optimize Movie %' or Name like 'Optimize TV %')").fetchall()
+        with closing(sqlite3.connect(Path(os.environ["NOCTIFLUX_REFERENCE_DB"]).as_uri()+"?mode=ro",uri=True)) as db:
+            rows=db.execute("select Name,Uid,Data from DbObject where Type='Noctiflux.Shared.Models.Flow' and (Name like 'Optimize Movie %' or Name like 'Optimize TV %')").fetchall()
         self.assertEqual(len(rows),4)
         with tempfile.TemporaryDirectory() as directory:
             root=Path(directory)

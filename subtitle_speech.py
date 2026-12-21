@@ -5,7 +5,7 @@ import sys
 import wave
 from pocketsphinx import Decoder
 
-options={k:os.environ[v] for k,v in {"hmm":"HELLFILES_SPEECH_MODEL","lm":"HELLFILES_SPEECH_LM","dict":"HELLFILES_SPEECH_DICT"}.items() if v in os.environ}
+options={k:os.environ[v] for k,v in {"hmm":"NOCTIFLUX_SPEECH_MODEL","lm":"NOCTIFLUX_SPEECH_LM","dict":"NOCTIFLUX_SPEECH_DICT"}.items() if v in os.environ}
 decoder=Decoder(**options)
 with wave.open(sys.argv[1],"rb") as audio:
     if audio.getframerate()!=16000 or audio.getsampwidth()!=2 or audio.getnchannels()!=1:

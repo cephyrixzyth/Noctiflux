@@ -1,4 +1,4 @@
-"""Submit a batch to a local Hellfiles server and retrieve its processed outputs."""
+"""Submit a batch to a local Noctiflux server and retrieve its processed outputs."""
 import argparse
 import filecmp
 import http.cookiejar

@@ -74,7 +74,7 @@ def create(model, path, original, variables, log):
         if min(width, height) < 0 or width == height == 0:
             log("Error: Failed to resize thumbnail: Width and height must be positive values, or one dimension must be 0 to maintain aspect ratio.")
             return None
-        magick = os.environ.get("HELLFILES_THUMBNAIL_IMAGEMAGICK")
+        magick = os.environ.get("NOCTIFLUX_THUMBNAIL_IMAGEMAGICK")
         if magick:
             settings = {"Format":"png", "Quality":100, "imagemagick_path":magick,
                         "dimensions":(width, height, model.get("resize_mode", 2))}

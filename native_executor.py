@@ -109,7 +109,7 @@ def capture(argv, cwd, timeout, log):
 
 def execute(model, variables, directory, log):
     command = expand(model.get("file_name") or "", variables)
-    tools = json.loads(os.environ.get("HELLFILES_EXECUTOR_COMMANDS", "{}"))
+    tools = json.loads(os.environ.get("NOCTIFLUX_EXECUTOR_COMMANDS", "{}"))
     if not isinstance(tools, dict) or not isinstance(tools.get(command), str):
         raise ValueError(f"File Executor command is not configured on this worker: {command}")
     arguments = expand(model.get("arguments") or "", variables, strip_missing=False)

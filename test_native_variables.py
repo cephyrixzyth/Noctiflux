@@ -51,7 +51,7 @@ class VariableFlowTests(unittest.TestCase):
         state = {"raw": bytes([0, 127, 255]), "data": {"number": 1.0, "nil": None, "last": {}},
                  "history": nv.ExecutedFlowElements([nv.ExecutedNode()]), "text": "end  "}
         prefix = "Variables: \nraw: [0, 127, 255]\n"
-        node = "history: [Hellfiles.Shared.Models.ExecutedNode]\n"
+        node = "history: [Noctiflux.Shared.Models.ExecutedNode]\n"
         self.assertEqual(nv.log_variables(state, True), prefix + "data.number: 1\nnull\n" + node + "text: end\n")
         self.assertEqual(nv.log_variables(state, False), prefix + "data: [[number, 1], [nil, ], "
                          "[last, System.Collections.Generic.Dictionary`2[System.String,System.Object]]]\n"

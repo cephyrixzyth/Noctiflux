@@ -1,4 +1,4 @@
-"""Merge two Hellfiles catalogs before publishing a managed database switch."""
+"""Merge two Noctiflux catalogs before publishing a managed database switch."""
 
 from collections import defaultdict
 from contextlib import closing
@@ -342,7 +342,7 @@ class Merge:
             if value in taken:
                 value = default
             if value in taken:
-                raise Conflict("Two workflows would use the same Hellfiles identifier.")
+                raise Conflict("Two workflows would use the same Noctiflux identifier.")
             taken.add(value)
             if value != default:
                 insert(self.target, "flow_type_links", {"flow": key, "uid": str(UUID(value))})
@@ -375,7 +375,7 @@ class Merge:
             source = source_processing.get(uid, []) + source_failures.get(uid, [])
             target = target_processing.get(uid, []) + target_failures.get(uid, [])
             if len(source) != 1 or len(target) != 1:
-                raise Conflict("Multiple workflows use the same Hellfiles identifier.")
+                raise Conflict("Multiple workflows use the same Noctiflux identifier.")
         source_links = {guid(uid): key for key, uid in self.source.execute("SELECT flow,uid FROM flow_type_links")}
         target_links = {guid(uid): key for key, uid in self.target.execute("SELECT flow,uid FROM flow_type_links")}
         next_key = max(self.target.execute(NEXT_ID).fetchone()[0],

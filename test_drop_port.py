@@ -16,8 +16,8 @@ class FileDropPortTests(unittest.TestCase):
     def setUp(self):
         self.data = Path(self.enterContext(tempfile.TemporaryDirectory())).resolve()
         self.enterContext(patch.object(app, "DATA", self.data))
-        self.enterContext(patch.dict(os.environ, HELLFILES_LISTEN="127.0.0.1",
-                                     HELLFILES_DROP_PUBLIC_ORIGIN="", HELLFILES_DROP_PORT="0"))
+        self.enterContext(patch.dict(os.environ, NOCTIFLUX_LISTEN="127.0.0.1",
+                                     NOCTIFLUX_DROP_PUBLIC_ORIGIN="", NOCTIFLUX_DROP_PORT="0"))
         self.docker = self.enterContext(patch("drop.native_media.in_docker", return_value=False))
         app.setup()
 
@@ -67,13 +67,13 @@ class FileDropPortTests(unittest.TestCase):
 
     def test_container_uses_launch_port_and_exposes_read_only_setting(self):
         self.docker.return_value = True
-        with patch.dict(os.environ, HELLFILES_DROP_PUBLIC_ORIGIN="https://portal.invalid"), closing(app.db()) as con:
+        with patch.dict(os.environ, NOCTIFLUX_DROP_PUBLIC_ORIGIN="https://portal.invalid"), closing(app.db()) as con:
             portal = self.listener()
             saved = drop.admin_snapshot(con, portal=portal)
             self.assertTrue(saved["portLocked"])
             self.assertEqual(saved["origin"], "https://portal.invalid")
             body = {"action": "general", "enabled": True, "session_minutes": 45}
-            with self.assertRaisesRegex(ValueError, "HELLFILES_DROP_PORT"):
+            with self.assertRaisesRegex(ValueError, "NOCTIFLUX_DROP_PORT"):
                 portal.configure(con, {**body, "custom_port": 19201})
             portal.configure(con, body)
             self.assertEqual(drop.admin_snapshot(con, portal=portal)["accounts"]["policy"]["session_minutes"], 45)

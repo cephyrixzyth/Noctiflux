@@ -23,8 +23,8 @@ class FileDropTLSTests(unittest.TestCase):
     def setUp(self):
         self.data = Path(self.enterContext(tempfile.TemporaryDirectory())).resolve()
         self.enterContext(patch.object(app, "DATA", self.data))
-        self.enterContext(patch.dict(os.environ, HELLFILES_DROP_PORT="0", HELLFILES_LISTEN="127.0.0.1",
-                                     HELLFILES_DROP_PUBLIC_ORIGIN=""))
+        self.enterContext(patch.dict(os.environ, NOCTIFLUX_DROP_PORT="0", NOCTIFLUX_LISTEN="127.0.0.1",
+                                     NOCTIFLUX_DROP_PUBLIC_ORIGIN=""))
         self.docker = self.enterContext(patch("drop.native_media.in_docker", return_value=False))
         self.enterContext(patch("drop_accounts.urlopen", side_effect=OSError))
         app.setup()
@@ -99,7 +99,7 @@ class FileDropTLSTests(unittest.TestCase):
         self.assertEqual(first.scheme, "https")
         saved = pfx.read_bytes()
         key, certificate, _ = pkcs12.load_key_and_certificates(saved, None)
-        self.assertEqual(certificate.subject.rfc4514_string(), "CN=Hellfiles")
+        self.assertEqual(certificate.subject.rfc4514_string(), "CN=Noctiflux")
         self.assertEqual(key.key_size, 2048)
         self.assertEqual(certificate.signature_hash_algorithm.name, "sha256")
         self.assertFalse(certificate.extensions.get_extension_for_class(x509.BasicConstraints).value.ca)
@@ -136,7 +136,7 @@ class FileDropTLSTests(unittest.TestCase):
         self.assertEqual(self.request(portal, "/login")[0], 200)
         self.assertFalse((self.data / drop_tls.CERTIFICATE).exists())
         self.docker.return_value = True
-        with patch.dict(os.environ, HELLFILES_DROP_PUBLIC_ORIGIN="https://portal.invalid"):
+        with patch.dict(os.environ, NOCTIFLUX_DROP_PUBLIC_ORIGIN="https://portal.invalid"):
             proxied = self.listener()
             self.assertEqual(proxied.scheme, "http")
             self.assertEqual(self.request(proxied, "/login", headers={"Host": "portal.invalid"})[0], 200)

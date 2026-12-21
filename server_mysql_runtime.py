@@ -1,4 +1,4 @@
-"""MySQL and MariaDB connections for the Hellfiles main server."""
+"""MySQL and MariaDB connections for the Noctiflux main server."""
 
 from contextlib import closing, contextmanager
 from functools import lru_cache
@@ -131,7 +131,7 @@ class Connection:
             with self.connection.cursor() as cursor:
                 cursor.execute("SELECT GET_LOCK(%s,10)", (self.write_lock,))
                 if cursor.fetchone()[0] != 1:
-                    raise sqlite3.OperationalError("Timed out waiting to write to the Hellfiles database")
+                    raise sqlite3.OperationalError("Timed out waiting to write to the Noctiflux database")
                 cursor.execute("START TRANSACTION")
             self.in_transaction = True
 
@@ -148,7 +148,7 @@ class Connection:
             return None
         if match := CREATE_IF_EXISTS.match(sql):
             if not self.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name=?", (match[1],)).fetchone():
-                raise ValueError(f"Transfer a current Hellfiles schema containing {match[1]}")
+                raise ValueError(f"Transfer a current Noctiflux schema containing {match[1]}")
             return None
         identity = RETURN_ID.fullmatch(sql)
         if identity:
@@ -311,7 +311,7 @@ def open_server(config, data, guard, *, reserve_filedrop=None, seed=None, upgrad
         cursor.execute("SELECT GET_LOCK(%s,0), CONNECTION_ID()", (lock + ":owner",))
         owned, owner_id = cursor.fetchone()
         if owned != 1:
-            raise ValueError("Another Hellfiles server already owns this MySQL or MariaDB database")
+            raise ValueError("Another Noctiflux server already owns this MySQL or MariaDB database")
         cursor.execute("""SELECT 1 FROM information_schema.TABLES WHERE TABLE_SCHEMA=DATABASE()
             AND TABLE_NAME=%s AND TABLE_TYPE='BASE TABLE'""", (shared.MANIFEST,))
         exists = cursor.fetchone()
@@ -347,13 +347,13 @@ def open_server(config, data, guard, *, reserve_filedrop=None, seed=None, upgrad
             with owner_access:
                 owner.ping(reconnect=False)
         except MySQLError:
-            raise ValueError("Hellfiles lost its MySQL or MariaDB database session") from None
+            raise ValueError("Noctiflux lost its MySQL or MariaDB database session") from None
         raw = connect(config, collation)
         try:
             with raw.cursor() as cursor:
                 cursor.execute("SELECT IS_USED_LOCK(%s)", (lock + ":owner",))
                 if cursor.fetchone()[0] != owner_id:
-                    raise ValueError("Hellfiles no longer owns this database")
+                    raise ValueError("Noctiflux no longer owns this database")
         except BaseException:
             raw.close()
             raise

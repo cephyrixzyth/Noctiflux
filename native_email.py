@@ -48,7 +48,7 @@ def setup(con,connect):
 
 def settings(con):
     row = con.execute("SELECT config FROM smtp_config WHERE id=1").fetchone()
-    return json.loads(row[0]) if row else {k:os.environ.get("HELLFILES_SMTP_"+k,"") for k in (*FIELDS,"PASSWORD")}
+    return json.loads(row[0]) if row else {k:os.environ.get("NOCTIFLUX_SMTP_"+k,"") for k in (*FIELDS,"PASSWORD")}
 
 
 def save_settings(con,data):
@@ -93,7 +93,7 @@ def supports(model):
 
 
 def content(model,variables):
-    subject = expand(model.get("subject") or "",variables,strip_missing=False) or "Email from Hellfiles"
+    subject = expand(model.get("subject") or "",variables,strip_missing=False) or "Email from Noctiflux"
     return subject,render(model.get("body") or "",variables)
 
 
@@ -108,7 +108,7 @@ def execute(model,variables):
 def send(recipients,subject,body,*,charts=(),table=None,html_body=None,report_title=None,
          require_all_recipients=False,html_only=False):
     if server_db is None:
-        config = {k:os.environ.get("HELLFILES_SMTP_"+k,"") for k in (*FIELDS,"PASSWORD")}
+        config = {k:os.environ.get("NOCTIFLUX_SMTP_"+k,"") for k in (*FIELDS,"PASSWORD")}
     else:
         with closing(server_db()) as con:
             config = settings(con)
@@ -126,7 +126,7 @@ def report_metrics(items, resources):
             entries.append(f"<li>{escape(label)}: {escape(str(value))}</li>")
             continue
         if glyph not in resources:
-            resources[glyph] = make_msgid(domain="hellfiles.local"), metric_icon(glyph)
+            resources[glyph] = make_msgid(domain="noctiflux.local"), metric_icon(glyph)
         cid, _ = resources[glyph]
         entries.append(f'<li><img alt="" width="20" height="20" src="cid:{cid[1:-1]}"> '
                        f'{escape(label)}: {escape(str(value))}</li>')
@@ -189,7 +189,7 @@ def send_configured(config,recipients,subject,body,*,charts=(),table=None,html_b
                     (label, png), unit = section_charts[caption]
                     identity = (unit, png)
                     if identity not in resources:
-                        resources[identity] = make_msgid(domain="hellfiles.local"), png
+                        resources[identity] = make_msgid(domain="noctiflux.local"), png
                     html.append(report_chart_image(label, resources[identity][0]))
                 html.append("<table><caption>" + escape(caption) + "</caption><thead><tr>")
                 html.extend('<th scope="col">' + escape(str(header)) + "</th>" for header in headers)
@@ -201,7 +201,7 @@ def send_configured(config,recipients,subject,body,*,charts=(),table=None,html_b
                 html.append("</tbody></table>")
             images.extend(resources.values())
             for label,png in charts:
-                cid=make_msgid(domain="hellfiles.local")
+                cid=make_msgid(domain="noctiflux.local")
                 html.append(report_chart_image(label, cid))
                 images.append((cid,png))
             if report_title:

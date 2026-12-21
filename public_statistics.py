@@ -7,16 +7,9 @@ import re
 import sqlite3
 from threading import Thread
 import time
-from urllib.parse import parse_qs, parse_qsl
 
 import audit_log
 
-ROOT = "/api/statistics"
-ROUTES = (
-    f"POST {ROOT}/record-running-total", f"POST {ROOT}/record-average",
-    f"GET {ROOT}/running-totals/{{name}}", f"GET {ROOT}/average/{{name}}",
-    f"GET {ROOT}/storage-saved-raw", f"GET {ROOT}/storage-saved", f"POST {ROOT}/clear",
-)
 STORAGE = ("STORAGE_SAVED", "STORAGE_SAVED_MONTH")
 RECORD_ACTIONS = {"record-running-total":"running-totals", "record-average":"average"}
 STORAGE_SYNC_DELAY = 5
@@ -208,41 +201,3 @@ def integer(value,label):
     if not -(2**31)<=number<2**31:
         raise ValueError(f"{label} must be a signed 32-bit integer")
     return number
-
-
-def serve(handler,con,suffix):
-    parameters = handler.path.partition("?")[2]
-    try:
-        if handler.command=="GET":
-            if suffix=="storage-saved":
-                return handler.reply(storage_chart(storage(con)))
-            if suffix=="storage-saved-raw":
-                days = next((value for key, value in parse_qsl(parameters, keep_blank_values=True)
-                             if key.lower() == "days"), "0")
-                try:
-                    period = integer(days, "Days")
-                except ValueError:
-                    period = 0
-                return handler.reply(storage(con, period))
-            kind,_,name = suffix.partition("/")
-            if kind in ("running-totals","average") and name:
-                return handler.reply(values(con,name,kind))
-        elif handler.command=="POST":
-            query = {key.lower():vals[-1] for key,vals in parse_qs(parameters,keep_blank_values=True).items()}
-            name = query.get("name","")
-            if len(name)>255:
-                raise ValueError("Statistic names support up to 255 characters")
-            if suffix in RECORD_ACTIONS:
-                value = query.get("value","")
-                if suffix == "record-average":
-                    value = str(integer(query.get("value","0"),"Value"))
-                with con:
-                    con.execute("BEGIN IMMEDIATE")
-                    record(con,name,RECORD_ACTIONS[suffix],value)
-                return handler.reply(b"")
-            if suffix=="clear":
-                clear(con,name,handler.client_address[0])
-                return handler.reply(b"")
-    except ValueError as error:
-        return handler.reply({"error":str(error)},code=400)
-    return handler.reply({"error":"Unknown endpoint"},code=404)

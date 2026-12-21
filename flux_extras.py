@@ -111,7 +111,7 @@ def validate_tiles(directory):
 
 
 def stage_directory():
-    return MOVE_STAGE_PREFIX + native_files.fresh().removeprefix(".hellfiles-")
+    return MOVE_STAGE_PREFIX + native_files.fresh().removeprefix(".noctiflux-")
 
 
 def publish_windows(directory, base, index, tiles):

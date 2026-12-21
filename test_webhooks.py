@@ -54,7 +54,7 @@ class WebhookTests(unittest.TestCase):
     def test_token_request_and_isolation(self):
         result=self.save(code=("""log.info("ran");Response.Status=201;Response.SetHeader("X-Reply","yes");
           Response.SetHeader("Set-Cookie","wrong");return [Request,typeof process,typeof require,
-          typeof fetch,typeof std,Hellfiles.GetStatus()];"""))
+          typeof fetch,typeof std,Noctiflux.GetStatus()];"""))
         token=result["credential"]
         status,headers,body=self.call(route="/webhook/example?name=t&token="+token,raw=b'{"ok":true}',
              headers={"Content-Type":"application/json","Authorization":"Bearer "+token,"X-Webhook-Token":token})
@@ -79,8 +79,8 @@ export function load(name) { return import('./' + name + '.js'); }
 export function respond(target, revision) {
     target.label = Request.Json.label;
     target.revision = revision;
-    target.queued = Hellfiles.GetStatus().Unprocessed;
-    target.bridge = typeof globalThis.__hellfilesWebhookRequest;
+    target.queued = Noctiflux.GetStatus().Unprocessed;
+    target.bridge = typeof globalThis.__noctifluxWebhookRequest;
     target.node = typeof process;
     Response.Status = 201;
     Response.SetHeader('X-Shared-Version', revision);
@@ -178,13 +178,13 @@ import('./Background Value.js').then(module => log.info('Background revision ' +
             submitted.append(payload["filename"])
             return True
         config=dict(mode="JSON",timeout=4,code=("""
-            const first=Hellfiles.ProcessFile(Request.Json.path);
+            const first=Noctiflux.ProcessFile(Request.Json.path);
             const errors=[];
             for(const bad of [12, "missing"]){
-              try { Hellfiles.ProcessFile(bad); }
+              try { Noctiflux.ProcessFile(bad); }
               catch(error) { errors.push(error.message); }
             }
-            return {first, errors, host:typeof globalThis.__hellfilesWebhookRequest};
+            return {first, errors, host:typeof globalThis.__noctifluxWebhookRequest};
         """))
         status,raw,_,_ = hooks.run_engine(config,{"Json":{"path":"folder/media.txt"}},{},helpers={"processFile":process})
         self.assertEqual(status,200)
@@ -231,7 +231,7 @@ import('./Background Value.js').then(module => log.info('Background revision ' +
                     Notification.Warning("Check","   "),Notification.Error("Unavailable","Retained"),
                     Notification.Info(" \\t "),typeof Notification.Critical],
                   globals: [FileInfo===globalThis.FileInfo,Notification===globalThis.Notification],
-                  bridge: typeof globalThis.__hellfilesWebhookRequest
+                  bridge: typeof globalThis.__noctifluxWebhookRequest
                 };
             """)
             status,body,_,logs=hooks.run_engine(config,request,{},helpers=helpers)
@@ -781,7 +781,7 @@ import('./Background Value.js').then(module => log.info('Background revision ' +
               raw: http.GetByteArrayAsync(base+"/bytes").Result,
               fixed: http.GetStringAsync(base+"/fixed-length").Result,
               rejected:[wrong.IsFaulted],
-              global:typeof globalThis.__hellfilesWebhookRequest
+              global:typeof globalThis.__noctifluxWebhookRequest
             };
             for(const uri of [foreign+"/destination",base+"/leave",base+"/large"]){
               try { http.GetAsync(uri).Result; }

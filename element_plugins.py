@@ -1,7 +1,7 @@
 """Operator-installed elements written in Python.
 
 A plugin is a folder holding ``plugin.json`` and ``plugin.py``. The folders live under the
-directory named by ``HELLFILES_ELEMENT_PLUGINS``. Only someone with access to that directory
+directory named by ``NOCTIFLUX_ELEMENT_PLUGINS``. Only someone with access to that directory
 on the server or worker can install one; nothing uploaded through the interface is loaded.
 
 ``plugin.json``::
@@ -78,7 +78,7 @@ def _load(folder):
     if not isinstance(plugin, str) or not IDENTIFIER.fullmatch(plugin) or "." in plugin:
         raise PluginError(f"{folder.name}: plugin.json needs a lowercase id")
     source = folder / "plugin.py"
-    spec = importlib.util.spec_from_file_location("hellfiles_plugin_" + plugin, source)
+    spec = importlib.util.spec_from_file_location("noctiflux_plugin_" + plugin, source)
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
     found = {}
@@ -107,7 +107,7 @@ def _load(folder):
 @lru_cache(maxsize=1)
 def installed():
     """Return every plugin element by identifier. Loaded once per process."""
-    configured = os.environ.get("HELLFILES_ELEMENT_PLUGINS")
+    configured = os.environ.get("NOCTIFLUX_ELEMENT_PLUGINS")
     if not configured:
         return {}
     found = {}

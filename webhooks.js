@@ -39,7 +39,7 @@
     const ips=input(form,'Allowed IPs · one address, range, wildcard or CIDR per line','textarea',(h.ips||[]).join('\n'))
     const origins=input(form,'Outbound HTTP origins · one scheme, host and optional port per line','textarea',(h.httpOrigins||[]).join('\n'))
     origins.placeholder='http://sonarr:8989'
-    const code=input(form,'JavaScript','textarea',h.code??'return Hellfiles.GetStatus();');code.rows=9
+    const code=input(form,'JavaScript','textarea',h.code??'return Noctiflux.GetStatus();');code.rows=9
     const help=input(form,'Help (Markdown source)','textarea',h.help)
     const enabled=input(form,'Enabled','input');enabled.type='checkbox';enabled.style.width='auto';enabled.checked=h.enabled??true
     function fields(){sig.hidden=auth.value!=='Signature';timeout.disabled=mode.value==='None'}

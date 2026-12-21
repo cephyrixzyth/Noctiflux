@@ -136,7 +136,7 @@ def digest(code):
 
 
 def approved(code, language=1):
-    root = os.environ.get("HELLFILES_TRUSTED_SHELL_DIR")
+    root = os.environ.get("NOCTIFLUX_TRUSTED_SHELL_DIR")
     if not root:
         return False
     path = Path(root) / (digest(code) + EXTENSIONS[language])
@@ -203,13 +203,13 @@ def execute(language, model, working_path, original_path, variables=None, *,
         return '"' + reference + '"' if quoted else reference
 
     code = PLACEHOLDER.sub(expand,model["code"])
-    downloader = os.environ.get("HELLFILES_YTDLP")
+    downloader = os.environ.get("NOCTIFLUX_YTDLP")
     if language == 1 and downloader:
         env["HF_YTDLP"] = downloader
         code = re.sub(r"(?m)^([ \t]*)/app/common/yt-dlp/yt-dlp(?=[ \t]|$)",
                       r'\1"${HF_YTDLP}"', code)
     workspace = Path(original_path).resolve().parent
-    with tempfile.TemporaryDirectory(prefix="hellfiles-shell-") as temp:
+    with tempfile.TemporaryDirectory(prefix="noctiflux-shell-") as temp:
         script = Path(temp) / ("step" + EXTENSIONS[language])
         script.write_text(HELPERS[language] + code, encoding="utf-8-sig" if language == 3 else "utf-8")
         with tempfile.TemporaryFile(mode="w+t", encoding="utf-8", errors="replace") as stdout, \

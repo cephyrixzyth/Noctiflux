@@ -81,7 +81,7 @@ import public_files
 import signed_search_order
 import public_tasks
 import docker_mods
-import public_docker_mods
+import docker_mod_api
 import logging
 import service_logs
 import public_workflows
@@ -95,7 +95,7 @@ from contextlib import ExitStack
 from operations import OPS
 
 ROOT = Path(__file__).resolve().parent
-DATA = Path(os.environ.get("HELLFILES_DATA", ROOT / "data"))
+DATA = Path(os.environ.get("NOCTIFLUX_DATA", ROOT / "data"))
 PORT = int(os.environ.get("PORT", 8787))
 wake = threading.Event()
 external_db = None
@@ -108,15 +108,15 @@ def configured_agent_origin(value):
         url = urlsplit(value)
         port = url.port
     except ValueError as error:
-        raise ValueError("HELLFILES_AGENT_ORIGIN must be an HTTP or HTTPS origin") from error
+        raise ValueError("NOCTIFLUX_AGENT_ORIGIN must be an HTTP or HTTPS origin") from error
     if (url.scheme not in ("http", "https") or not url.hostname or url.username is not None
             or url.path not in ("", "/") or "?" in value or "#" in value or port == 0
             or any(ord(char) < 33 or ord(char) > 126 for char in value)):
-        raise ValueError("HELLFILES_AGENT_ORIGIN must be an HTTP or HTTPS origin")
+        raise ValueError("NOCTIFLUX_AGENT_ORIGIN must be an HTTP or HTTPS origin")
     return f"{url.scheme}://{url.netloc.lower()}"
 
 
-AGENT_ORIGIN = configured_agent_origin(os.environ.get("HELLFILES_AGENT_ORIGIN"))
+AGENT_ORIGIN = configured_agent_origin(os.environ.get("NOCTIFLUX_AGENT_ORIGIN"))
 
 
 def db():
@@ -975,7 +975,7 @@ class Handler(BaseHTTPRequestHandler):
                 configs = {}
                 for service in media_connections.SERVICES:
                     config = media_connections.settings(service, con)
-                    config["has_token"] = bool(config.pop("AccessToken"))
+                    config["has_token"] = bool(config.pop("access_token"))
                     configs[service] = config
                 return self.reply(configs)
             if path.startswith("/forge-upload/"):
@@ -1027,7 +1027,7 @@ class Handler(BaseHTTPRequestHandler):
                                            container=docker_mods.available()))
                 key = self.path.removeprefix("/docker-mod-export/")
                 doc = docker_mods.get(con, key)
-                return public_docker_mods.download(self, doc) if doc else self.send_error(404)
+                return docker_mod_api.download(self, doc) if doc else self.send_error(404)
             if self.path == "/api-settings":
                 if self.actor[1]!="admin": return self.send_error(403)
                 return self.reply(public_api.admin_settings(con))
@@ -1498,7 +1498,7 @@ class Handler(BaseHTTPRequestHandler):
             if self.path.startswith("/flux/"):
                 with closing(db()) as con:
                     return flux.serve(self,con,db,DATA,wake)
-            if (self.path.startswith("/api/file-drop/user/") and self.headers.get("Authorization") is not None
+            if (self.path.startswith("/api/drop-users/") and self.headers.get("Authorization") is not None
                     and not any(header in self.headers for header in ("X-Signature", "X-Timestamp", "X-Nonce"))):
                 with closing(db()) as con, con:
                     return drop_accounts.token_api(self,con)
@@ -1527,7 +1527,7 @@ class Handler(BaseHTTPRequestHandler):
                 if self.headers.get("Content-Type") not in ("application/zip", "application/octet-stream"):
                     return self.send_error(415)
                 self.connection.settimeout(60)
-                provided = self.headers.get("X-Hellfiles-Restore")
+                provided = self.headers.get("X-Noctiflux-Restore")
                 options = json.loads(unquote(provided, errors="strict")) if provided is not None else None
                 return self.restore_backup(stream=self.rfile, size=int(self.headers.get("Content-Length", "0")),
                                            options=options)
@@ -1906,12 +1906,12 @@ class Handler(BaseHTTPRequestHandler):
                         model = docker_mods.import_script(obj.get("filename"), obj.get("code"))
                         result = docker_mods.save(con, model, actor, ip)
                     elif action == "delete":
-                        docker_mods.delete(con, public_docker_mods.uids(obj), actor, ip)
+                        docker_mods.delete(con, docker_mod_api.uids(obj), actor, ip)
                     elif action == "move":
                         up = obj.get("up")
                         if type(up) is not bool:
                             raise ValueError("Choose a move direction")
-                        docker_mods.move(con, public_docker_mods.uids(obj), up, actor, ip)
+                        docker_mods.move(con, docker_mod_api.uids(obj), up, actor, ip)
                     else:
                         raise ValueError("Unknown Docker Mod action")
                 sync_startup_mods()
@@ -2133,8 +2133,8 @@ class Handler(BaseHTTPRequestHandler):
                 elif self.path == "/smtp-settings":
                     if obj.get("action")=="test":
                         config=native_email.form_settings(con,obj)
-                        result=native_email.send_configured(config,[config["FROM"]],"Hellfiles Test Email",
-                                                           "This is a test email from Hellfiles to verify your SMTP settings.")
+                        result=native_email.send_configured(config,[config["FROM"]],"Noctiflux Test Email",
+                                                           "This is a test email from Noctiflux to verify your SMTP settings.")
                         if result!=1:
                             raise ValueError("Test email delivery failed")
                         con.execute("INSERT INTO audit_events(actor,actor_type,ip,action,kind) VALUES(?,?,?,?,?)",
@@ -2204,7 +2204,7 @@ if __name__ == "__main__" and "--copy-db" in sys.argv[1:]:
 
 
 if __name__ == "__main__":
-    server = ThreadingHTTPServer((os.environ.get("HELLFILES_LISTEN", "127.0.0.1"), PORT), Handler)
+    server = ThreadingHTTPServer((os.environ.get("NOCTIFLUX_LISTEN", "127.0.0.1"), PORT), Handler)
     DATA.mkdir(exist_ok=True, parents=True)
     guard = ExitStack()
     guard.enter_context(backup.exclusive(DATA))
@@ -2294,7 +2294,7 @@ if __name__ == "__main__":
         Handler.search_order.start_retention(db)
     with closing(db()) as con:
         service_logs.start(DATA, service_logs.settings(con))
-    logging.getLogger("server").info("Hellfiles listening on port %s", PORT)
+    logging.getLogger("server").info("Noctiflux listening on port %s", PORT)
     if docker_mods.available():
         apply_startup_mods()
         threading.Thread(target=watch_mods, name="docker-mods", daemon=True).start()

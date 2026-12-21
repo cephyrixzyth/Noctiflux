@@ -89,7 +89,7 @@ def source_model(path, tracks, descriptions, probe, report, bitrate, *, duration
                                 IndexString=f"0:{index}", InputFileIndex=0, PixelFormat=None,
                                 IsInterlaced=False, Is444=False, ColorSpace=None, ColorPrimaries=None,
                                 ColorTransfer=None, ColorRange=None, Is422=False))
-    result = dict(FileName=str(path), Bitrate=bitrate, AlreadyProcessed="Created by Hellfiles" in report,
+    result = dict(FileName=str(path), Bitrate=bitrate, AlreadyProcessed="Created by Noctiflux" in report,
                   Chapters=chapters, Attachments=attachments)
     for kind in STREAM_KINDS:
         result[kind.title() + "Streams"] = [originals[track["index"]] for track in tracks if track["kind"] == kind]
@@ -299,7 +299,7 @@ def script_builder_model(plan):
                  VideoInfo=source, CutDuration=duration_value(plan, "trim_end"), StartTime=duration_value(plan, "start_time"),
                  device=plan.get("device"), remove_additional_metadata=plan.get("remove_metadata", False),
                  StripDovi=bool(plan.get("strip_dovi")), PostProcessing=[],
-                 **{"DisableHellfilesMetadata": plan.get("disable_metadata", False)})
+                 **{"DisableNoctifluxMetadata": plan.get("disable_metadata", False)})
     originals = {stream["IndexString"]: stream for kind in STREAM_KINDS
                  for stream in source[kind.title() + "Streams"]}
     current = plan["streams"]

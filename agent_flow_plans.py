@@ -88,7 +88,7 @@ def trusted_scripts(bundle):
 
 
 def unavailable_shared_alias(key):
-    return "HellfilesUnavailable_" + sha256(key.encode()).hexdigest()
+    return "NoctifluxUnavailable_" + sha256(key.encode()).hexdigest()
 
 
 def rewrite_script_imports(code, aliases, module=""):
@@ -126,8 +126,8 @@ def pinned_scripts(bundle, plans):
     if modules:
         encoded = json.dumps(modules, sort_keys=True, ensure_ascii=True, separators=(",", ":"))
         revision = sha256(encoded.encode("ascii")).hexdigest()
-        ids = {key: uuid5(NAMESPACE_URL, f"hellfiles:agent-shared:{revision}:{key}") for key in sorted(modules)}
-        module_aliases = {key: "HellfilesPinned_" + uid.hex for key, uid in ids.items()}
+        ids = {key: uuid5(NAMESPACE_URL, f"noctiflux:agent-shared:{revision}:{key}") for key in sorted(modules)}
+        module_aliases = {key: "NoctifluxPinned_" + uid.hex for key, uid in ids.items()}
         for key, uid in ids.items():
             code = rewrite_script_imports(modules[key], module_aliases, key)
             shared.append(dict(uid=str(uid), name=module_aliases[key],
@@ -138,7 +138,7 @@ def pinned_scripts(bundle, plans):
                        if (target := native_javascript.shared_key(ref.specifier, key)) not in module_aliases}
             for target in sorted(missing):
                 name = unavailable_shared_alias(target)
-                uid = uuid5(NAMESPACE_URL, "hellfiles:unavailable-shared:" + target)
+                uid = uuid5(NAMESPACE_URL, "noctiflux:unavailable-shared:" + target)
                 code = "throw Error(" + json.dumps("Shared script is unavailable: " + target) + ");"
                 shared.append(dict(uid=str(uid), name=name, code=code, type=2, language=0))
     snapshots, aliases = {}, {}
@@ -152,7 +152,7 @@ def pinned_scripts(bundle, plans):
             if not language:
                 document = {**document, "code": rewrite_script_imports(source, module_aliases)}
             encoded = json.dumps(document, sort_keys=True, ensure_ascii=True, separators=(",", ":"))
-            uid = str(uuid5(UUID(key), "hellfiles:agent-script:" + sha256(encoded.encode("ascii")).hexdigest()))
+            uid = str(uuid5(UUID(key), "noctiflux:agent-script:" + sha256(encoded.encode("ascii")).hexdigest()))
             snapshots[key] = {**document, "uid": uid}
         aliases[name] = snapshots[key]
     inline = {code: rewrite_script_imports(code, module_aliases) for code in bundle.get("inlineSources", ())}
@@ -190,7 +190,7 @@ def pin_failure_assignment(steps, document):
     else:
         payload = document
     digest = sha256(json.dumps(payload,sort_keys=True).encode()).hexdigest()
-    alias = str(uuid5(UUID(document["Uid"]), "hellfiles:assigned-failure:"+digest))
+    alias = str(uuid5(UUID(document["Uid"]), "noctiflux:assigned-failure:"+digest))
     return {**plan, MARKER:alias, DOCUMENTS:[{**published,"Uid":alias}]}
 
 

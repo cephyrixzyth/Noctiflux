@@ -1,4 +1,4 @@
-"""Server restart coordination and release discovery for Hellfiles."""
+"""Server restart coordination and release discovery for Noctiflux."""
 import http.client
 import json
 import logging
@@ -70,10 +70,10 @@ def components(value):
 
 
 def release_source(channel):
-    named = os.environ.get("HELLFILES_RELEASE_MANIFEST_" + channel.upper(), "").strip()
+    named = os.environ.get("NOCTIFLUX_RELEASE_MANIFEST_" + channel.upper(), "").strip()
     if named:
         return named
-    return os.environ.get("HELLFILES_RELEASE_MANIFEST", "").strip()
+    return os.environ.get("NOCTIFLUX_RELEASE_MANIFEST", "").strip()
 
 
 def release_configured():

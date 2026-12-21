@@ -24,7 +24,7 @@ class DesktopFormulaTests(unittest.TestCase):
                 toc, data = save_image(open_cue(original),target)
             self.assertEqual(open_cue(toc).lead_out,1)
             self.assertEqual(data.read_bytes(),(root/"source.bin").read_bytes())
-            self.assertFalse(any(root.glob(".hellfiles-disc-*")))
+            self.assertFalse(any(root.glob(".noctiflux-disc-*")))
 
     @unittest.skipUnless(shutil.which("ffmpeg") and shutil.which("ffprobe"),"Requires FFmpeg tools")
     def test_desktop_audio_publishes_the_exact_selected_cover_for_each_codec(self):

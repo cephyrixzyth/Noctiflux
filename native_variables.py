@@ -133,12 +133,12 @@ def supports(kind, model):
 
 class ExecutedNode(dict):
     def __str__(self):
-        return "Hellfiles.Shared.Models.ExecutedNode"
+        return "Noctiflux.Shared.Models.ExecutedNode"
 
 
 class ExecutedFlowElements(list):
     def __str__(self):
-        return "System.Collections.Generic.List`1[Hellfiles.Shared.Models.ExecutedNode]"
+        return "System.Collections.Generic.List`1[Noctiflux.Shared.Models.ExecutedNode]"
 
 
 def workflow_items(variables):

@@ -17,7 +17,7 @@ import native_files
 from operations import OPS
 
 LIMIT = 1024 * 1024
-WEBHOOK_FORMAT = "hellfiles.webhook/1"
+WEBHOOK_FORMAT = "noctiflux.webhook/1"
 WEBHOOK_FIELDS = {"code", "route", "method", "mode", "timeout", "auth", "algorithm", "signatureHeader"}
 
 
@@ -137,7 +137,7 @@ def import_webhook(con, document):
 
     if (not isinstance(document, dict) or set(document) != {"format", "uid", "name", "description", "help", "webhook"}
             or document["format"] != WEBHOOK_FORMAT):
-        raise ValueError("Choose a Hellfiles webhook package")
+        raise ValueError("Choose a Noctiflux webhook package")
     identifier = document["uid"]
     if not isinstance(identifier, str) or not re.fullmatch(r"[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}", identifier):
         raise ValueError("Invalid webhook package identity")

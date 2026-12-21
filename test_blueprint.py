@@ -56,7 +56,7 @@ class BlueprintTests(unittest.TestCase):
 
     def test_plain_reasons_for_bad_documents(self):
         good = blueprint.encode(flow_defaults.definitions()[0])
-        cases = (({"format": "other"}, "Not a Hellfiles blueprint"), ({"name": " "}, "needs a name"),
+        cases = (({"format": "other"}, "Not a Noctiflux blueprint"), ({"name": " "}, "needs a name"),
                  ({"kind": "loop"}, "kind must be"), ({"extra": 1}, "Unknown blueprint entries: extra"),
                  ({"id": "nope"}, "must be a UUID"),
                  ({"steps": [{**good["steps"][0], "routes": {"Done": "missing"}}]}, "does not exist"),

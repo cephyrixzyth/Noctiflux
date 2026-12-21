@@ -24,7 +24,7 @@ import agent_preflight
 
 
 LOCAL_NAME = "Internal Processing Node"
-LOCAL_ADDRESS = "HellfilesServer"
+LOCAL_ADDRESS = "NoctifluxServer"
 ALL_HOURS = "1" * 672
 POLL_FRESH_SECONDS = 12
 AGENT_SEEN_SECONDS = 120
@@ -94,7 +94,7 @@ def setup(con):
 
 
 def local_uid():
-    return agent_uid(LOCAL_NAME, os.environ.get("HELLFILES_AGENT_UID"))
+    return agent_uid(LOCAL_NAME, os.environ.get("NOCTIFLUX_AGENT_UID"))
 
 
 def agent_uid(name, configured=None):

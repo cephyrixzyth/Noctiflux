@@ -950,15 +950,15 @@ def snapshot(con):
 
 def export(con):
     """Portable, database-only JSON payload, including individual stream measurements."""
-    return {"schema": "hellfiles.reporting.v1", "jobs": snapshot(con)}
+    return {"schema": "noctiflux.reporting.v1", "jobs": snapshot(con)}
 
 
 if __name__ == "__main__":
     import argparse
     import sys
 
-    parser = argparse.ArgumentParser(description="Export persisted Hellfiles measurements to standard output")
-    parser.add_argument("--database", type=Path, required=True, help="Path to the Hellfiles queue.sqlite file")
+    parser = argparse.ArgumentParser(description="Export persisted Noctiflux measurements to standard output")
+    parser.add_argument("--database", type=Path, required=True, help="Path to the Noctiflux queue.sqlite file")
     args = parser.parse_args()
     with closing(sqlite3.connect(args.database.resolve().as_uri() + "?mode=ro", uri=True)) as database:
         json.dump(export(database), sys.stdout, ensure_ascii=True, indent=2)

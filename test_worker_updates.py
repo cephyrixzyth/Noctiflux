@@ -26,10 +26,10 @@ class WorkerUpdateTests(unittest.TestCase):
         self.public = self.root / "release.pub"
         self.public.write_bytes(key.public_key().public_bytes(serialization.Encoding.PEM,
                                                                serialization.PublicFormat.SubjectPublicKeyInfo))
-        self.archive = self.root / "Hellfiles.zip"
+        self.archive = self.root / "Noctiflux.zip"
         with ZipFile(self.archive, "w") as package:
-            package.writestr("hellfiles/release.json", '{"version":"1.4.0"}')
-            package.writestr("hellfiles/remote.py", 'print("Hellfiles worker 1.4.0")\n')
+            package.writestr("noctiflux/release.json", '{"version":"1.4.0"}')
+            package.writestr("noctiflux/remote.py", 'print("Noctiflux worker 1.4.0")\n')
         self.manifest = worker_updates.sign(self.archive, self.secret)
         self.updater = worker_updates.Updater("http://localhost:8787", "worker", "fixture", self.root / "managed", self.public)
 
@@ -54,11 +54,11 @@ class WorkerUpdateTests(unittest.TestCase):
         self.assertEqual(entry, self.updater.selected())
         with patch.object(maintenance, "VERSION", "1.4.1"):
             self.assertIsNone(self.updater.selected())
-        self.assertEqual(entry.read_text(), 'print("Hellfiles worker 1.4.0")\n')
+        self.assertEqual(entry.read_text(), 'print("Noctiflux worker 1.4.0")\n')
 
     def test_release_publication_matches_the_running_server_version(self):
         (self.root / "worker-release.json").write_text(json.dumps(self.manifest))
-        with patch.dict("os.environ", HELLFILES_WORKER_RELEASE_DIR=str(self.root)):
+        with patch.dict("os.environ", NOCTIFLUX_WORKER_RELEASE_DIR=str(self.root)):
             self.assertIsNone(worker_updates.published())
             with patch.object(maintenance, "VERSION", "1.4.0"):
                 with sqlite3.connect(":memory:") as con:
@@ -71,10 +71,10 @@ class WorkerUpdateTests(unittest.TestCase):
                 self.assertIsNone(worker_updates.published())
 
     def test_archive_rejects_path_escapes_symlinks_and_case_collisions(self):
-        symlink = ZipInfo("hellfiles/symlink")
+        symlink = ZipInfo("noctiflux/symlink")
         symlink.create_system = 3
         symlink.external_attr = 0o120777 << 16
-        for members in (("hellfiles/../escape",), (symlink,), ("hellfiles/File", "hellfiles/file")):
+        for members in (("noctiflux/../escape",), (symlink,), ("noctiflux/File", "noctiflux/file")):
             with self.subTest(members=members):
                 bad = self.root / "unsafe.zip"
                 with ZipFile(bad, "w") as package:

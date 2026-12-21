@@ -41,7 +41,7 @@ class GraphTests(unittest.TestCase):
         logs = []
         list(graph.iterate(plan, lambda:"sample.txt", lambda:None,
                            on_log=lambda key, message: logs.append(message)))
-        self.assertIn("ExecutedFlowElements: [Hellfiles.Shared.Models.ExecutedNode]\n", logs[0])
+        self.assertIn("ExecutedFlowElements: [Noctiflux.Shared.Models.ExecutedNode]\n", logs[0])
 
     def test_csharp_size_history_across_working_files(self):
         import tempfile

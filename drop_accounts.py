@@ -2,6 +2,7 @@
 from html import escape
 import hashlib
 import hmac
+import json
 from ipaddress import ip_address
 import re
 import secrets
@@ -486,24 +487,28 @@ def set_balance(con, uid, amount, *, add=False, maximum=(1 << 31) - 1):
 
 def token_api(handler,con):
     import os
-    key=os.environ.get("HELLFILES_DROP_ACCESS_TOKEN","")
+    key=os.environ.get("NOCTIFLUX_DROP_ACCESS_TOKEN","")
     if not key:
         return handler.reply({"error":"API disabled"},code=404)
     provided=handler.headers.get("Authorization","")
     if not hmac.compare_digest(provided.encode(),key.encode()):
         return handler.reply({"error":"Unauthorized"},code=401)
-    pattern=r"/api/file-drop/user/([a-fA-F0-9-]{32,36})/(give-tokens|set-tokens)/([0-9]{1,10})"
-    match=re.fullmatch(pattern,handler.path)
+    match=re.fullmatch(r"/api/drop-users/([a-f0-9-]{36})/tokens",handler.path)
     if not match:
-        return handler.reply({"error":"Unknown FileDrop token endpoint"},code=404)
+        return handler.reply({"error":"Unknown endpoint"},code=404)
     try:
+        length=int(handler.headers.get("Content-Length","0"))
+        model=json.loads(handler.rfile.read(length)) if 0<length<=1024 else None
+        if not isinstance(model,dict) or len(model)!=1 or next(iter(model)) not in ("add","set"):
+            raise ValueError
+        adding="add" in model
         user_id=uuid.UUID(match[1]).hex
-        amount=number(int(match[3]))
-    except ValueError:
-        return handler.reply({"error":"Invalid user or amount"},code=400)
+        amount=number(model["add" if adding else "set"])
+    except (ValueError,TypeError):
+        return handler.reply({"error":'Send {"add": n} or {"set": n}'},code=400)
     con.execute("BEGIN IMMEDIATE")
     try:
-        updated = set_balance(con, user_id, amount, add=match[2]=="give-tokens", maximum=1000000000)
+        updated = set_balance(con, user_id, amount, add=adding, maximum=1000000000)
     except ValueError as error:
         return handler.reply({"error":str(error)},code=400)
     if updated is None:

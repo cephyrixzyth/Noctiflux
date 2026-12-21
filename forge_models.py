@@ -11,8 +11,8 @@ from urllib.error import URLError
 from uuid import UUID
 
 TASK = "download-speech-model"
-MARKER = ".hellfiles-model.json"
-STAGING = ".hellfiles-downloads"
+MARKER = ".noctiflux-model.json"
+STAGING = ".noctiflux-downloads"
 
 
 @lru_cache(maxsize=1)
@@ -67,7 +67,7 @@ class ModelRedirect(HTTPRedirectHandler):
 
 
 def fetch(url):
-    request = Request(url,headers={"User-Agent":"Hellfiles Forge","Accept-Encoding":"identity"})
+    request = Request(url,headers={"User-Agent":"Noctiflux Forge","Accept-Encoding":"identity"})
     return build_opener(ModelRedirect()).open(request,timeout=30)
 
 

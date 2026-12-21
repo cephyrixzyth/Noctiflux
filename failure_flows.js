@@ -102,7 +102,7 @@
    const row=item(f.name,detail)
    if(consoleArea(data,'Flows',data.role==='admin'))row.append(
     actionButton('Edit graph',()=>editGraph(f)),actionButton('Edit actions',()=>editActions(f)))
-   if(consoleArea(data,'Flows',data.role==='admin'))row.append(actionButton('Export Hellfiles',async()=>{
+   if(consoleArea(data,'Flows',data.role==='admin'))row.append(actionButton('Export Noctiflux',async()=>{
     try{await exportDefinition(f,'/failure-export/')}catch(e){row.append(make('small',e.message))}
    }))
    if(consoleArea(data,'Flows',data.role==='admin')){

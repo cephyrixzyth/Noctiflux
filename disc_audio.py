@@ -214,7 +214,7 @@ def convert(cue, destination, number, title, start, stop, codec, bitrate, sample
             "Album":disc.title,"AlbumArtist":disc.artist,"Artist":track.artist,"ArtistName":track.artist}
     if metadata:
         tags.update(metadata)
-    with TemporaryDirectory(prefix="hellfiles-cd-") as temporary:
+    with TemporaryDirectory(prefix="noctiflux-cd-") as temporary:
         work = Path(temporary)
         source = work/"track.wav"
         with wave.open(str(source),"wb") as wav:
@@ -269,7 +269,7 @@ def save_image(disc, cue_path, *, check=lambda: None, progress=lambda number: No
         raise FileExistsError("A CUE or BIN file already exists at that location.")
     lines = [f'FILE "{binary.name}" BINARY']
     written_sectors = 0
-    with TemporaryDirectory(prefix=".hellfiles-disc-",dir=cue.parent) as temporary:
+    with TemporaryDirectory(prefix=".noctiflux-disc-",dir=cue.parent) as temporary:
         stage = Path(temporary)
         staged_binary = stage/"image.bin"
         with staged_binary.open("wb") as output:

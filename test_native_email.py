@@ -37,8 +37,8 @@ class EmailTests(unittest.TestCase):
     def test_report_chart_and_plain_text_are_both_delivered(self):
         from report_charts import daily_charts
         charts=daily_charts([("2026-01-01",1,1024,None),("2026-01-03",3,0,2)])
-        env={"HELLFILES_SMTP_HOST":"localhost","HELLFILES_SMTP_SECURITY":"plain",
-             "HELLFILES_SMTP_FROM":"sender@example.invalid"}
+        env={"NOCTIFLUX_SMTP_HOST":"localhost","NOCTIFLUX_SMTP_SECURITY":"plain",
+             "NOCTIFLUX_SMTP_FROM":"sender@example.invalid"}
         with patch.dict(os.environ,env,clear=True),patch("smtplib.SMTP") as smtp:
             smtp.return_value.send_message.return_value={}
             self.assertEqual(native_email.send(["a@example.invalid"],"Report","<clip>",charts=charts),1)
@@ -54,8 +54,8 @@ class EmailTests(unittest.TestCase):
             self.assertTrue(part.get_payload(decode=True).startswith(bytes.fromhex("89504e470d0a1a0a")))
 
     def test_titled_report_has_safe_html_without_any_rows_or_charts(self):
-        env={"HELLFILES_SMTP_HOST":"localhost","HELLFILES_SMTP_SECURITY":"plain",
-             "HELLFILES_SMTP_FROM":"sender@example.invalid"}
+        env={"NOCTIFLUX_SMTP_HOST":"localhost","NOCTIFLUX_SMTP_SECURITY":"plain",
+             "NOCTIFLUX_SMTP_FROM":"sender@example.invalid"}
         subject = "Empty <archive> & Résumé"
         body = "No files < matched."
         with patch.dict(os.environ,env,clear=True), patch("smtplib.SMTP") as smtp:
@@ -71,8 +71,8 @@ class EmailTests(unittest.TestCase):
         self.assertIn("No files &lt; matched.",html)
 
     def test_html_only_report_reuses_inline_metric_images(self):
-        env = {"HELLFILES_SMTP_HOST": "localhost", "HELLFILES_SMTP_SECURITY": "plain",
-               "HELLFILES_SMTP_FROM": "sender@example.invalid"}
+        env = {"NOCTIFLUX_SMTP_HOST": "localhost", "NOCTIFLUX_SMTP_SECURITY": "plain",
+               "NOCTIFLUX_SMTP_FROM": "sender@example.invalid"}
         table = {"summary": "Fixture", "metrics": [("period", "Period", "1 Jan")],
                  "sections": [("Video codecs", ("Codec", "Count"), [("vp9", 2)]),
                               ("Audio codecs", ("Codec", "Count"), [("aac", 3)])],
@@ -99,8 +99,8 @@ class EmailTests(unittest.TestCase):
     def test_plain_body_with_markup_and_unicode_survives_serialization(self):
         model = {"recipients":["a@example.invalid","b@example.invalid"],
                  "subject":"Result {file.name}", "body":"<b>{{ file.name }}</b>\nΔ completed"}
-        env = {"HELLFILES_SMTP_HOST":"localhost","HELLFILES_SMTP_SECURITY":"plain",
-               "HELLFILES_SMTP_FROM":"sender@example.invalid","HELLFILES_SMTP_FROM_NAME":"Media, Operations"}
+        env = {"NOCTIFLUX_SMTP_HOST":"localhost","NOCTIFLUX_SMTP_SECURITY":"plain",
+               "NOCTIFLUX_SMTP_FROM":"sender@example.invalid","NOCTIFLUX_SMTP_FROM_NAME":"Media, Operations"}
         with patch.dict(os.environ,env,clear=True),patch("smtplib.SMTP") as smtp:
             relay = smtp.return_value
             relay.send_message.return_value = {}
@@ -117,8 +117,8 @@ class EmailTests(unittest.TestCase):
     def test_auto_security_selects_transport_from_port_and_capabilities(self):
         for port,advertised in ((465,False),(2525,True),(2525,False)):
             with self.subTest(port=port,advertised=advertised):
-                env={"HELLFILES_SMTP_HOST":"localhost","HELLFILES_SMTP_SECURITY":"auto",
-                     "HELLFILES_SMTP_PORT":str(port),"HELLFILES_SMTP_FROM":"sender@example.invalid"}
+                env={"NOCTIFLUX_SMTP_HOST":"localhost","NOCTIFLUX_SMTP_SECURITY":"auto",
+                     "NOCTIFLUX_SMTP_PORT":str(port),"NOCTIFLUX_SMTP_FROM":"sender@example.invalid"}
                 with patch.dict(os.environ,env,clear=True),patch("smtplib.SMTP") as smtp,patch("smtplib.SMTP_SSL") as tls:
                     relay=(tls if port==465 else smtp).return_value
                     relay.has_extn.return_value=advertised
@@ -131,15 +131,15 @@ class EmailTests(unittest.TestCase):
     def test_explicit_zero_port_and_invalid_ports(self):
         for mode,expected in (("plain",25),("auto",25),("starttls",25),("tls",465)):
             with self.subTest(mode=mode):
-                env={"HELLFILES_SMTP_HOST":"localhost","HELLFILES_SMTP_FROM":"sender@example.invalid",
-                     "HELLFILES_SMTP_SECURITY":mode,"HELLFILES_SMTP_PORT":"0"}
+                env={"NOCTIFLUX_SMTP_HOST":"localhost","NOCTIFLUX_SMTP_FROM":"sender@example.invalid",
+                     "NOCTIFLUX_SMTP_SECURITY":mode,"NOCTIFLUX_SMTP_PORT":"0"}
                 with patch.dict(os.environ,env,clear=True),patch("smtplib.SMTP") as smtp,patch("smtplib.SMTP_SSL") as tls:
                     transport=tls if mode=="tls" else smtp
                     transport.return_value.send_message.return_value={}
                     self.assertEqual(native_email.send(["a@example.invalid"],"Subject","Body"),1)
                     self.assertEqual(transport.call_args.args,("localhost",expected))
                 for invalid in ("-1","65536","invalid"):
-                    with patch.dict(os.environ,dict(env,HELLFILES_SMTP_PORT=invalid),clear=True),patch("smtplib.SMTP") as smtp,patch("smtplib.SMTP_SSL") as tls:
+                    with patch.dict(os.environ,dict(env,NOCTIFLUX_SMTP_PORT=invalid),clear=True),patch("smtplib.SMTP") as smtp,patch("smtplib.SMTP_SSL") as tls:
                         self.assertEqual(native_email.send(["a@example.invalid"],"Subject","Body"),2)
                         smtp.assert_not_called()
                         tls.assert_not_called()
@@ -152,7 +152,7 @@ class EmailTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as folder,patch.object(native_email,"server_db",None):
             def connect():
                 return sqlite3.connect(Path(folder)/"queue")
-            with patch.dict(os.environ,{"HELLFILES_SMTP_HOST":"environment","HELLFILES_SMTP_PASSWORD":"legacy"},clear=True):
+            with patch.dict(os.environ,{"NOCTIFLUX_SMTP_HOST":"environment","NOCTIFLUX_SMTP_PASSWORD":"legacy"},clear=True):
                 with closing(connect()) as con,con:
                     native_email.setup(con,connect)
                     config=dict(HOST="saved",PORT="25",SECURITY="plain",USERNAME="user",

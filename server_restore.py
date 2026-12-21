@@ -116,7 +116,7 @@ def inspect(source, key):
             raise ValueError("Invalid files in the online backup")
     record = server_backups.describe(source, 0, key if key is not None else archive_id)
     if maintenance.components(record["version"]) > maintenance.components(maintenance.VERSION):
-        raise ValueError("Upgrade Hellfiles before restoring this newer backup")
+        raise ValueError("Upgrade Noctiflux before restoring this newer backup")
     return "metadata", record
 
 
@@ -164,13 +164,13 @@ def prepare_import(folder, ident, size, original, candidate):
 
 
 def prepare(candidate):
-    env = {**os.environ, "HELLFILES_DATA": str(candidate)}
+    env = {**os.environ, "NOCTIFLUX_DATA": str(candidate)}
     env.pop(server_database.SERVER_CONNECTION, None)
     result = subprocess.run([sys.executable, "-c", "import app; app.setup()"],
                             cwd=Path(__file__).resolve().parent, env=env, capture_output=True, timeout=120)
     if result.returncode:
         LOG.warning("Restore preflight failed: %s", result.stderr.decode(errors="replace")[-2500:])
-        raise ValueError("Hellfiles could not start with this backup")
+        raise ValueError("Noctiflux could not start with this backup")
     with closing(sqlite3.connect(candidate / "queue.sqlite")) as con:
         with con:
             for table in SESSIONS:

@@ -67,7 +67,7 @@ def shell(title, body, *, browser=False):
     scripts = '<script defer src="/forge.js"></script><script defer src="/forge_console.js"></script>' if browser else ""
     return (f'<!doctype html><html lang="en"><meta charset="utf-8">'
             f'<meta name="viewport" content="width=device-width, initial-scale=1">'
-            f'<title>{escape(title)} · Hellfiles Forge</title><style>{STYLE}</style>{scripts}<body>{body}</body></html>').encode()
+            f'<title>{escape(title)} · Noctiflux Forge</title><style>{STYLE}</style>{scripts}<body>{body}</body></html>').encode()
 
 
 def same_origin(handler):
@@ -194,7 +194,7 @@ class Console:
         handler.end_headers()
 
     def oidc_page(self, handler, title, message, *, state_cookie=None):
-        body = (f'<main class="sign-in"><h1>Hellfiles Forge</h1><h2>{escape(title)}</h2>'
+        body = (f'<main class="sign-in"><h1>Noctiflux Forge</h1><h2>{escape(title)}</h2>'
                 f'<p>{escape(message)}</p><a href="/login">Sign in with OpenID Connect</a></main>')
         headers = {**PAGE_HEADERS, "Referrer-Policy": "no-referrer"}
         if state_cookie:
@@ -248,7 +248,7 @@ class Console:
                      if setup and getattr(handler.server, "forge_external_listener", False) else "")
         alert = f'<p role="alert">{escape(error)}</p>' if error else ""
         password_purpose = "new-password" if setup else "current-password"
-        body = f"""<main class="sign-in"><h1>Hellfiles Forge</h1><h2>{label}</h2>{description}{alert}
+        body = f"""<main class="sign-in"><h1>Noctiflux Forge</h1><h2>{label}</h2>{description}{alert}
         <form method="post" action="/login"><label>Username
         <input name="username" autocomplete="username" maxlength="100" required></label>
         <label>Password<input name="password" type="password" autocomplete="{password_purpose}" maxlength="512"
@@ -347,7 +347,7 @@ class Console:
                         '<a href="/logout">Sign out of identity provider</a></div>')
         else:
             sign_out = '<form method="post" action="/logout"><button type="submit">Sign out</button></form>'
-        menu = f'<header><strong>Hellfiles Forge</strong><nav aria-label="Forge">{links}</nav>{sign_out}</header>'
+        menu = f'<header><strong>Noctiflux Forge</strong><nav aria-label="Forge">{links}</nav>{sign_out}</header>'
         body = (self.log_page(handler) if path == "/log" else
                 f'<p id="error" role="status"></p><section id="forge-panel" aria-label="{title}"></section>')
         display = f'{menu}<main data-forge-live="{path}"><h1>{title}</h1>{body}</main>'
@@ -445,7 +445,7 @@ class Console:
     def download(self, handler, path):
         key = uuid(path.removeprefix("/forge-upload/"))
         # Reuse the normal byte selection, receipt, and range handling.
-        handler.path = f"/remote/download/{key}?format=hellfiles"
+        handler.path = f"/remote/download/{key}?format=noctiflux"
         return self.store.serve(handler, handler.server.forge_upload_limit)
 
     def action(self, handler, path):

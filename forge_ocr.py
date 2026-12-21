@@ -31,12 +31,12 @@ def dictionary_languages(language):
 
 
 def dictionary_files(language, store):
-    configured = os.environ.get("HELLFILES_FORGE_OCR_DICTIONARIES")
+    configured = os.environ.get("NOCTIFLUX_FORGE_OCR_DICTIONARIES")
     if configured:
         roots = list(map(Path, configured.split(os.pathsep)))
     else:
         roots = [store / "ocr-dictionaries", LOCAL_TOOLS / "ocr-dictionaries"]
-        packaged = os.environ.get("HELLFILES_FORGE_OCR_BUNDLED_DICTIONARIES")
+        packaged = os.environ.get("NOCTIFLUX_FORGE_OCR_BUNDLED_DICTIONARIES")
         if packaged:
             roots.append(Path(packaged))
     matches = {}
@@ -75,7 +75,7 @@ def tesseract_text(image, language):
     tool_root = LOCAL_TOOLS / "forge-tesseract"
     binary = "tesseract.exe" if os.name == "nt" else "tesseract"
     installed = tool_root / "bin" / binary
-    executable = os.environ.get("HELLFILES_TESSERACT") or (installed if installed.is_file() else shutil.which(binary))
+    executable = os.environ.get("NOCTIFLUX_TESSERACT") or (installed if installed.is_file() else shutil.which(binary))
     if not executable:
         raise FileNotFoundError(f"{binary} was not found")
     options = []
@@ -103,7 +103,7 @@ def easy_language(language):
 
 
 def easy_lines(image, language):
-    helper = Path(os.environ.get("HELLFILES_FORGE_EASYOCR_HELPER",
+    helper = Path(os.environ.get("NOCTIFLUX_FORGE_EASYOCR_HELPER",
                                  LOCAL_TOOLS / "forge-easyocr/ForgeEasyOcr.dll"))
     dotnet = dotnet_executable()
     if not dotnet or not helper.is_file():

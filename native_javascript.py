@@ -478,7 +478,7 @@ def run_flow_code(code, variables, path, original, log, *, arguments=None, entry
     tool_paths = {}
     for name in ("ffmpeg","ffprobe"):
         try:
-            tool_paths[name] = tool("HELLFILES_" + name.upper(), name)
+            tool_paths[name] = tool("NOCTIFLUX_" + name.upper(), name)
         except ValueError:
             continue
     flow["ConfiguredToolPaths"] = tool_paths

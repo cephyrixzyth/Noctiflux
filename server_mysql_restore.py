@@ -10,7 +10,7 @@ import server_mysql as mysql
 import server_mysql_triggers
 
 
-JOURNAL_COMMENT = "Hellfiles database restore "
+JOURNAL_COMMENT = "Noctiflux database restore "
 
 
 def table_names(manifest):
@@ -44,7 +44,7 @@ def acquire(cursor):
     name, _ = mysql.database_layout(cursor, runtime=True)
     cursor.execute("SELECT GET_LOCK(%s,10)", (name,))
     if cursor.fetchone()[0] != 1:
-        raise ValueError("Could not acquire the Hellfiles database transfer lock")
+        raise ValueError("Could not acquire the Noctiflux database transfer lock")
     cursor.execute("SET SESSION lock_wait_timeout=10")
 
 

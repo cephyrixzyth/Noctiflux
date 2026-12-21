@@ -8,7 +8,7 @@ import {createWebhookHttp} from './webhook_http.mjs'
 import {createWebhookStreams} from './webhook_streams.mjs'
 import {completedTask} from './webhook_task.mjs'
 import {createWebhookCancellation} from './webhook_cancellation.mjs'
-const hostName='Hellfiles'
+const hostName='Noctiflux'
 const cacheChannel=process.argv[2]==='--script-cache'
 const webhookChannel=process.argv[2]==='--webhook-helpers'
 const interactive=cacheChannel||webhookChannel
@@ -89,7 +89,7 @@ async function modulePreparer(dynamic){
     const [references]=parse(source);
     const requests=references.filter(ref=>ref.d>=0);
     if(!requests.length)return source;
-    let name="__hellfilesImportShared";
+    let name="__noctifluxImportShared";
     while(source.includes(name))name+="_";
     const chunks=[];
     let offset=0;
@@ -121,7 +121,7 @@ function setSharedLoader(modules,prepare,bootstrap,loadBootstrap){
 }
 
 function sharedEntry(modules,kind){
-  let filename="Shared/.hellfiles-"+kind+".mjs";
+  let filename="Shared/.noctiflux-"+kind+".mjs";
   while(Object.hasOwn(modules,filename))filename+="_";
   return filename;
 }
@@ -140,7 +140,7 @@ function evaluateModule(source,filename,drain){
   const started=ctx.evalCode(source,filename,{type:"module"});
   if(started.error){reportGuestError(started.error);return}
   started.value.dispose();
-  const result=ctx.getProp(ctx.global,"__hellfilesResult");
+  const result=ctx.getProp(ctx.global,"__noctifluxResult");
   try{
     if(!drain){
       output(ctx.getString(result)||JSON.stringify({ok:false,error:"Script returned no result"}));
@@ -163,10 +163,10 @@ try {
       writeLine(JSON.stringify({cache}))
       return ctx.newString(readLine())
     })
-    try{ctx.setProp(ctx.global,'__hellfilesCacheRequest',bridge)}finally{bridge.dispose()}
+    try{ctx.setProp(ctx.global,'__noctifluxCacheRequest',bridge)}finally{bridge.dispose()}
     const installed=ctx.evalCode(String.raw`{
-      const request=globalThis.__hellfilesCacheRequest;
-      delete globalThis.__hellfilesCacheRequest;
+      const request=globalThis.__noctifluxCacheRequest;
+      delete globalThis.__noctifluxCacheRequest;
       const encode=JSON.stringify, decode=JSON.parse;
       const call=(operation,key,value,minutes)=>{
         const reply=decode(request(encode({operation,key:key==null?null:String(key),value,minutes})));
@@ -263,24 +263,24 @@ try {
         writeLine(JSON.stringify({notify:JSON.parse(ctx.getString(request))}));
         return ctx.newString(readLine());
       });
-      try{ctx.setProp(ctx.global,'__hellfilesNotificationRequest',bridge)}finally{bridge.dispose()}
+      try{ctx.setProp(ctx.global,'__noctifluxNotificationRequest',bridge)}finally{bridge.dispose()}
     }
     if(input.mode==="FlowScript"){
       const newGuid=ctx.newFunction('NewGuid',()=>ctx.newString(randomUUID()));
-      try{ctx.setProp(ctx.global,'__hellfilesNewGuid',newGuid)}finally{newGuid.dispose()}
+      try{ctx.setProp(ctx.global,'__noctifluxNewGuid',newGuid)}finally{newGuid.dispose()}
     }
     if(cacheChannel && input.mode==="FlowScript"){
       if(input.streamFlowLog===true){
         const bridge=ctx.newFunction("flowLog",message=>{
           writeLine(JSON.stringify({flowLog:ctx.getString(message)}));
         });
-        try{ctx.setProp(ctx.global,"__hellfilesFlowLog",bridge)}finally{bridge.dispose()}
+        try{ctx.setProp(ctx.global,"__noctifluxFlowLog",bridge)}finally{bridge.dispose()}
       }
       for(const [enabled,channel,name] of [
-        [input.workingFileAccess,'workingFile','__hellfilesWorkingFileRequest'],
-        [input.variableAccess,'flowVariables','__hellfilesVariableRequest'],
-        [input.filePropertyAccess,'fileProperty','__hellfilesFilePropertyRequest'],
-        [Boolean(input.flowProcessHostTime),'flowProcess','__hellfilesFlowProcessRequest']
+        [input.workingFileAccess,'workingFile','__noctifluxWorkingFileRequest'],
+        [input.variableAccess,'flowVariables','__noctifluxVariableRequest'],
+        [input.filePropertyAccess,'fileProperty','__noctifluxFilePropertyRequest'],
+        [Boolean(input.flowProcessHostTime),'flowProcess','__noctifluxFlowProcessRequest']
       ]){
         if(enabled!==true)continue;
         const bridge=ctx.newFunction(channel,(request,guestLog)=>{
@@ -313,7 +313,7 @@ try {
       throw Error("Invalid named script parameter");
     }
     const prepare=await modulePreparer(dynamic);
-    const runtimeModule="hellfiles:flow-runtime";
+    const runtimeModule="noctiflux:flow-runtime";
     setSharedLoader(modules,prepare,scopeSetup ? runtimeModule : null,()=>runtimeSource);
     const hasFFmpeg=Array.isArray(input.ffmpegArgs);
     const args=named ? "" : systemScript ? hostName+",log,vars" : hostName+(hasFFmpeg?",FFmpeg":"")+",log,job,vars";
@@ -332,8 +332,8 @@ try {
   const GuestReferenceError=ReferenceError;
   const GuestPromise=Promise;
   const log=[];
-  const emitFlowLog=scope.__hellfilesFlowLog;
-  delete scope.__hellfilesFlowLog;
+  const emitFlowLog=scope.__noctifluxFlowLog;
+  delete scope.__noctifluxFlowLog;
   let terminalFlowError=null;
   function append(level,v){
     if(terminalFlowError!==null || log.length>=80)return;
@@ -343,8 +343,8 @@ try {
   }
   const logSink={info:v=>append("INFO",v),warn:v=>append("WARN",v),error:v=>append("ERROR",v),debug:v=>append("DEBUG",v)};
   const logApi=Object.freeze({info:logSink.info,warn:logSink.warn,error:logSink.error,debug:logSink.debug});
-  const notificationRequest=scope.__hellfilesNotificationRequest;
-  delete scope.__hellfilesNotificationRequest;
+  const notificationRequest=scope.__noctifluxNotificationRequest;
+  delete scope.__noctifluxNotificationRequest;
   const sendNotification=notificationRequest ? (_operation,data)=>{
     const reply=JSON.parse(notificationRequest(stringify(data)));
     if(reply.error)throw GuestError(reply.error);
@@ -405,16 +405,16 @@ try {
   const parameters=Object.assign(Object.create(null),payload.scriptParameters);
   let failure="";
   const working={...payload.flow};
-  const workingRequest=scope.__hellfilesWorkingFileRequest;
-  const variableRequest=scope.__hellfilesVariableRequest;
-  const propertyRequest=scope.__hellfilesFilePropertyRequest;
-  const newGuid=scope.__hellfilesNewGuid;
-  const processRequest=scope.__hellfilesFlowProcessRequest;
-  delete scope.__hellfilesFlowProcessRequest;
-  delete scope.__hellfilesNewGuid;
-  delete scope.__hellfilesWorkingFileRequest;
-  delete scope.__hellfilesVariableRequest;
-  delete scope.__hellfilesFilePropertyRequest;
+  const workingRequest=scope.__noctifluxWorkingFileRequest;
+  const variableRequest=scope.__noctifluxVariableRequest;
+  const propertyRequest=scope.__noctifluxFilePropertyRequest;
+  const newGuid=scope.__noctifluxNewGuid;
+  const processRequest=scope.__noctifluxFlowProcessRequest;
+  delete scope.__noctifluxFlowProcessRequest;
+  delete scope.__noctifluxNewGuid;
+  delete scope.__noctifluxWorkingFileRequest;
+  delete scope.__noctifluxVariableRequest;
+  delete scope.__noctifluxFilePropertyRequest;
   const parse=JSON.parse;
   function requestFlowValue(bridge,request,encode=stringify){
     if(terminalFlowError!==null)throw GuestError(terminalFlowError);
@@ -1356,14 +1356,14 @@ try {
       return ${dynamic} ? () => finish(value) : finish(value);
     }catch(error){return ${dynamic} ? () => report(error) : report(error)}
   }`;
-    const runtimeSource=`${setup}\nexport default function (run){scope.__hellfilesResult=execute(run)}`;
+    const runtimeSource=`${setup}\nexport default function (run){scope.__noctifluxResult=execute(run)}`;
     const imports=input.imports||"";
-    let executeName="__hellfilesRunFlow";
+    let executeName="__noctifluxRunFlow";
     while(imports.includes(executeName))executeName+="_";
     const source=scopeSetup
       ? `import ${executeName} from ${JSON.stringify(runtimeModule)};\n${imports}\n${executeName}((${run}));`
-      : `${imports}\nglobalThis.__hellfilesResult=(()=>{${setup}\nreturn execute((${run}));})();`;
-    const filename=dynamic ? sharedEntry(modules,"guest") : "hellfiles-guest.mjs";
+      : `${imports}\nglobalThis.__noctifluxResult=(()=>{${setup}\nreturn execute((${run}));})();`;
+    const filename=dynamic ? sharedEntry(modules,"guest") : "noctiflux-guest.mjs";
     evaluateModule(source,filename,dynamic);
     process.exitCode=0;
   }else{
@@ -1372,11 +1372,11 @@ try {
       writeLine(JSON.stringify({[ctx.getString(operation)]:JSON.parse(ctx.getString(data))}))
       return ctx.newString(readLine())
     })
-    try{ctx.setProp(ctx.global,'__hellfilesWebhookRequest',bridge)}finally{bridge.dispose()}
+    try{ctx.setProp(ctx.global,'__noctifluxWebhookRequest',bridge)}finally{bridge.dispose()}
   }
   const {modules = {}, ...guestInput}=input;
   const prepare=await modulePreparer(true);
-  const runtimeModule="hellfiles:webhook-runtime";
+  const runtimeModule="noctiflux:webhook-runtime";
   const bootstrap=`
     const payload=JSON.parse(${JSON.stringify(JSON.stringify(guestInput))});
     const serialize=JSON.stringify;
@@ -1392,8 +1392,8 @@ try {
       const original=textValue(name).slice(0,80), key=original.toLowerCase();
       if(headers.size<32 || headers.has(key))headers.set(key,[original,textValue(value).slice(0,2000)]);
     }};
-    const webhookRequest=globalThis.__hellfilesWebhookRequest;
-    delete globalThis.__hellfilesWebhookRequest;
+    const webhookRequest=globalThis.__noctifluxWebhookRequest;
+    delete globalThis.__noctifluxWebhookRequest;
     const send=(operation,data)=>{
       const reply=JSON.parse(webhookRequest(operation,JSON.stringify(data)));
       if(reply.error)throw Error(reply.error);
@@ -1452,10 +1452,10 @@ try {
   `;
   setSharedLoader(modules,prepare,runtimeModule,()=>bootstrap);
   const imports=input.imports||"";
-  let executeName="__hellfilesRunWebhook";
+  let executeName="__noctifluxRunWebhook";
   while(imports.includes(executeName))executeName+="_";
   const source=`import ${executeName} from ${JSON.stringify(runtimeModule)};\n${imports}\n
-    globalThis.__hellfilesResult=${executeName}(function(Request,Response,${hostName},vars,log){
+    globalThis.__noctifluxResult=${executeName}(function(Request,Response,${hostName},vars,log){
       ${prepare(input.code)}
     });`;
   evaluateModule(source,sharedEntry(modules,"webhook"),true);

@@ -31,15 +31,15 @@ RUN curl -fsSL https://github.com/DanBloomberg/leptonica/archive/refs/tags/1.86.
     && echo 'b4447faf61a8786a9b211d58d4103d85d47fd3a5dd418d5a6bc525d41db54ccc  leptonica.tar.gz' | sha256sum -c - \
     && tar -xzf leptonica.tar.gz \
     && cmake -S leptonica-1.86.0 -B /tmp/leptonica -DCMAKE_BUILD_TYPE=Release -DBUILD_SHARED_LIBS=ON \
-      -DCMAKE_INSTALL_PREFIX=/opt/hellfiles/forge-ocr -DCMAKE_INSTALL_LIBDIR=lib \
+      -DCMAKE_INSTALL_PREFIX=/opt/noctiflux/forge-ocr -DCMAKE_INSTALL_LIBDIR=lib \
     && cmake --build /tmp/leptonica --parallel 2 \
     && cmake --install /tmp/leptonica \
     && curl -fsSL https://github.com/tesseract-ocr/tesseract/archive/refs/tags/5.5.0.tar.gz -o tesseract.tar.gz \
     && echo 'f2fb34ca035b6d087a42875a35a7a5c4155fa9979c6132365b1e5a28ebc3fc11  tesseract.tar.gz' | sha256sum -c - \
     && tar -xzf tesseract.tar.gz \
     && cmake -S tesseract-5.5.0 -B /tmp/tesseract -DCMAKE_BUILD_TYPE=Release -DBUILD_SHARED_LIBS=OFF \
-      -DBUILD_TRAINING_TOOLS=OFF -DENABLE_NATIVE=OFF -DCMAKE_PREFIX_PATH=/opt/hellfiles/forge-ocr \
-      -DCMAKE_INSTALL_PREFIX=/opt/hellfiles/forge-ocr -DCMAKE_INSTALL_RPATH=/opt/hellfiles/forge-ocr/lib \
+      -DBUILD_TRAINING_TOOLS=OFF -DENABLE_NATIVE=OFF -DCMAKE_PREFIX_PATH=/opt/noctiflux/forge-ocr \
+      -DCMAKE_INSTALL_PREFIX=/opt/noctiflux/forge-ocr -DCMAKE_INSTALL_RPATH=/opt/noctiflux/forge-ocr/lib \
     && cmake --build /tmp/tesseract --parallel 2 \
     && cmake --install /tmp/tesseract
 
@@ -65,17 +65,17 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
 COPY --from=scanner-build /tmp/rsgain-build/rsgain /usr/local/bin/rsgain
 COPY --from=scanner-build /tmp/rsgain-3.6/LICENSE /usr/local/share/doc/rsgain/LICENSE
 COPY --from=ocr-dotnet-runtime /usr/share/dotnet /usr/share/dotnet
-COPY --from=ocr-helper-build /ocr-helper /opt/hellfiles/forge-ocr/easyocr
-COPY --from=ocr-native-build /opt/hellfiles/forge-ocr/bin/tesseract /usr/local/bin/tesseract
-COPY --from=ocr-native-build /opt/hellfiles/forge-ocr/lib/libleptonica.so* /opt/hellfiles/forge-ocr/lib/
-COPY --from=ocr-native-build /opt/hellfiles/forge-ocr/share/tessdata/configs /opt/hellfiles/forge-ocr/data/tessdata/configs
-COPY --from=ocr-native-build /opt/hellfiles/forge-ocr/share/tessdata/tessconfigs /opt/hellfiles/forge-ocr/data/tessdata/tessconfigs
+COPY --from=ocr-helper-build /ocr-helper /opt/noctiflux/forge-ocr/easyocr
+COPY --from=ocr-native-build /opt/noctiflux/forge-ocr/bin/tesseract /usr/local/bin/tesseract
+COPY --from=ocr-native-build /opt/noctiflux/forge-ocr/lib/libleptonica.so* /opt/noctiflux/forge-ocr/lib/
+COPY --from=ocr-native-build /opt/noctiflux/forge-ocr/share/tessdata/configs /opt/noctiflux/forge-ocr/data/tessdata/configs
+COPY --from=ocr-native-build /opt/noctiflux/forge-ocr/share/tessdata/tessconfigs /opt/noctiflux/forge-ocr/data/tessdata/tessconfigs
 COPY --from=ocr-native-build /src/leptonica-1.86.0/leptonica-license.txt /usr/local/share/doc/leptonica/LICENSE
 COPY --from=ocr-native-build /src/tesseract-5.5.0/LICENSE /usr/local/share/doc/tesseract/LICENSE
-COPY --from=ocr-data-build /ocr-data /opt/hellfiles/forge-ocr/data
+COPY --from=ocr-data-build /ocr-data /opt/noctiflux/forge-ocr/data
 RUN ln -s /usr/share/dotnet/dotnet /usr/local/bin/dotnet \
     && tesseract --version \
-    && tesseract --list-langs --tessdata-dir /opt/hellfiles/forge-ocr/data/tessdata \
+    && tesseract --list-langs --tessdata-dir /opt/noctiflux/forge-ocr/data/tessdata \
     && dotnet --list-runtimes
 
 WORKDIR /app
@@ -96,13 +96,13 @@ COPY subtitle_language_data ./subtitle_language_data
 COPY forge_language_helper/published ./forge_language_helper/published
 COPY forge_ocr_helper/published ./forge_ocr_helper/published
 
-ENV HELLFILES_DATA=/data \
-    HELLFILES_LISTEN=0.0.0.0 \
-    HELLFILES_MOD_STATE=/var/lib/hellfiles-mods \
+ENV NOCTIFLUX_DATA=/data \
+    NOCTIFLUX_LISTEN=0.0.0.0 \
+    NOCTIFLUX_MOD_STATE=/var/lib/noctiflux-mods \
     DOTNET_RUNNING_IN_CONTAINER=true \
-    HELLFILES_FORGE_OCR_BUNDLED_DICTIONARIES=/opt/hellfiles/forge-ocr/data/dictionaries \
-    HELLFILES_FORGE_EASYOCR_HELPER=/opt/hellfiles/forge-ocr/easyocr/ForgeEasyOcr.dll \
-    TESSDATA_PREFIX=/opt/hellfiles/forge-ocr/data/tessdata \
+    NOCTIFLUX_FORGE_OCR_BUNDLED_DICTIONARIES=/opt/noctiflux/forge-ocr/data/dictionaries \
+    NOCTIFLUX_FORGE_EASYOCR_HELPER=/opt/noctiflux/forge-ocr/easyocr/ForgeEasyOcr.dll \
+    TESSDATA_PREFIX=/opt/noctiflux/forge-ocr/data/tessdata \
     EASYOCRSHARP_CACHE=/data/ocr-models/easyocr \
     PYTHONUNBUFFERED=1
 EXPOSE 8787 8788 8790

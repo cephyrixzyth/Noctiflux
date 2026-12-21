@@ -113,7 +113,7 @@ def ffmpeg_with_progress(cmd, *, elapsed=None, status_line=None, cancelled=None,
             stdin.seek(0)
         progress_args = []
         if report_time or report_telemetry or status_line:
-            directory = handles.enter_context(tempfile.TemporaryDirectory(prefix="hellfiles-ffmpeg-"))
+            directory = handles.enter_context(tempfile.TemporaryDirectory(prefix="noctiflux-ffmpeg-"))
         if report_time or report_telemetry:
             path = Path(directory) / "progress"
             path.touch()

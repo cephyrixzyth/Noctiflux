@@ -148,7 +148,7 @@ def rewrite_module_source(code, dynamic, edits, *, aliases, parent):
     edits = list(edits)
     helper = ""
     if dynamic:
-        name = "__hellfilesImportShared"
+        name = "__noctifluxImportShared"
         while name in code:
             name += "_"
         edits.extend((start, start + len("import"), name) for _, start in dynamic)

@@ -6,9 +6,9 @@ import re
 
 RULES = ("include", "exclude")
 MARKER = ".ffignore"
-MOVE_RECORD_PREFIX = ".hellfiles-move-"
-MOVE_STAGE_PREFIX = ".hellfiles-move-stage-"
-_MOVE_DIRECTORY = re.compile(r"\.hellfiles-move-(?:[a-f0-9]{64}|stage-[a-f0-9]{32})")
+MOVE_RECORD_PREFIX = ".noctiflux-move-"
+MOVE_STAGE_PREFIX = ".noctiflux-move-stage-"
+_MOVE_DIRECTORY = re.compile(r"\.noctiflux-move-(?:[a-f0-9]{64}|stage-[a-f0-9]{32})")
 
 
 def move_directory(name):

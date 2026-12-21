@@ -12,7 +12,7 @@ import plugin_settings
 from native_variables import expand
 
 UPLOAD = "nextcloud.upload"
-COMPATIBILITY = "HellfilesUploadCompatibility"
+COMPATIBILITY = "NoctifluxUploadCompatibility"
 UPLOAD_CHUNK_SIZE = 80_000_000
 REDIRECT_LIMIT = {300, 301, 302, 303, 307, 308}
 MAX_REDIRECTS = 50
@@ -112,8 +112,8 @@ def upload(model, working, variables):
 def upload_resource(model, working, variables, log=None):
     settings = []
     config = plugin_settings.current("Nextcloud")
-    for field, label in (("Url", "URL"), ("Username", "User"), ("Password", "Password")):
-        value = config.get(field) if config else os.environ.get("HELLFILES_NEXTCLOUD_" + field.upper())
+    for field, label in (("url", "URL"), ("username", "User"), ("password", "Password")):
+        value = config.get(field) if config else os.environ.get("NOCTIFLUX_NEXTCLOUD_" + field.upper())
         if not value or not value.strip():
             raise ValueError("No Nextcloud " + label + " set")
         settings.append(value)

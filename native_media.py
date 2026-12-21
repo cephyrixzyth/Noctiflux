@@ -798,7 +798,7 @@ def video_has_audio(path, model, variables, log):
         if isinstance(source, str):
             size = len(json.dumps(source, ensure_ascii=True).encode())
             log("Warning: VideoInfo could not be deserialized: The JSON value could not be converted to "
-                f"Hellfiles.VideoNodes.VideoInfo. Path: $ | LineNumber: 0 | BytePositionInLine: {size}.")
+                f"Noctiflux.VideoNodes.VideoInfo. Path: $ | LineNumber: 0 | BytePositionInLine: {size}.")
         present = bool(source.get("AudioStreams")) if isinstance(source, dict) else None
     if present is None:
         reason = "No video info available."
@@ -818,8 +818,8 @@ def video_property(kind, path, variables, log):
     streams = info.get("VideoStreams", ())
     if kind == ALREADY_PROCESSED:
         matched = bool(info.get("AlreadyProcessed"))
-        log("Info: Video has already been processed by Hellfiles" if matched else
-            "Info: Video has not been processed by Hellfiles")
+        log("Info: Video has already been processed by Noctiflux" if matched else
+            "Info: Video has not been processed by Noctiflux")
     elif kind in CODEC_NODES:
         matched = any(codec_matches(stream.get("Codec"), CODEC_NODES[kind]) for stream in streams)
         log("Info: Codec is a match" if matched else "Info: Codec is not a match")

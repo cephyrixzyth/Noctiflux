@@ -54,7 +54,7 @@ def publish(movie, details, *, check=lambda: None):
     if not movie.is_file():
         raise ValueError("The main feature must be saved before its NFO file.")
     target = movie.with_suffix(".nfo")
-    with TemporaryDirectory(prefix=".hellfiles-nfo-", dir=movie.parent) as temp:
+    with TemporaryDirectory(prefix=".noctiflux-nfo-", dir=movie.parent) as temp:
         staged = Path(temp) / "movie.nfo"
         with staged.open("wb") as stream:
             stream.write(serialize(details))

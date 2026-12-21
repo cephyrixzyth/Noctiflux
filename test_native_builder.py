@@ -735,7 +735,7 @@ class BuilderTests(unittest.TestCase):
         source["root"] = "/media/example"
         mapping = json.dumps({source["root"]: str(library)})
         self.step(b.START)
-        with patch.dict("os.environ", HELLFILES_NATIVE_PATH_MAP=mapping):
+        with patch.dict("os.environ", NOCTIFLUX_NATIVE_PATH_MAP=mapping):
             for kind, model in ((b.ADD_INPUT, {"use_source_directory": True, "pattern": r"\.srt$"}),
                                 (b.COMSKIP, {})):
                 branch, _ = b.prepare(kind, model, self.src, self.name, self.state, provenance=source)

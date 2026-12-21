@@ -220,7 +220,7 @@ class ReportingTests(unittest.TestCase):
                 reporting.backfill(db,base)
             migrated = reporting.export(con)
             encoded = json.dumps(migrated)
-            self.assertEqual(migrated['schema'],'hellfiles.reporting.v1')
+            self.assertEqual(migrated['schema'],'noctiflux.reporting.v1')
             row = migrated['jobs'][0]
             self.assertEqual(row['queued'],'2026-11-15 15:00:00')
             self.assertEqual(row['input_media'],row['output_media'])

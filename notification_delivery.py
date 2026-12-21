@@ -24,14 +24,14 @@ def enqueue(con, run, step, provider, title, body):
 
 
 def configuration(provider):
-    override = "HELLFILES_NOTIFY_" + provider.upper()
+    override = "NOCTIFLUX_NOTIFY_" + provider.upper()
     if os.environ.get(override):
         return (override,)
     return native_notifications.CONFIG[provider]
 
 
 def send(provider, title, body):
-    destination = os.environ.get("HELLFILES_NOTIFY_" + provider.upper())
+    destination = os.environ.get("NOCTIFLUX_NOTIFY_" + provider.upper())
     if not destination:
         return native_notifications.send(provider,title,body,{})
     try:

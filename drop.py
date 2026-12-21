@@ -41,20 +41,20 @@ ROOT = Path(__file__).resolve().parent
 
 
 def port():
-    return int(os.environ.get("HELLFILES_DROP_PORT", int(os.environ.get("PORT", 8787)) + 1))
+    return int(os.environ.get("NOCTIFLUX_DROP_PORT", int(os.environ.get("PORT", 8787)) + 1))
 
 
 def public_origin():
-    value = os.environ.get("HELLFILES_DROP_PUBLIC_ORIGIN", "")
+    value = os.environ.get("NOCTIFLUX_DROP_PUBLIC_ORIGIN", "")
     if not value:
         return ""
     match = re.fullmatch(r"https://([a-zA-Z0-9.-]{1,253})(?::([0-9]{1,5}))?/?", value)
     if not match:
-        raise ValueError("Set HELLFILES_DROP_PUBLIC_ORIGIN to the portal's HTTPS origin")
+        raise ValueError("Set NOCTIFLUX_DROP_PUBLIC_ORIGIN to the portal's HTTPS origin")
     hostname, public_port = match.groups()
     if any(not re.fullmatch(r"[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?", label)
            for label in hostname.split(".")) or (public_port and not 1 <= int(public_port) <= 65535):
-        raise ValueError("Invalid HELLFILES_DROP_PUBLIC_ORIGIN hostname or port")
+        raise ValueError("Invalid NOCTIFLUX_DROP_PUBLIC_ORIGIN hostname or port")
     suffix = f":{int(public_port)}" if public_port and int(public_port) != 443 else ""
     return f"https://{hostname.lower()}{suffix}"
 
@@ -279,7 +279,7 @@ def flow_history(con, owner, flow, data):
 def branding(con):
     row=con.execute("SELECT name,heading,accent FROM portal_brand WHERE id=1").fetchone()
     css,home=con.execute("SELECT css,home FROM portal_content WHERE id=1").fetchone() or ("","")
-    return dict(zip(("name","heading","accent"),row or ("Hellfiles","FileDrop","#ffad95")),css=css,home=home)
+    return dict(zip(("name","heading","accent"),row or ("Noctiflux","FileDrop","#ffad95")),css=css,home=home)
 
 
 LOGIN_ERRORS = {
@@ -1040,7 +1040,7 @@ def handler(db, data, wake):
                 return self.reply(b"Could not store the submission", 500, "text/plain; charset=utf-8")
             pages.notify(owner["id"], "success", "File uploaded for processing.")
             self.send_response(200)
-            self.send_header("X-Hellfiles-Receipt", receipt)
+            self.send_header("X-Noctiflux-Receipt", receipt)
             self.send_header("Content-Length", "0")
             self.end_headers()
 
@@ -1242,7 +1242,7 @@ class PortalServer(ThreadingHTTPServer):
 def bind_listener(number, *, desk_port=None):
     if number == desk_port:
         raise ValueError("The processing desk is already using this port")
-    return PortalServer((os.environ.get("HELLFILES_LISTEN", "127.0.0.1"), number))
+    return PortalServer((os.environ.get("NOCTIFLUX_LISTEN", "127.0.0.1"), number))
 
 
 class PortalService:
@@ -1292,7 +1292,7 @@ class PortalService:
 
     def configure(self, con, obj):
         if self.port_locked and "custom_port" in obj:
-            raise ValueError("Set HELLFILES_DROP_PORT to change the port in a container")
+            raise ValueError("Set NOCTIFLUX_DROP_PORT to change the port in a container")
         with self.lock:
             if self.stopped.is_set():
                 raise ValueError("FileDrop is shutting down")

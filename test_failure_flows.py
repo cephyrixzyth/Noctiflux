@@ -360,7 +360,7 @@ return 2.9;
             updated = task_scripts.save(db,{**model,"uid":script["uid"],"name":"Renamed scorer",
                  "code":"function Script(Suffix){vars.set('result', 'new/'+Suffix); return 2;}"})
             self.assertEqual(updated["usedBy"],[{"uid":identifier,"name":"Script failure",
-                                                "type":"Hellfiles.Shared.Models.Flow"}])
+                                                "type":"Noctiflux.Shared.Models.Flow"}])
             saved = f.native.export_handler(db,handler)
             self.assertEqual((saved["steps"][2]["Uid"], saved["steps"][2]["element"]),
                              (part_id,"Script:Renamed scorer"))

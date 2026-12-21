@@ -112,7 +112,7 @@ def validate_path(path, data):
         parent = supplied.parent.resolve(strict=True)
     path = parent / supplied.name
     if path.is_relative_to(data) or data.is_relative_to(path):
-        raise ValueError("Choose a source outside the Hellfiles data directory")
+        raise ValueError("Choose a source outside the Noctiflux data directory")
     return path
 
 
@@ -134,7 +134,7 @@ def manual_sources(data, requested, *, show_hidden=False):
     directory = directory.resolve(strict=True)
     private = data.resolve()
     if directory.is_relative_to(private):
-        raise ValueError("Choose a directory outside Hellfiles data")
+        raise ValueError("Choose a directory outside Noctiflux data")
     entries = []
     with os.scandir(directory) as listing:
         for entry in listing:

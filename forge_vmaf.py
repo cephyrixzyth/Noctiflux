@@ -98,14 +98,14 @@ def single_precision_score(value):
 
 def configured_threads():
     try:
-        threads = int(os.environ.get("HELLFILES_FORGE_VMAF_THREADS", "1"))
+        threads = int(os.environ.get("NOCTIFLUX_FORGE_VMAF_THREADS", "1"))
     except ValueError:
         return 1
     return threads if 1 <= threads <= 100 else 1
 
 
 def measure(request, threads, progress=None, total=None, *, open_process=None, task_log=None):
-    executable = os.environ.get("HELLFILES_FORGE_FFMPEG", "ffmpeg")
+    executable = os.environ.get("NOCTIFLUX_FORGE_FFMPEG", "ffmpeg")
     threads = threads or configured_threads()
     stdout = bytearray()
     observe = None

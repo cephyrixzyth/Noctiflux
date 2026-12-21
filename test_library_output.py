@@ -184,7 +184,7 @@ class OutputPolicies(unittest.TestCase):
                 with self.assertRaises(InterruptedError):
                     source_recovery.retire_original(parent, self.src.name, facts["signature"], token)
             self.assertFalse(self.src.exists())
-            holding, = self.folder.glob(".hellfiles-move-*/claimed")
+            holding, = self.folder.glob(".noctiflux-move-*/claimed")
             self.assertEqual(holding.read_bytes(), original)
             self.assertEqual(source_recovery.checkpoint(self.con, self.data, key, "delete:1", None), saved)
             self.src.write_bytes(b"new operator file")
@@ -196,7 +196,7 @@ class OutputPolicies(unittest.TestCase):
             source_recovery.retire_original(parent, self.src.name, facts["signature"], token)
             source_recovery.retire_original(parent, self.src.name, facts["signature"], token)
         self.assertFalse(self.src.exists())
-        self.assertFalse(list(self.folder.glob(".hellfiles-move-*")))
+        self.assertFalse(list(self.folder.glob(".noctiflux-move-*")))
 
     def test_replacement_rollback_updates_only_queued_restored_identities(self):
         import source_recovery

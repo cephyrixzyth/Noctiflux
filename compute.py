@@ -1,4 +1,4 @@
-"""Optional authenticated media measurement service for Hellfiles processing nodes."""
+"""Optional authenticated media measurement service for Noctiflux processing nodes."""
 import argparse
 from contextlib import closing, contextmanager, suppress
 import hmac
@@ -223,7 +223,7 @@ class Handler(BaseHTTPRequestHandler):
 
     def authorized(self):
         worker_key = getattr(self.server, "forge_worker_key", None)
-        token, revision = worker_key.snapshot() if worker_key else (os.environ.get("HELLFILES_COMPUTE_TOKEN",""), None)
+        token, revision = worker_key.snapshot() if worker_key else (os.environ.get("NOCTIFLUX_COMPUTE_TOKEN",""), None)
         if forge_service.wire_request(self.command, self.path):
             supplied = self.headers.get("x-api-key", "")
             if not token or not hmac.compare_digest(supplied.encode(), token.encode()):
@@ -421,7 +421,7 @@ class Handler(BaseHTTPRequestHandler):
                             block=self.rfile.read(min(size,1024*1024))
                             if not block:raise ValueError("Incomplete upload")
                             target.write(block);size-=len(block)
-                if self.headers.get("X-Hellfiles-Cancellable") == "1":
+                if self.headers.get("X-Noctiflux-Cancellable") == "1":
                     raw = measure_until_disconnect(self.path[4:],options,files,self.disconnected)
                 else:
                     raw = json.dumps(measure(self.path[4:],options,files)).encode()
@@ -603,7 +603,7 @@ def task_log(config, task_id):
         key = str(UUID(task_id))
     except (TypeError,ValueError,AttributeError):
         raise ValueError("Choose a Forge task") from None
-    return service_json(config,"GET",f"/remote/task/{key}/log?format=hellfiles","x-api-key",response_limit=4*1024**2)
+    return service_json(config,"GET",f"/remote/task/{key}/log?format=noctiflux","x-api-key",response_limit=4*1024**2)
 
 
 def task_details(config, task_id):
@@ -617,7 +617,7 @@ def task_details(config, task_id):
 def cancel(config, task_id):
     key = str(UUID(task_id))
     response = service_json(config,"POST",f"/remote/task/{key}/cancel","x-api-key",
-                            allow_empty=True,agent="Hellfiles Forge desk")
+                            allow_empty=True,agent="Noctiflux Forge desk")
     return {"id":key} if response is None else response
 
 
@@ -654,11 +654,11 @@ def stream_upload(handler, config, identifier):
     except ValueError:
         return handler.send_error(400, "Invalid upload ID")
     prefix, conn = connect(config, timeout=120)
-    headers = {"x-api-key":config["token"],"x-agent-name":"Hellfiles Forge desk"}
+    headers = {"x-api-key":config["token"],"x-agent-name":"Noctiflux Forge desk"}
     if requested := handler.headers.get("Range"):
         headers["Range"] = requested
     try:
-        conn.request("GET", prefix + "/remote/download/" + key + "?format=hellfiles", headers=headers)
+        conn.request("GET", prefix + "/remote/download/" + key + "?format=noctiflux", headers=headers)
         with conn.getresponse() as response:
             if response.status not in (200, 206, 416):
                 return handler.send_error(404 if response.status==404 else 502)
@@ -696,7 +696,7 @@ def speech_models(config, change=None):
 
 def submit_manual(config, kind, inputs, label, agent):
     name, title, values = forge_catalog.manual(kind,inputs)
-    search = urlencode({"origin":"manual","format":"hellfiles",
+    search = urlencode({"origin":"manual","format":"noctiflux",
                         "displayName":label.strip()[:200] if isinstance(label,str) and label.strip() else title})
     return forge_call(config,"POST",f"/remote/task/{name}?{search}",agent,body=values)
 
@@ -709,7 +709,7 @@ def upload_manual(config, stream, size, name, agent):
                "x-file-name":name.encode("ascii","replace").decode(),
                "Content-Type":"application/octet-stream","Content-Length":str(size)}
     try:
-        conn.request("POST",prefix+"/remote/upload?format=hellfiles",forge_service.read_bytes(stream,size),headers)
+        conn.request("POST",prefix+"/remote/upload?format=noctiflux",forge_service.read_bytes(stream,size),headers)
         response = conn.getresponse()
         if response.status == 507:
             raise ValueError("Forge upload storage is full")
@@ -725,7 +725,7 @@ def upload_manual(config, stream, size, name, agent):
 
 
 def task_result(config, key, agent):
-    state = forge_call(config,"GET",f"/remote/task/{UUID(key)}?format=hellfiles",agent)
+    state = forge_call(config,"GET",f"/remote/task/{UUID(key)}?format=noctiflux",agent)
     result = state.get("result")
     if state.get("status") != 2:
         raise ValueError("This Forge task has no completed result")
@@ -826,7 +826,7 @@ def subtitle_text(path):
 
 
 def upload_guid(config, agent, path, *, cancelled=None):
-    result = forge_call(config,"POST","/remote/upload?format=hellfiles",agent,media=path,optional=True,cancelled=cancelled)
+    result = forge_call(config,"POST","/remote/upload?format=noctiflux",agent,media=path,optional=True,cancelled=cancelled)
     return str(UUID(result["id"]))
 
 
@@ -851,7 +851,7 @@ def forge_loudness(config, agent, path, options, *, cancelled=None, audio_as_fla
 
 def forge_request(config, task, options, paths, job, *, audio_as_flac=False):
     name,agent,cancelled = job
-    agent = agent or "Hellfiles"
+    agent = agent or "Noctiflux"
     check_cancelled(cancelled)
     payload = {}
     uploaded_mka = False
@@ -884,7 +884,7 @@ def forge_request(config, task, options, paths, job, *, audio_as_flac=False):
             payload.update(fullSubtitles=options.get("full_subtitles", True),
                            forceSubtitles=bool(forced),translateLanguage=target)
     check_cancelled(cancelled)
-    query = urlencode({"displayName":name or FORGE_TASKS[task],"format":"hellfiles"})
+    query = urlencode({"displayName":name or FORGE_TASKS[task],"format":"noctiflux"})
     submitted = forge_call(config,"POST",f"/remote/task/{FORGE_TASKS[task]}?{query}",agent,
                            body=payload,optional=True,cancelled=cancelled)
     route = "/remote/task/"+str(UUID(submitted["id"]))
@@ -894,7 +894,7 @@ def forge_request(config, task, options, paths, job, *, audio_as_flac=False):
             check_cancelled(cancelled)
             if time.monotonic()>=deadline:
                 raise TimeoutError("Forge task timed out")
-            status = forge_call(config,"GET",route+"?format=hellfiles",agent,cancelled=cancelled)
+            status = forge_call(config,"GET",route+"?format=noctiflux",agent,cancelled=cancelled)
             check_cancelled(cancelled)
             state = str(status["status"]).casefold()
             if state in ("2","complete","completed","success","succeeded"):
@@ -1009,7 +1009,7 @@ def request(task,options,*paths):
         for k,v in {"Authorization":"Bearer "+token,"Content-Length":str(sum(sizes)),
                     "X-Input-Bytes":json.dumps(sizes),"X-Options":json.dumps(options)}.items():conn.putheader(k,v)
         if cancelled is not None:
-            conn.putheader("X-Hellfiles-Cancellable", "1")
+            conn.putheader("X-Noctiflux-Cancellable", "1")
         conn.endheaders()
         for path in paths:
             with path.open("rb") as f:
@@ -1033,12 +1033,12 @@ if __name__=="__main__":
         raise SystemExit
     p=argparse.ArgumentParser()
     p.add_argument("--port",type=int,default=8790)
-    p.add_argument("--listen", type=ip_address, default=os.getenv("HELLFILES_COMPUTE_LISTEN", "127.0.0.1"),
+    p.add_argument("--listen", type=ip_address, default=os.getenv("NOCTIFLUX_COMPUTE_LISTEN", "127.0.0.1"),
                    help="IPv4 or IPv6 listen address")
     p.add_argument("--workers",type=int,help="Set and save the concurrent task limit at startup")
     p.add_argument("--console", action="store_true", help="Enable the standalone Forge browser console")
-    p.add_argument("--data",type=Path,default=Path(os.getenv("HELLFILES_FORGE_DATA",
-                   Path.home()/".local/share/hellfiles/forge")))
+    p.add_argument("--data",type=Path,default=Path(os.getenv("NOCTIFLUX_FORGE_DATA",
+                   Path.home()/".local/share/noctiflux/forge")))
     args=p.parse_args()
     if args.workers is not None and not 1 <= args.workers <= forge_service.MAX_WORKERS:
         p.error("Choose from 1 to 32 total workers")
@@ -1052,7 +1052,7 @@ if __name__=="__main__":
         except (ValueError, OSError) as error:
             p.error(str(error))
         if not server.forge_worker_key.value:
-            p.error("Set HELLFILES_COMPUTE_TOKEN before the first startup")
+            p.error("Set NOCTIFLUX_COMPUTE_TOKEN before the first startup")
         server.compute_capacity = forge_service.SlotLimit()
         raw_limit = os.getenv("FORGE_MAX_UPLOAD_BYTES", "")
         server.forge_upload_limit = (int(raw_limit.strip())

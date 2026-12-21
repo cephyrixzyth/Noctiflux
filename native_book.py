@@ -107,14 +107,14 @@ def checked(args, *, pdf_retry_output=None, **kwargs):
 
 
 def calibre():
-    explicit=os.environ.get("HELLFILES_EBOOK_CONVERT")
+    explicit=os.environ.get("NOCTIFLUX_EBOOK_CONVERT")
     paths=([explicit] if explicit else
-           [shutil.which("ebook-convert"),Path.home()/".local/share/hellfiles/tools/calibre.app/Contents/MacOS/ebook-convert",
+           [shutil.which("ebook-convert"),Path.home()/".local/share/noctiflux/tools/calibre.app/Contents/MacOS/ebook-convert",
             "/Applications/calibre.app/Contents/MacOS/ebook-convert"])
     for name in paths:
         if name and os.path.isfile(name) and os.access(name,os.X_OK):
             return str(name)
-    raise ValueError("Install Calibre's ebook-convert or set HELLFILES_EBOOK_CONVERT")
+    raise ValueError("Install Calibre's ebook-convert or set NOCTIFLUX_EBOOK_CONVERT")
 
 
 def ebook(src,dst,name,target):
@@ -498,7 +498,7 @@ def pdf_page_assets(source, staging, image_tools=None):
 
     if identify:
         env = None
-        bundled_bin = Path.home() / ".local/share/hellfiles/tools/ghostscript/bin"
+        bundled_bin = Path.home() / ".local/share/noctiflux/tools/ghostscript/bin"
         ghostscript = shutil.which("gs")
         if not ghostscript and (ghostscript := shutil.which(str(bundled_bin / "gs"))):
             env = {**os.environ, "PATH": str(bundled_bin) + os.pathsep + os.environ.get("PATH", os.defpath)}

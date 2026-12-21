@@ -1,4 +1,4 @@
-"""Copy Hellfiles server databases through a MySQL-family staging area."""
+"""Copy Noctiflux server databases through a MySQL-family staging area."""
 
 from contextlib import closing, contextmanager
 import hashlib
@@ -15,7 +15,7 @@ FAILURE_SCRATCH_INDEX = "INDEX `failure_scratch_cleanup` (`scratch_owned`, `stat
 
 TYPE_MAP = {"INTEGER": "BIGINT", "REAL": "DOUBLE", "TEXT": "LONGTEXT", "BLOB": "LONGBLOB"}
 PENDING = "_hf_pending_transfer"
-JOURNAL_PREFIX = "Hellfiles staged transfer "
+JOURNAL_PREFIX = "Noctiflux staged transfer "
 
 
 def identifier(value):
@@ -37,7 +37,7 @@ def connection(config, *, read_only):
                     lock, _ = database_layout(cursor)
                     cursor.execute("SELECT GET_LOCK(%s,10)", (lock,))
                     if cursor.fetchone()[0] != 1:
-                        raise ValueError("Could not acquire the Hellfiles database transfer lock")
+                        raise ValueError("Could not acquire the Noctiflux database transfer lock")
                     cursor.execute("SELECT VERSION()")
                     if "MariaDB" not in cursor.fetchone()[0]:
                         cursor.execute("SET SESSION information_schema_stats_expiry=0")
@@ -241,7 +241,7 @@ def recover_staging(cursor):
     prefix = marker.removeprefix(JOURNAL_PREFIX)
     if (not marker.startswith(JOURNAL_PREFIX) or not re.fullmatch(r"_hf_[0-9a-f]{32}", prefix)
             or any(name != PENDING and not re.fullmatch(prefix + r"_[0-9]+", name) for name in entries)):
-        raise ValueError("Choose an empty MySQL or MariaDB database for the Hellfiles transfer")
+        raise ValueError("Choose an empty MySQL or MariaDB database for the Noctiflux transfer")
     drop_staging(cursor, entries)
 
 

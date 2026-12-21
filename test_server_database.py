@@ -33,7 +33,7 @@ import server_database
 import server_database_triggers
 
 
-PG = os.environ.get("HELLFILES_TEST_SERVER_POSTGRES", "")
+PG = os.environ.get("NOCTIFLUX_TEST_SERVER_POSTGRES", "")
 
 
 def exercise_failure_scratch_transfer(test, config, source_state):
@@ -228,8 +228,8 @@ class ServerDatabaseTests(unittest.TestCase):
         self.enterContext(patch.object(maintenance, "restart_supported", True))
         self.addCleanup(maintenance.draining.clear)
         actor = ("admin", "admin")
-        archived = {"AccessToken": "archived fixture"}
-        previous = {"AccessToken": "previous fixture"}
+        archived = {"access_token": "archived fixture"}
+        previous = {"access_token": "previous fixture"}
         with tempfile.TemporaryDirectory() as folder:
             data = Path(folder).resolve()
             key = data / credential_store.KEY_NAME
@@ -450,10 +450,10 @@ class ServerDatabaseTests(unittest.TestCase):
 
         @contextmanager
         def server(data, config):
-            env = {**os.environ, "HELLFILES_DATA": str(data), "HELLFILES_SERVER_DATABASE": config,
-                   "PORT": port(), "HELLFILES_DROP_PORT": port(), "HELLFILES_LISTEN": "127.0.0.1",
-                   "HELLFILES_ADMIN_PASSWORD": password, "HELLFILES_NODE_TOKEN": token,
-                   "HELLFILES_API_TOKEN": api_token}
+            env = {**os.environ, "NOCTIFLUX_DATA": str(data), "NOCTIFLUX_SERVER_DATABASE": config,
+                   "PORT": port(), "NOCTIFLUX_DROP_PORT": port(), "NOCTIFLUX_LISTEN": "127.0.0.1",
+                   "NOCTIFLUX_ADMIN_PASSWORD": password, "NOCTIFLUX_NODE_TOKEN": token,
+                   "NOCTIFLUX_API_TOKEN": api_token}
             endpoint = "http://127.0.0.1:" + env["PORT"]
             with tempfile.TemporaryFile(mode="w+") as logs:
                 process = subprocess.Popen([sys.executable, "app.py"], cwd=app.ROOT, env=env,
@@ -490,7 +490,7 @@ class ServerDatabaseTests(unittest.TestCase):
             key = json.loads(response)["id"]
             if poll:
                 subprocess.run([sys.executable, "remote.py", "--server", endpoint, "--name", "PostgreSQL poller", "--once"],
-                               cwd=app.ROOT, env={**os.environ, "HELLFILES_NODE_TOKEN": token},
+                               cwd=app.ROOT, env={**os.environ, "NOCTIFLUX_NODE_TOKEN": token},
                                check=True, timeout=18)
             for _ in range(75):
                 status = json.loads(call(endpoint, "/job-status/" + key))
@@ -538,10 +538,9 @@ class ServerDatabaseTests(unittest.TestCase):
                 self.assertEqual((desk["user"], len(desk["flows"])), ("admin", 2))
                 series = "/api/statistics"
                 for value in ("pcm", "aac", "pcm"):
-                    route = f"{series}/record-running-total?name=Codec&value={value}"
-                    with client.open(signed(endpoint, "POST", route), timeout=3) as response:
-                        self.assertEqual(response.status, 200)
-                with client.open(signed(endpoint, "GET", f"{series}/running-totals/Codec"), timeout=3) as response:
+                    with client.open(signed(endpoint, "POST", f"{series}/counts/Codec", {"value": value}), timeout=3) as response:
+                        self.assertEqual(response.status, 204)
+                with client.open(signed(endpoint, "GET", f"{series}/counts/Codec"), timeout=3) as response:
                     self.assertEqual(json.load(response), {"pcm":2, "aac":1})
                 first = archive(endpoint, b"first server archive")
                 self.assertEqual(json.loads(call(endpoint, "/api/reports/elements")),
@@ -622,15 +621,15 @@ class ServerDatabaseTests(unittest.TestCase):
                 events = json.loads(call(endpoint, "/audit/events?type=Library&actor=Signed%20API"))["events"]
                 self.assertEqual([event["action"] for event in events], ["Updated", "Updated"])
 
-                media = {"service": "Plex", "ServerUrl": "https://private.test",
-                         "AccessToken": "disposable-private-token", "Mapping": []}
+                media = {"service": "Plex", "server_url": "https://private.test",
+                         "access_token": "disposable-private-token", "mapping": []}
                 post(endpoint, "/media-connections", media)
-                post(endpoint, "/media-connections", {**media, "IgnoreCertificateErrors": True})
+                post(endpoint, "/media-connections", {**media, "ignore_certificate_errors": True})
                 events = json.loads(call(endpoint, "/audit/events?type=Media%20connection"))["events"]
                 self.assertEqual([event["action"] for event in events], ["Updated", "Created"])
                 stored = json.loads(call(endpoint, f"/audit/events/{events[0]['id']}"))
                 self.assertEqual(stored["changes"],
-                                 [{"field": "config.IgnoreCertificateErrors", "before": False, "after": True}])
+                                 [{"field": "config.ignore_certificate_errors", "before": False, "after": True}])
                 for event in events:
                     history = call(endpoint, f"/audit/events/{event['id']}")
                     self.assertNotIn(b"disposable-private-token", history)
@@ -666,7 +665,7 @@ class ServerDatabaseTests(unittest.TestCase):
                     key_file.chmod(0o600)
                 with closing(sqlite3.connect(saved)) as con:
                     self.assertEqual(con.execute("SELECT COUNT(*) FROM jobs WHERE status='Complete'").fetchone(), (3,))
-                    self.assertEqual(credential_store.load(con, "media_connections", "Plex")["AccessToken"],
+                    self.assertEqual(credential_store.load(con, "media_connections", "Plex")["access_token"],
                                      "disposable-private-token")
                 with client.open(signed(endpoint, "POST", f"/api/blueprints/{flow_uid}/rename", {"name": "After snapshot"}), timeout=3) as response:
                     self.assertEqual(response.status, 200)
@@ -700,7 +699,7 @@ class ServerDatabaseTests(unittest.TestCase):
             key = uuid4().hex
             work = root / key
             work.mkdir()
-            sample = b"Hellfiles PostgreSQL local runner"
+            sample = b"Noctiflux PostgreSQL local runner"
             (work / "input").write_bytes(sample)
             with patch.object(app, "DATA", root):
                 app.setup()
@@ -766,9 +765,9 @@ class ServerDatabaseTests(unittest.TestCase):
                          [("Poller", 1)])
         live = public_api.status(con)
         self.assertEqual(live["processing"], 1)
-        file, = live["processingFiles"]
+        file, = live["files"]
         self.assertEqual((file["library"], file["step"]), ("Watched", "Encode"))
-        self.assertRegex(live["time"], r"^\d+:\d\d(?::\d\d)?$")
+        self.assertGreaterEqual(live["elapsed_seconds"], 0)
         con.execute("SAVEPOINT fail_attempt")
         con.execute("UPDATE jobs SET status='Failed',stage='Failed attempt' WHERE id='job'")
         self.assertEqual(query("SELECT tokens FROM drop_users"), [(5,)])
@@ -943,7 +942,7 @@ class ServerDatabaseTests(unittest.TestCase):
                     con.executemany("INSERT INTO plugin_settings VALUES(?,?)", [
                         ("Éxample", "{}"), ("éxample", "{}"),
                     ])
-                    credential_store.save(con, "media_connections", "Example", {"AccessToken": "fixture-secret"})
+                    credential_store.save(con, "media_connections", "Example", {"access_token": "fixture-secret"})
                     schema = server_database.inventory(con)
                 with closing(app.db()) as writer:
                     writer.execute("INSERT INTO jobs(id,name,status) VALUES('pending','Uncommitted','Queued')")
@@ -987,6 +986,6 @@ class ServerDatabaseTests(unittest.TestCase):
                 app.setup()
                 with closing(app.db()) as con, con:
                     row = credential_store.load(con, "media_connections", "Example")
-                    self.assertEqual(row, {"AccessToken": "fixture-secret"})
+                    self.assertEqual(row, {"access_token": "fixture-secret"})
                     con.execute("DELETE FROM jobs WHERE id='seed'")
                     self.assertIsNone(con.execute("SELECT 1 FROM file_thumbnails WHERE job='seed'").fetchone())

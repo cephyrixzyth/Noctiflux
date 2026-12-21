@@ -738,7 +738,7 @@ class DropHTTPTests(unittest.TestCase):
         self.assertIsNone(json.loads(request("GET","/account",cookie=renewed)[2])["user"])
 
     def test_registration_captcha_protects_form_and_json_requests(self):
-        self.enterContext(patch.dict("os.environ", HELLFILES_DROP_PUBLIC_ORIGIN="https://drop.invalid.test"))
+        self.enterContext(patch.dict("os.environ", NOCTIFLUX_DROP_PUBLIC_ORIGIN="https://drop.invalid.test"))
         verification = self.enterContext(patch("drop_accounts.oidc_login.fetch"))
         verification.side_effect = [{"success": "true"}, OSError("Provider unavailable"),
                                     {"success": True}, {"success": True}]
@@ -889,7 +889,7 @@ class DropHTTPTests(unittest.TestCase):
         import drop_fields
 
         fields = drop_fields.schema({"Fields": [{"Name": "Overlay", "Variable": "overlay", "Type": 7}]})
-        for media_type in ("image/bmp", "image/svg+xml", "image/AVIF", "image/vnd.hellfiles.fixture"):
+        for media_type in ("image/bmp", "image/svg+xml", "image/AVIF", "image/vnd.noctiflux.fixture"):
             with self.subTest(media_type=media_type):
                 values = {"overlay": f"data:{media_type};base64,AQID"}
                 self.assertEqual(drop_fields.validate(fields, values), (values, 0))

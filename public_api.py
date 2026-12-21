@@ -108,7 +108,7 @@ def configuration(con):
     row = con.execute("SELECT enabled,token FROM public_api_settings WHERE id=1").fetchone()
     if row:
         return bool(row[0]), row[1], False
-    token = os.environ.get("HELLFILES_API_TOKEN", "")
+    token = os.environ.get("NOCTIFLUX_API_TOKEN", "")
     return bool(token), token, True
 
 
@@ -186,8 +186,7 @@ def status(con, data=None):
                                 job, "Running", integrated, started))
             if retained:
                 running.sort(key=lambda row: (str(row[8] or ""), row[5]))
-    original = {}
-    grouped = {agent: [] for agent in (integrated, *original)}
+    grouped = {integrated: []}
     native = {}
     for row in running:
         native.setdefault(row[7], {})[row[5]] = row
@@ -197,22 +196,12 @@ def status(con, data=None):
             name, relative, library, step, _, job, state, _, _ = entries[uid]
             title, percent, _, _ = reporting.step_snapshot(job, state, step)
             grouped.setdefault(agent, []).append(dict(
-                name=name, relativePath=relative, library=library,
-                step=title or published_step_name(step), stepPercent=percent))
-    for agent, entries in original.items():
-        grouped[agent].extend(row for _, row in entries)
+                name=name, relative_path=relative, library=library,
+                step=title or published_step_name(step), step_percent=percent))
     files = [row for agent in overview_registry_order(grouped) for row in grouped[agent]]
     elapsed = max((max(int(row[4]), 0) for row in running), default=0)
-    for entries in original.values():
-        for started, _ in entries:
-            if started is not None:
-                elapsed = max(elapsed, int(now - started))
-    hours, remainder = divmod(elapsed % 86400, 3600)
-    minutes, seconds = divmod(remainder, 60)
-    duration = (f"{hours}:{minutes:02}:{seconds:02}" if hours else f"{minutes}:{seconds:02}") if files else ""
-    return dict(queue=queued, processing=len(files), processed=processed,
-                time=duration, processingFiles=files)
-
+    return dict(queued=queued, processing=len(files), done=processed,
+                elapsed_seconds=elapsed if files else None, files=files)
 
 def objects(con, kind):
     rows = con.execute("SELECT document FROM public_objects WHERE kind=? ORDER BY name_key,rowid", (kind,))
@@ -393,23 +382,23 @@ def help_page(handler):
     from resource_api import ROUTES as RESOURCE_ROUTES
     from task_api import ROUTES as TASK_ROUTES
     from script_api import ROUTES as SCRIPT_ROUTES
-    from public_statistics import ROUTES as STATISTIC_ROUTES
-    from public_metadata import ROUTES as METADATA_ROUTES
-    from public_drop_users import ROUTES as DROP_USER_ROUTES
-    from public_system import ROUTES as SYSTEM_ROUTES
-    from public_docker_mods import ROUTES as DOCKER_MOD_ROUTES
+    from statistics_api import ROUTES as STATISTIC_ROUTES
+    from metadata_api import ROUTES as METADATA_ROUTES
+    from drop_user_api import ROUTES as DROP_USER_ROUTES
+    from system_api import ROUTES as SYSTEM_ROUTES
+    from docker_mod_api import ROUTES as DOCKER_MOD_ROUTES
     from public_workflows import BLUEPRINT_ROUTES
     from library_api import ROUTES as LIBRARY_ROUTES
-    endpoints = ["GET /api/status", "GET /api/status/update-available", "GET /api/flux", *BLUEPRINT_ROUTES, *LIBRARY_ROUTES, *FILE_ROUTES, *AGENT_ROUTES, *RESOURCE_ROUTES, *TASK_ROUTES, *SCRIPT_ROUTES, *STATISTIC_ROUTES, *METADATA_ROUTES, *DROP_USER_ROUTES, *SYSTEM_ROUTES, *DOCKER_MOD_ROUTES]
+    endpoints = ["GET /api/status", "GET /api/flux", *BLUEPRINT_ROUTES, *LIBRARY_ROUTES, *FILE_ROUTES, *AGENT_ROUTES, *RESOURCE_ROUTES, *TASK_ROUTES, *SCRIPT_ROUTES, *STATISTIC_ROUTES, *METADATA_ROUTES, *DROP_USER_ROUTES, *SYSTEM_ROUTES, *DOCKER_MOD_ROUTES]
     endpoints.extend(collection_routes())
     if "application/json" in handler.headers.get("Accept", ""):
         return handler.reply({"endpoints": endpoints, "authentication": "HMAC-SHA256"})
     rows = "".join(f"<li><code>{endpoint}</code></li>" for endpoint in endpoints)
     return handler.reply(f"""<!doctype html><html lang="en"><meta charset="utf-8">
-<title>Hellfiles API</title><style>
+<title>Noctiflux API</title><style>
 body{{font:1rem system-ui;max-width:52rem;margin:3rem auto;padding:0 1rem;color:#172036}}
 code{{overflow-wrap:anywhere}}li{{padding:.25rem}}
-</style><main><h1>Hellfiles API</h1>
+</style><main><h1>Noctiflux API</h1>
 <p>Send a Unix timestamp in seconds in <code>X-Timestamp</code>, a unique nonce in <code>X-Nonce</code>
 and the lowercase hexadecimal signature in <code>X-Signature</code>.</p>
 <p>Sign <code>METHOD:PATH:TIMESTAMP:NONCE:BODY_HASH</code> with HMAC-SHA256 and your API token.
@@ -497,25 +486,22 @@ def serve(handler, con, *, data=None, wake=None, refresh_runners=None, sync_mods
         return handler.reply(b"", kind=None, code=404)
     if handler.command == "GET" and path == "/api/status":
         return handler.reply(status(con, data))
-    if handler.command == "GET" and path == "/api/status/update-available":
-        from maintenance import details
-        return handler.reply({"UpdateAvailable": details(con)["updateAvailable"]})
     if handler.command == "GET" and path == "/api/flux":
         import flux
         return handler.reply(flux.settings(con),headers=flux.NO_STORE)
     kind, _, suffix = path.removeprefix("/api/").partition("/")
-    if kind == "file-drop" and (suffix == "user" or suffix.startswith("user/")):
-        import public_drop_users
-        return public_drop_users.serve(handler, con, suffix[4:].lstrip("/"), body)
+    if kind == "drop-users":
+        import drop_user_api
+        return drop_user_api.serve(handler, con, suffix, body)
     if kind == "system":
-        import public_system
-        return public_system.serve(handler, con, suffix, wake)
+        import system_api
+        return system_api.serve(handler, con, suffix, body, wake)
     if kind == "statistics":
-        import public_statistics
-        return public_statistics.serve(handler,con,suffix)
-    if kind == "meta-info":
-        import public_metadata
-        return public_metadata.serve(handler,con,suffix)
+        import statistics_api
+        return statistics_api.serve(handler, con, suffix, body)
+    if kind == "metadata":
+        import metadata_api
+        return metadata_api.serve(handler, con, suffix)
     if kind == "tasks":
         import task_api
         return task_api.serve(handler, con, suffix, body, data=data, wake=wake, db=db)
@@ -525,9 +511,9 @@ def serve(handler, con, *, data=None, wake=None, refresh_runners=None, sync_mods
     if kind == "resources":
         import resource_api
         return resource_api.serve(handler, con, suffix, body)
-    if kind == "dockermod":
-        import public_docker_mods
-        return public_docker_mods.serve(handler, con, suffix, body, sync_mods or (lambda: None))
+    if kind == "docker-mods":
+        import docker_mod_api
+        return docker_mod_api.serve(handler, con, suffix, body, sync_mods or (lambda: None))
     if kind == "workers":
         import worker_api
         return worker_api.serve(handler, con, suffix, body, wake=wake, refresh_runners=refresh_runners)

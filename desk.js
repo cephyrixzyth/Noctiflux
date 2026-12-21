@@ -51,7 +51,7 @@ const manualQueue = (() => {
     }
 
     function preferences(user) {
-        const key = 'hellfiles.queue.manual.' + (user || 'local')
+        const key = 'noctiflux.queue.manual.' + (user || 'local')
         if (preferenceKey === key) return saved
         preferenceKey = key
         try {
@@ -758,9 +758,9 @@ function renderFlowLibrary(flows,deleted,canEdit,formulas,canPublish){
     render()
 }
 function flowItem(flow,canEdit,canPublish) {
-    const detail = flow.originalAgent ? 'Hellfiles processing agent required'
+    const detail = flow.originalAgent ? 'Noctiflux processing agent required'
         : flow.compatibilityError ? 'Module unavailable'
-        : flow.steps.nativeDraft ? 'Hellfiles draft · '+flow.steps.blueprint.steps.length+' parts'
+        : flow.steps.nativeDraft ? 'Noctiflux draft · '+flow.steps.blueprint.steps.length+' parts'
         : Array.isArray(flow.steps) ? flow.steps.join(' → ') : flow.steps.nodes.length + ' connected nodes'
     const row = item(flow.name, [detail,...flowTags(flow),...(flow.in_use?['In Use']:[])].join(" · "))
     row.id='saved-flow-'+flow.id
@@ -808,7 +808,7 @@ function flowItem(flow,canEdit,canPublish) {
         area.value = JSON.stringify(flow.steps.blueprint || flow.steps, null, 2)
         if(flow.steps.blueprint) name.readOnly=true
         const message = make('p', '')
-        modal.append(make('h2','Edit blueprint'), make('label','Name'), name, make('label',flow.steps.blueprint?'Hellfiles definition (JSON)':'Steps (JSON)'), area, message,
+        modal.append(make('h2','Edit blueprint'), make('label','Name'), name, make('label',flow.steps.blueprint?'Noctiflux definition (JSON)':'Steps (JSON)'), area, message,
             actionButton('Cancel', () => modal.close()), actionButton('Save revision', async () => {
                 try {
                     const definition=JSON.parse(area.value)
@@ -1275,7 +1275,7 @@ function updateSettings(settings) {
     el('importFlow').onchange = async event => {
         try {
             const flow = JSON.parse(await event.target.files[0].text())
-            const isNative = flow.format === 'hellfiles.blueprint'
+            const isNative = flow.format === 'noctiflux.blueprint'
             await post('/flows',isNative ? {action:'definition-import',document:flow} : {name:flow.name,steps:flow.steps})
         } catch (error) { el('error').textContent=error.message }
         event.target.value=''
@@ -1396,7 +1396,7 @@ async function showPluginManager() {
         const used = plugin.usedBy.length
         const settings = plugin.hasSettings ? ' and clear its settings' : ''
         const dependencies = used ? ' even though blueprints or jobs use it' : ''
-        if (window.confirm(`Remove ${plugin.name} from original Hellfiles agents${settings}${dependencies}?`)) {
+        if (window.confirm(`Remove ${plugin.name} from original Noctiflux agents${settings}${dependencies}?`)) {
             await change({action:'remove',filename:plugin.filename,force:Boolean(used)})
         }
     }
@@ -1440,7 +1440,7 @@ async function showPluginManager() {
     await reload()
     if (model.error) status.textContent = model.error
     dialog.append(make('h2','Plugins'),search,autoLabel,check,make('h3','Installed'),installed,
-        make('h3','Available for Hellfiles agents'),available,add,status,actionButton('Close',()=>dialog.close()))
+        make('h3','Available for Noctiflux agents'),available,add,status,actionButton('Close',()=>dialog.close()))
     dialog.onclose = () => dialog.remove()
     document.body.append(dialog)
     dialog.showModal()
@@ -1794,25 +1794,25 @@ async function editMediaConnections() {
         const config = configs[service.value]
         certificateLabel.hidden = service.value !== 'Plex'
         embyUserLabel.hidden = service.value !== 'Emby'
-        embyUser.value = config.User || ''
-        ignoreCertificate.checked = Boolean(config.IgnoreCertificateErrors)
-        server.value = config.ServerUrl
+        embyUser.value = config.user || ''
+        ignoreCertificate.checked = Boolean(config.ignore_certificate_errors)
+        server.value = config.server_url
         token.value = ''
         const apiKey = ['Radarr','Sonarr'].includes(service.value)
         credentialLabel.firstChild.textContent = apiKey ? 'API key' : 'Access token'
         token.placeholder = config.has_token ? (apiKey ? 'Saved API key' : 'Saved token') : ''
         mappings.replaceChildren()
-        for (const pair of config.Mapping) addMapping(pair)
+        for (const pair of config.mapping) addMapping(pair)
         error.textContent = ''
     }
     async function save(reset) {
         const body = {service:service.value, reset}
         if (!reset) {
-            if (service.value === 'Plex') body.IgnoreCertificateErrors = ignoreCertificate.checked
-            if (service.value === 'Emby') body.User = embyUser.value
-            body.ServerUrl = server.value
-            if (token.value) body.AccessToken = token.value
-            body.Mapping = Array.from(mappings.children, row => {
+            if (service.value === 'Plex') body.ignore_certificate_errors = ignoreCertificate.checked
+            if (service.value === 'Emby') body.user = embyUser.value
+            body.server_url = server.value
+            if (token.value) body.access_token = token.value
+            body.mapping = Array.from(mappings.children, row => {
                 const [key,value] = row.querySelectorAll('input')
                 return {Key:key.value, Value:value.value}
             })

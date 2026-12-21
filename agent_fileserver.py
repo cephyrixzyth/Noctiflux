@@ -40,7 +40,7 @@ def attachment_disposition(name):
 def parse_timestamp(value):
     match = WIRE_DATE.fullmatch(value) if isinstance(value, str) else None
     if match is None:
-        raise ValueError("Expected a Hellfiles timestamp")
+        raise ValueError("Expected a Noctiflux timestamp")
     instant = datetime.fromisoformat(value[:19] + value[match.end(1) if match[1] else 19:].upper())
     if match[1]:
         # DateTime carries seven fractional digits. The extra digits are truncated.
@@ -50,7 +50,7 @@ def parse_timestamp(value):
     try:
         delta = instant.astimezone(timezone.utc) - EPOCH
     except OverflowError:
-        raise ValueError("Expected a Hellfiles timestamp") from None
+        raise ValueError("Expected a Noctiflux timestamp") from None
     return (delta.days * 86400 + delta.seconds) * 1_000_000_000 + fraction
 
 

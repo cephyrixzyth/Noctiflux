@@ -35,7 +35,7 @@ LIB_FIELDS={"recursive":BOOL,"exclude_hidden":BOOL,"interval":INT,"settle":INT,"
             "completion":{"keep","delete_file","delete_folder"},"unprocessed":{"leave","move"}}
 SMTP_FIELDS={"HOST":None,"PORT":None,"USERNAME":None,"PASSWORD":None,"FROM":None,"FROM_NAME":None,
              "SECURITY":{"plain","tls","auto","starttls"}}
-MEDIA_FIELDS={"ServerUrl":None,"AccessToken":None,"Mapping":None,"User":None,"IgnoreCertificateErrors":BOOL}
+MEDIA_FIELDS={"server_url":None,"access_token":None,"mapping":None,"user":None,"ignore_certificate_errors":BOOL}
 HOOK_FIELDS={"enabled":BOOL,"method":{"GET","POST","PUT","DELETE"},"mode":{"None","Text","JSON"},
              "auth":{"None","Token","Signature"},"algorithm":{"SHA-1","SHA-256","SHA-512"}}
 LEGACY={"sign in":"Signed in","OIDC sign in":"Signed in (OIDC)","Configure webhook":"Webhook configuration",
@@ -277,7 +277,7 @@ def handle(handler,con):
             sign_in = result["kind"]=="Authentication" and result["action"] in (
                 "Signed in","Signed in (OIDC)","Sign-in failed","Sign-in blocked by lockout")
             result["operator_type"]="User" if sign_in or role in ("admin","operator","viewer","forms") else role
-            result["operator_uid"]=str(uuid.uuid5(uuid.NAMESPACE_URL,"urn:hellfiles:operator:"+result["actor"])) if role else None
-            result["revision_uid"]=str(uuid.uuid5(uuid.NAMESPACE_URL,"urn:hellfiles:revision:"+result["uid"]+":"+str(result["revision"]))) if result["revision"] is not None else None
+            result["operator_uid"]=str(uuid.uuid5(uuid.NAMESPACE_URL,"urn:noctiflux:operator:"+result["actor"])) if role else None
+            result["revision_uid"]=str(uuid.uuid5(uuid.NAMESPACE_URL,"urn:noctiflux:revision:"+result["uid"]+":"+str(result["revision"]))) if result["revision"] is not None else None
             return handler.reply(result)
     return handler.send_error(404)

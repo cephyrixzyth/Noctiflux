@@ -29,7 +29,7 @@ class MediaCompute(unittest.TestCase):
             server.forge.settings({"kind":"computevmaf","values":{"threads":1}})
             token = "measurements"
             config = {"url":f"http://127.0.0.1:{server.server_port}","token":token}
-            with patch.dict(os.environ,HELLFILES_COMPUTE_TOKEN=token):
+            with patch.dict(os.environ,NOCTIFLUX_COMPUTE_TOKEN=token):
                 thread = threading.Thread(target=server.serve_forever,daemon=True)
                 thread.start()
                 try:
@@ -68,7 +68,7 @@ class MediaCompute(unittest.TestCase):
                 '-f','lavfi','-i','sine=frequency=800','-t','3','-c:v','libx264','-c:a','pcm_s16le',str(path)],check=True)
             threading.Thread(target=svc.serve_forever,daemon=True).start()
             try:
-                with patch.dict(os.environ,HELLFILES_COMPUTE_URL=f'http://127.0.0.1:{svc.server_port}',HELLFILES_COMPUTE_TOKEN='test-key'):
+                with patch.dict(os.environ,NOCTIFLUX_COMPUTE_URL=f'http://127.0.0.1:{svc.server_port}',NOCTIFLUX_COMPUTE_TOKEN='test-key'):
                     command=dict(index=1,length=0)
                     self.assertEqual(compute.measure('loudness',command,[path]),compute.request('loudness',command,path))
                     with compute.forge_settings.using(compute.forge_settings.current(),"Legacy fixture","Local"):

@@ -63,10 +63,10 @@ class OidcHTTPTests(unittest.TestCase):
                 challenge=base64.urlsafe_b64encode(hashlib.sha256(fields["code_verifier"][0].encode()).digest()).rstrip(b"=").decode()
                 code=cls.codes.pop(fields["code"][0],None)
                 if (not code or code["challenge"]!=challenge or self.headers.get("Authorization")
-                        !="Basic "+base64.b64encode(b"hellfiles:testsecret").decode()):
+                        !="Basic "+base64.b64encode(b"noctiflux:testsecret").decode()):
                     return self.reply({"error":"invalid_grant"},400)
                 now=int(time.time())
-                claims=dict(sub="test-subject",iss=cls.origin,aud="hellfiles",iat=now,exp=now+300,
+                claims=dict(sub="test-subject",iss=cls.origin,aud="noctiflux",iat=now,exp=now+300,
                             nonce=code["nonce"],groups=["users","editors"])
                 claims.update(code["claims"])
                 token=jwt.encode(claims,cls.key,algorithm="RS256",headers={"kid":"mock"})
@@ -85,8 +85,8 @@ class OidcHTTPTests(unittest.TestCase):
         self.addCleanup(self.con.close)
         auth.setup(self.con)
         self.con.commit()
-        self.env=patch.dict(os.environ,dict(OidcAuthority=self.origin,OidcClientId="hellfiles",OidcClientSecret="testsecret",
-            OidcCallbackAddress="http://127.0.0.1:8787",OidcRequiredGroup="users",HELLFILES_OIDC_ROLE_GROUPS='{"editors":"operator","owners":"admin"}'))
+        self.env=patch.dict(os.environ,dict(OidcAuthority=self.origin,OidcClientId="noctiflux",OidcClientSecret="testsecret",
+            OidcCallbackAddress="http://127.0.0.1:8787",OidcRequiredGroup="users",NOCTIFLUX_OIDC_ROLE_GROUPS='{"editors":"operator","owners":"admin"}'))
         self.env.start();self.addCleanup(self.env.stop)
     def begin(self,claims=None,path="/oidc/login"):
         request=Callback(path);oidc.handle(request,self.con);self.assertEqual(request.status,303)
@@ -168,7 +168,7 @@ class OidcHTTPTests(unittest.TestCase):
     def test_wrong_claims(self):
         now=int(time.time())
         for claims in (dict(nonce="wrong"),dict(iss=self.origin+"/other"),dict(aud="other"),dict(groups=[]),
-                       dict(exp=now-300),dict(aud=["hellfiles","other"]),dict(azp="other")):
+                       dict(exp=now-300),dict(aud=["noctiflux","other"]),dict(azp="other")):
             with self.subTest(claims=claims):
                 request,_=self.begin(claims);oidc.handle(request,self.con)
                 self.assertEqual(request.status,401)
@@ -239,7 +239,7 @@ class OidcHTTPTests(unittest.TestCase):
         self.assertEqual(denied.status, 401)
     def test_other_signing_key_is_rejected(self):
         untrusted=rsa.generate_private_key(public_exponent=65537,key_size=2048)
-        token=jwt.encode(dict(iss=self.origin,aud="hellfiles",sub="u",iat=int(time.time()),exp=int(time.time())+60,
+        token=jwt.encode(dict(iss=self.origin,aud="noctiflux",sub="u",iat=int(time.time()),exp=int(time.time())+60,
                               nonce="test"),untrusted,algorithm="RS256",headers={"kid":"mock"})
         jwks=oidc.fetch(self.origin+"/keys")
         with self.assertRaises(oidc.SignInError):
@@ -321,7 +321,7 @@ class OidcHTTPTests(unittest.TestCase):
         with patch.dict(os.environ, environment, clear=True):
             with self.con:
                 oidc.save_settings(self.con, {
-                    "enabled": True, "authority": self.origin, "clientId": "hellfiles",
+                    "enabled": True, "authority": self.origin, "clientId": "noctiflux",
                     "clientSecret": "testsecret", "callbackAddress": "http://127.0.0.1:8787", "requiredGroup": "users",
                 })
             view = oidc.admin_settings(self.con)
@@ -350,7 +350,7 @@ class OidcHTTPTests(unittest.TestCase):
                 with self.con:
                     self.assertFalse(oidc.save_settings(self.con, {"clientId": "ignored-edit"}))
                 self.assertEqual(oidc.config(self.con)["client"], "deployment-client")
-            self.assertEqual(oidc.config(self.con)["client"], "hellfiles")
+            self.assertEqual(oidc.config(self.con)["client"], "noctiflux")
             with self.con:
                 oidc.save_settings(self.con, {"enabled": False, "clientSecret": ""})
             self.assertFalse(oidc.enabled(self.con))

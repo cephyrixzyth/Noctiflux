@@ -40,8 +40,8 @@ class NextcloudTests(TestCase):
                 source = Path(directory).resolve() / "input"
                 data = bytes(range(256)) * 512
                 source.write_bytes(data)
-                config = {"HELLFILES_NEXTCLOUD_URL": f"http://127.0.0.1:{server.server_port}/nc",
-                          "HELLFILES_NEXTCLOUD_USERNAME": "u", "HELLFILES_NEXTCLOUD_PASSWORD": "p"}
+                config = {"NOCTIFLUX_NEXTCLOUD_URL": f"http://127.0.0.1:{server.server_port}/nc",
+                          "NOCTIFLUX_NEXTCLOUD_USERNAME": "u", "NOCTIFLUX_NEXTCLOUD_PASSWORD": "p"}
                 with patch.dict(os.environ, config):
                     self.assertEqual(native_nextcloud.upload({"destination_path": "/a/{folder}/clip.mkv"},
                                                            source, {"folder":"two words"}), 1)
@@ -76,8 +76,8 @@ class NextcloudTests(TestCase):
             thread = Thread(target=server.serve_forever)
             thread.start()
             try:
-                config = {"HELLFILES_NEXTCLOUD_URL": f"http://127.0.0.1:{server.server_port}",
-                          "HELLFILES_NEXTCLOUD_USERNAME": "u", "HELLFILES_NEXTCLOUD_PASSWORD": "p"}
+                config = {"NOCTIFLUX_NEXTCLOUD_URL": f"http://127.0.0.1:{server.server_port}",
+                          "NOCTIFLUX_NEXTCLOUD_USERNAME": "u", "NOCTIFLUX_NEXTCLOUD_PASSWORD": "p"}
                 with patch.dict(os.environ, config), patch.object(native_nextcloud, "UPLOAD_CHUNK_SIZE", 5):
                     source.touch()
                     self.assertEqual(native_nextcloud.upload_resource(model, source, {}), "nc:folder/a%20b#ignored.txt")
@@ -132,8 +132,8 @@ class NextcloudTests(TestCase):
             source = directory / "input"
             source.write_bytes(b"firsttail")
             url = f"http://127.0.0.1:{origin.server_port}"
-            config = {"HELLFILES_NEXTCLOUD_URL": url,
-                      "HELLFILES_NEXTCLOUD_USERNAME": "u", "HELLFILES_NEXTCLOUD_PASSWORD": "p"}
+            config = {"NOCTIFLUX_NEXTCLOUD_URL": url,
+                      "NOCTIFLUX_NEXTCLOUD_USERNAME": "u", "NOCTIFLUX_NEXTCLOUD_PASSWORD": "p"}
             with patch.dict(os.environ, config), patch.object(native_nextcloud, "UPLOAD_CHUNK_SIZE", 5):
                 with self.assertRaisesRegex(ValueError, "upload returned HTTP 307"):
                     native_nextcloud.upload({"destination_path": "file"}, source, {})
@@ -177,8 +177,8 @@ class NextcloudTests(TestCase):
             thread = Thread(target=server.serve_forever)
             thread.start()
             try:
-                config = {"HELLFILES_NEXTCLOUD_URL": f"http://127.0.0.1:{server.server_port}",
-                          "HELLFILES_NEXTCLOUD_USERNAME": "u", "HELLFILES_NEXTCLOUD_PASSWORD": "p"}
+                config = {"NOCTIFLUX_NEXTCLOUD_URL": f"http://127.0.0.1:{server.server_port}",
+                          "NOCTIFLUX_NEXTCLOUD_USERNAME": "u", "NOCTIFLUX_NEXTCLOUD_PASSWORD": "p"}
                 with patch.dict(os.environ, config), self.assertRaises(IncompleteRead):
                     native_nextcloud.upload({"destination_path": "file"}, source, {})
             finally:
@@ -209,8 +209,8 @@ class NextcloudTests(TestCase):
             thread = Thread(target=server.serve_forever)
             thread.start()
             try:
-                config = {"HELLFILES_NEXTCLOUD_URL": f"http://127.0.0.1:{server.server_port}",
-                          "HELLFILES_NEXTCLOUD_USERNAME": "u", "HELLFILES_NEXTCLOUD_PASSWORD": "p"}
+                config = {"NOCTIFLUX_NEXTCLOUD_URL": f"http://127.0.0.1:{server.server_port}",
+                          "NOCTIFLUX_NEXTCLOUD_USERNAME": "u", "NOCTIFLUX_NEXTCLOUD_PASSWORD": "p"}
                 logs = []
                 model = {"destination_path": "folder/file", native_nextcloud.COMPATIBILITY: True}
                 with patch.dict(os.environ, config):
@@ -269,8 +269,8 @@ class NextcloudTests(TestCase):
             thread = Thread(target=server.serve_forever)
             thread.start()
             try:
-                values = {"HELLFILES_NEXTCLOUD_URL": f"http://127.0.0.1:{server.server_port}/nc",
-                          "HELLFILES_NEXTCLOUD_USERNAME": "fixture", "HELLFILES_NEXTCLOUD_PASSWORD": "test"}
+                values = {"NOCTIFLUX_NEXTCLOUD_URL": f"http://127.0.0.1:{server.server_port}/nc",
+                          "NOCTIFLUX_NEXTCLOUD_USERNAME": "fixture", "NOCTIFLUX_NEXTCLOUD_PASSWORD": "test"}
                 with patch.dict(os.environ, values):
                     outcome = runner.run_with_outcome(steps,"local.txt",root,"local.txt",lambda *line: trace.append(line))
                     self.assertFalse(outcome.has_output)

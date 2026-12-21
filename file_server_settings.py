@@ -23,8 +23,8 @@ def setup(con):
 def settings(con):
     row = con.execute("SELECT enabled,paths,file_mode,folder_mode FROM file_server_settings WHERE id=1").fetchone()
     if row is None:
-        enabled = (os.getenv("HELLFILES_ORIGINAL_AGENT_JOBS") == "1" and
-                   os.getenv("HELLFILES_ORIGINAL_AGENT_FILE_SERVER") == "1")
+        enabled = (os.getenv("NOCTIFLUX_ORIGINAL_AGENT_JOBS") == "1" and
+                   os.getenv("NOCTIFLUX_ORIGINAL_AGENT_FILE_SERVER") == "1")
         return dict(enabled=enabled, paths=[], fileMode=DEFAULT_FILES, folderMode=DEFAULT_FOLDERS)
     enabled, paths, file_mode, folder_mode = row
     return dict(enabled=bool(enabled), paths=json.loads(paths), fileMode=file_mode, folderMode=folder_mode)
@@ -87,7 +87,7 @@ def save(con, data, body, actor, ip):
         except (OSError, RuntimeError, ValueError):
             raise ValueError("Choose an allowed directory") from None
         if not permitted_root(root, data) or (root.exists() and not root.is_dir()):
-            raise ValueError("Choose a directory outside Hellfiles installation and data storage")
+            raise ValueError("Choose a directory outside Noctiflux installation and data storage")
         if str(root) not in roots:
             roots.append(str(root))
     with con:

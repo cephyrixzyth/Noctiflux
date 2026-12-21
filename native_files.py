@@ -128,10 +128,10 @@ def same_posix_path_spelling(path, reported):
 def portable_path(value):
     """Parse an absolute path reported by a server or a processing host."""
     if not isinstance(value, str) or not value or "\0" in value:
-        raise ValueError("Expected an absolute Hellfiles path")
+        raise ValueError("Expected an absolute Noctiflux path")
     path = PurePosixPath(value) if value.startswith("/") and not value.startswith("//") else PureWindowsPath(value)
     if not path.is_absolute() or ".." in path.parts:
-        raise ValueError("Expected an absolute Hellfiles path")
+        raise ValueError("Expected an absolute Noctiflux path")
     return path
 
 
@@ -165,7 +165,7 @@ def agent_mappings(config, *, script=None):
 
 def mappings():
     try:
-        value = json.loads(os.environ.get("HELLFILES_NATIVE_PATH_MAP","{}"))
+        value = json.loads(os.environ.get("NOCTIFLUX_NATIVE_PATH_MAP","{}"))
         if not isinstance(value, dict):
             raise ValueError("Expected a JSON path mapping")
         value.update((source, target) for source, target in (_agent_path_mappings.get() or {}).items()
@@ -173,12 +173,12 @@ def mappings():
                      and target.startswith("/") and not target.startswith("//"))
         return {absolute(k):absolute(v) for k,v in value.items()}
     except (ValueError,TypeError) as exc:
-        raise ValueError("Invalid HELLFILES_NATIVE_PATH_MAP") from exc
+        raise ValueError("Invalid NOCTIFLUX_NATIVE_PATH_MAP") from exc
 
 
 def script_mapping_rules():
     try:
-        configured = json.loads(os.environ.get("HELLFILES_NATIVE_PATH_MAP", "{}"))
+        configured = json.loads(os.environ.get("NOCTIFLUX_NATIVE_PATH_MAP", "{}"))
     except ValueError:
         configured = {}
     if not isinstance(configured, dict):
@@ -248,7 +248,7 @@ def mapping(logical):
 
 
 def windows_path_rules():
-    config = json.loads(os.environ.get("HELLFILES_NATIVE_PATH_MAP", "{}"))
+    config = json.loads(os.environ.get("NOCTIFLUX_NATIVE_PATH_MAP", "{}"))
     if not isinstance(config, dict):
         raise ValueError("Expected a JSON path mapping")
     config.update(_agent_path_mappings.get() or {})
@@ -400,7 +400,7 @@ def supports(kind,model):
         return not model and bool(mappings())
     if kind == DELETE:
         patterns = model.get("include_patterns")
-        options = (_agent_path_mappings.get() or json.loads(os.environ.get("HELLFILES_NATIVE_PATH_MAP", "{}"))
+        options = (_agent_path_mappings.get() or json.loads(os.environ.get("NOCTIFLUX_NATIVE_PATH_MAP", "{}"))
                    if os.name == "nt" else mappings())
         if (not options or set(model) - {"if_empty", "include_patterns", "top_most_only"}
                 or type(model.get("if_empty", False)) is not bool or type(model.get("top_most_only", False)) is not bool):
@@ -763,7 +763,7 @@ def checked_file(fd,name,expected=None):
 
 
 def fresh():
-    return ".hellfiles-"+uuid.uuid4().hex
+    return ".noctiflux-"+uuid.uuid4().hex
 
 
 @contextmanager
@@ -2187,7 +2187,7 @@ def evaluate(kind,model,working,original,name,variables,source,original_working=
                 candidates = dict(source["siblings"])
             else:
                 candidates = {entry:None for entry in os.listdir(workdir)
-                              if not entry.startswith(".hellfiles-") and entry not in ("input","output")
+                              if not entry.startswith(".noctiflux-") and entry not in ("input","output")
                               and not re.fullmatch(r"step-\d+",entry)}
             transfer_additional(patterns,variables,folder,candidates,dest,Path(filename).stem,
                             {filename} if from_library else {selected.name,work.name,original.name},on_warning,copy=copy)
@@ -2337,7 +2337,7 @@ def remove_directory(container,child,folder,expected):
 
 
 def source_folder_pattern(expression, top_only):
-    # Existing top-only Hellfiles flows also accept simple extension globs.
+    # Existing top-only Noctiflux flows also accept simple extension globs.
     if expression.startswith("*.") and (not top_only or re.fullmatch(r"\*\.[a-zA-Z0-9]+", expression)):
         suffix = expression[1:].casefold()
         return lambda location: location.casefold().endswith(suffix)

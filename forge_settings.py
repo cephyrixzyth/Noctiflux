@@ -16,7 +16,7 @@ def setup(con):
 
 
 def environment():
-    return {"url": os.getenv("HELLFILES_COMPUTE_URL",""), "token": os.getenv("HELLFILES_COMPUTE_TOKEN","")}
+    return {"url": os.getenv("NOCTIFLUX_COMPUTE_URL",""), "token": os.getenv("NOCTIFLUX_COMPUTE_TOKEN","")}
 
 
 def connection(con):

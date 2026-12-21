@@ -29,7 +29,7 @@ def file_size(path):
 class DesktopActivity:
     def __init__(self, directory=None):
         folder = Path(directory if directory is not None else os.environ.get(
-            "HELLFILES_DESKTOP_DATA", Path.home() / ".local/share/hellfiles/desktop"))
+            "NOCTIFLUX_DESKTOP_DATA", Path.home() / ".local/share/noctiflux/desktop"))
         folder.mkdir(mode=0o700, parents=True, exist_ok=True)
         self.database = folder / "activity.sqlite"
         self.lease = (folder / "activity.lock").open("a+b")

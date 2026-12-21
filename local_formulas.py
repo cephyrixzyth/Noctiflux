@@ -252,7 +252,7 @@ def save_conversion(target, encode):
     _, cancelled = MEDIA_JOB.get()
     check_cancelled(cancelled)
     target.parent.mkdir(parents=True, exist_ok=True)
-    with tempfile.TemporaryDirectory(prefix=".hellfiles-", dir=target.parent) as work:
+    with tempfile.TemporaryDirectory(prefix=".noctiflux-", dir=target.parent) as work:
         stage = Path(work) / ("output" + target.suffix)
         encode(stage)
         check_cancelled(cancelled)
@@ -327,10 +327,10 @@ def image(source, destination, output_format, quality=85, resize="Off", width=0,
     from native_convert import image_helper
 
     dotnet,_ = image_helper()
-    helper = Path(os.environ.get("HELLFILES_DESKTOP_IMAGE",
-                  Path.home()/".local/share/hellfiles/tools/desktop-image/DesktopImage.dll"))
+    helper = Path(os.environ.get("NOCTIFLUX_DESKTOP_IMAGE",
+                  Path.home()/".local/share/noctiflux/tools/desktop-image/DesktopImage.dll"))
     if not helper.is_file():
-        raise ValueError("Build desktop_image/DesktopImage.csproj and set HELLFILES_DESKTOP_IMAGE to its published DLL.")
+        raise ValueError("Build desktop_image/DesktopImage.csproj and set NOCTIFLUX_DESKTOP_IMAGE to its published DLL.")
     if not 1 <= quality <= 100:
         raise ValueError("Choose a quality from 1 to 100")
     if resize not in RESIZE_MODES or (resize != "Off" and min(width,height) < 1):

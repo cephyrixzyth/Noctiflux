@@ -86,12 +86,12 @@ class MediaOperationsTest(unittest.TestCase):
                 if "grayscale" in label:
                     self.assertEqual(meta["pix_fmt"], "gray")
         subtitle = self.root / "demo.srt"
-        subtitle.write_text("1\n00:00:00,000 --> 00:00:01,000\nHello Hellfiles\n")
+        subtitle.write_text("1\n00:00:00,000 --> 00:00:01,000\nHello Noctiflux\n")
         clip = self.root / "clip.mkv"
         generate("-f","lavfi","-i","color=c=blue:s=96x64:r=2:d=3","-f","lavfi","-i",
                  "sine=frequency=440:duration=3","-i",str(subtitle),"-map","0:v","-map","1:a",
                  "-map","2:s","-c:v","mpeg4","-c:a","pcm_s16le","-c:s","srt",str(clip))
-        self.assertIn("Hello Hellfiles", self.run_op(media_ops.SUBTITLES,clip)[1].read_text())
+        self.assertIn("Hello Noctiflux", self.run_op(media_ops.SUBTITLES,clip)[1].read_text())
         self.assertEqual(stream(self.run_op("Extract first video frame",clip)[1])["height"],64)
         for label,codec in [("Extract audio to WAV","pcm_s16le"),("Extract audio to FLAC","flac"),
                             ("Extract audio to AAC","aac"),("Extract audio to ALAC","alac"),

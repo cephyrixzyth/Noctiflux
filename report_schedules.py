@@ -386,11 +386,11 @@ def configure(con,obj):
 
 
 def report_agent_name(name):
-    return "Internal Agent" if not name or name in ("Local", "HellfilesServer") else name
+    return "Internal Agent" if not name or name in ("Local", "NoctifluxServer") else name
 
 
 def calendar_agent_name(name):
-    return "Internal Agent" if name == "HellfilesServer" else name or ""
+    return "Internal Agent" if name == "NoctifluxServer" else name or ""
 
 
 def processing_trend_data(con, period, bounds, since, due, *, by_agent=False, rows=None, precise=False,
@@ -644,7 +644,7 @@ def processing_summary(con, since, due, charts=None, agent=None, *, filters=None
 
 
 def scheduled_processing_summary(con, since, until, filters, *, agent=None):
-    subject = "Hellfiles processing summary"
+    subject = "Noctiflux processing summary"
     filters = filters or {}
     by_agent = bool(filters.get("agents")) or "agents" in filters.get("breakdown", ())
     by_library = bool(filters.get("libraries")) or "libraries" in filters.get("breakdown", ())
@@ -782,7 +782,7 @@ def library_savings(con, since, due, *, filters=None, show_no_data=False, period
 def scheduled_library_savings(con, since, until, filters):
     from libraries import MANUAL_LIBRARY_UID
 
-    subject = "Hellfiles library savings"
+    subject = "Noctiflux library savings"
     rows = library_savings_rows(con, since, until, filters, SERVER_CALENDAR_PERIOD)
     if not rows:
         return subject, "", [], None
@@ -885,7 +885,7 @@ def calendar_processing_duration(seconds):
 def scheduled_files_processed(con, since, until, filters):
     from public_files import TICKS_PER_SECOND, date_ticks
 
-    subject = "Hellfiles files processed"
+    subject = "Noctiflux files processed"
     external = not isinstance(con, sqlite3.Connection)
     period, bounds = completed_report_period(con, since, until, filters, include_agent=True,
                                              period_id=SERVER_CALENDAR_PERIOD,
@@ -903,7 +903,7 @@ def scheduled_files_processed(con, since, until, filters):
     points, ranked = [], []
     for _, _, _, name, agent, started, size, start_epoch, ended in rows:
         seconds = int((date_ticks(ended) - date_ticks(started)) / TICKS_PER_SECOND) if started else 0
-        builtin = agent in ("HellfilesServer", "Local")
+        builtin = agent in ("NoctifluxServer", "Local")
         agents[agent or ""] += 1
         ranked.append((name, "Internal Agent" if builtin else agent or "", size))
         points.append((start_epoch, None, size, seconds))
@@ -918,7 +918,7 @@ def scheduled_files_processed(con, since, until, filters):
         ("storage", "Total Size", preview_file_size(sum(row[2] for row in ranked))),
         ("period", "Total Time", calendar_processing_duration(sum(row[3] for row in points))),
     ]
-    most = [("Internal Processing Agent" if name in ("HellfilesServer", "Local") else name, culture_number(count))
+    most = [("Internal Processing Agent" if name in ("NoctifluxServer", "Local") else name, culture_number(count))
             for name, count in agents.most_common(6)]
     largest = [(name, agent, preview_file_size(size))
                for name, agent, size in sorted(ranked, key=lambda row: -row[2])[:6]]
@@ -1225,7 +1225,7 @@ def zero_source_ratio(final):
 def scheduled_optimized_files(con, since, until, filters):
     from public_files import timespan
 
-    subject = "Hellfiles optimized files"
+    subject = "Noctiflux optimized files"
     files = sorted(calendar_optimized_files(con, since, until, filters, details=True),
                    key=lambda record: culture_sort_key(invariant_lower(record.name)))
     if not files:
@@ -1308,7 +1308,7 @@ def optimization_summary_chart(field, label, values):
 
 
 def scheduled_optimize_summary(con, since, until, filters):
-    subject = "Hellfiles optimize summary"
+    subject = "Noctiflux optimize summary"
     files = list(calendar_optimized_files(con, since, until, filters))
     if not files:
         return subject, "", [], None
@@ -1389,7 +1389,7 @@ def files_report(con, since, due, table_rows=None, *, filters=None, period_id=No
 
 
 def scheduled_files(con, since, until, filters):
-    subject = "Hellfiles processed files"
+    subject = "Noctiflux processed files"
     rows = []
     for name, flow, agent, library, _, original, final in file_report_rows(
         con, since, until, filters, None, calendar=True
@@ -1516,7 +1516,7 @@ def scheduled_codec_report(con, since, until, filters):
         charts.append(report_charts.media_treemap(title, entries))
         details.extend(["", title, *(f"{name}: {count:,}" for name, count in entries)])
     body = "\n".join(summary + details)
-    return "Hellfiles codecs", body, charts, {
+    return "Noctiflux codecs", body, charts, {
         "summary": "\n".join(summary), "sections": sections, "metrics": metrics, "section_metrics": section_metrics,
     }
 
@@ -1524,7 +1524,7 @@ def scheduled_codec_report(con, since, until, filters):
 def scheduled_language_report(con, since, until, filters):
     counts = stream_report_counts(con, since, until, "language", "input", filters, SERVER_CALENDAR_PERIOD,
                                  calendar_languages=True)
-    subject = "Hellfiles languages"
+    subject = "Noctiflux languages"
     if not counts:
         return subject, "", [], None
     period = library_savings_period(since, until, None)
@@ -1553,7 +1553,7 @@ def element_report_message(counts):
 def scheduled_flow_elements(con, since, until, filters):
     counts = reporting.completed_element_counts(con, since, until, filters=filters, calendar=True)
     rows = [(item["element"] or "", culture_number(item["count"])) for item in counts]
-    return "Hellfiles flow element execution", "", [], ("Flow Element Execution", ("Name", "Count"), rows) if rows else None
+    return "Noctiflux flow element execution", "", [], ("Flow Element Execution", ("Name", "Count"), rows) if rows else None
 
 
 def detected_report_message(detected):
@@ -1592,7 +1592,7 @@ def scheduled_detected_report(con, since, until, _filters):
         sections.append((caption, ("Codec", "Count"), entries[:6]))
         charts.append(report_charts.media_treemap(title, entries))
     summary = "\n".join(f"{label}: {value}" for _, label, value in metrics)
-    return "Hellfiles detected file types", summary, charts, {
+    return "Noctiflux detected file types", summary, charts, {
         "summary": summary, "metrics": metrics, "sections": sections, "section_metrics": section_metrics,
     }
 
@@ -1602,26 +1602,26 @@ def compose(con, kind, since, due, *, direction="both", agent=None, filters=None
     charts=[]
     table=None
     if kind=="detected-file-types":
-        subject = "Hellfiles detected file types"
+        subject = "Noctiflux detected file types"
         body, charts = detected_report_message(reporting.detected_file_types(con, since, due, period_id=period_id))
     elif kind=="library-savings":
-        subject="Hellfiles library savings"
+        subject="Noctiflux library savings"
         body=library_savings(con,since,due,filters=filters,show_no_data=show_no_data,period_id=period_id)
     elif kind=="flow-element-execution":
-        subject="Hellfiles flow element execution"
+        subject="Noctiflux flow element execution"
         body, table = element_report_message(reporting.completed_element_counts(
             con, since, due, filters=filters, period_id=period_id))
     elif kind in ("optimized-files","optimize-summary"):
-        subject="Hellfiles "+kind.replace("-"," ")
+        subject="Noctiflux "+kind.replace("-"," ")
         body, table = optimization_report(con, since, due, kind, charts, filters=filters, show_no_data=show_no_data,
                                           period_id=period_id, file_links=file_links)
     elif kind=="files-processed":
-        subject="Hellfiles files processed"
+        subject="Noctiflux files processed"
         body, table = files_processed(con, since, due, charts, filters=filters, period_id=period_id)
         if show_no_data and table is None:
             body = NO_MATCHING_DATA
     elif kind=="files":
-        subject="Hellfiles processed files"
+        subject="Noctiflux processed files"
         rows=[]
         body=files_report(con,since,due,rows,filters=filters,period_id=period_id)
         if rows:
@@ -1629,11 +1629,11 @@ def compose(con, kind, since, due, *, direction="both", agent=None, filters=None
         elif show_no_data:
             body = NO_MATCHING_DATA
     elif kind in ("codecs","languages"):
-        subject="Hellfiles "+kind
+        subject="Noctiflux "+kind
         body=stream_report(con,since,due,kind,direction,charts,filters=filters,show_no_data=show_no_data,
                            period_id=period_id)
     else:
-        subject="Hellfiles processing summary"
+        subject="Noctiflux processing summary"
         body=processing_summary(con,since,due,charts,agent,filters=filters,show_no_data=show_no_data,period_id=period_id)
     return subject, body, charts, table
 

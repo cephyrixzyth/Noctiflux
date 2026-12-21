@@ -24,23 +24,23 @@ def _field(name, kind="text", required=True):
     return {"name": name, "kind": kind, "required": required, "requireUnique": False}
 
 
-_SERVER = (_field("ServerUrl"), _field("AccessToken", "password"))
-_ARR = (_field("ServerUrl"), _field("ApiKey", "password"),
-        {"name": "Mapping", "kind": "mapping", "required": False, "requireUnique": True})
+_SERVER = (_field("server_url"), _field("access_token", "password"))
+_ARR = (_field("server_url"), _field("api_key", "password"),
+        {"name": "mapping", "kind": "mapping", "required": False, "requireUnique": True})
 # Settings each built-in integration reads while a job runs.
 INTEGRATIONS = {
-    "Apprise": (_field("ServerUrl"), _field("Endpoint", required=False)),
-    "Discord": (_field("WebhookId"), _field("WebhookToken", "password")),
+    "Apprise": (_field("server_url"), _field("endpoint", required=False)),
+    "Discord": (_field("webhook_id"), _field("webhook_token", "password")),
     "Emby": _SERVER,
     "Gotify": _SERVER,
     "Jellyfin": _SERVER,
-    "Nextcloud": (_field("Url"), _field("Username"), _field("Password", "password")),
+    "Nextcloud": (_field("url"), _field("username"), _field("password", "password")),
     "Plex": _SERVER,
-    "Pushbullet": (_field("ApiToken", "password"),),
-    "Pushover": (_field("ApiToken", "password"), _field("UserKey", "password")),
+    "Pushbullet": (_field("api_token", "password"),),
+    "Pushover": (_field("api_token", "password"), _field("user_key", "password")),
     "Radarr": _ARR,
     "Sonarr": _ARR,
-    "Telegram": (_field("BotToken", "password"), _field("ChatId")),
+    "Telegram": (_field("bot_token", "password"), _field("chat_id")),
 }
 _BY_KEY = {name.casefold(): name for name in INTEGRATIONS}
 
@@ -62,8 +62,8 @@ def values(con, package, *, saved_only=False):
         model = credential_store.load(con, "media_connections", service)
         if model is None:
             model = {} if saved_only else media_connections.settings(service)
-        if key in ARR and "AccessToken" in model:
-            model["ApiKey"] = model.pop("AccessToken")
+        if key in ARR and "access_token" in model:
+            model["api_key"] = model.pop("access_token")
     else:
         model = credential_store.load(con, "plugin_settings", package) or {}
     return model
@@ -110,7 +110,7 @@ def normalize(schema, model, *, required):
             raise ValueError(f"Enter a valid text value for {key}")
         elif required and field["required"] and not value.strip():
             raise ValueError(f"Enter {key}")
-        elif key in ("ServerUrl", "Url") and value:
+        elif key in ("server_url", "url") and value:
             parts = urlsplit(value)
             if parts.scheme not in ("http", "https") or not parts.hostname or parts.username or parts.password:
                 raise ValueError(f"Enter an HTTP or HTTPS address for {key}")
@@ -125,10 +125,10 @@ def store(con, package, model):
     if service := MEDIA.get(key):
         storage = dict(model)
         if key in ARR:
-            storage["AccessToken"] = storage.pop("ApiKey", "")
-        storage.setdefault("ServerUrl", "")
-        storage.setdefault("AccessToken", "")
-        storage.setdefault("Mapping", [])
+            storage["access_token"] = storage.pop("api_key", "")
+        storage.setdefault("server_url", "")
+        storage.setdefault("access_token", "")
+        storage.setdefault("mapping", [])
         credential_store.save(con, "media_connections", service, storage)
     else:
         credential_store.save(con, "plugin_settings", package, model)
@@ -150,7 +150,7 @@ def save(con, filename, obj):
     if not isinstance(incoming, dict) or set(incoming) - valid:
         raise ValueError("Choose fields declared by this integration")
     previous = values(con, package)
-    for key in ("ServerUrl", "Url"):
+    for key in ("server_url", "url"):
         if key not in incoming or not isinstance(incoming[key], str):
             continue
         if media_connections.origin(previous.get(key, "")) != media_connections.origin(incoming[key]):

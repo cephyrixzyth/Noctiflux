@@ -23,14 +23,14 @@ PROVIDERS={
  "notify.pushbullet":"Pushbullet",
  "notify.telegram":"Telegram"}
 CONFIG={
-    "Email":("HELLFILES_SMTP_HOST","HELLFILES_SMTP_FROM"),
+    "Email":("NOCTIFLUX_SMTP_HOST","NOCTIFLUX_SMTP_FROM"),
     "Local":(),
-    "Apprise":("HELLFILES_APPRISE_URL",),
-    "Discord":("HELLFILES_DISCORD_WEBHOOK",),
-    "Gotify":("HELLFILES_GOTIFY_URL","HELLFILES_GOTIFY_TOKEN"),
-    "Pushbullet":("HELLFILES_PUSHBULLET_TOKEN",),
-    "Pushover":("HELLFILES_PUSHOVER_TOKEN","HELLFILES_PUSHOVER_USER"),
-    "Telegram":("HELLFILES_TELEGRAM_TOKEN","HELLFILES_TELEGRAM_CHAT")}
+    "Apprise":("NOCTIFLUX_APPRISE_URL",),
+    "Discord":("NOCTIFLUX_DISCORD_WEBHOOK",),
+    "Gotify":("NOCTIFLUX_GOTIFY_URL","NOCTIFLUX_GOTIFY_TOKEN"),
+    "Pushbullet":("NOCTIFLUX_PUSHBULLET_TOKEN",),
+    "Pushover":("NOCTIFLUX_PUSHOVER_TOKEN","NOCTIFLUX_PUSHOVER_USER"),
+    "Telegram":("NOCTIFLUX_TELEGRAM_TOKEN","NOCTIFLUX_TELEGRAM_CHAT")}
 FIELDS={"file.path","file.original.path","FailedElement","FlowName","FailureReason","Filename","JobId"}
 DISCORD_COLORS={"Success":8447519,"Warning":15124255,"Error":15155743,"Failure":12984294}
 TOKEN=re.compile(r"\{\{\s*([\w.]+)\s*\}\}|\{([\w.]+)\}")
@@ -704,7 +704,7 @@ def encode_handler(identifier, name, steps, document=None):
     def element(step):
         kind = action_element(step)
         if kind is None:
-            raise ValueError("This failure action has no native Hellfiles representation")
+            raise ValueError("This failure action has no native Noctiflux representation")
         return kind
 
     exact = defaultdict(deque)
@@ -817,23 +817,23 @@ def send(provider,title,body,model):
         return "Delivered" if native_email.send(model["recipients"],title,body)==1 else "Delivery failed"
     if provider=="Discord":
         if config:
-            identifier = quote(config.get("WebhookId", ""), safe="")
-            token = quote(config.get("WebhookToken", ""), safe="")
+            identifier = quote(config.get("webhook_id", ""), safe="")
+            token = quote(config.get("webhook_token", ""), safe="")
             url = f"https://discord.com/api/webhooks/{identifier}/{token}" if identifier and token else None
         else:
-            url=env.get("HELLFILES_DISCORD_WEBHOOK")
+            url=env.get("NOCTIFLUX_DISCORD_WEBHOOK")
         if not body.strip():return "No message to send"
         message_type = model.get("message_type","standard") or ""
         body = body.replace(r"\r\n","\r\n").replace(r"\n","\n")
-        payload = {"username":"Hellfiles","allowed_mentions":{"parse":[]}}
+        payload = {"username":"Noctiflux","allowed_mentions":{"parse":[]}}
         if message_type.lower()=="basic":
             payload["content"] = body
         else:
             payload["embeds"] = [{"title":title if title.strip() else message_type or "Information",
                                   "description":body,"color":DISCORD_COLORS.get(message_type,2056678)}]
     elif provider=="Gotify":
-        url = config.get("ServerUrl") if config else env.get("HELLFILES_GOTIFY_URL")
-        token = config.get("AccessToken") if config else env.get("HELLFILES_GOTIFY_TOKEN")
+        url = config.get("server_url") if config else env.get("NOCTIFLUX_GOTIFY_URL")
+        token = config.get("access_token") if config else env.get("NOCTIFLUX_GOTIFY_TOKEN")
         if not token or not token.strip() or not url or not url.strip():return "Destination missing"
         if not body.strip():return "No message to send"
         url = url.rstrip("/")
@@ -841,19 +841,19 @@ def send(provider,title,body,model):
             url += "/message"
         headers["X-Gotify-Key"]=token
         priority=model.get("priority",2)
-        payload={"title":title if title.strip() else "Hellfiles","message":body,"priority":priority if priority>=0 else 2}
+        payload={"title":title if title.strip() else "Noctiflux","message":body,"priority":priority if priority>=0 else 2}
     elif provider=="Apprise":
         if config:
-            server, endpoint = config.get("ServerUrl"), config.get("Endpoint")
+            server, endpoint = config.get("server_url"), config.get("endpoint")
             url = server.rstrip("/") + "/" + endpoint.lstrip("/") if server and endpoint else None
         else:
-            url=env.get("HELLFILES_APPRISE_URL")
+            url=env.get("NOCTIFLUX_APPRISE_URL")
         if not body.strip():return "No message to send"
         message_type = model.get("message_type")
         payload={"body":body,"tag":";".join(model["tag"]) if model.get("tag") else "all",
                  "type":message_type if message_type and message_type.strip() else "info"}
     elif provider=="Pushbullet":
-        token = config.get("ApiToken") if config else env.get("HELLFILES_PUSHBULLET_TOKEN")
+        token = config.get("api_token") if config else env.get("NOCTIFLUX_PUSHBULLET_TOKEN")
         if not token or not token.strip():return "Destination missing"
         if not body.strip():return "No message to send"
         url="https://api.pushbullet.com/v2/pushes"
@@ -862,9 +862,9 @@ def send(provider,title,body,model):
     elif provider=="Pushover":
         url="https://api.pushover.net/1/messages.json"
         if config:
-            key, user = config.get("ApiToken"), config.get("UserKey")
+            key, user = config.get("api_token"), config.get("user_key")
         else:
-            key,user=env.get("HELLFILES_PUSHOVER_TOKEN"),env.get("HELLFILES_PUSHOVER_USER")
+            key,user=env.get("NOCTIFLUX_PUSHOVER_TOKEN"),env.get("NOCTIFLUX_PUSHOVER_USER")
         if not key or not key.strip() or not user or not user.strip():return "Destination missing"
         if not body.strip():return "No message to send"
         payload={"token":key,"user":user,"message":body,"priority":model.get("priority",2)}
@@ -873,9 +873,9 @@ def send(provider,title,body,model):
         headers["Content-Type"]="application/x-www-form-urlencoded"
     elif provider=="Telegram":
         if config:
-            token, chat = config.get("BotToken"), config.get("ChatId")
+            token, chat = config.get("bot_token"), config.get("chat_id")
         else:
-            token,chat=env.get("HELLFILES_TELEGRAM_TOKEN"),env.get("HELLFILES_TELEGRAM_CHAT")
+            token,chat=env.get("NOCTIFLUX_TELEGRAM_TOKEN"),env.get("NOCTIFLUX_TELEGRAM_CHAT")
         if not token or not token.strip() or not chat or not chat.strip():return "Destination missing"
         url=f"https://api.telegram.org/bot{token}/sendMessage"
         headers["Content-Type"]="application/x-www-form-urlencoded"

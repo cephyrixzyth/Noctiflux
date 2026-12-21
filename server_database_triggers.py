@@ -24,23 +24,23 @@ TRIGGER = re.compile(
 @contextmanager
 def bundled_database(*, initial_account=False):
     root = Path(__file__).resolve().parent
-    with TemporaryDirectory(prefix="hellfiles-schema-") as data:
-        env = {**os.environ, "HELLFILES_DATA": data}
-        env.pop("HELLFILES_AGENT_PLUGIN_DIR", None)
-        env.pop("HELLFILES_SERVER_DATABASE", None)
+    with TemporaryDirectory(prefix="noctiflux-schema-") as data:
+        env = {**os.environ, "NOCTIFLUX_DATA": data}
+        env.pop("NOCTIFLUX_AGENT_PLUGIN_DIR", None)
+        env.pop("NOCTIFLUX_SERVER_DATABASE", None)
         if not initial_account:
-            env.pop("HELLFILES_ADMIN_PASSWORD", None)
+            env.pop("NOCTIFLUX_ADMIN_PASSWORD", None)
         try:
             subprocess.run([sys.executable, "-c", "import app; app.setup()"],
                            cwd=root, env=env, capture_output=True, timeout=60, check=True)
         except (subprocess.CalledProcessError, subprocess.TimeoutExpired) as error:
-            raise ValueError("Could not initialize the bundled Hellfiles database schema") from error
+            raise ValueError("Could not initialize the bundled Noctiflux database schema") from error
         yield Path(data) / "queue.sqlite"
 
 
 @lru_cache(maxsize=1)
 def bundled_triggers():
-    """Read definitions from a fresh database initialized by local Hellfiles code."""
+    """Read definitions from a fresh database initialized by local Noctiflux code."""
     with bundled_database() as path, closing(sqlite3.connect(path)) as source:
         return {(name, table): ddl for name, table, ddl in source.execute(
             "SELECT name,tbl_name,sql FROM sqlite_schema WHERE type='trigger'")}

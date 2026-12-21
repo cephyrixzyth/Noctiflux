@@ -114,7 +114,7 @@ def thumbnail(data):
 
 
 class MusicBrainz:
-    def __init__(self, base='https://musicbrainz.org/ws/2', user_agent='Hellfiles/0.2 (desktop disc metadata)',
+    def __init__(self, base='https://musicbrainz.org/ws/2', user_agent='Noctiflux/0.2 (desktop disc metadata)',
                  covers='https://coverartarchive.org'):
         self.base = base.rstrip('/')
         self.user_agent = user_agent

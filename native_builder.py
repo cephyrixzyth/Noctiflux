@@ -120,7 +120,7 @@ TYPES[HDR_TO_SDR] = ("FFmpeg Builder: HDR to SDR",1,2,6,"far fa-file-video")
 TYPES[STANDARDIZE_DOVI] = ("FFMPEG Builder: Standardize Dolby Vision", 1, 2, 6, "fas fa-sliders-h")
 TYPES[STRIP_DOVI] = ("FFMPEG Builder: Strip Dolby Vision (DOVI)", 1, 2, 6, "fas fa-film")
 TYPES[CUSTOM_PARAMETERS] = ("FFMPEG Builder: Custom Parameters", 1, 1, 6, "fas fa-plus-square")
-TYPES[DISABLE_METADATA] = ("FFMPEG Builder: Disable Hellfiles Metadata", 1, 1, 6, "fas fa-comment-slash")
+TYPES[DISABLE_METADATA] = ("FFMPEG Builder: Disable Noctiflux Metadata", 1, 1, 6, "fas fa-comment-slash")
 TYPES[METADATA_REMOVER] = ("FFmpeg Builder: Metadata Remover", 1, 1, 6, "fas fa-remove-format")
 TYPES[CUSTOM_VIDEO_FILTER] = ("FFmpeg Builder: Custom Video Filter", 1, 1, 6, "fas fa-filter")
 TYPES[GENERATE_SUBTITLE] = ("FFmpeg Builder: Subtitle Generator",1,2,6,"fas fa-closed-captioning")
@@ -1481,7 +1481,7 @@ def sync_subtitles(plan, model, log=None):
     languages = model.get("languages") or []
     selected = 0
     synchronized = 0
-    with tempfile.TemporaryDirectory(prefix="hellfiles-sync-") as folder:
+    with tempfile.TemporaryDirectory(prefix="noctiflux-sync-") as folder:
         active = {id(track) for track in plan["streams"] if track["kind"] == "subtitle"}
         for sub in list(plan["subtitle_order"]):
             if id(sub) not in active:
@@ -2098,10 +2098,10 @@ def comskip_edl(source,run_detector,provenance,variables,*,publish_results=False
     if data is None and run_detector:
         log("No edl file found, attempting to run comskip")
         tool = comskip_tool(variables, "comskip")
-        override = os.environ.get("HELLFILES_COMSKIP") or (tool if isinstance(tool, str) else None)
+        override = os.environ.get("NOCTIFLUX_COMSKIP") or (tool if isinstance(tool, str) else None)
         executable = shutil.which(override or "comskip")
         if not override and not executable:
-            executable = shutil.which(str(Path.home()/".local/share/hellfiles/tools/comskip"))
+            executable = shutil.which(str(Path.home()/".local/share/noctiflux/tools/comskip"))
         if not executable:
             log("Failed to create EDL file")
             return None
@@ -3021,7 +3021,7 @@ def extract_dovi(plan, model):
         options.append("--crop")
     if model.get("remove_hdr_ten_plus"):
         options.append("--drop-hdr10plus")
-    with tempfile.TemporaryDirectory(prefix="hellfiles-dovi-") as folder:
+    with tempfile.TemporaryDirectory(prefix="noctiflux-dovi-") as folder:
         source = Path(plan["path"])
         rpu = Path(folder, "original.rpu")
         try:
@@ -3049,7 +3049,7 @@ def restore_dovi(dst, plan):
     if stream.get("codec") != "hevc":
         raise ValueError("Dolby Vision restoration requires HEVC video")
     options, data = plan["dovi_restoration"]
-    with tempfile.TemporaryDirectory(prefix="hellfiles-dovi-",dir=Path(dst).parent) as folder:
+    with tempfile.TemporaryDirectory(prefix="noctiflux-dovi-",dir=Path(dst).parent) as folder:
         root = Path(folder)
         raw, fixed, rpu, output = (root / name for name in ("converted.hevc","fixed.hevc","original.rpu","restored.mkv"))
         rpu.write_bytes(base64.b64decode(data))
@@ -3155,7 +3155,7 @@ class BuilderOperation(str):
         burn = next((s["burn_subtitle"] for s in self.plan["streams"] if "burn_subtitle" in s),None)
         if burn is None and not any("subtitle_text" in s for s in self.plan["streams"]):
             return self.encode(src,dst,name)
-        with tempfile.TemporaryDirectory(prefix="hellfiles-subtitles-") as folder:
+        with tempfile.TemporaryDirectory(prefix="noctiflux-subtitles-") as folder:
             if burn is None:
                 return self.encode(src,dst,name,subtitle_folder=Path(folder))
             subtitle=burn_subtitle_file(self.plan,burn,folder)
@@ -3289,7 +3289,7 @@ class BuilderOperation(str):
         for index,title in enumerate(plan.get("chapter_titles", [])):
             cmd += [f"-metadata:c:{index}", "title=" + title]
         if not plan.get("disable_metadata"):
-            cmd += ["-metadata", "comment=Created by Hellfiles"]
+            cmd += ["-metadata", "comment=Created by Noctiflux"]
         audio_has_default = native_model and any(s["kind"] == "audio" and s["default"] for s in mapped)
         for i,s in enumerate(mapped):
             codec = subtitle_codecs.get(id(s),"copy")
@@ -3532,7 +3532,7 @@ class BuilderOperation(str):
             self.log(detail)
             raise NativeMediaFailure(detail, reported_reason="Video encoding failed. See the log for details.")
         if ext == "mkv" and self.model.get("refresh_metadata", True) and (mkvmerge := shutil.which("mkvmerge")):
-            with tempfile.TemporaryDirectory(prefix="hellfiles-mkv-",dir=Path(dst).parent) as folder:
+            with tempfile.TemporaryDirectory(prefix="noctiflux-mkv-",dir=Path(dst).parent) as folder:
                 fixed = Path(folder,"fixed.mkv")
                 remux = subprocess.run([mkvmerge,"-q","-o",fixed,dst],capture_output=True)
                 if remux.returncode == 0 and fixed.is_file():
@@ -4006,7 +4006,7 @@ def apply_script_model_edits(variables, previous, updated):
         return False
     edits = {}
     for field, key in (("ForceEncode", "force_encode"), ("RemoveAttachments", "remove_attachments"),
-                       ("DisableHellfilesMetadata", "disable_metadata")):
+                       ("DisableNoctifluxMetadata", "disable_metadata")):
         if field in updated and updated[field] != previous.get(field):
             if type(updated[field]) is not bool:
                 raise ValueError(f"Builder model {field} must be a boolean")
@@ -4089,7 +4089,7 @@ def _prepare(kind,model,path,name,variables,*,provenance=None,log=None,cancelled
         model = {**model, "codec": model["codec"].lower()}
     if kind == X265_POOLS:
         cpu_count = getattr(os, "process_cpu_count", os.cpu_count)
-        variables["_hellfiles_x265_pools"] = (cpu_count() or 1) if model.get("use_processor_count", True) else model.get("pool_size", 6)
+        variables["_noctiflux_x265_pools"] = (cpu_count() or 1) if model.get("use_processor_count", True) else model.get("pool_size", 6)
         return 1, None
     if kind==START:
         from native_media import DEFAULT_VIDEO_PROBE_LIMITS, VIDEO_PROBE_LIMITS, VIDEO_REPORT, VIDEO_SNAPSHOT, cached_video_info, read_media_report
@@ -4267,7 +4267,7 @@ def _prepare(kind,model,path,name,variables,*,provenance=None,log=None,cancelled
     if kind == SET_DEVICE:
         from native_variables import expand
         device = expand(model.get("device") or "",variables)
-        variables["_hellfiles_vaapi_device"] = device or "/dev/dri/renderD128"
+        variables["_noctiflux_vaapi_device"] = device or "/dev/dri/renderD128"
         plan["device"] = device or "NONE"
         return 1,None
     if kind == GPU_SELECTOR:
@@ -5118,9 +5118,9 @@ def _prepare(kind,model,path,name,variables,*,provenance=None,log=None,cancelled
     elif kind==VIDEO:
         bitrate_encode(plan,model,variables,log)
         changed = True
-    if changed and kind in (VIDEO_ENCODE, SIMPLE, VIDEO, OPTIMIZED, OPTIMIZED_MANUAL) and "_hellfiles_x265_pools" in variables:
+    if changed and kind in (VIDEO_ENCODE, SIMPLE, VIDEO, OPTIMIZED, OPTIMIZED_MANUAL) and "_noctiflux_x265_pools" in variables:
         for video in tracks:
             if video["kind"] == "video" and video["opts"].get("c") == "libx265":
-                video["opts"]["x265-params"] = "pools=" + str(variables["_hellfiles_x265_pools"])
+                video["opts"]["x265-params"] = "pools=" + str(variables["_noctiflux_x265_pools"])
     plan["dirty"] |= changed
     return (1 if changed or kind in REMUX_FORMATS else 2), None

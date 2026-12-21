@@ -1,4 +1,4 @@
-"""Optional local accounts. Set HELLFILES_ADMIN_PASSWORD on the first secured launch."""
+"""Optional local accounts. Set NOCTIFLUX_ADMIN_PASSWORD on the first secured launch."""
 import argparse
 import audit_log
 import console_sessions
@@ -18,9 +18,9 @@ from http.cookies import SimpleCookie
 from pathlib import Path
 from urllib.parse import parse_qs
 
-LOGIN = b"""<!doctype html><html lang="en"><meta charset="utf-8"><title>Hellfiles sign in</title>
+LOGIN = b"""<!doctype html><html lang="en"><meta charset="utf-8"><title>Noctiflux sign in</title>
 <style>body{background:#171715;color:white;font:18px system-ui;max-width:24em;margin:10vh auto}label,input{display:block;margin:12px 0}input,button{padding:10px}</style>
-<h1>Hellfiles</h1><form method="post" action="/login"><label>Username<input name="user" required autocomplete="username"></label>
+<h1>Noctiflux</h1><form method="post" action="/login"><label>Username<input name="user" required autocomplete="username"></label>
 <label>Password<input name="password" type="password" required autocomplete="current-password"></label><button>Sign in</button></form>
 <p><a href="/forgot-password">Forgot password?</a></p></html>"""
 LOCAL_ROLES = ("viewer", "operator", "admin")
@@ -114,7 +114,7 @@ def setup(con):
 
 
 def initial_account(con):
-    password = os.environ.get("HELLFILES_ADMIN_PASSWORD")
+    password = os.environ.get("NOCTIFLUX_ADMIN_PASSWORD")
     if password and not con.execute("SELECT 1 FROM users LIMIT 1").fetchone():
         account(con,"admin",password,"admin")
 
@@ -274,7 +274,7 @@ if __name__ == "__main__":
     p.add_argument("name");p.add_argument("role",choices=LOCAL_ROLES)
     p.add_argument("--email",help="Recovery email address")
     a=p.parse_args()
-    data=Path(os.environ.get("HELLFILES_DATA",Path(__file__).resolve().parent/"data"))
+    data=Path(os.environ.get("NOCTIFLUX_DATA",Path(__file__).resolve().parent/"data"))
     with sqlite3.connect(data/"queue.sqlite") as con:
         setup(con)
         account(con,a.name,getpass.getpass(),a.role,email=a.email)

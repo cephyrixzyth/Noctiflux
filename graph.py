@@ -1,4 +1,4 @@
-"""Validation and traversal of saved Hellfiles flow definitions."""
+"""Validation and traversal of saved Noctiflux flow definitions."""
 import elements
 from contextlib import ExitStack, contextmanager
 from copy import deepcopy
@@ -934,7 +934,7 @@ def require_executable(steps):
 
 
 def validate(steps, ops, *, allow_disconnected=False, extension_elements=None, allow_cycles=False):
-    """Validate connections and require acyclicity for Hellfiles-authored graphs."""
+    """Validate connections and require acyclicity for Noctiflux-authored graphs."""
     if isinstance(steps, list):
         if not steps or any(op not in ops for op in steps):
             raise ValueError("Choose at least one supported step")
@@ -949,7 +949,7 @@ def validate(steps, ops, *, allow_disconnected=False, extension_elements=None, a
         from interchange import from_native
         expected = from_native(steps["blueprint"])["steps"]
         if expected != steps:
-            raise ValueError("Edit the native Hellfiles document to change this imported flow")
+            raise ValueError("Edit the native Noctiflux document to change this imported flow")
         if is_native_draft(steps):
             return
         allow_cycles = True
@@ -1396,8 +1396,8 @@ def iterate(steps, get_name, get_path, source_name=None, on_node=None, on_error=
         raise ValueError("Verified library enqueue provenance is required for native file operations")
     from file_properties import ACCESS, WORKFLOW_METADATA_CONTEXT
     from native_plugins import metadata_payload
-    configured = (library_context or {}).get("agentUid") or os.environ.get("HELLFILES_AGENT_UID")
-    agent_uid = uuid.UUID(configured) if configured else uuid.uuid5(uuid.NAMESPACE_URL, "hellfiles:agent:"+agent_name)
+    configured = (library_context or {}).get("agentUid") or os.environ.get("NOCTIFLUX_AGENT_UID")
+    agent_uid = uuid.UUID(configured) if configured else uuid.uuid5(uuid.NAMESPACE_URL, "noctiflux:agent:"+agent_name)
     from interchange import CSHARP, LOG_CONTAINS
     from native_javascript import inline_node, name_from_element
 
@@ -1507,7 +1507,7 @@ def iterate(steps, get_name, get_path, source_name=None, on_node=None, on_error=
         "IsRemote":remote_input or bool(re.match(r"^https?://", str(source_name or get_name()), re.I)),
         "Agent": {"Uid":str(agent_uid), "Name":agent_name},
         "Library": {"Uid":str(library_uid or uuid.UUID(int=0)), "Name":variables.get("library.name"),
-                    "Type":"Hellfiles.Shared.Models.Library"},
+                    "Type":"Noctiflux.Shared.Models.Library"},
         "LibraryPath":variables.get("library.path"),
         "LibraryOutput":variables.pop("LibraryOutput", None),
         "LibraryExtensions":variables.pop("LibraryExtensions", None),
@@ -2400,7 +2400,7 @@ def run_iterator(node, child, variables, definitions, parent_path, parent_name, 
                     info(active_part, item_key, None)
             if result not in (0, 1):
                 # The pinned Folder Iterator logs the result wrapper. List Iterator logs its value.
-                reported = "Hellfiles.Scripting.Result`1[System.Int32]" if is_folder else result
+                reported = "Noctiflux.Scripting.Result`1[System.Int32]" if is_folder else result
                 raise ValueError(f"Unexpected result from {noun}: {reported}")
         if progress:
             fraction = c_float(index / total).value
@@ -3115,7 +3115,7 @@ def _run_native(node, name, path, original, original_name, source_name, variable
                 encoding = "utf-16"
             html = raw.decode(encoding,errors="replace")
         dotnet,_ = image_helper()
-        helper = os.environ.get("HELLFILES_HTML_PARSER") or Path.home()/".local/share/hellfiles/tools/html-parser/HtmlParser.dll"
+        helper = os.environ.get("NOCTIFLUX_HTML_PARSER") or Path.home()/".local/share/noctiflux/tools/html-parser/HtmlParser.dll"
         base = variables.get("Url")
         result = subprocess.run([dotnet,str(helper),"images" if kind==HTML_IMAGES else "links",
                                  base if isinstance(base,str) else "",expand(model.get("pattern") or "",variables)],

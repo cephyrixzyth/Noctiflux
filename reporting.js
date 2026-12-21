@@ -48,7 +48,7 @@
     const download = tag('button','Export CSV')
     download.onclick = exportCSV
     const jsonLink=tag('a','Export all jobs as JSON')
-    jsonLink.href='/api/reports/export';jsonLink.download='hellfiles-reports.json'
+    jsonLink.href='/api/reports/export';jsonLink.download='noctiflux-reports.json'
     const exports=tag('div')
     exports.style.cssText='display:flex;gap:16px;align-items:center'
     const selectReport=tag('button','Run a report');selectReport.onclick=onDemandEditor
@@ -518,7 +518,7 @@
       return '"'+text.replaceAll('"','""')+'"'
     }
     const lines=[fields,...fileRows().map(r=>fields.map(k=>r[k]))]
-    const link=tag('a');link.download='hellfiles-jobs.csv';link.href=URL.createObjectURL(new Blob([lines.map(r=>r.map(csvCell).join(',')).join('\r\n')],{type:'text/csv;charset=utf-8'}))
+    const link=tag('a');link.download='noctiflux-jobs.csv';link.href=URL.createObjectURL(new Blob([lines.map(r=>r.map(csvCell).join(',')).join('\r\n')],{type:'text/csv;charset=utf-8'}))
     link.click();setTimeout(()=>URL.revokeObjectURL(link.href),1000)
   }
   const weekdays=['Monday','Tuesday','Wednesday','Thursday','Friday','Saturday','Sunday']

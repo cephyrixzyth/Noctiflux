@@ -765,14 +765,14 @@ class OptimizedEncodeTests(unittest.TestCase):
                 "-show_entries","stream=nb_read_frames","-of","csv=p=0",output],text=True).splitlines()
             self.assertEqual(frames,["10","50"])
 
-    @unittest.skipUnless(os.environ.get("HELLFILES_REFERENCE_DB"),"Requires seeded reference database")
+    @unittest.skipUnless(os.environ.get("NOCTIFLUX_REFERENCE_DB"),"Requires seeded reference database")
     def test_real_seed_optimizer_outputs(self):
         import sqlite3
         import graph
         import interchange
         from operations import apply
-        with closing(sqlite3.connect(Path(os.environ["HELLFILES_REFERENCE_DB"]).as_uri()+"?mode=ro",uri=True)) as db:
-            rows=db.execute("select Name,Uid,Data from DbObject where Type='Hellfiles.Shared.Models.Flow' and Name in ('Optimize To AV1','Optimize To HEVC','Convert to AV1','Convert to HEVC')").fetchall()
+        with closing(sqlite3.connect(Path(os.environ["NOCTIFLUX_REFERENCE_DB"]).as_uri()+"?mode=ro",uri=True)) as db:
+            rows=db.execute("select Name,Uid,Data from DbObject where Type='Noctiflux.Shared.Models.Flow' and Name in ('Optimize To AV1','Optimize To HEVC','Convert to AV1','Convert to HEVC')").fetchall()
         self.assertEqual(len(rows),4)
         with tempfile.TemporaryDirectory() as directory:
             root=Path(directory)

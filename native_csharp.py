@@ -17,9 +17,9 @@ PROJECT = """<Project Sdk="Microsoft.NET.Sdk">
 <ImplicitUsings>enable</ImplicitUsings></PropertyGroup></Project>"""
 
 HOST = ("""
-using Hellfiles.Scripting;
+using Noctiflux.Scripting;
 using System.IO.Compression;
-using Hellfiles.Scripting.Models;
+using Noctiflux.Scripting.Models;
 using System.Diagnostics;
 using System.Globalization;
 using System.Text;
@@ -75,7 +75,7 @@ Job.RestoreMetadata(originalMetadata,
     identities.MetadataFromOriginal ? originalMetadata : ReadDictionary(identities.Metadata, "current"));
 if (identities.Parameters.HasValue) Job.Parameters = ReadDictionary(identities.Parameters, "parameters");
 Job.ImageEncoder = identities.ImageEncoder;
-Job.ArchiveHelper = new Hellfiles.Scripting.Tools.ArchiveHelper(Log, identities.ArchiveLister);
+Job.ArchiveHelper = new Noctiflux.Scripting.Tools.ArchiveHelper(Log, identities.ArchiveLister);
 Job.IsDocker = identities.IsDocker;
 Job.IsRemote = identities.IsRemote;
 Job.StringHelper.Silent = identities.StringHelperSilent;
@@ -87,7 +87,7 @@ Job.LogImageActual = Job.WriteLogImage;
 Job.SetThumbnailActual = image => { if (args[4] == "1") Log.Emit(new { thumbnail = image }); };
 Job.RunnerUid = identities.RunnerUid;
 foreach (var line in identities.PreviousLog) Log.History.AppendLine(line);
-Job.LogContainsActual = text => new Hellfiles.Scripting.Tools.StringHelper(null).Matches(text, Log.History.ToString());
+Job.LogContainsActual = text => new Noctiflux.Scripting.Tools.StringHelper(null).Matches(text, Log.History.ToString());
 Job.StartedAtUtc = new DateTime(identities.StartedAtUtcTicks, DateTimeKind.Utc);
 Job.Agent = identities.Agent;
 string NormalizePlugin(string name) => Regex.Replace(name.ToLower(), "[^a-z]", "");
@@ -98,9 +98,9 @@ Job.LibraryPath = identities.LibraryPath;
 Job.LibraryOutput = identities.LibraryOutput;
 Job.LibraryExtensions = identities.LibraryExtensions;
 var configuredVariables = JsonSerializer.Deserialize<Dictionary<string, string>>(
-    Environment.GetEnvironmentVariable("HELLFILES_CONFIG_VARIABLES") ?? "{}") ?? new();
+    Environment.GetEnvironmentVariable("NOCTIFLUX_CONFIG_VARIABLES") ?? "{}") ?? new();
 var mappings = identities.AgentMappings ?? JsonSerializer.Deserialize<List<KeyValuePair<string,string>>>(
-    Environment.GetEnvironmentVariable("HELLFILES_AGENT_MAPPINGS") ?? "[]") ?? new();
+    Environment.GetEnvironmentVariable("NOCTIFLUX_AGENT_MAPPINGS") ?? "[]") ?? new();
 string ReplacePrefix(string path, string prefix, string target) =>
     Regex.Replace(path, "^" + Regex.Escape(prefix), target, RegexOptions.IgnoreCase);
 Job.PathMapper = path => {
@@ -141,10 +141,10 @@ Job.GetToolPathActual = name => {
     return value;
 };
 var pluginSettings = JsonSerializer.Deserialize<Dictionary<string,string>>(
-    Environment.GetEnvironmentVariable("HELLFILES_PLUGIN_SETTINGS") ?? "{}") ?? new();
+    Environment.GetEnvironmentVariable("NOCTIFLUX_PLUGIN_SETTINGS") ?? "{}") ?? new();
 Job.GetPluginSettingsJson = name => pluginSettings.GetValueOrDefault(name);
 var configuredTags = JsonSerializer.Deserialize<Dictionary<Guid,string>>(
-    Environment.GetEnvironmentVariable("HELLFILES_CONFIG_TAGS") ?? "{}") ?? new();
+    Environment.GetEnvironmentVariable("NOCTIFLUX_CONFIG_TAGS") ?? "{}") ?? new();
 int ApplyTags(Guid[] tags, bool replace) {
     if (args[4] == "1") Log.Emit(new { tags, replace });
     return tags.Length;
@@ -226,7 +226,7 @@ class JobVariables(Dictionary<string, object> values) {
     public IEnumerable<string> Keys => values.Keys;
 }
 
-class JobLog(string path) : Hellfiles.Scripting.IJobLog {
+class JobLog(string path) : Noctiflux.Scripting.IJobLog {
     private readonly object eventLock = new();
     public void Emit(object entry) {
         lock (eventLock) File.AppendAllText(path, JsonSerializer.Serialize(entry) + Environment.NewLine);
@@ -265,7 +265,7 @@ class JobLog(string path) : Hellfiles.Scripting.IJobLog {
         foreach (var row in rows) text.AppendLine(FormatRow(row));
         Info(text.AppendLine().ToString());
     }
-    public void Section(string header, string content, Hellfiles.Scripting.LogType logType = Hellfiles.Scripting.LogType.Info) {
+    public void Section(string header, string content, Noctiflux.Scripting.LogType logType = Noctiflux.Scripting.LogType.Info) {
         if (string.IsNullOrWhiteSpace(content)) return;
         var title = " " + header + " ";
         if (title.Length > 120) title = title[..120];
@@ -273,9 +273,9 @@ class JobLog(string path) : Hellfiles.Scripting.IJobLog {
         var heading = new string('-', padding / 2) + title + new string('-', padding - padding / 2);
         var message = Environment.NewLine + heading + Environment.NewLine + content + Environment.NewLine + new string('-', 120);
         switch (logType) {
-            case Hellfiles.Scripting.LogType.Error: Error(message); break;
-            case Hellfiles.Scripting.LogType.Warning: Warn(message); break;
-            case Hellfiles.Scripting.LogType.Debug: Debug(message); break;
+            case Noctiflux.Scripting.LogType.Error: Error(message); break;
+            case Noctiflux.Scripting.LogType.Warning: Warn(message); break;
+            case Noctiflux.Scripting.LogType.Debug: Debug(message); break;
             default: Info(message); break;
         }
     }
@@ -307,7 +307,7 @@ namespace SharpCompress.Common {
         public ArchiveOperationException(string message, Exception inner) : base(message, inner) { }
     }
 }
-namespace Hellfiles.Scripting.Models {
+namespace Noctiflux.Scripting.Models {
     class LibraryOutputOptions {
         public bool ReplaceOriginal { get; set; }
         public string OutputDestination { get; set; } = "";
@@ -322,7 +322,7 @@ namespace Hellfiles.Scripting.Models {
         public FileTypeMode FileTypes { get; set; }
     }
 }
-namespace Hellfiles.Scripting {
+namespace Noctiflux.Scripting {
     readonly struct Result<T> {
         public T Value { get; }
         public T ValueOrDefault => Value;
@@ -386,7 +386,7 @@ namespace Hellfiles.Scripting {
         string GetTail(int length = 50);
     }
 }
-namespace Hellfiles.Scripting {
+namespace Noctiflux.Scripting {
     class ObjectReference {
         public string Name { get; set; }
         public Guid Uid { get; set; }
@@ -427,8 +427,8 @@ namespace Hellfiles.Scripting {
                          string working, string libraryFile, string relative, string temp, long size, long lastValid,
                          bool originalDirectory, bool workingDirectory) {
         public Tools.IArchiveHelper ArchiveHelper { get; internal set; }
-        public Hellfiles.Scripting.Tools.MathHelper MathHelper { get; } = new(logger);
-        public Hellfiles.Scripting.Tools.CheckSumHelper CheckSumHelper { get; } = new();
+        public Noctiflux.Scripting.Tools.MathHelper MathHelper { get; } = new(logger);
+        public Noctiflux.Scripting.Tools.CheckSumHelper CheckSumHelper { get; } = new();
         public bool IsWindows { get; set; }
         public bool IsLinux { get; set; }
         public bool IsArm { get; set; }
@@ -477,8 +477,8 @@ namespace Hellfiles.Scripting {
         public void SetProperty(string name, string value) => SetPropertyActual(name, value);
         public Action<List<string>> SetTraitsActual { get; set; }
         public void SetTraits(params string[] traits) => SetTraitsActual(traits?.ToList() ?? new List<string>());
-        public Action<string,string,Hellfiles.Scripting.MetaInfo> SetMetaReferenceActual { get; set; }
-        public void SetMetaReference(string metaId, string metaIdAdditional, Hellfiles.Scripting.MetaInfo metadata) =>
+        public Action<string,string,Noctiflux.Scripting.MetaInfo> SetMetaReferenceActual { get; set; }
+        public void SetMetaReference(string metaId, string metaIdAdditional, Noctiflux.Scripting.MetaInfo metadata) =>
             SetMetaReferenceActual?.Invoke(metaId, metaIdAdditional, metadata);
         public Action<string> MimeTypeUpdater { get; set; }
         public void SetMimeType(string mimeType) => MimeTypeUpdater?.Invoke(mimeType);
@@ -906,17 +906,17 @@ namespace Hellfiles.Scripting {
         }
     }
 }
-namespace Hellfiles.Scripting.Tools {
+namespace Noctiflux.Scripting.Tools {
     interface IArchiveHelper {
-        Hellfiles.Scripting.Result<bool> Extract(string archivePath, string destinationPath, Action<float> percentCallback = null);
-        Hellfiles.Scripting.Result<bool> Compress(string path, string output, string pattern = "", bool allDirectories = false, Action<float> percentCallback = null);
-        Hellfiles.Scripting.Result<bool> FileExists(string archivePath, string file);
-        Hellfiles.Scripting.Result<bool> AddToArchive(string archivePath, string file);
-        Hellfiles.Scripting.Result<int> GetFileCount(string archivePath, string pattern);
+        Noctiflux.Scripting.Result<bool> Extract(string archivePath, string destinationPath, Action<float> percentCallback = null);
+        Noctiflux.Scripting.Result<bool> Compress(string path, string output, string pattern = "", bool allDirectories = false, Action<float> percentCallback = null);
+        Noctiflux.Scripting.Result<bool> FileExists(string archivePath, string file);
+        Noctiflux.Scripting.Result<bool> AddToArchive(string archivePath, string file);
+        Noctiflux.Scripting.Result<int> GetFileCount(string archivePath, string pattern);
     }
-    class ArchiveHelper(Hellfiles.Scripting.IJobLog logger, string[] archiveLister) : IArchiveHelper {
-        public Hellfiles.Scripting.Result<bool> Extract(string archivePath, string destinationPath, Action<float> percentCallback = null) {
-            if (!File.Exists(archivePath)) return Hellfiles.Scripting.Result<bool>.Fail("Archive file not found: " + archivePath);
+    class ArchiveHelper(Noctiflux.Scripting.IJobLog logger, string[] archiveLister) : IArchiveHelper {
+        public Noctiflux.Scripting.Result<bool> Extract(string archivePath, string destinationPath, Action<float> percentCallback = null) {
+            if (!File.Exists(archivePath)) return Noctiflux.Scripting.Result<bool>.Fail("Archive file not found: " + archivePath);
             try {
                 if (Regex.IsMatch(archivePath, @"[.](iso|cue|img|dmg)$", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)) {
                     logger?.Info("Extracting disk image using 7-zip");
@@ -945,7 +945,7 @@ namespace Hellfiles.Scripting.Tools {
                 }
                 bool rar = IsRarStream(stream);
                 if (rar || IsSevenZip(stream)) {
-                    var staging = Directory.CreateTempSubdirectory("hellfiles-archive-");
+                    var staging = Directory.CreateTempSubdirectory("noctiflux-archive-");
                     try {
                         var files = ArchiveLines("stage-files", archivePath, staging.FullName)
                             .Select(line => JsonSerializer.Deserialize<string[]>(line)).ToList();
@@ -1014,9 +1014,9 @@ namespace Hellfiles.Scripting.Tools {
                 }
                 if (!legacySet) logger?.Info($"Extracted: {extracted} File{extracted}");
                 return true;
-            } catch (Exception e) { return Hellfiles.Scripting.Result<bool>.Fail("Failed to extract archive: " + e.Message); }
+            } catch (Exception e) { return Noctiflux.Scripting.Result<bool>.Fail("Failed to extract archive: " + e.Message); }
         }
-        public Hellfiles.Scripting.Result<bool> Compress(string path, string output, string pattern = "",
+        public Noctiflux.Scripting.Result<bool> Compress(string path, string output, string pattern = "",
                                                       bool allDirectories = false, Action<float> percentCallback = null) {
             if (Regex.IsMatch(output, @"[.](rar|cbr)$", RegexOptions.IgnoreCase))
                 return WriteUsingRar(output, string.IsNullOrWhiteSpace(pattern) ? path : path + (char)92 + pattern, adding:false);
@@ -1040,85 +1040,85 @@ namespace Hellfiles.Scripting.Tools {
                 percentCallback?.Invoke(100);
                 return true;
             }
-            if (!File.Exists(path)) return Hellfiles.Scripting.Result<bool>.Fail("Path does not exist");
+            if (!File.Exists(path)) return Noctiflux.Scripting.Result<bool>.Fail("Path does not exist");
             percentCallback?.Invoke(0);
             try {
                 using var stream = File.Create(output);
                 using var archive = new ZipArchive(stream, ZipArchiveMode.Create);
                 archive.CreateEntryFromFile(path, FileHelper.GetShortFileName(path), CompressionLevel.SmallestSize);
-            } catch (Exception e) { return Hellfiles.Scripting.Result<bool>.Fail(e.Message); }
+            } catch (Exception e) { return Noctiflux.Scripting.Result<bool>.Fail(e.Message); }
             percentCallback?.Invoke(100);
             return true;
         }
-        public Hellfiles.Scripting.Result<bool> FileExists(string archivePath, string file) {
-            if (!File.Exists(archivePath)) return Hellfiles.Scripting.Result<bool>.Fail("Archive file not found: " + archivePath);
+        public Noctiflux.Scripting.Result<bool> FileExists(string archivePath, string file) {
+            if (!File.Exists(archivePath)) return Noctiflux.Scripting.Result<bool>.Fail("Archive file not found: " + archivePath);
             try {
                 using var zip = ZipFile.OpenRead(archivePath);
                 return zip.Entries.Any(e => e.FullName.ToLowerInvariant().Equals(file.ToLowerInvariant()));
-            } catch (Exception e) { return Hellfiles.Scripting.Result<bool>.Fail(e.Message); }
+            } catch (Exception e) { return Noctiflux.Scripting.Result<bool>.Fail(e.Message); }
         }
-        public Hellfiles.Scripting.Result<bool> AddToArchive(string archivePath, string file) {
-            if (!File.Exists(archivePath)) return Hellfiles.Scripting.Result<bool>.Fail("Archive file not found: " + archivePath);
+        public Noctiflux.Scripting.Result<bool> AddToArchive(string archivePath, string file) {
+            if (!File.Exists(archivePath)) return Noctiflux.Scripting.Result<bool>.Fail("Archive file not found: " + archivePath);
             if (archivePath.EndsWith(".rar", StringComparison.OrdinalIgnoreCase) || archivePath.EndsWith(".cbr", StringComparison.OrdinalIgnoreCase))
                 return WriteUsingRar(archivePath, file, adding:true);
             try {
                 using var zip = ZipFile.Open(archivePath, ZipArchiveMode.Update);
                 zip.CreateEntryFromFile(file, Path.GetFileName(file));
                 return true;
-            } catch (Exception e) { return Hellfiles.Scripting.Result<bool>.Fail(e.Message); }
+            } catch (Exception e) { return Noctiflux.Scripting.Result<bool>.Fail(e.Message); }
         }
         const string UnknownArchive = "Cannot determine compressed stream type. Supported Archive Formats: Zip, Rar, Tar, GZip, 7Zip";
-        static Hellfiles.Scripting.Result<bool> WriteUsingRar(string output, string input, bool adding) {
+        static Noctiflux.Scripting.Result<bool> WriteUsingRar(string output, string input, bool adding) {
             try {
-                var start = new ProcessStartInfo(Environment.GetEnvironmentVariable("HELLFILES_RAR") ?? "rar") {
+                var start = new ProcessStartInfo(Environment.GetEnvironmentVariable("NOCTIFLUX_RAR") ?? "rar") {
                     RedirectStandardOutput=true, RedirectStandardError=true, UseShellExecute=false, CreateNoWindow=true
                 };
                 start.ArgumentList.Add("a");
                 start.ArgumentList.Add(output);
                 start.ArgumentList.Add(input);
                 using var process = Process.Start(start);
-                if (process == null) return Hellfiles.Scripting.Result<bool>.Fail("Failed to start rar process.");
+                if (process == null) return Noctiflux.Scripting.Result<bool>.Fail("Failed to start rar process.");
                 var drain = process.StandardOutput.BaseStream.CopyToAsync(Stream.Null);
                 var error = process.StandardError.ReadToEndAsync();
                 Task.WaitAll(drain, error);
                 process.WaitForExit();
                 if (process.ExitCode == 0) return true;
-                return Hellfiles.Scripting.Result<bool>.Fail((adding ? "Failed to add file to RAR archive: " : "Failed to create RAR archive: ") + error.Result);
-            } catch (Exception e) { return Hellfiles.Scripting.Result<bool>.Fail((adding ? "Failed to add file to rar archive: " : "Failed to create RAR archive: ") + e.Message); }
+                return Noctiflux.Scripting.Result<bool>.Fail((adding ? "Failed to add file to RAR archive: " : "Failed to create RAR archive: ") + error.Result);
+            } catch (Exception e) { return Noctiflux.Scripting.Result<bool>.Fail((adding ? "Failed to add file to rar archive: " : "Failed to create RAR archive: ") + e.Message); }
         }
-        static Hellfiles.Scripting.Result<bool> ExtractUsingSevenZip(string archivePath, string destinationPath) {
+        static Noctiflux.Scripting.Result<bool> ExtractUsingSevenZip(string archivePath, string destinationPath) {
             try {
-                var start = new ProcessStartInfo(Environment.GetEnvironmentVariable("HELLFILES_7ZIP") ?? "") {
+                var start = new ProcessStartInfo(Environment.GetEnvironmentVariable("NOCTIFLUX_7ZIP") ?? "") {
                     RedirectStandardOutput=true, RedirectStandardError=true, UseShellExecute=false, CreateNoWindow=true,
                     ArgumentList={"x", archivePath, "-o" + destinationPath, "-y"}
                 };
                 using var process = Process.Start(start);
-                if (process == null) return Hellfiles.Scripting.Result<bool>.Fail("Failed to start 7z process.");
+                if (process == null) return Noctiflux.Scripting.Result<bool>.Fail("Failed to start 7z process.");
                 Task.WaitAll(process.StandardOutput.BaseStream.CopyToAsync(Stream.Null),
                              process.StandardError.BaseStream.CopyToAsync(Stream.Null));
                 process.WaitForExit();
                 return process.ExitCode == 0;
-            } catch (Exception e) { return Hellfiles.Scripting.Result<bool>.Fail("Failed to extract 7zip archive: " + e.Message); }
+            } catch (Exception e) { return Noctiflux.Scripting.Result<bool>.Fail("Failed to extract 7zip archive: " + e.Message); }
         }
-        Hellfiles.Scripting.Result<bool> ExtractUsingUnrar(string archivePath, string destinationPath) {
+        Noctiflux.Scripting.Result<bool> ExtractUsingUnrar(string archivePath, string destinationPath) {
             logger?.Info("Extracting using unrar: " + archivePath);
             try {
-                var start = new ProcessStartInfo(Environment.GetEnvironmentVariable("HELLFILES_UNRAR") ?? "") {
+                var start = new ProcessStartInfo(Environment.GetEnvironmentVariable("NOCTIFLUX_UNRAR") ?? "") {
                     RedirectStandardOutput=true, RedirectStandardError=true, UseShellExecute=false, CreateNoWindow=true
                 };
                 start.ArgumentList.Add("x");
                 start.ArgumentList.Add(archivePath);
                 start.ArgumentList.Add(destinationPath);
                 using var process = Process.Start(start);
-                if (process == null) return Hellfiles.Scripting.Result<bool>.Fail("Failed to start unrar process.");
+                if (process == null) return Noctiflux.Scripting.Result<bool>.Fail("Failed to start unrar process.");
                 var output = process.StandardOutput.ReadToEndAsync();
                 var error = process.StandardError.ReadToEndAsync();
                 Task.WaitAll(output, error);
                 process.WaitForExit();
                 if (process.ExitCode == 0) return true;
-                return Hellfiles.Scripting.Result<bool>.Fail("Failed to extract RAR archive: " +
+                return Noctiflux.Scripting.Result<bool>.Fail("Failed to extract RAR archive: " +
                     (string.IsNullOrWhiteSpace(error.Result) ? output.Result : error.Result));
-            } catch (Exception e) { return Hellfiles.Scripting.Result<bool>.Fail("Failed to extract RAR archive: " + e.Message); }
+            } catch (Exception e) { return Noctiflux.Scripting.Result<bool>.Fail("Failed to extract RAR archive: " + e.Message); }
         }
         static bool IsGzip(Stream stream) {
             var matches = stream.ReadByte() == 0x1f && stream.ReadByte() == 0x8b;
@@ -1187,8 +1187,8 @@ namespace Hellfiles.Scripting.Tools {
                     count++;
             return count;
         }
-        public Hellfiles.Scripting.Result<int> GetFileCount(string archivePath, string pattern) {
-            if (!File.Exists(archivePath)) return Hellfiles.Scripting.Result<int>.Fail("Archive file not found: " + archivePath);
+        public Noctiflux.Scripting.Result<int> GetFileCount(string archivePath, string pattern) {
+            if (!File.Exists(archivePath)) return Noctiflux.Scripting.Result<int>.Fail("Archive file not found: " + archivePath);
             var regex = new Regex(pattern, RegexOptions.IgnoreCase);
             using var stream = File.OpenRead(archivePath);
             int first = stream.ReadByte(), second = stream.ReadByte();
@@ -1208,7 +1208,7 @@ namespace Hellfiles.Scripting.Tools {
             }
         }
     }
-    class MathHelper(Hellfiles.Scripting.IJobLog logger) {
+    class MathHelper(Noctiflux.Scripting.IJobLog logger) {
         static readonly Dictionary<string,double> units = new() {
             ["mbps"]=1e6, ["kbps"]=1e3, ["kb"]=1e3, ["mb"]=1e6, ["gb"]=1e9, ["tb"]=1e12,
             ["kib"]=1024, ["mib"]=1048576, ["gib"]=1073741824, ["tib"]=1099511627776
@@ -1293,7 +1293,7 @@ namespace Hellfiles.Scripting.Tools {
         }
     }
     class FileHelper {
-        public static bool CreateDirectoryIfNotExists(Hellfiles.Scripting.IJobLog logger, string directory) {
+        public static bool CreateDirectoryIfNotExists(Noctiflux.Scripting.IJobLog logger, string directory) {
             if (string.IsNullOrEmpty(directory)) return false;
             var info = new DirectoryInfo(directory);
             if (info.Exists) return true;
@@ -1302,7 +1302,7 @@ namespace Hellfiles.Scripting.Tools {
             // The reference returns the original DirectoryInfo's cached existence value.
             return info.Exists;
         }
-        public static bool CreateLinuxDir(Hellfiles.Scripting.IJobLog logger, DirectoryInfo di) {
+        public static bool CreateLinuxDir(Noctiflux.Scripting.IJobLog logger, DirectoryInfo di) {
             if (di.Exists) return true;
             if (di.Parent is DirectoryInfo parent && !parent.Exists && !CreateLinuxDir(logger, parent))
                 return false;
@@ -1318,7 +1318,7 @@ namespace Hellfiles.Scripting.Tools {
         public static bool DontSetPermissions { get; set; }
         public static int Permissions { get; set; }
         public static int PermissionsFolders { get; set; }
-        public static bool SetPermissions(Hellfiles.Scripting.IJobLog logger, string filePath, bool recursive = true,
+        public static bool SetPermissions(Noctiflux.Scripting.IJobLog logger, string filePath, bool recursive = true,
                                           bool file = false, int? permissions = null) {
             if (DontSetPermissions) {
                 logger?.Info("SetPermissions is turned off, skipping");
@@ -1351,15 +1351,15 @@ namespace Hellfiles.Scripting.Tools {
             return false;
         }
         public static bool DontChangeOwner { get; set; }
-        public static void SaveFile(Hellfiles.Scripting.IJobLog logger, string file, byte[] data) {
+        public static void SaveFile(Noctiflux.Scripting.IJobLog logger, string file, byte[] data) {
             File.WriteAllBytes(file, data);
             if (!OperatingSystem.IsWindows()) ChangeOwner(logger, file, file: true);
         }
-        public static void ExtractFile(Hellfiles.Scripting.IJobLog logger, string file, string destination) {
+        public static void ExtractFile(Noctiflux.Scripting.IJobLog logger, string file, string destination) {
             System.IO.Compression.ZipFile.ExtractToDirectory(file, destination);
             if (!OperatingSystem.IsWindows()) ChangeOwner(logger, destination);
         }
-        public static bool ChangeOwner(Hellfiles.Scripting.IJobLog logger, string filePath, bool recursive = true,
+        public static bool ChangeOwner(Noctiflux.Scripting.IJobLog logger, string filePath, bool recursive = true,
                                        bool file = false, string ownerGroup = null) {
             if (DontChangeOwner) {
                 logger?.Info("ChangeOwner is turned off, skipping");
@@ -1474,7 +1474,7 @@ namespace Hellfiles.Scripting.Tools {
             return dot < 0 ? "" : name[..dot];
         }
     }
-    class StringHelper(Hellfiles.Scripting.IJobLog _logger) {
+    class StringHelper(Noctiflux.Scripting.IJobLog _logger) {
         public bool Silent { get; set; }
         public static bool IsRegex(string input) => input.StartsWith('/') && input.EndsWith('/') && input.Length > 2;
         public bool Matches(string matchExpression, object value) {
@@ -1528,7 +1528,7 @@ namespace Hellfiles.Scripting.Tools {
 
 
 def sdk():
-    return os.environ.get("HELLFILES_DOTNET_SDK") or shutil.which("dotnet")
+    return os.environ.get("NOCTIFLUX_DOTNET_SDK") or shutil.which("dotnet")
 
 
 def authored_working_selection(code):
@@ -1655,7 +1655,7 @@ def execute(model, variables, working_dir, log, notify=None, *, original_file=No
         except (ValueError, TypeError):
             continue
         values[key] = value
-    with tempfile.TemporaryDirectory(prefix="hellfiles-csharp-") as directory:
+    with tempfile.TemporaryDirectory(prefix="noctiflux-csharp-") as directory:
         project = Path(directory)
         (project / "Function.csproj").write_text(PROJECT)
         code = model["code"]

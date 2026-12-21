@@ -279,7 +279,7 @@ def script_variables(con,job,cause,data,job_status):
         library = dict(Uid=library_uid, Name=library_name, Path=None, Enabled=False, Folders=False,
                        Flow=None, ScanInterval=0, DateCreated=MIN_DATE)
     else:
-        library = dict(Uid=library_uid, Name=library_name, Type="Hellfiles.Shared.Models.Library")
+        library = dict(Uid=library_uid, Name=library_name, Type="Noctiflux.Shared.Models.Library")
     status = {"Queued":0,"Running":2,"Complete":1,"Failed":4,"Cancelled":4}.get(job_status or current_status,0)
     try:
         file_uid = str(UUID(job))

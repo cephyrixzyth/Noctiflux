@@ -41,7 +41,7 @@ def install_package(archive, directory, source, target):
         if shutil.disk_usage(directory).free < size:
             raise ValueError("There is insufficient space to install the Argos model")
         final = directory / root
-        with TemporaryDirectory(prefix="hellfiles-argos-", dir=directory.parent) as staging:
+        with TemporaryDirectory(prefix="noctiflux-argos-", dir=directory.parent) as staging:
             zipped.extractall(staging)
             if final.exists() or final.is_symlink():
                 raise ValueError("An installed Argos package uses the same directory name")
@@ -53,7 +53,7 @@ def require_translation(source, target):
     if translator is not None:
         return translator
     directory = settings.package_data_dir.resolve()
-    lock = directory.parent / ".hellfiles-argos-packages.lock"
+    lock = directory.parent / ".noctiflux-argos-packages.lock"
     with FileLock(lock):
         translate.get_installed_languages.cache_clear()
         translator = installed_translation(source, target)
@@ -64,7 +64,7 @@ def require_translation(source, target):
                           if (item.from_code, item.to_code) == (source, target)), None)
         if candidate is None:
             raise ValueError(f"No Argos package available for language pair {source}->{target}.")
-        with TemporaryDirectory(prefix="hellfiles-argos-download-", dir=directory.parent) as downloading:
+        with TemporaryDirectory(prefix="noctiflux-argos-download-", dir=directory.parent) as downloading:
             saved = settings.downloads_dir
             settings.downloads_dir = Path(downloading)
             try:

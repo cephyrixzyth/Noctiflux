@@ -17,7 +17,7 @@ def self_signed():
     from cryptography.hazmat.primitives.serialization import pkcs12
 
     key = rsa.generate_private_key(public_exponent=65537, key_size=2048)
-    name = x509.Name([x509.NameAttribute(x509.NameOID.COMMON_NAME, "Hellfiles")])
+    name = x509.Name([x509.NameAttribute(x509.NameOID.COMMON_NAME, "Noctiflux")])
     now = datetime.now(timezone.utc).replace(microsecond=0)
     try:
         expires = now.replace(year=now.year + 5)
@@ -80,7 +80,7 @@ def context(data, *, generate=False):
                                      serialization.NoEncryption())
         chain = b"".join(cert.public_bytes(serialization.Encoding.PEM) for cert in (certificate, *extra))
         tls = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
-        with TemporaryDirectory(prefix="hellfiles-tls-") as folder:
+        with TemporaryDirectory(prefix="noctiflux-tls-") as folder:
             combined = Path(folder) / "identity.pem"
             with os.fdopen(os.open(combined, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600), "wb") as stream:
                 stream.write(chain + identity)

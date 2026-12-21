@@ -58,7 +58,7 @@ def save(con, model, data, actor, ip):
         root = root.resolve(strict=True)
         for protected in (RUNTIME, data.resolve()):
             if root.is_relative_to(protected) or protected.is_relative_to(root):
-                raise ValueError("Choose a folder outside the Hellfiles application and its data directory.")
+                raise ValueError("Choose a folder outside the Noctiflux application and its data directory.")
         with library_inputs.parent_directory(root) as handle:
             identity = json.dumps(native_files.identity(library_inputs.directory_stat(handle)))
     except (OSError, RuntimeError):

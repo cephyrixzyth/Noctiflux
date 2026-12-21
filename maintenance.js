@@ -12,13 +12,13 @@ async function editMaintenance() {
     channel.disabled = true
     channelControl.append(channel)
     const workerPackage = make('p', '')
-    const workerControl = make('label','Automatically update Hellfiles workers')
+    const workerControl = make('label','Automatically update Noctiflux workers')
     const workerEnabled = document.createElement('input')
     workerEnabled.type = 'checkbox'
     workerEnabled.disabled = true
     workerControl.append(workerEnabled)
     const originalPackage = make('p', '')
-    const originalControl = make('label','Automatically update Hellfiles agents')
+    const originalControl = make('label','Automatically update Noctiflux agents')
     const originalEnabled = document.createElement('input')
     originalEnabled.type = 'checkbox'
     originalControl.append(originalEnabled)
@@ -77,8 +77,8 @@ async function editMaintenance() {
         originalEnabled.checked = setting.enabled
         originalEnabled.disabled = current.restartPending
         originalPackage.textContent = setting.error || (setting.version
-            ? 'Published Hellfiles agent package ' + setting.version
-            : 'No verified Hellfiles agent package available')
+            ? 'Published Noctiflux agent package ' + setting.version
+            : 'No verified Noctiflux agent package available')
     }
 
     originalEnabled.onchange = async () => {
@@ -86,7 +86,7 @@ async function editMaintenance() {
         try {
             const response = await post('/system-maintenance',{action:'original-agent-updates',enabled:originalEnabled.checked})
             current.originalAgentUpdates = await response.json()
-            status.textContent = 'Hellfiles agent update setting saved.'
+            status.textContent = 'Noctiflux agent update setting saved.'
         } catch (error) {
             status.textContent = error.message
         } finally {
@@ -326,7 +326,7 @@ async function editDatabaseConnection() {
     }
 
     async function switchDatabase() {
-        if (!window.confirm('Switch the server database and restart Hellfiles?')) return
+        if (!window.confirm('Switch the server database and restart Noctiflux?')) return
         controls(true)
         status.textContent = 'Saving database selection…'
         try {
@@ -485,7 +485,7 @@ async function editBackups() {
                 ? 'Backup restored ' : 'Restore rolled back ') + date(state.restore.last.time) : '')
         const migration = state.restore.last?.migration
         if (migration && !state.restore.pending && !state.busy && !state.settings.error) {
-            status.textContent += `. Hellfiles migration: ${migration.files} file records, ${migration.drafts} drafts, ${migration.deferred} deferred.`
+            status.textContent += `. Noctiflux migration: ${migration.files} file records, ${migration.drafts} drafts, ${migration.deferred} deferred.`
             if (migration.administrators !== undefined) {
                 status.textContent += ` Administrator accounts imported: ${migration.administrators}. Accounts deferred: ${migration.deferredAccounts}.`
             }
@@ -560,7 +560,7 @@ async function editBackups() {
     }
     async function replace(path, body, headers, confirmed = false) {
         if (!current || !dialog.open || working) return
-        if (!confirmed && !window.confirm('Restore this backup? It replaces the server configuration, files database and plugins. Hellfiles will restart and you will need to sign in again.')) return
+        if (!confirmed && !window.confirm('Restore this backup? It replaces the server configuration, files database and plugins. Noctiflux will restart and you will need to sign in again.')) return
         working = true
         controls()
         render()
@@ -597,7 +597,7 @@ async function editBackups() {
         if (!file) return
         const submit = options => {
             const headers = {'Content-Type':'application/zip'}
-            if (options) headers['X-Hellfiles-Restore'] = encodeURIComponent(JSON.stringify(options))
+            if (options) headers['X-Noctiflux-Restore'] = encodeURIComponent(JSON.stringify(options))
             replace('/backups/import', file, headers, Boolean(options))
         }
         submit()

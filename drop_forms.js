@@ -159,16 +159,16 @@
       const fail=()=>{
         clearTimeout(timeout)
         script.remove()
-        delete window.hellfilesCaptchaReady
+        delete window.noctifluxCaptchaReady
         reject(Error('Could not load the registration challenge.'))
       }
       const timeout=setTimeout(fail,15000)
-      window.hellfilesCaptchaReady=()=>{
+      window.noctifluxCaptchaReady=()=>{
         clearTimeout(timeout)
-        delete window.hellfilesCaptchaReady
+        delete window.noctifluxCaptchaReady
         resolve(window.hcaptcha)
       }
-      script.src='https://js.hcaptcha.com/1/api.js?onload=hellfilesCaptchaReady&render=explicit'
+      script.src='https://js.hcaptcha.com/1/api.js?onload=noctifluxCaptchaReady&render=explicit'
       script.onerror=fail
       document.head.append(script)
     }).catch(error=>{captchaLoad=null;throw error})

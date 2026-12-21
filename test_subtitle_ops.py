@@ -91,7 +91,7 @@ class SubtitleOpsTests(unittest.TestCase):
         threading.Thread(target=server.serve_forever,daemon=True).start()
         self.addCleanup(server.server_close);self.addCleanup(server.shutdown)
         text=self.root/"captions.srt";text.write_text("1\n00:00:01,000 --> 00:00:03,000\nBonjour, je suis très heureux de vous rencontrer dans cette belle ville française.\n")
-        with patch.dict(os.environ,{"HELLFILES_COMPUTE_URL":f"http://127.0.0.1:{server.server_port}","HELLFILES_COMPUTE_TOKEN":"fixture"}):
+        with patch.dict(os.environ,{"NOCTIFLUX_COMPUTE_URL":f"http://127.0.0.1:{server.server_port}","NOCTIFLUX_COMPUTE_TOKEN":"fixture"}):
             dest=self.root/"out"
             for op,source in [("Recognize subtitle image text",png),("OCR PGS subtitles to SRT",sup),("Identify subtitle text language",text)]:
                 name=operations.apply(op,source,dest,source.name)
@@ -237,8 +237,8 @@ class SubtitleOpsTests(unittest.TestCase):
         state = {}
         builder.prepare(builder.START,{},source,source.name,state)
         options = {"language":"es","full_subtitles":False,"force_subtitles":True}
-        with patch.dict(os.environ,{"HELLFILES_COMPUTE_URL":f"http://127.0.0.1:{server.server_port}",
-                                    "HELLFILES_COMPUTE_TOKEN":"fixture"}), patch.object(subtitles,"process",side_effect=transcribe):
+        with patch.dict(os.environ,{"NOCTIFLUX_COMPUTE_URL":f"http://127.0.0.1:{server.server_port}",
+                                    "NOCTIFLUX_COMPUTE_TOKEN":"fixture"}), patch.object(subtitles,"process",side_effect=transcribe):
             self.assertEqual(builder.prepare(builder.GENERATE_SUBTITLE,options,source,source.name,state)[0],1)
         _,op = builder.prepare(builder.EXECUTOR,{},source,source.name,state)
         op.run(source,destination,source.name)
@@ -264,8 +264,8 @@ class SubtitleOpsTests(unittest.TestCase):
         threading.Thread(target=server.serve_forever,daemon=True).start()
         self.addCleanup(server.server_close)
         self.addCleanup(server.shutdown)
-        with patch.dict(os.environ,{"HELLFILES_COMPUTE_URL":f"http://127.0.0.1:{server.server_port}",
-                                    "HELLFILES_COMPUTE_TOKEN":"fixture"}):
+        with patch.dict(os.environ,{"NOCTIFLUX_COMPUTE_URL":f"http://127.0.0.1:{server.server_port}",
+                                    "NOCTIFLUX_COMPUTE_TOKEN":"fixture"}):
             for original in (srt,ass):
                 fmt = original.suffix[1:]
                 options = {"format":fmt,"max_offset":5,"fix_framerate":False}
@@ -290,8 +290,8 @@ class SubtitleOpsTests(unittest.TestCase):
         self.addCleanup(server.shutdown)
         state = {}
         builder.prepare(builder.START,{},source,source.name,state)
-        with patch.dict(os.environ,{"HELLFILES_COMPUTE_URL":f"http://127.0.0.1:{server.server_port}",
-                                    "HELLFILES_COMPUTE_TOKEN":"fixture"}), patch.object(
+        with patch.dict(os.environ,{"NOCTIFLUX_COMPUTE_URL":f"http://127.0.0.1:{server.server_port}",
+                                    "NOCTIFLUX_COMPUTE_TOKEN":"fixture"}), patch.object(
                 compute,"request",wraps=compute.request) as request:
             self.assertEqual(builder.prepare(builder.TRANSLATE_SUBTITLE,{},source,source.name,state)[0],1)
         self.assertEqual(request.call_args.args[:2],("subtitle-translation",{"source":"en","target":"es"}))
@@ -317,8 +317,8 @@ class SubtitleOpsTests(unittest.TestCase):
             return "fr"
         state = {}
         builder.prepare(builder.START,{},source,source.name,state)
-        with patch.dict(os.environ,{"HELLFILES_COMPUTE_URL":f"http://127.0.0.1:{server.server_port}",
-                                    "HELLFILES_COMPUTE_TOKEN":"fixture"}), patch.object(
+        with patch.dict(os.environ,{"NOCTIFLUX_COMPUTE_URL":f"http://127.0.0.1:{server.server_port}",
+                                    "NOCTIFLUX_COMPUTE_TOKEN":"fixture"}), patch.object(
                 subtitles,"detect_audio_language",side_effect=recognize_sample) as detect:
             route,_ = builder.prepare(builder.DETECT_AUDIO_LANGUAGE,{},source,source.name,state)
         self.assertEqual(route,1)
@@ -439,7 +439,7 @@ class SubtitleOpsTests(unittest.TestCase):
         server=compute.ThreadingHTTPServer(("127.0.0.1",0),compute.Handler)
         threading.Thread(target=server.serve_forever,daemon=True).start()
         self.addCleanup(server.server_close);self.addCleanup(server.shutdown)
-        with patch.dict(os.environ,{"HELLFILES_COMPUTE_URL":f"http://127.0.0.1:{server.server_port}","HELLFILES_COMPUTE_TOKEN":"fixture"}):
+        with patch.dict(os.environ,{"NOCTIFLUX_COMPUTE_URL":f"http://127.0.0.1:{server.server_port}","NOCTIFLUX_COMPUTE_TOKEN":"fixture"}):
             dest=self.root/"transcript"
             self.assertEqual(operations.apply("Transcribe audio to SRT",aiff,dest,aiff.name),"spoken.srt")
             result=dest.read_text()

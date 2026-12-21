@@ -9,7 +9,7 @@ from public_files import database_date, guid
 
 
 NAMES = ("Schedule","FileAdded","FileProcessing","FileProcessed","FileProcessSuccess","FileProcessFailed",
-         "HellfilesServerUpdateAvailable","HellfilesServerUpdating")
+         "NoctifluxServerUpdateAvailable","NoctifluxServerUpdating")
 TYPE_IDS = (0, 1, 2, 3, 4, 5, 100, 101)
 MIN_DATE = database_date(None)
 
@@ -22,11 +22,11 @@ def catalog(con):
 
 def library_refs(con):
     refs = {
-        uid:(key,dict(uid=uid,name=name,type="Hellfiles.Shared.Models.Library"))
+        uid:(key,dict(uid=uid,name=name,type="Noctiflux.Shared.Models.Library"))
         for key,name,uid in con.execute("SELECT id,name,json_extract(options,'$.library_uid') FROM libraries")
         if uid
     }
-    refs[MANUAL_LIBRARY_UID] = (None,dict(uid=MANUAL_LIBRARY_UID,name="Manually Added",type="Hellfiles.Shared.Models.Library"))
+    refs[MANUAL_LIBRARY_UID] = (None,dict(uid=MANUAL_LIBRARY_UID,name="Manually Added",type="Noctiflux.Shared.Models.Library"))
     return refs
 
 

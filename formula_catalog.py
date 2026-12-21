@@ -7,7 +7,7 @@ from uuid import UUID, uuid4
 
 
 
-MODEL="Hellfiles.Shared.Models.Formula"
+MODEL="Noctiflux.Shared.Models.Formula"
 MEDIA={1:"Video",2:"Audio",3:"Image"}
 
 
@@ -28,7 +28,7 @@ def setup(con):
 
 def validate(doc):
     if not isinstance(doc,dict) or doc.get("MediaType") not in MEDIA.values() or not isinstance(doc.get("Data"),dict):
-        raise ValueError("Choose a Hellfiles audio, image or video formula")
+        raise ValueError("Choose a Noctiflux audio, image or video formula")
     if not isinstance(doc.get("Name"),str) or not 1<=len(doc["Name"].strip())<=200:
         raise ValueError("Enter a formula name of 1 to 200 characters")
     try:

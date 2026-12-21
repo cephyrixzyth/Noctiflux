@@ -22,7 +22,7 @@ class LibraryTest(unittest.TestCase):
     def test_hidden_library_entries_and_ancestors_in_scans_and_filesystem_events(self):
         import app
 
-        with tempfile.TemporaryDirectory(prefix="hellfiles-hidden-test-", dir=Path.home()) as directory:
+        with tempfile.TemporaryDirectory(prefix="noctiflux-hidden-test-", dir=Path.home()) as directory:
             root = Path(directory).resolve()
             self.assertFalse(libraries.library_inputs.hidden_ancestor(root))
             data = root / "data"
@@ -335,7 +335,7 @@ class LibraryTest(unittest.TestCase):
 
         inputs = {
             "included.mp4": b"h264 fixture bytes",
-            "marked.mp4": b"h264 " + b"Hellfiles".swapcase() + b" marker",
+            "marked.mp4": b"h264 " + b"Noctiflux".swapcase() + b" marker",
             "other-codec.mp4": b"hevc fixture bytes",
             "unrecognized.mp4": b"nonmedia fixture bytes",
         }
@@ -412,8 +412,8 @@ class LibraryTest(unittest.TestCase):
             names = ("Exact.txt", "other/Exact.txt", "keep/Season2.txt", "skip/Season3.txt",
                      "keep/Season4.txt", "keep/Season4.txt.ffignore", "keep/deep/Season5.txt",
                      "keep/deep/.ffignore", "stage.fftemp",
-                     f".hellfiles-move-{'a'*64}/Season6.txt",
-                     f"keep/.hellfiles-move-stage-{'b'*32}/Season7.txt")
+                     f".noctiflux-move-{'a'*64}/Season6.txt",
+                     f"keep/.noctiflux-move-stage-{'b'*32}/Season7.txt")
             for name in names:
                 path = watched / name
                 path.parent.mkdir(parents=True, exist_ok=True)

@@ -1,4 +1,4 @@
-"""Role flags and their Hellfiles console surfaces."""
+"""Role flags and their Noctiflux console surfaces."""
 
 import re
 

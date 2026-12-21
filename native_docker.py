@@ -69,9 +69,9 @@ def host_workspace(temp, host_root, runner_uid, local_root):
 
 def execute(model, variables, temp, log, *, runner_uid=None, local_root=None,
             working=None, filename=None, workspace=None):
-    cli = os.environ.get("HELLFILES_DOCKER_CLI")
+    cli = os.environ.get("NOCTIFLUX_DOCKER_CLI")
     if not cli:
-        raise ValueError("Docker Execute requires HELLFILES_DOCKER_CLI on this worker")
+        raise ValueError("Docker Execute requires NOCTIFLUX_DOCKER_CLI on this worker")
     temp = Path(temp)
     workspace = Path(workspace) if workspace and temp.is_relative_to(workspace) else temp
     working = Path(working).resolve() if working is not None else None

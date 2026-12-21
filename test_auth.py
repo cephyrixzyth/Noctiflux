@@ -39,7 +39,7 @@ class Accounts(unittest.TestCase):
         import flux
 
         with TemporaryDirectory() as directory, patch.object(app,"DATA",Path(directory)), patch.dict(
-                auth.os.environ,{"HELLFILES_ADMIN_PASSWORD":"","OidcAuthority":""}):
+                auth.os.environ,{"NOCTIFLUX_ADMIN_PASSWORD":"","OidcAuthority":""}):
             app.setup()
             with closing(app.db()) as con, con:
                 auth.account(con,"audit-admin","local fixture password","admin")
@@ -105,7 +105,7 @@ class Accounts(unittest.TestCase):
     def test_local_account_editor_bootstraps_an_admin_and_protects_the_last_admin(self):
         db = sqlite3.connect(":memory:")
         self.addCleanup(db.close)
-        with patch.dict(auth.os.environ, {"HELLFILES_ADMIN_PASSWORD": "", "OidcAuthority": ""}):
+        with patch.dict(auth.os.environ, {"NOCTIFLUX_ADMIN_PASSWORD": "", "OidcAuthority": ""}):
             auth.setup(db)
             audit_log.setup(db)
             actor = ("local", "admin")
@@ -126,7 +126,7 @@ class Accounts(unittest.TestCase):
     def test_recovery_consumes_link_only_after_delivery_and_revokes_sessions(self):
         db = sqlite3.connect(":memory:")
         self.addCleanup(db.close)
-        with patch.dict(auth.os.environ, {"HELLFILES_ADMIN_PASSWORD": ""}):
+        with patch.dict(auth.os.environ, {"NOCTIFLUX_ADMIN_PASSWORD": ""}):
             auth.setup(db)
         audit_log.setup(db)
         with db:
@@ -176,7 +176,7 @@ class Accounts(unittest.TestCase):
     def test_session_renews_after_midpoint_without_extending_the_original_cookie(self):
         db = sqlite3.connect(":memory:")
         self.addCleanup(db.close)
-        with patch.dict(auth.os.environ, {"HELLFILES_ADMIN_PASSWORD": ""}):
+        with patch.dict(auth.os.environ, {"NOCTIFLUX_ADMIN_PASSWORD": ""}):
             auth.setup(db)
         password = "browser account fixture"
         with db:
@@ -219,7 +219,7 @@ class Accounts(unittest.TestCase):
     def test_forms_lockout_uses_fixed_window_and_clears_successful_sign_in(self):
         db = sqlite3.connect(":memory:")
         self.addCleanup(db.close)
-        with patch.dict(auth.os.environ, {"HELLFILES_ADMIN_PASSWORD": ""}):
+        with patch.dict(auth.os.environ, {"NOCTIFLUX_ADMIN_PASSWORD": ""}):
             auth.setup(db)
         with db:
             auth.account(db, "locked-fixture", "correct fixture password", "operator")
@@ -255,7 +255,7 @@ class Accounts(unittest.TestCase):
     def test_sign_in_authorization_revocation(self):
         db=sqlite3.connect(':memory:')
         self.addCleanup(db.close)
-        with patch.dict(auth.os.environ,{'HELLFILES_ADMIN_PASSWORD':''}):auth.setup(db)
+        with patch.dict(auth.os.environ,{'NOCTIFLUX_ADMIN_PASSWORD':''}):auth.setup(db)
         auth.account(db,'reader','test-phrase-read','viewer')
         req=Request()
         self.assertFalse(auth.authorize(req,db))

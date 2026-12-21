@@ -14,7 +14,7 @@ from script_documents import EXTENSIONS, LANGUAGES
 
 TIMEOUT = 20
 LOG_LIMIT = 8000
-TOOLS = Path.home()/".local/share/hellfiles/tools"
+TOOLS = Path.home()/".local/share/noctiflux/tools"
 
 
 def interpreter(language):
@@ -80,10 +80,10 @@ def csharp_notifications(path, callback, errors, complete):
 
 
 def _csharp(code, folder, notification_access):
-    assembly = Path(os.environ.get("HELLFILES_SYSTEM_CSHARP",TOOLS/"system-csharp/SystemScript.dll")).expanduser().resolve()
-    dotnet = os.environ.get("HELLFILES_DOTNET") or shutil.which("dotnet") or str(TOOLS/"dotnet/dotnet")
+    assembly = Path(os.environ.get("NOCTIFLUX_SYSTEM_CSHARP",TOOLS/"system-csharp/SystemScript.dll")).expanduser().resolve()
+    dotnet = os.environ.get("NOCTIFLUX_DOTNET") or shutil.which("dotnet") or str(TOOLS/"dotnet/dotnet")
     if not assembly.is_file():
-        raise OSError("Publish system_csharp/SystemScript.csproj and set HELLFILES_SYSTEM_CSHARP on this agent")
+        raise OSError("Publish system_csharp/SystemScript.csproj and set NOCTIFLUX_SYSTEM_CSHARP on this agent")
     result_file = folder/"result.json"
     payload = json.dumps(dict(code=code,variables={}),ensure_ascii=False).encode()
     command = [dotnet,str(assembly),str(result_file)]
@@ -108,7 +108,7 @@ def _csharp(code, folder, notification_access):
 
 def run(language, code, *, notification_access=None):
     try:
-        with tempfile.TemporaryDirectory(prefix="hellfiles-agent-script-") as directory:
+        with tempfile.TemporaryDirectory(prefix="noctiflux-agent-script-") as directory:
             folder = Path(directory).resolve()
             if language==4:
                 return _csharp(code,folder,notification_access)

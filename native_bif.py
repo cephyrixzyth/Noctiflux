@@ -26,7 +26,7 @@ def write_bif(output, frames):
 
 
 def execute(model, path, variables, log=None):
-    ffmpeg = shutil.which((os.environ.get("HELLFILES_CONVERT_FFMPEG") or "ffmpeg").strip())
+    ffmpeg = shutil.which((os.environ.get("NOCTIFLUX_CONVERT_FFMPEG") or "ffmpeg").strip())
     if not ffmpeg:
         if log:
             log("Error: FFmpeg tool not found.")

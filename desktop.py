@@ -1,4 +1,4 @@
-"""Desktop batch client for a local or SSH-forwarded Hellfiles desk."""
+"""Desktop batch client for a local or SSH-forwarded Noctiflux desk."""
 import json
 import os
 import queue
@@ -104,7 +104,7 @@ class Desktop:
         self.flow = tk.StringVar()
         self.destination = tk.StringVar(value=str(Path.home() / "Downloads"))
         self.status = tk.StringVar()
-        root.title("Hellfiles")
+        root.title("Noctiflux")
         root.minsize(440, 370)
         panel = ttk.Frame(root, padding=14)
         panel.pack(fill="both", expand=True)
@@ -428,7 +428,7 @@ class Desktop:
         threading.Thread(target=fetch,daemon=True).start()
 
     def open_formula(self):
-        selected=filedialog.askopenfilename(filetypes=[("Hellfiles formula","*.json"),("All files","*")])
+        selected=filedialog.askopenfilename(filetypes=[("Noctiflux formula","*.json"),("All files","*")])
         if not selected:
             return
         try:
@@ -438,7 +438,7 @@ class Desktop:
 
     def load_formula(self,document):
         if not isinstance(document,dict) or not isinstance(document.get("Data"),dict):
-            raise ValueError("Choose an exported Hellfiles formula")
+            raise ValueError("Choose an exported Noctiflux formula")
         data=document["Data"]
         kind=document.get("MediaType")
         pattern=data.get("RenameCustomPattern") if data.get("RenamePattern")=="Custom" else data.get("RenamePattern")
@@ -568,9 +568,9 @@ class Desktop:
         self.choose_button.state(["disabled"] if on_server else ["!disabled"])
 
     def login(self):
-        username=simpledialog.askstring("Hellfiles","Username",parent=self.root)
+        username=simpledialog.askstring("Noctiflux","Username",parent=self.root)
         if not username:return
-        password=simpledialog.askstring("Hellfiles","Password",show="*",parent=self.root)
+        password=simpledialog.askstring("Noctiflux","Password",show="*",parent=self.root)
         if password is None:return
         self.connect((username,password))
 
@@ -1084,7 +1084,7 @@ class Desktop:
             job = activity[path]
             name = self.job_name(job)
             on_job(path,"Preparing")
-            with TemporaryDirectory(prefix="hellfiles-cd-upload-") as directory:
+            with TemporaryDirectory(prefix="noctiflux-cd-upload-") as directory:
                 try:
                     with local_formulas.capture_media_job(
                             lambda message,level:self.history.append_log(job["id"],message,level),is_cancelled,

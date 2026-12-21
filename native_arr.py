@@ -267,9 +267,9 @@ def manual_import(request,path,movie,move):
 
 def execute(kind,model,variables,path,on_poster=None):
     movie=kind in (RADARR,RADARR_LANGUAGE,RADARR_LOOKUP,RADARR_IMPORT)
-    connection = {"ServerUrl": expand(model.get("server_url") or "",variables).strip(),
-                  "AccessToken": expand(model.get("api_key") or "",variables).strip(),
-                  "Mapping": model.get("mapping")}
+    connection = {"server_url": expand(model.get("server_url") or "",variables).strip(),
+                  "access_token": expand(model.get("api_key") or "",variables).strip(),
+                  "mapping": model.get("mapping")}
     server, api_key, mapping = media_connections.resolve("Radarr" if movie else "Sonarr", connection)
     server = server.rstrip("/")
     if not api_key or not server.startswith(("https://","http://")):

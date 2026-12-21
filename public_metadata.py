@@ -2,8 +2,6 @@
 import json
 
 
-ROOT = "/api/meta-info"
-ROUTES = (f"GET {ROOT}/{{uid}}",)
 FIELDS = ("MetaId","Title","Subtitle","Duration","Rating","Overview","OriginalLanguage",
           "SeasonNumber","EpisodeNumber","LastEpisodeNumber","Type","ReleaseDate","Poster",
           "BackgroundImage","LogoImage","Creators","Genres","Tags","Cast")
@@ -70,10 +68,3 @@ def store(con,entry,*,migrate=False):
     conflict = "DO NOTHING" if migrate else "DO UPDATE SET document=excluded.document"
     write = f"INSERT INTO api_media_info(uid,document) VALUES(?,?) ON CONFLICT(uid) {conflict}"
     con.execute(write,(uid,json.dumps(project(metadata),ensure_ascii=False,allow_nan=False)))
-
-
-def serve(handler,con,suffix):
-    if handler.command!="GET" or not suffix:
-        return handler.reply({"error":"Unknown endpoint"},code=404)
-    row = con.execute("SELECT document FROM api_media_info WHERE uid=?",(suffix,)).fetchone()
-    return handler.reply(json.loads(row[0])) if row else handler.reply(b"",code=204)

@@ -438,7 +438,7 @@ class ScheduledReports(unittest.TestCase):
                 INSERT INTO jobs VALUES('b','first','Complete'), ('a','second','Complete'), ('c','failed','Failed');
                 INSERT INTO report_jobs VALUES
                 ('b','West','2027-01-02 12:00:00.9','2027-01-02 12:00:02.1',8000,7000),
-                ('a','HellfilesServer','2027-01-02 13:00:00','2027-01-02 13:01:10',8000,100),
+                ('a','NoctifluxServer','2027-01-02 13:00:00','2027-01-02 13:01:10',8000,100),
                 ('c','West','2027-01-02 12:00:00','2027-01-02 15:00:00',9000,NULL);
             """))
             start = int(datetime(2027, 1, 2, tzinfo=timezone.utc).timestamp())
@@ -585,7 +585,7 @@ class ScheduledReports(unittest.TestCase):
                     ('b','{"name":"Alpha","libraryName":"Imported label","unmeasuredFinalBytes":-1}');
                 INSERT INTO report_jobs VALUES
                     ('a',NULL,'2027-01-02 23:59:59',NULL,20),
-                    ('b','HellfilesServer','2027-01-02 00:00:00',30000,NULL),
+                    ('b','NoctifluxServer','2027-01-02 00:00:00',30000,NULL),
                     ('c','Late', '2027-01-02 23:59:59.999',8000,1000);
             """))
             since = int(datetime(2027, 1, 2, tzinfo=timezone.utc).timestamp())
@@ -594,7 +594,7 @@ class ScheduledReports(unittest.TestCase):
             report_schedules.files_report(con, since, since + 86400, old_rows)
             _, body, _, empty = report_schedules.scheduled_files(con, since + 86400, since + 172800, None)
         self.assertEqual(table, ("Files", report_schedules.CALENDAR_FILE_COLUMNS, [
-            ("Alpha", "HellfilesServer", "Imported label", "Flow", "30,000", "-1", "-0.0%"),
+            ("Alpha", "NoctifluxServer", "Imported label", "Flow", "30,000", "-1", "-0.0%"),
             ("alpha", "", "", "", "-2", "20", "-1,000.0%"),
         ]))
         self.assertTrue(all(row[1] == "Internal Agent" for row in old_rows if row[0] != "late"))
@@ -634,7 +634,7 @@ class ScheduledReports(unittest.TestCase):
                 CREATE TABLE native_job_history(job,document);
                 INSERT INTO jobs VALUES('a','first','Complete'),('b','second','Complete'),('c','third','Complete');
                 INSERT INTO report_jobs VALUES
-                    ('a','HellfilesServer','2027-01-02 13:00:00','2027-01-02 13:00:10',1000,800),
+                    ('a','NoctifluxServer','2027-01-02 13:00:00','2027-01-02 13:00:10',1000,800),
                     ('b','Local','2027-01-02 13:00:00','2027-01-02 13:00:20',2000,1600),
                     ('c','Local','2027-01-02 13:00:00','2027-01-02 13:00:30',3000,2400);
                 INSERT INTO report_library VALUES('a','one','North'),('b','two','South'),('c','three','Different');
@@ -707,7 +707,7 @@ class ScheduledReports(unittest.TestCase):
                 self.assertTrue(report_schedules.deliver_one(db,1798848000))
                 self.assertFalse(report_schedules.deliver_one(db,1798848000))
                 recipients,subject,body=relay.call_args.args
-                self.assertEqual((recipients,subject),(["test@example.invalid"],"Hellfiles library savings"))
+                self.assertEqual((recipients,subject),(["test@example.invalid"],"Noctiflux library savings"))
                 self.assertIn("Files processed in libraries: 1",body)
                 self.assertIn("Total files processed: 2",body)
                 self.assertIn("Net bytes saved on measured completions: 90",body)
@@ -806,7 +806,7 @@ class ScheduledReports(unittest.TestCase):
                 self.assertTrue(report_schedules.deliver_one(db,86400))
                 addresses,subject,body=mail.call_args.args
                 self.assertEqual(addresses,["case@example.invalid"])
-                self.assertEqual(subject,"Hellfiles detected file types")
+                self.assertEqual(subject,"Noctiflux detected file types")
                 self.assertIn("Total files: 5",body)
                 self.assertIn("3. Undetermined: 1",body)
                 self.assertNotIn("vorbis",body)
@@ -1491,7 +1491,7 @@ class ScheduledReports(unittest.TestCase):
                     report_schedules.configure(con,dict(recipient="test@example.invalid",frequency="daily",
                                                         day=1,time="00:00",report_type=kind))
                 con.execute("UPDATE report_schedules SET since=0,due=10")
-            env={"HELLFILES_SMTP_HOST":"localhost","HELLFILES_SMTP_FROM":"sender@example.invalid","HELLFILES_SMTP_SECURITY":"plain"}
+            env={"NOCTIFLUX_SMTP_HOST":"localhost","NOCTIFLUX_SMTP_FROM":"sender@example.invalid","NOCTIFLUX_SMTP_SECURITY":"plain"}
             with (patch.dict(os.environ, env, clear=True),
                   patch.object(native_email, "server_db", None),
                   patch.object(native_email, "ScheduledReportSMTP") as smtp):

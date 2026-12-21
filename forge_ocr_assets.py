@@ -45,7 +45,7 @@ def download(url, expected, *, encoding="raw", cache=None):
     stored = cache / expected if cache is not None else None
     if stored is not None and stored.is_file():
         return verified(stored.read_bytes(), expected, url)
-    query = Request(url, headers={"User-Agent": "Hellfiles Forge OCR"})
+    query = Request(url, headers={"User-Agent": "Noctiflux Forge OCR"})
     for attempt in range(5):
         try:
             with urlopen(query, timeout=45) as response:

@@ -14,7 +14,7 @@ from media_ops import INPUT_OPTIONS
 OPS={"Recognize subtitle image text":"subtitle-ocr","OCR PGS subtitles to SRT":"subtitle-pgs",
      "Transcribe audio to SRT":"subtitle-speech","Identify subtitle text language":"subtitle-language"}
 TASKS=set(OPS.values()) | {"audio-language"}
-TOOLS=Path.home()/".local/share/hellfiles/tools"
+TOOLS=Path.home()/".local/share/noctiflux/tools"
 
 
 def run(args):
@@ -38,12 +38,12 @@ def translate_text(text,source,target):
 
 
 def recognize(path):
-    tesseract=os.environ.get("HELLFILES_TESSERACT") or shutil.which("tesseract")
+    tesseract=os.environ.get("NOCTIFLUX_TESSERACT") or shutil.which("tesseract")
     if tesseract:
-        return run([tesseract,str(path),"stdout","-l",os.environ.get("HELLFILES_OCR_LANGUAGE","eng"),"--psm","6"]).decode().strip()
-    helper=Path(os.environ.get("HELLFILES_SUBTITLE_MACOS",TOOLS/"subtitle-macos"))
+        return run([tesseract,str(path),"stdout","-l",os.environ.get("NOCTIFLUX_OCR_LANGUAGE","eng"),"--psm","6"]).decode().strip()
+    helper=Path(os.environ.get("NOCTIFLUX_SUBTITLE_MACOS",TOOLS/"subtitle-macos"))
     if not helper.is_file():raise ValueError("Install Tesseract or build subtitle_macos.m on macOS")
-    return run([helper,"ocr",path,os.environ.get("HELLFILES_VISION_LANGUAGE","en-US")]).decode().strip()
+    return run([helper,"ocr",path,os.environ.get("NOCTIFLUX_VISION_LANGUAGE","en-US")]).decode().strip()
 
 
 def timestamp(seconds):
@@ -180,10 +180,10 @@ DEFAULT_WHISPER_MODEL = TOOLS / "whisper/ggml-tiny.bin"
 
 
 def detect_audio_language(wav):
-    model = os.environ.get("HELLFILES_WHISPER_MODEL") or DEFAULT_WHISPER_MODEL
-    exe = os.environ.get("HELLFILES_WHISPER_CLI") or shutil.which("whisper-cli")
+    model = os.environ.get("NOCTIFLUX_WHISPER_MODEL") or DEFAULT_WHISPER_MODEL
+    exe = os.environ.get("NOCTIFLUX_WHISPER_CLI") or shutil.which("whisper-cli")
     if not model or not exe or not Path(model).is_file():
-        raise ValueError("Audio language detection requires whisper-cli and a multilingual HELLFILES_WHISPER_MODEL")
+        raise ValueError("Audio language detection requires whisper-cli and a multilingual NOCTIFLUX_WHISPER_MODEL")
     prefix = wav.with_suffix("")
     run([exe, "-m", model, "-f", wav, "-l", "auto", "-oj", "-of", prefix])
     report = prefix.with_suffix(".json")
@@ -198,8 +198,8 @@ def forced_speech(wav, transcript, target):
     import wave
     from native_builder import canon,original_language_codes
     target = canon(original_language_codes(target)[0])
-    model = os.environ.get("HELLFILES_WHISPER_MODEL") or DEFAULT_WHISPER_MODEL
-    exe = os.environ.get("HELLFILES_WHISPER_CLI") or shutil.which("whisper-cli")
+    model = os.environ.get("NOCTIFLUX_WHISPER_MODEL") or DEFAULT_WHISPER_MODEL
+    exe = os.environ.get("NOCTIFLUX_WHISPER_CLI") or shutil.which("whisper-cli")
     stamp = r"(\d+):(\d+):(\d+),(\d+)"
     times = re.compile(r"^" + stamp + " --> " + stamp, re.MULTILINE)
     scan = subprocess.run(["ffmpeg","-nostdin","-hide_banner","-i",str(wav),"-af",
@@ -359,16 +359,16 @@ def process(task,path,*,forced_language=None,recognizer=None):
         if task=="subtitle-speech":
             wav=root/"audio.wav"
             run(["ffmpeg","-nostdin","-v","error",*INPUT_OPTIONS,"-i",path,"-map","0:a:0","-ac","1","-ar","16000","-c:a","pcm_s16le",wav])
-            model=os.environ.get("HELLFILES_WHISPER_MODEL")
+            model=os.environ.get("NOCTIFLUX_WHISPER_MODEL")
             custom_speech = any(os.environ.get(key) for key in
-                                ("HELLFILES_SPEECH_PYTHON","HELLFILES_SPEECH_MODEL","HELLFILES_SPEECH_DICT","HELLFILES_SPEECH_LM"))
-            if not model and not custom_speech and DEFAULT_WHISPER_MODEL.is_file() and (os.environ.get("HELLFILES_WHISPER_CLI") or shutil.which("whisper-cli")):
+                                ("NOCTIFLUX_SPEECH_PYTHON","NOCTIFLUX_SPEECH_MODEL","NOCTIFLUX_SPEECH_DICT","NOCTIFLUX_SPEECH_LM"))
+            if not model and not custom_speech and DEFAULT_WHISPER_MODEL.is_file() and (os.environ.get("NOCTIFLUX_WHISPER_CLI") or shutil.which("whisper-cli")):
                 model = DEFAULT_WHISPER_MODEL
             if model:
-                exe=os.environ.get("HELLFILES_WHISPER_CLI") or shutil.which("whisper-cli")
+                exe=os.environ.get("NOCTIFLUX_WHISPER_CLI") or shutil.which("whisper-cli")
                 if not exe or not Path(model).is_file():raise ValueError("Configure whisper-cli and a local GGML model")
                 prefix=root/"result"
-                language = os.environ.get("HELLFILES_WHISPER_LANGUAGE","auto")
+                language = os.environ.get("NOCTIFLUX_WHISPER_LANGUAGE","auto")
                 outputs = ["-osrt","-oj"] if language == "auto" else ["-osrt"]
                 run([exe,"-m",model,"-f",wav,"-l",language,*outputs,"-of",prefix])
                 result = {"srt":prefix.with_suffix(".srt").read_text()}
@@ -379,10 +379,10 @@ def process(task,path,*,forced_language=None,recognizer=None):
                 if isinstance(language,str) and language.strip() and language.lower() not in ("auto","und","unknown"):
                     result["language"] = language.strip()
             else:
-                python=Path(os.environ.get("HELLFILES_SPEECH_PYTHON",TOOLS/"subtitle-speech/bin/python"))
+                python=Path(os.environ.get("NOCTIFLUX_SPEECH_PYTHON",TOOLS/"subtitle-speech/bin/python"))
                 if not python.is_file():raise ValueError("Install PocketSphinx or configure a local Whisper model")
                 result = {"srt":srt(json.loads(run([python,Path(__file__).with_name("subtitle_speech.py"),wav])))}
-                if not any(os.environ.get(key) for key in ("HELLFILES_SPEECH_MODEL","HELLFILES_SPEECH_DICT","HELLFILES_SPEECH_LM")):
+                if not any(os.environ.get(key) for key in ("NOCTIFLUX_SPEECH_MODEL","NOCTIFLUX_SPEECH_DICT","NOCTIFLUX_SPEECH_LM")):
                     result["language"] = "en"
             if forced_language and result["srt"].strip():
                 result["forced_srt"] = forced_speech(wav,result["srt"],forced_language)

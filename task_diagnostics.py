@@ -10,12 +10,12 @@ import subprocess
 import script_documents
 
 
-TOOLS = Path.home() / ".local/share/hellfiles/tools"
+TOOLS = Path.home() / ".local/share/noctiflux/tools"
 
 
 def syntax_error(code):
     parser = Path(__file__).with_name("task_parser") / "published" / "TaskParser.dll"
-    dotnet = os.environ.get("HELLFILES_DOTNET") or shutil.which("dotnet") or str(TOOLS / "dotnet/dotnet")
+    dotnet = os.environ.get("NOCTIFLUX_DOTNET") or shutil.which("dotnet") or str(TOOLS / "dotnet/dotnet")
     if not parser.is_file():
         return None
     code = code.strip()

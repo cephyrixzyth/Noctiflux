@@ -27,7 +27,7 @@ import forge_models
 import forge_vmaf
 from native_plugins import windows_host_job
 
-LOG = logging.getLogger("hellfiles.forge.service")
+LOG = logging.getLogger("noctiflux.forge.service")
 
 MAX_RESULT = 16 * 1024**2
 MAX_REQUEST = MAX_RESULT + 65536
@@ -70,7 +70,7 @@ def task_log_path(path):
 
 def wire_request(method, request_path):
     path, _, params = request_path.partition("?")
-    if parse_qs(params).get("format", [""])[0] == "hellfiles":
+    if parse_qs(params).get("format", [""])[0] == "noctiflux":
         return False
     if method == "POST" and path == "/remote/upload":
         return True
@@ -1307,7 +1307,7 @@ class Store:
             self.vmaf_scores.store(vmaf_key, result)
 
     def redact_task_log(self, text, settings):
-        secrets = [os.getenv("HELLFILES_COMPUTE_TOKEN","")]
+        secrets = [os.getenv("NOCTIFLUX_COMPUTE_TOKEN","")]
         if worker_key := getattr(self, "worker_key", None):
             secrets.append(worker_key.value)
         secrets.extend((settings.get(name) or {}).get("key","") for name in ("llm","fallback_llm"))

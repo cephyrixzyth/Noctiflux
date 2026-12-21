@@ -165,14 +165,22 @@ class DropAccounts(unittest.TestCase):
         self.assertEqual(accounts.user(self.db,self.token)["tokens"],8)
 
     def test_api(self):
+        import io,json,uuid
         class Request:
             def reply(self,data,code=200):return code,data
+            def send(self,model):
+                raw=json.dumps(model).encode()
+                self.headers["Content-Length"]=str(len(raw))
+                self.rfile=io.BytesIO(raw)
+                return accounts.token_api(self,self.db)
         req=Request()
+        req.db=self.db
         req.headers={"Authorization":"wrong"}
-        req.path=f'/api/file-drop/user/{self.who["id"]}/give-tokens/4'
-        with patch.dict('os.environ',HELLFILES_DROP_ACCESS_TOKEN="test-token"):
-            self.assertEqual(accounts.token_api(req,self.db)[0],401)
+        req.path=f'/api/drop-users/{uuid.UUID(self.who["id"])}/tokens'
+        with patch.dict('os.environ',NOCTIFLUX_DROP_ACCESS_TOKEN="test-token"):
+            self.assertEqual(req.send({"add":4})[0],401)
             req.headers["Authorization"]="test-token"
-            self.assertEqual(accounts.token_api(req,self.db),(200,{"tokens":9}))
-            req.path=req.path.replace("give-tokens/4","set-tokens/0")
-            self.assertEqual(accounts.token_api(req,self.db),(200,{"tokens":0}))
+            self.assertEqual(req.send({"add":4}),(200,{"tokens":9}))
+            self.assertEqual(req.send({"set":0}),(200,{"tokens":0}))
+            self.assertEqual(req.send({"give":1})[0],400)
+            self.assertEqual(req.send({"add":-1})[0],400)

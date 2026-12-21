@@ -1,4 +1,4 @@
-"""Compare the observable outputs from a reference run and a Hellfiles run."""
+"""Compare the observable outputs from a reference run and a Noctiflux run."""
 import argparse
 import hashlib
 import json
@@ -40,10 +40,10 @@ def inspect(path):
 def compare(left,right):
     a,b=inspect(left),inspect(right)
     media="streams" in a and "streams" in b
-    return {"reference":a,"hellfiles":b,"identical_bytes":a["sha256"]==b["sha256"],
+    return {"reference":a,"noctiflux":b,"identical_bytes":a["sha256"]==b["sha256"],
             "matching_media_observations":media and a["streams"]==b["streams"] and a["format"]==b["format"]}
 
 
 if __name__=="__main__":
-    p=argparse.ArgumentParser();p.add_argument("reference",type=Path);p.add_argument("hellfiles",type=Path)
-    args=p.parse_args();print(json.dumps(compare(args.reference,args.hellfiles),indent=2))
+    p=argparse.ArgumentParser();p.add_argument("reference",type=Path);p.add_argument("noctiflux",type=Path)
+    args=p.parse_args();print(json.dumps(compare(args.reference,args.noctiflux),indent=2))

@@ -48,7 +48,7 @@ printf 'command edit\\n' >> "$working" || exit 2
                              "model": {"code": code, "outputs": 1}, "ports": {"1": None}}
                         ]}
                         with (native_files.agent_mappings(mappings),
-                              patch.dict(os.environ, HELLFILES_TRUSTED_SHELL_DIR=str(trusted))):
+                              patch.dict(os.environ, NOCTIFLUX_TRUSTED_SHELL_DIR=str(trusted))):
                             result = runner.run_with_outcome(plan, source.name, worker, str(source), lambda *_: None,
                                 facts, transferred_input=True, remote_input=route == "download")
                         self.assertEqual((worker / "output").read_bytes(), edited)
@@ -95,7 +95,7 @@ exit 0
                     (worker / "input").write_bytes(data)
                     if not direct:
                         server.rename(trial / "unavailable")
-                    with patch.dict(os.environ, HELLFILES_TRUSTED_SHELL_DIR=str(root)):
+                    with patch.dict(os.environ, NOCTIFLUX_TRUSTED_SHELL_DIR=str(root)):
                         result = runner.run_with_outcome(plan, source.name, worker, str(source), lambda *_: None,
                             facts, transferred_input=True, remote_input=not direct)
                     self.assertFalse(result.has_output)
@@ -170,7 +170,7 @@ exit 0
                              "model": {"code": probe, "outputs": 1}, "ports": {"1": None}},
                         ]
                         with (native_files.agent_mappings(mappings),
-                              patch.dict(os.environ, HELLFILES_TRUSTED_SHELL_DIR=str(trusted))):
+                              patch.dict(os.environ, NOCTIFLUX_TRUSTED_SHELL_DIR=str(trusted))):
                             result = runner.run_with_outcome({"start": "edit", "nodes": nodes}, source.name,
                                 worker, str(source), lambda *_: None, facts, transferred_input=True,
                                 remote_input=downloaded, library_context={"Selection": str(mapped / "other.txt")},
@@ -235,7 +235,7 @@ exit 0
                     failure = outputs == 1 and error_edge is None
                     self.assertEqual(shell.command_output_failure(
                         plan, "edit", command["native"], "Unexpected output: 2"), outputs == 1)
-                    with patch.dict(os.environ, HELLFILES_TRUSTED_SHELL_DIR=str(root)):
+                    with patch.dict(os.environ, NOCTIFLUX_TRUSTED_SHELL_DIR=str(root)):
                         if failure:
                             with self.assertRaisesRegex(graph.ShellOutputFailure, "Unexpected output: 2") as caught:
                                 runner.run_with_outcome(plan, original.name, worker, str(original), lambda *_: None,
@@ -267,7 +267,7 @@ exit 0
             {"id": "script", "native": "Script:Saved CSharp", "model": {"Probe": "MODEL"}, "ports": {}}
         ], "scriptBundle": {"documents": {"saved csharp":
             {"name": "Saved CSharp", "code": code, "language": 4, "outputs": [], "parameters": []}}}}
-        with tempfile.TemporaryDirectory() as folder, patch.dict(os.environ, HELLFILES_TRUSTED_SHELL_DIR=folder):
+        with tempfile.TemporaryDirectory() as folder, patch.dict(os.environ, NOCTIFLUX_TRUSTED_SHELL_DIR=folder):
             root = Path(folder)
             (root / (shell.digest(code) + ".cs")).write_text(code)
             (root / "input").write_bytes(b"queued data")
@@ -297,7 +297,7 @@ exit 0
                                 "Inputs": 1, "Outputs": 1, "settings": model,
                                 "links": [dict(Input=1, Output=1, target=finish["Uid"])]})
         with tempfile.TemporaryDirectory() as folder, patch.dict(
-                os.environ, HELLFILES_DOTNET_SDK="/fixture-compiler", HELLFILES_TRUSTED_SHELL_DIR=folder):
+                os.environ, NOCTIFLUX_DOTNET_SDK="/fixture-compiler", NOCTIFLUX_TRUSTED_SHELL_DIR=folder):
             trusted = Path(folder) / (shell.digest(code) + ".cs")
             trusted.write_text(code)
             for kind in (2, 3):
@@ -339,29 +339,29 @@ exit 0
                 'if ((string)Job.GetVariable("EXAMPLE") != "abc") return Job.Fail("missing example"); '
                 'if (Job.WorkingFileSize != 1 || Job.LastValidWorkingFileSize != 12 || Job.IsDirectory || !Job.OriginalIsDirectory) return 1; '
                 'if (Job.GetDirectorySize("tree") != 8 || Job.GetDirectorySize("missing") != 0) return 1; '
-                f'Hellfiles.Scripting.Tools.FileHelper.DontChangeOwner = true; '
-                f'var create = Hellfiles.Scripting.Tools.FileHelper.CreateDirectoryIfNotExists; '
+                f'Noctiflux.Scripting.Tools.FileHelper.DontChangeOwner = true; '
+                f'var create = Noctiflux.Scripting.Tools.FileHelper.CreateDirectoryIfNotExists; '
                 'if (create(null, "") || create(null, "new/sub") != OperatingSystem.IsWindows() '
                 '|| !Directory.Exists("new/sub") || !create(null, "new/sub")) return 1; '
                 'if (!OperatingSystem.IsWindows() && create(null, "input")) return 1; '
-                f'Hellfiles.Scripting.Tools.FileHelper.SaveFile(null, "blob", new byte[] {{1, 2}}); '
-                f'Hellfiles.Scripting.Tools.FileHelper.SaveFile(null, "blob", new byte[] {{3}}); '
+                f'Noctiflux.Scripting.Tools.FileHelper.SaveFile(null, "blob", new byte[] {{1, 2}}); '
+                f'Noctiflux.Scripting.Tools.FileHelper.SaveFile(null, "blob", new byte[] {{3}}); '
                 'System.IO.Compression.ZipFile.CreateFromDirectory("tree", "tree.zip"); '
-                f'Hellfiles.Scripting.Tools.FileHelper.ExtractFile(null, "tree.zip", "unpacked"); '
+                f'Noctiflux.Scripting.Tools.FileHelper.ExtractFile(null, "tree.zip", "unpacked"); '
                 'if (File.ReadAllBytes("blob").Single() != 3 || new FileInfo("unpacked/child/two").Length != 5) return 1; '
-                f'var helper = new Hellfiles.Scripting.Tools.FileHelper(); '
-                f'if (Hellfiles.Scripting.Tools.FileHelper.Permissions != 0 || Hellfiles.Scripting.Tools.FileHelper.PermissionsFolders != 0) return 1; '
-                f'if (Hellfiles.Scripting.Tools.FileHelper.SetPermissions(null, "missing") == OperatingSystem.IsLinux()) return 1; '
-                f'Hellfiles.Scripting.Tools.FileHelper.DontSetPermissions = true; '
-                f'if (!Hellfiles.Scripting.Tools.FileHelper.SetPermissions(null, "missing", file:true)) return 1; '
-                f'var convert = Hellfiles.Scripting.Tools.FileHelper.ConvertLinuxPermissionsToUnixFileMode; '
+                f'var helper = new Noctiflux.Scripting.Tools.FileHelper(); '
+                f'if (Noctiflux.Scripting.Tools.FileHelper.Permissions != 0 || Noctiflux.Scripting.Tools.FileHelper.PermissionsFolders != 0) return 1; '
+                f'if (Noctiflux.Scripting.Tools.FileHelper.SetPermissions(null, "missing") == OperatingSystem.IsLinux()) return 1; '
+                f'Noctiflux.Scripting.Tools.FileHelper.DontSetPermissions = true; '
+                f'if (!Noctiflux.Scripting.Tools.FileHelper.SetPermissions(null, "missing", file:true)) return 1; '
+                f'var convert = Noctiflux.Scripting.Tools.FileHelper.ConvertLinuxPermissionsToUnixFileMode; '
                 'if ((int)convert(755) != 493 || (int)convert(68) != 48 || (int)convert(7) != 7 '
                 '|| convert(778) != UnixFileMode.None || convert(-1) != UnixFileMode.None) return 1; '
                 'if (helper.GetDirectorySize("tree") != 8 || helper.GetDirectorySize("missing") != 0) return 1; '
-                f'if (Hellfiles.Scripting.Tools.FileHelper.IsSystemDirectory(" ")) return 1; '
+                f'if (Noctiflux.Scripting.Tools.FileHelper.IsSystemDirectory(" ")) return 1; '
                 'if (Environment.OSVersion.Platform == PlatformID.Unix && '
-                f'(!Hellfiles.Scripting.Tools.FileHelper.IsSystemDirectory("/USR/bin") || '
-                f'Hellfiles.Scripting.Tools.FileHelper.IsSystemDirectory("/usr2/bin"))) return 1; '
+                f'(!Noctiflux.Scripting.Tools.FileHelper.IsSystemDirectory("/USR/bin") || '
+                f'Noctiflux.Scripting.Tools.FileHelper.IsSystemDirectory("/usr2/bin"))) return 1; '
                 'if (Job.GetToolPath("EXAMPLE") != "abc" || Job.GetToolPath("unknown") != null) return 1; '
                 'Vars["example"] = ""; if (Job.GetToolPath("example") != "fallback") return 1; Vars["example"] = "abc"; '
                 'if (Job.MapPath("/SOURCE/movie") != Path.Combine(Path.DirectorySeparatorChar + "local","movie")) return 1; '
@@ -384,7 +384,7 @@ exit 0
                 'if (Job.GetProperty("stage") != "done") return 1; Job.SetProperty("stage"," "); '
                 'if (Job.GetProperty("stage") != null) return 1; '
                 'Job.SetTraits("first"); Job.SetTraits(null); Job.SetTraits("HD","HD","Stereo"); '
-                f'Job.SetMetaReference("series-1","episode-2",new Hellfiles.Scripting.MetaInfo {{ Title="Pilot", Type=Hellfiles.Scripting.MetaInfoType.TV }}); '
+                f'Job.SetMetaReference("series-1","episode-2",new Noctiflux.Scripting.MetaInfo {{ Title="Pilot", Type=Noctiflux.Scripting.MetaInfoType.TV }}); '
                 'Job.SetMimeType("application/pdf"); Job.SetMimeType(null); Job.SetMimeType("text/csv"); '
                 'Job.SetOriginalSize(1536); Job.SetDisplayName("Working"); Job.SetDisplayName(null); Job.SetDisplayName("Final"); '
                 'Environment.SetEnvironmentVariable("CPU_THREADS", null); '
@@ -420,11 +420,11 @@ exit 0
                 'Vars.Remove("amount"); var watch = Stopwatch.StartNew(); Vars["size"] = (await File.ReadAllBytesAsync(Job.WorkingFile)).Length; '
                 'return (int)Vars["size"] == 5 ? 2 : 1;')
         model = {"code":code,"outputs":2}
-        with tempfile.TemporaryDirectory() as folder, patch.dict(os.environ, HELLFILES_TRUSTED_SHELL_DIR=folder,
-                HELLFILES_CONFIG_VARIABLES='{"Example":"fallback"}',
-                HELLFILES_PLUGIN_SETTINGS=r'{"Collections.Generic":"{\"threads\":3}"}',
-                HELLFILES_CONFIG_TAGS='{"00000000-0000-0000-0000-000000000001":"Media"}',
-                HELLFILES_AGENT_MAPPINGS='[{"Key":"/source","Value":"/stage"},{"Key":"/stage","Value":"/local"}]'):
+        with tempfile.TemporaryDirectory() as folder, patch.dict(os.environ, NOCTIFLUX_TRUSTED_SHELL_DIR=folder,
+                NOCTIFLUX_CONFIG_VARIABLES='{"Example":"fallback"}',
+                NOCTIFLUX_PLUGIN_SETTINGS=r'{"Collections.Generic":"{\"threads\":3}"}',
+                NOCTIFLUX_CONFIG_TAGS='{"00000000-0000-0000-0000-000000000001":"Media"}',
+                NOCTIFLUX_AGENT_MAPPINGS='[{"Key":"/source","Value":"/stage"},{"Key":"/stage","Value":"/local"}]'):
             self.assertIsNone(interchange.native_outputs(interchange.CSHARP, model))
             installed = Path(folder)/(shell.digest(code)+".cs")
             installed.write_text(code)
@@ -505,7 +505,7 @@ exit 0
             Job.SetProperty("fixture-progress", "done");
             return 1;
         """
-        with tempfile.TemporaryDirectory() as directory, patch.dict(os.environ, HELLFILES_TRUSTED_SHELL_DIR=directory):
+        with tempfile.TemporaryDirectory() as directory, patch.dict(os.environ, NOCTIFLUX_TRUSTED_SHELL_DIR=directory):
             folder = Path(directory)
             (folder / (shell.digest(code) + ".cs")).write_text(code)
             progress, calls = [], []
@@ -537,7 +537,7 @@ exit 0
             Job.RecordAdditionalInfo("Count", null, 1, null);
             return 1;
         """
-        with tempfile.TemporaryDirectory() as directory, patch.dict(os.environ, HELLFILES_TRUSTED_SHELL_DIR=directory):
+        with tempfile.TemporaryDirectory() as directory, patch.dict(os.environ, NOCTIFLUX_TRUSTED_SHELL_DIR=directory):
             folder = Path(directory)
             (folder / (shell.digest(code) + ".cs")).write_text(code)
             updates = []
@@ -568,7 +568,7 @@ exit 0
             Job.RecordStatisticAverage("Duration", 0);
             return 1;
         """
-        with tempfile.TemporaryDirectory() as directory, patch.dict(os.environ, HELLFILES_TRUSTED_SHELL_DIR=directory):
+        with tempfile.TemporaryDirectory() as directory, patch.dict(os.environ, NOCTIFLUX_TRUSTED_SHELL_DIR=directory):
             folder = Path(directory)
             (folder / (shell.digest(code) + ".cs")).write_text(code)
             updates = []
@@ -596,7 +596,7 @@ exit 0
             SendNotification("Critical", "After release", "Fixture message");
             return 1;
         """
-        with tempfile.TemporaryDirectory() as directory, patch.dict(os.environ, HELLFILES_TRUSTED_SHELL_DIR=directory):
+        with tempfile.TemporaryDirectory() as directory, patch.dict(os.environ, NOCTIFLUX_TRUSTED_SHELL_DIR=directory):
             folder = Path(directory)
             (folder/(shell.digest(code)+".cs")).write_text(code)
             updates = []
@@ -618,7 +618,7 @@ exit 0
         code = ('if (Job.RelativeFile != "album/t.mp3" || Job.LibraryFileName != "/music/album/t.mp3" '
                 '|| Job.TempPathName != new DirectoryInfo(Job.TempPath).Name) return 1; '
                 'return Job.Fail("missing artwork");')
-        with tempfile.TemporaryDirectory() as folder, patch.dict(os.environ, HELLFILES_TRUSTED_SHELL_DIR=folder):
+        with tempfile.TemporaryDirectory() as folder, patch.dict(os.environ, NOCTIFLUX_TRUSTED_SHELL_DIR=folder):
             (Path(folder)/(shell.digest(code)+".cs")).write_text(code)
             variables = {"libraryFile.RelativePath":"album/t.mp3", "libraryFile.Name":"/music/album/t.mp3"}
             logs = []
@@ -639,7 +639,7 @@ exit 0
         """
         state = {"number":"1,234.9", "signed":"-4.8", "on":"on", "native":2,
                  "text":"2", "invalid":"invalid", "single":"3.14"}
-        with tempfile.TemporaryDirectory() as folder, patch.dict(os.environ, HELLFILES_TRUSTED_SHELL_DIR=folder):
+        with tempfile.TemporaryDirectory() as folder, patch.dict(os.environ, NOCTIFLUX_TRUSTED_SHELL_DIR=folder):
             (Path(folder)/(shell.digest(code)+".cs")).write_text(code)
             self.assertEqual(native_csharp.execute({"code":code,"outputs":2}, state, folder, lambda _:None), 2)
         self.assertTrue({"on", "text", "invalid"}.isdisjoint(state))
@@ -659,7 +659,7 @@ exit 0
         """
         state = {"shape":'{"X":3,"Y":5}', "lower":'{"x":9}', "mapping":{"X":7},
                  "numbers":"[2,3]", "text":"abc", "bad":"broken", "nil":"null"}
-        with tempfile.TemporaryDirectory() as folder, patch.dict(os.environ, HELLFILES_TRUSTED_SHELL_DIR=folder):
+        with tempfile.TemporaryDirectory() as folder, patch.dict(os.environ, NOCTIFLUX_TRUSTED_SHELL_DIR=folder):
             (Path(folder)/(shell.digest(code)+".cs")).write_text(code)
             logs = []
             self.assertEqual(native_csharp.execute({"code":code,"outputs":2}, state, folder, logs.append), 2)
@@ -682,7 +682,7 @@ exit 0
             catch (FileNotFoundException) { return 2; }
             return 1;
         """
-        with tempfile.TemporaryDirectory() as folder, patch.dict(os.environ, HELLFILES_TRUSTED_SHELL_DIR=folder):
+        with tempfile.TemporaryDirectory() as folder, patch.dict(os.environ, NOCTIFLUX_TRUSTED_SHELL_DIR=folder):
             root = Path(folder).resolve()
             job = root/"job"
             job.mkdir()
@@ -704,26 +704,26 @@ exit 0
         if not native_csharp.sdk():
             self.skipTest("Requires .NET 10 SDK")
         code = ("""
-            if (Hellfiles.Scripting.Tools.FileHelper.GetShortFileNameWithoutExtension("x.y/plain") != "") return 1;
-            if (Hellfiles.Scripting.Tools.FileHelper.GetShortFileNameWithoutExtension(".hidden.txt") != ".hidden") return 1;
-            if (Hellfiles.Scripting.Tools.FileHelper.GetDirectoryName(@"a/b\\clip") != "b") return 1;
-            if (Hellfiles.Scripting.Tools.FileHelper.GetDirectoryName("single") != "single") return 1;
-            if (Hellfiles.Scripting.Tools.FileHelper.GetSafeFileName("a/...we ird-1.mov") != "weird1.mov") return 1;
-            if (Hellfiles.Scripting.Tools.FileHelper.ChangeExtension("dir.v1/movie", "mp4") != "dir.mp4") return 1;
-            if (Hellfiles.Scripting.Tools.FileHelper.InsertBeforeExtension("a/movie.mp4", ".small") != Path.Combine("a","movie.small.mp4")) return 1;
+            if (Noctiflux.Scripting.Tools.FileHelper.GetShortFileNameWithoutExtension("x.y/plain") != "") return 1;
+            if (Noctiflux.Scripting.Tools.FileHelper.GetShortFileNameWithoutExtension(".hidden.txt") != ".hidden") return 1;
+            if (Noctiflux.Scripting.Tools.FileHelper.GetDirectoryName(@"a/b\\clip") != "b") return 1;
+            if (Noctiflux.Scripting.Tools.FileHelper.GetDirectoryName("single") != "single") return 1;
+            if (Noctiflux.Scripting.Tools.FileHelper.GetSafeFileName("a/...we ird-1.mov") != "weird1.mov") return 1;
+            if (Noctiflux.Scripting.Tools.FileHelper.ChangeExtension("dir.v1/movie", "mp4") != "dir.mp4") return 1;
+            if (Noctiflux.Scripting.Tools.FileHelper.InsertBeforeExtension("a/movie.mp4", ".small") != Path.Combine("a","movie.small.mp4")) return 1;
             var win = ((char)92).ToString();
-            if (Hellfiles.Scripting.Tools.FileHelper.Combine("C:" + win, "/media/", null, "clip") != "C:" + win + "media/" + win + "clip") return 1;
-            if (Hellfiles.Scripting.Tools.FileHelper.Combine("a" + win + "b/", "/dir", "", "/") != "a" + win + "b/dir/") return 1;
-            if (Hellfiles.Scripting.Tools.FileHelper.Combine("", "clip", (string[])null) != "/clip") return 1;
-            if (Hellfiles.Scripting.Tools.FileHelper.GetExtension(null) != "") return 1;
-            if (!Hellfiles.Scripting.Tools.FileHelper.IsUrl("HTTPS://") || Hellfiles.Scripting.Tools.FileHelper.IsUrl("ftp://x")) return 1;
+            if (Noctiflux.Scripting.Tools.FileHelper.Combine("C:" + win, "/media/", null, "clip") != "C:" + win + "media/" + win + "clip") return 1;
+            if (Noctiflux.Scripting.Tools.FileHelper.Combine("a" + win + "b/", "/dir", "", "/") != "a" + win + "b/dir/") return 1;
+            if (Noctiflux.Scripting.Tools.FileHelper.Combine("", "clip", (string[])null) != "/clip") return 1;
+            if (Noctiflux.Scripting.Tools.FileHelper.GetExtension(null) != "") return 1;
+            if (!Noctiflux.Scripting.Tools.FileHelper.IsUrl("HTTPS://") || Noctiflux.Scripting.Tools.FileHelper.IsUrl("ftp://x")) return 1;
             if (Job.GetSafeName("single.txt") != "/single.txt") return 1;
             if (Job.GetSafeName("dir/file") != "dir/file") return 1;
             if (Job.GetSafeName("nested//file") != "nested/file") return 1;
             if (Job.GetSafeName(@"C - folder\\clip") != "C:folder/clip") return 1;
             if (Job.RelativeFile != "") return 1;
-            Hellfiles.Scripting.IJobLog scriptLogger = Log;
-            var constructed = new Hellfiles.Scripting.Tools.StringHelper(_logger: scriptLogger);
+            Noctiflux.Scripting.IJobLog scriptLogger = Log;
+            var constructed = new Noctiflux.Scripting.Tools.StringHelper(_logger: scriptLogger);
             if (!constructed.Matches("=CLIP", "clip") || constructed.Matches("/nomatch/", "clip")) return 1;
             var h = Job.StringHelper;
             h.Silent = true;
@@ -733,7 +733,7 @@ exit 0
             try { h.Matches("*","abc"); } catch (ArgumentOutOfRangeException) { return 2; }
             return 1;
         """)
-        with tempfile.TemporaryDirectory() as folder, patch.dict(os.environ, HELLFILES_TRUSTED_SHELL_DIR=folder):
+        with tempfile.TemporaryDirectory() as folder, patch.dict(os.environ, NOCTIFLUX_TRUSTED_SHELL_DIR=folder):
             (Path(folder)/(shell.digest(code)+".cs")).write_text(code)
             logs = []
             self.assertEqual(native_csharp.execute({"code":code, "outputs":2}, {"libraryFile.RelativePath":""}, folder, logs.append), 2)
@@ -808,9 +808,9 @@ exit 0
                 return Job.Fail("ZIP extraction into a fresh destination failed");
             if (!Job.ArchiveHelper.Compress(Job.WorkingFile, archive).Is(true) ||
                 Job.ArchiveHelper.GetFileCount(archive, ".*").Value != 1) return Job.Fail("single-file archive");
-            var compressedSet = Environment.GetEnvironmentVariable("HELLFILES_TEST_COMPRESSED_RAR_DIR");
+            var compressedSet = Environment.GetEnvironmentVariable("NOCTIFLUX_TEST_COMPRESSED_RAR_DIR");
             if (!string.IsNullOrEmpty(compressedSet)) {
-                Environment.SetEnvironmentVariable("HELLFILES_UNRAR", null);
+                Environment.SetEnvironmentVariable("NOCTIFLUX_UNRAR", null);
                 for (int index = 1; index <= 3; index++) {
                     var volume = Path.Combine(compressedSet, $"archive.part{index}.rar");
                     var output = Directory.CreateDirectory(Path.Combine(tree, $"compressed volume {index}"));
@@ -826,7 +826,7 @@ exit 0
                         return Job.Fail("Compressed RAR continuation mismatch");
                 }
             }
-            var splitVolume = Environment.GetEnvironmentVariable("HELLFILES_TEST_SPLIT_RAR");
+            var splitVolume = Environment.GetEnvironmentVariable("NOCTIFLUX_TEST_SPLIT_RAR");
             if (!string.IsNullOrEmpty(splitVolume)) {
                 int[] splitCounts = {1,1,2};
                 for (int index = 0; index < splitCounts.Length; index++) {
@@ -837,7 +837,7 @@ exit 0
                 for (int index = 2; index <= 3; index++) {
                     var volume = Path.Combine(Path.GetDirectoryName(splitVolume), $"archive.part{index}.rar");
                     var output = Directory.CreateDirectory(Path.Combine(tree, $"later archive {index}"));
-                    Environment.SetEnvironmentVariable("HELLFILES_UNRAR", null);
+                    Environment.SetEnvironmentVariable("NOCTIFLUX_UNRAR", null);
                     progress.Clear();
                     if (Job.ArchiveHelper.Extract(volume, output.FullName, progress.Add).Error !=
                         "Failed to extract RAR archive: Cannot start process because a file name has not been provided." ||
@@ -845,9 +845,9 @@ exit 0
                     var partial = Path.Combine(output.FullName, "file.bin");
                     if (new FileInfo(partial).Length != (index == 2 ? 32767 : 8511))
                         return Job.Fail("Later volume partial size mismatch");
-                    var unrar = Environment.GetEnvironmentVariable("HELLFILES_TEST_UNRAR");
+                    var unrar = Environment.GetEnvironmentVariable("NOCTIFLUX_TEST_UNRAR");
                     if (!string.IsNullOrEmpty(unrar)) {
-                        Environment.SetEnvironmentVariable("HELLFILES_UNRAR", unrar);
+                        Environment.SetEnvironmentVariable("NOCTIFLUX_UNRAR", unrar);
                         var failed = Job.ArchiveHelper.Extract(volume, output.FullName, progress.Add);
                         if (failed.Error?.Contains("replace the existing file") != true || progress.Count != 0)
                             return Job.Fail("Configured unrar overwrite result mismatch");
@@ -861,7 +861,7 @@ exit 0
                         File.ReadAllBytes(Path.Combine(Path.GetDirectoryName(splitVolume), "file.bin"))))
                     return Job.Fail("Multipart RAR extraction mismatch");
             }
-            var legacyVolume = Environment.GetEnvironmentVariable("HELLFILES_TEST_LEGACY_RAR");
+            var legacyVolume = Environment.GetEnvironmentVariable("NOCTIFLUX_TEST_LEGACY_RAR");
             if (!string.IsNullOrEmpty(legacyVolume)) {
                 var output = Directory.CreateDirectory(Path.Combine(tree, "legacy archive"));
                 progress.Clear();
@@ -870,7 +870,7 @@ exit 0
                         File.ReadAllBytes(Path.Combine(Path.GetDirectoryName(legacyVolume),"file.bin"))))
                     return Job.Fail("Legacy multipart RAR mismatch");
             }
-            var oldFormat = Environment.GetEnvironmentVariable("HELLFILES_TEST_OLD_RAR_DIR");
+            var oldFormat = Environment.GetEnvironmentVariable("NOCTIFLUX_TEST_OLD_RAR_DIR");
             if (!string.IsNullOrEmpty(oldFormat)) {
                 foreach (var filename in new[]{"book.rar", "test_rar_multivolume_single_file.part1.rar"}) {
                     var output = Directory.CreateDirectory(Path.Combine(tree, filename + "-output"));
@@ -884,7 +884,7 @@ exit 0
                         return Job.Fail("Older RAR member contents mismatch");
                 }
             }
-            var manyRar = Environment.GetEnvironmentVariable("HELLFILES_TEST_MANY_RAR_DIR");
+            var manyRar = Environment.GetEnvironmentVariable("NOCTIFLUX_TEST_MANY_RAR_DIR");
             if (!string.IsNullOrEmpty(manyRar)) {
                 int[] totals = {2,2,3,2,2,3}, secondNames = {1,1,1,0,0,1};
                 for (int index = 0; index < totals.Length; index++) {
@@ -894,9 +894,9 @@ exit 0
                         return Job.Fail("RAR count mismatch for " + volume);
                 }
             }
-            var incomplete = Environment.GetEnvironmentVariable("HELLFILES_TEST_INCOMPLETE_RAR");
+            var incomplete = Environment.GetEnvironmentVariable("NOCTIFLUX_TEST_INCOMPLETE_RAR");
             if (!string.IsNullOrEmpty(incomplete)) {
-                Environment.SetEnvironmentVariable("HELLFILES_UNRAR", null);
+                Environment.SetEnvironmentVariable("NOCTIFLUX_UNRAR", null);
                 var output = Directory.CreateDirectory(Path.Combine(tree, "incomplete archive"));
                 progress.Clear();
                 var result = Job.ArchiveHelper.Extract(incomplete, output.FullName, progress.Add);
@@ -904,9 +904,9 @@ exit 0
                     progress.Count != 0 || new FileInfo(Path.Combine(output.FullName, "file.bin")).Length != 0)
                     return Job.Fail("Incomplete multipart RAR mismatch");
             }
-            var realRar = Environment.GetEnvironmentVariable("HELLFILES_TEST_RAR");
+            var realRar = Environment.GetEnvironmentVariable("NOCTIFLUX_TEST_RAR");
             if (!string.IsNullOrEmpty(realRar)) {
-                Environment.SetEnvironmentVariable("HELLFILES_RAR", realRar);
+                Environment.SetEnvironmentVariable("NOCTIFLUX_RAR", realRar);
                 foreach (var extension in new[]{"rar", "cbr"}) {
                     var target = Path.Combine(Job.TempPathHost, "real." + extension);
                     var first = Path.Combine(tree, "note.txt");
@@ -937,13 +937,13 @@ exit 0
                 }
             }
             if (!OperatingSystem.IsWindows()) {
-                var isoSource = Environment.GetEnvironmentVariable("HELLFILES_TEST_ISO");
+                var isoSource = Environment.GetEnvironmentVariable("NOCTIFLUX_TEST_ISO");
                 if (!string.IsNullOrEmpty(isoSource)) {
                     var isoOutput = Path.Combine(Job.TempPathHost, "ISO output");
                     progress.Clear();
                     if (!Job.ArchiveHelper.Extract(isoSource, isoOutput, progress.Add).Is(true) ||
                         progress.Count != 0 ||
-                        File.ReadAllText(Path.Combine(isoOutput, "nested", "member.txt")) != "Hellfiles ISO fixture" + (char)10)
+                        File.ReadAllText(Path.Combine(isoOutput, "nested", "member.txt")) != "Noctiflux ISO fixture" + (char)10)
                         return Job.Fail("Real disk image extraction mismatch");
                 }
                 var diskImage = Path.Combine(Job.TempPathHost, "disk image.ISO");
@@ -951,7 +951,7 @@ exit 0
                 var seven = Path.Combine(Job.TempPathHost, "7zip fixture");
                 File.WriteAllLines(seven, new[]{"#!/bin/sh", @"printf '%s\\n' ""$@"" > ""$2"" "});
                 File.SetUnixFileMode(seven, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
-                Environment.SetEnvironmentVariable("HELLFILES_7ZIP", seven);
+                Environment.SetEnvironmentVariable("NOCTIFLUX_7ZIP", seven);
                 progress.Clear();
                 if (!Job.ArchiveHelper.Extract(diskImage, extracted, progress.Add).Is(true) ||
                     !File.ReadAllLines(diskImage).SequenceEqual(new[]{"x",diskImage,"-o" + extracted,"-y"}) ||
@@ -964,7 +964,7 @@ exit 0
                 var sourcePath = Path.Combine(Job.TempPathHost, "source folder");
                 File.WriteAllLines(fixture, new[]{"#!/bin/sh", @"printf '%s\\n' ""$1"" ""$3"" > ""$2"" "});
                 File.SetUnixFileMode(fixture, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
-                Environment.SetEnvironmentVariable("HELLFILES_RAR", fixture);
+                Environment.SetEnvironmentVariable("NOCTIFLUX_RAR", fixture);
                 progress.Clear();
                 var rarResult = Job.ArchiveHelper.Compress(sourcePath, outputPath, "*.txt", true, progress.Add);
                 if (!rarResult.Is(true)) return Job.Fail(rarResult.Error);
@@ -1011,7 +1011,7 @@ exit 0
             }
             File.WriteAllBytes(tarPath, Convert.FromBase64String("H4sIAAAAAAAA/ytOzC3ISQUAw3YL8QYAAAA="));
             if (Job.ArchiveHelper.GetFileCount(tarPath, "^INSIDE[.]dat$").Value != 0) return Job.Fail("gzip name mismatch");
-            Environment.SetEnvironmentVariable("HELLFILES_UNRAR", null);
+            Environment.SetEnvironmentVariable("NOCTIFLUX_UNRAR", null);
             progress.Clear();
             var unnamed = Job.ArchiveHelper.Extract(tarPath, extracted, progress.Add);
             if (unnamed.Error != "Failed to extract RAR archive: Cannot start process because a file name has not been provided." ||
@@ -1117,8 +1117,8 @@ exit 0
              "ports":{"1":"read","2":"fail"}},
             {"id":"read","native":interchange.CSHARP,"model":{"code":read_back,"outputs":1},"ports":{"1":None}},
             {"id":"fail","fail":"library reference was lost"}]}
-        with tempfile.TemporaryDirectory() as folder, patch.dict(os.environ, HELLFILES_TRUSTED_SHELL_DIR=folder,
-                                                                  HELLFILES_AGENT_UID=agent, DOTNET_RUNNING_IN_CONTAINER="true", TempPathHost=folder):
+        with tempfile.TemporaryDirectory() as folder, patch.dict(os.environ, NOCTIFLUX_TRUSTED_SHELL_DIR=folder,
+                                                                  NOCTIFLUX_AGENT_UID=agent, DOTNET_RUNNING_IN_CONTAINER="true", TempPathHost=folder):
             (Path(folder)/(shell.digest(code)+".cs")).write_text(code)
             (Path(folder)/(shell.digest(read_back)+".cs")).write_text(read_back)
             job = Path(folder)/"job"
@@ -1145,7 +1145,7 @@ exit 0
                                           headers={"Authorization":"Bearer test-token", "X-Lease":"fixture",
                                                    "Content-Length":str(len(body))},
                                           reply=lambda data: json.loads(json.dumps(data)), send_error=self.fail)
-                with patch.dict(os.environ, HELLFILES_NODE_TOKEN="test-token"):
+                with patch.dict(os.environ, NOCTIFLUX_NODE_TOKEN="test-token"):
                     return remote.handle(request, records, Path(folder), "")
             list(graph.iterate(plan, lambda:"sample.txt", lambda:src, remote_input=True, agent_name="worker A", library_uid=library,
                                library_context={"library.name":"Films","library.path":"/media",
@@ -1172,7 +1172,7 @@ exit 0
             {"id":"before","native":interchange.CSHARP,"model":{"code":before,"outputs":1},"ports":{"1":"thumb"}},
             {"id":"thumb","native":interchange.SET_THUMBNAIL,"model":{},"ports":{"1":"after"}},
             {"id":"after","native":interchange.CSHARP,"model":{"code":after,"outputs":1},"ports":{"1":None}}]}
-        with tempfile.TemporaryDirectory() as folder, patch.dict(os.environ, HELLFILES_TRUSTED_SHELL_DIR=folder):
+        with tempfile.TemporaryDirectory() as folder, patch.dict(os.environ, NOCTIFLUX_TRUSTED_SHELL_DIR=folder):
             for code in (before, after):
                 (Path(folder)/(shell.digest(code)+".cs")).write_text(code)
             source = Path(folder)/"input"
@@ -1200,13 +1200,13 @@ exit 0
         if not native_csharp.sdk():
             self.skipTest("Requires .NET 10 SDK")
         code = ("""
-            Hellfiles.Scripting.IJobLog logger = Job.Log;
+            Noctiflux.Scripting.IJobLog logger = Job.Log;
             logger.Raw("untagged");
-            logger.Section("abc", "body", Hellfiles.Scripting.LogType.Warning);
+            logger.Section("abc", "body", Noctiflux.Scripting.LogType.Warning);
             logger.Section("skip", " ");
             return logger.GetTail() == "" ? 1 : 2;
         """)
-        with tempfile.TemporaryDirectory() as folder, patch.dict(os.environ, HELLFILES_TRUSTED_SHELL_DIR=folder):
+        with tempfile.TemporaryDirectory() as folder, patch.dict(os.environ, NOCTIFLUX_TRUSTED_SHELL_DIR=folder):
             (Path(folder)/(shell.digest(code)+".cs")).write_text(code)
             logs = []
             self.assertEqual(native_csharp.execute({"code":code,"outputs":2}, {}, folder, logs.append), 1)
@@ -1219,14 +1219,14 @@ exit 0
             self.skipTest("Requires .NET 10 SDK")
         code = ("""
             var rows = new[]{new {Name="A",Count=2},new {Name=(string)null,Count=12000}};
-            Hellfiles.Scripting.IJobLog logger = Job.Log;
+            Noctiflux.Scripting.IJobLog logger = Job.Log;
             logger.Table(rows,"Title");
             Log.Table(rows," ",new[]{"Count","name","bad","Count"});
             Log.Table(rows,null,new[]{"bad"});
             Log.Table(rows.Take(0));
             return 1;
         """)
-        with tempfile.TemporaryDirectory() as folder, patch.dict(os.environ, HELLFILES_TRUSTED_SHELL_DIR=folder):
+        with tempfile.TemporaryDirectory() as folder, patch.dict(os.environ, NOCTIFLUX_TRUSTED_SHELL_DIR=folder):
             (Path(folder)/(shell.digest(code)+".cs")).write_text(code)
             logs = []
             self.assertEqual(native_csharp.execute({"code":code,"outputs":1}, {}, folder, logs.append), 1)
@@ -1237,7 +1237,7 @@ exit 0
             ])
 
     def test_installed_bytes_and_branches(self):
-        with tempfile.TemporaryDirectory() as temp, patch.dict(os.environ, HELLFILES_TRUSTED_SHELL_DIR=temp):
+        with tempfile.TemporaryDirectory() as temp, patch.dict(os.environ, NOCTIFLUX_TRUSTED_SHELL_DIR=temp):
             path = Path(temp)/'input'
             path.write_text('hello')
             code='[[ -s "{file.path}" && "{marker}" == "hello" ]] && exit 2\nexit 0'
@@ -1259,7 +1259,7 @@ exit 0
         import interchange
         import runner
 
-        with tempfile.TemporaryDirectory() as temporary, patch.dict(os.environ, HELLFILES_TRUSTED_SHELL_DIR=temporary):
+        with tempfile.TemporaryDirectory() as temporary, patch.dict(os.environ, NOCTIFLUX_TRUSTED_SHELL_DIR=temporary):
             root = Path(temporary).resolve()
             for scenario in ("selected", "missing", "zero", "intermediate"):
                 with self.subTest(scenario=scenario):

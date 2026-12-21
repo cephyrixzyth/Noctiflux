@@ -1,4 +1,4 @@
-"""Run installed managed elements in Hellfiles processing workers."""
+"""Run installed managed elements in Noctiflux processing workers."""
 
 import json
 import os

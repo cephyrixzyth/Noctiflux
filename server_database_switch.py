@@ -69,7 +69,7 @@ def key(folder, *, create=False):
 
 
 def context(provider):
-    return ("Hellfiles database settings v1 " + provider).encode("ascii")
+    return ("Noctiflux database settings v1 " + provider).encode("ascii")
 
 
 def pack(data, form):
@@ -248,7 +248,7 @@ def initial(data, environment):
 
 class Seed:
     def __init__(self, data, previous, temporary, request):
-        self.owner = sha256(key(state_folder(data)) + b"Hellfiles database seed").hexdigest()
+        self.owner = sha256(key(state_folder(data)) + b"Noctiflux database seed").hexdigest()
         self.data = data
         self.previous = previous
         self.temporary = temporary

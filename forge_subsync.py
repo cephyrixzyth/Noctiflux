@@ -22,10 +22,10 @@ ENTRYPOINT = "import sys; from ffsubsync.ffsubsync import main; sys.exit(main())
 
 
 def tool_command():
-    configured = os.environ.get("HELLFILES_FORGE_SUBSYNC_PYTHON") or os.environ.get("FORGE_PYTHON")
+    configured = os.environ.get("NOCTIFLUX_FORGE_SUBSYNC_PYTHON") or os.environ.get("FORGE_PYTHON")
     if configured:
         return [configured, "-c", ENTRYPOINT]
-    tools = Path.home() / ".local/share/hellfiles/tools"
+    tools = Path.home() / ".local/share/noctiflux/tools"
     executable = "Scripts/python.exe" if os.name == "nt" else "bin/python"
     installed = tools / "subsync-313" / executable
     if installed.is_file():
@@ -111,14 +111,14 @@ def synchronize(fields, root, settings, workspace=None, *, task_log=None):
         task_log(f"SubtitleSync config: format={format_}, maxOffsetSeconds={max_offset}, "
                  f"fixFramerate={fix_framerate}, vad={vad}")
     command = tool_command()
-    ffmpeg_dir = os.environ.get("HELLFILES_FORGE_FFMPEG_DIR") or os.environ.get("FORGE_FFMPEG_DIR")
+    ffmpeg_dir = os.environ.get("NOCTIFLUX_FORGE_FFMPEG_DIR") or os.environ.get("FORGE_FFMPEG_DIR")
     ffprobe = str(Path(ffmpeg_dir) / ("ffprobe.exe" if os.name == "nt" else "ffprobe")) if ffmpeg_dir else "ffprobe"
     try:
         probe = subprocess.run([ffprobe, "-v", "error", *INPUT_OPTIONS, "-show_entries", "format=format_name", "-i", audio],
                                stdin=subprocess.DEVNULL, capture_output=True, timeout=30)
         if probe.returncode:
             raise ValueError("ffsubsync failed with exit code 1.")
-        directory = nullcontext(workspace) if workspace else TemporaryDirectory(prefix="hellfiles-forge-sync-")
+        directory = nullcontext(workspace) if workspace else TemporaryDirectory(prefix="noctiflux-forge-sync-")
         with directory as folder:
             original = Path(folder) / f"input.{format_}"
             synced = Path(folder) / f"synced.{format_}"

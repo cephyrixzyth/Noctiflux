@@ -177,7 +177,7 @@ def import_script(filename, code):
 
 
 def available():
-    return in_docker() and bool(os.environ.get("HELLFILES_MOD_STATE"))
+    return in_docker() and bool(os.environ.get("NOCTIFLUX_MOD_STATE"))
 
 
 def manifest(con):
@@ -191,7 +191,7 @@ def reconcile(load_manifest, log=None):
     import fcntl
 
     log = log or logging.getLogger(__name__).info
-    root = Path(os.environ["HELLFILES_MOD_STATE"])
+    root = Path(os.environ["NOCTIFLUX_MOD_STATE"])
     root.mkdir(mode=0o700, parents=True, exist_ok=True)
     state_path = root / "installed.json"
     with (root / "lock").open("ab") as lock:

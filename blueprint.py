@@ -3,7 +3,7 @@
 A blueprint lists its steps. Each step names an element, carries that element's settings and
 says where each outcome leads, by outcome name::
 
-    {"format": "hellfiles.blueprint", "id": "...", "name": "Video to HEVC", "kind": "process",
+    {"format": "noctiflux.blueprint", "id": "...", "name": "Video to HEVC", "kind": "process",
      "steps": [{"id": "...", "element": "video.is_hevc", "title": "Already there?", "at": [120, 230],
                 "settings": {}, "routes": {"No": "<id of the next step>"}}]}
 
@@ -13,7 +13,7 @@ from uuid import UUID
 
 import elements
 
-FORMAT = "hellfiles.blueprint"
+FORMAT = "noctiflux.blueprint"
 KINDS = ("process", "failure", "module", "drop")
 REFERENCES = (("module:", "SubFlow:"), ("script:", "Script:"))
 UNSET = "0001-01-01T00:00:00"
@@ -159,7 +159,7 @@ def is_blueprint(value):
 def decode(blueprint):
     """Turn a blueprint into the document the engine compiles. Raises BlueprintError with a plain reason."""
     if not is_blueprint(blueprint):
-        raise BlueprintError("Not a Hellfiles blueprint")
+        raise BlueprintError("Not a Noctiflux blueprint")
     if set(blueprint) - TOP:
         raise BlueprintError("Unknown blueprint entries: " + ", ".join(sorted(set(blueprint) - TOP)))
     name = blueprint.get("name")
