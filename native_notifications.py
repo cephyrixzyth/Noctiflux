@@ -11,7 +11,9 @@ import native_javascript
 import native_shell
 from urllib.error import HTTPError,URLError
 from urllib.parse import quote, urlencode
-from urllib.request import Request,urlopen
+from urllib.request import Request
+
+from outbound_guard import urlopen
 
 PROVIDERS={
  "notify.email":"Email",

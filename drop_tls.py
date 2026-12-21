@@ -65,13 +65,19 @@ def context(data, *, generate=False):
             return None
         contents = None
     try:
-        from cryptography.hazmat.primitives import serialization
-        from cryptography.hazmat.primitives.serialization import pkcs12
+        import cryptography  # noqa: F401
     except ImportError:
         raise ValueError("FileDrop TLS requires cryptography from requirements-oidc.txt") from None
 
     if contents is None:
         contents = save_new(path, self_signed())
+    return server_context(contents, path, "FileDrop")
+
+
+def server_context(contents, path, purpose):
+    from cryptography.hazmat.primitives import serialization
+    from cryptography.hazmat.primitives.serialization import pkcs12
+
     try:
         key, certificate, extra = pkcs12.load_key_and_certificates(contents, None)
         if key is None or certificate is None:
@@ -87,4 +93,4 @@ def context(data, *, generate=False):
             tls.load_cert_chain(combined)
         return tls
     except (OSError, ValueError, TypeError) as error:
-        raise ValueError(f"Could not load FileDrop TLS identity from {path}: {error}") from None
+        raise ValueError(f"Could not load {purpose} TLS identity from {path}: {error}") from None

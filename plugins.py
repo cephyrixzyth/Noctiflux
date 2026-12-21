@@ -37,7 +37,10 @@ def run(op,src,dst,name):
     command,suffix = CATALOG[op]
     replacements={"{input}":str(src.resolve()),"{output}":str(dst.resolve()),"{name}":name}
     args=[replacements.get(a,a) for a in command]
-    result=subprocess.run(args,cwd=dst.parent,stdin=subprocess.DEVNULL,stdout=subprocess.DEVNULL,
+    from native_shell import shell_environment
+
+    # Plugins get a plain environment, without the server's passwords and tokens.
+    result=subprocess.run(args,cwd=dst.parent,env=shell_environment(),stdin=subprocess.DEVNULL,stdout=subprocess.DEVNULL,
                           stderr=subprocess.PIPE,timeout=300)
     if result.returncode or dst.is_symlink() or not dst.is_file():
         raise ValueError(f"Plugin {op} failed with code {result.returncode} "+result.stderr[-500:].decode(errors="replace"))

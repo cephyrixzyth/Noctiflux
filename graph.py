@@ -2521,8 +2521,8 @@ _HTTP_ERROR_NAMES = {
 def thumbnail_image(target, working, original, original_name, working_name, log, *, open_image=None, deadline=None):
     from http.client import HTTPException
     from urllib.error import HTTPError
-    from urllib.request import urlopen
     from native_convert import image_helper
+    from outbound_guard import urlopen
 
     dotnet, helper = image_helper()
     command = [dotnet, str(helper), "thumbnail"]

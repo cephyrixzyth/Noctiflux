@@ -13,7 +13,7 @@ from server_database import identifier, projection
 # Server-wide choices and credentials stay with the selected catalog.
 # Outstanding login challenges and leases cannot be transferred.
 TARGET_ONLY = frozenset("""
-    access_rules agent_hub_nonces agent_lease_files
+    access_rules desk_visits agent_hub_nonces agent_lease_files
     agent_preflight api_storage_savings api_storage_sync audit_plugins
     compact_library_savings console_session_lifetimes console_session_signing docker_mod_settings
     drop_policy drop_registrations drop_resets drop_sessions drop_sso_settings

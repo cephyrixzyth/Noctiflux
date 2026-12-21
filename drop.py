@@ -34,6 +34,9 @@ import drop_sso
 import drop_fields
 import drop_retention
 import drop_tls
+import desk_gate
+import forms_recovery
+import forms_security
 import native_media
 import native_files
 
@@ -451,6 +454,27 @@ def handler(db, data, wake):
     pages = drop_events.Pages()
 
     class Portal(BaseHTTPRequestHandler):
+        def parse_request(self):
+            if not super().parse_request():
+                return False
+            desk_gate.identify(self)
+            return True
+
+        def sign_in(self, con, email, password):
+            options = forms_security.settings(con)
+            person = forms_security.scope(con, ("portal", email.strip().casefold()))
+            place = forms_security.address_scope(con, self.client_address[0])
+            if wait := max(map(forms_security.retry_after, (person, place))):
+                raise ValueError(f"Too many failed tries. Try again in {forms_security.spoken(wait)}.")
+            try:
+                token = accounts.login(con, email, password)
+            except ValueError:
+                forms_security.finish(person, False, options)
+                forms_security.finish(place, False, forms_security.address_limits(options))
+                raise
+            forms_security.clear(person)
+            return token
+
         def portal_enabled(self):
             with closing(db()) as con:
                 return accounts.portal_enabled(con)
@@ -1129,7 +1153,8 @@ def handler(db, data, wake):
                         if not accounts.policy(con)["required"]:
                             return self.send_error(404)
                         if self.path == "/auth/forgot-password":
-                            accounts.request_reset(con,email,self.origin(),native_email.send)
+                            if forms_recovery.may_request(con,email,self.client_address[0]):
+                                accounts.request_reset(con,email,self.origin(),native_email.send)
                             return self.reply(b"")
                         if not email or not password:
                             raise ValueError("Email or password is empty.")
@@ -1141,7 +1166,7 @@ def handler(db, data, wake):
                             message = (b"Registration successful!\n\nYou can now log in using your account credentials."
                                        if active else b"")
                             return self.reply(message,content_type="text/plain")
-                        token=accounts.login(con,email,password)
+                        token=self.sign_in(con,email,password)
                     return self.reply(b"",cookie=self.session_cookie("hf_drop",token))
                 except ValueError as exc:
                     return self.reply(str(exc).encode(),400,"text/plain; charset=utf-8")
@@ -1186,7 +1211,7 @@ def handler(db, data, wake):
                                 if not active:
                                     con.commit()
                                     return self.reply({"confirmationRequired":True},202)
-                            token=accounts.login(con,obj["email"],obj["password"])
+                            token=self.sign_in(con,obj["email"],obj["password"])
                         con.commit()
                     self.send_response(204)
                     self.send_header("Set-Cookie",self.session_cookie("hf_drop",token,None if token else 0))

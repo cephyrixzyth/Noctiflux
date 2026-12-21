@@ -40,6 +40,10 @@ WRITE = {
 }
 
 
+# Every signed-in account manages its own password and devices.
+OWN_ACCOUNT = ("/change-password", "/my-devices")
+
+
 def mask(role):
     match = PATTERN.fullmatch(role) if isinstance(role, str) else None
     return int(match[1]) if match and int(match[1]) <= ALL else None
@@ -68,7 +72,7 @@ def route_allowed(role, path, write):
     if selected is None:
         return True
     path = path.partition("?")[0]
-    if write and path == "/change-password":
+    if path == "/my-devices" or write and path in OWN_ACCOUNT:
         return True
     if not write and (path in ("/", "/api", "/oidc-identity") or (path.count("/") == 1 and path.endswith(".js"))):
         return True

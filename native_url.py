@@ -15,11 +15,11 @@ from pathlib import Path
 from urllib.error import HTTPError
 from urllib.parse import parse_qs, quote, urlsplit
 from uuid import uuid4
-from urllib.request import HTTPRedirectHandler, build_opener, urlopen
 
 from file_properties import ACCESS
 import native_files as files
 import native_web_request
+from outbound_guard import CarefulRedirect, build_opener, urlopen
 
 INPUT = "web.input_url"
 DOWNLOADER = "web.download"
@@ -102,7 +102,7 @@ def download_filename(url, headers):
 SCRIPT_DOWNLOAD_LIMIT = 10 * 1024 * 1024
 
 
-class ScriptDownloadRedirect(HTTPRedirectHandler):
+class ScriptDownloadRedirect(CarefulRedirect):
     def redirect_request(self, request, fp, code, message, headers, target):
         if urlsplit(target).scheme not in ("http","https"):
             raise ValueError("Only HTTP and HTTPS download URLs are supported.")
@@ -145,7 +145,7 @@ def download_script_file(url, directory, deadline, log):
                 raise TimeoutError("Download timed out.")
             return remaining
 
-        opener = build_opener(ScriptDownloadRedirect())
+        opener = build_opener(ScriptDownloadRedirect)
         with opener.open(request_url, timeout=time_left()) as response:
             length = response.headers.get("Content-Length", "")
             declared = int(length) if length.isdecimal() and len(length) < 20 else None

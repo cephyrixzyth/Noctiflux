@@ -34,7 +34,7 @@ PROTECTED = frozenset((".server.lock", ".restore", backup.SERVER_SELECTION_DIREC
                        "backups", "service-logs", server_backups.MANIFEST))
 DATABASE = frozenset(("queue.sqlite", "queue.sqlite-wal", "queue.sqlite-shm", "queue.sqlite-journal"))
 METADATA = DATABASE | {credential_store.KEY_NAME}
-SESSIONS = ("sessions", "oidc_sessions", "oidc_transactions", "drop_sessions", "drop_registrations", "drop_resets",
+SESSIONS = ("sessions", "oidc_sessions", "oidc_transactions", "drop_sessions", "drop_registrations", "drop_resets", "desk_visits",
             "forms_password_resets")
 
 

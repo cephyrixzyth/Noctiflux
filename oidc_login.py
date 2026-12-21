@@ -18,6 +18,8 @@ from urllib.parse import parse_qs, quote_plus, urlencode, urlsplit
 from urllib.request import HTTPRedirectHandler, Request, build_opener
 
 import console_sessions
+import desk_gate
+import desk_visits
 import forms_security
 
 
@@ -74,6 +76,7 @@ def setup(con):
     forms_security.setup(con)
     console_sessions.setup(con)
     console_sessions.retire_with(con, "oidc_sessions")
+    desk_visits.setup(con)
 
 
 def digest(value):
@@ -101,7 +104,8 @@ def principal(con,handler):
             return None
         row = con.execute("SELECT COALESCE(account,user),role,subject FROM oidc_sessions WHERE id=? AND expires>? AND context=?",
                           (session.key, now, context)).fetchone()
-        if row:
+        if row and desk_visits.still_valid(con, session.key, now, handler):
+            handler.desk_session = session.key
             console_sessions.renew(con, handler, "oidc_sessions", session, now,
                                    secure=cfg["callback"].startswith("https:"), same_site="Lax")
             if row[2] is not None:
@@ -224,7 +228,7 @@ def config(con=None, handler=None):
     base = values["callbackAddress"]
     if not base and handler is not None and handler.headers.get("Host"):
         # The console validates Host against its loopback listener before dispatching.
-        base = "http://" + handler.headers["Host"]
+        base = desk_gate.base_url(handler)
     callback = provider_url(base).rstrip("/") + "/oidc/callback"
     return dict(issuer=values["authority"], callback=callback, client=values["clientId"], secret=values["clientSecret"],
                 group=values["requiredGroup"], roles=role_groups(), revision=revision, linkedOnly=values["linkedOnly"])
@@ -426,6 +430,7 @@ def callback(handler,con,cfg,*,observe=None):
         con.execute("DELETE FROM oidc_sessions WHERE expires<=?", (now,))
         con.execute("INSERT INTO oidc_sessions(id,user,role,expires,context,account,subject) VALUES(?,?,?,?,?,?,?)",
                     (session.key, user, role, session.deadline / 1000, session_context(cfg), account, subject))
+        desk_visits.opened(con, session.key, now, handler)
         if observe is None:
             con.execute("INSERT INTO audit(user,action) VALUES(?,?)",(account or user,"OIDC sign in"))
         else:

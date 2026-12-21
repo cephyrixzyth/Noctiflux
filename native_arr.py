@@ -5,11 +5,12 @@ import re
 import time
 from urllib.parse import quote
 from pathlib import PurePosixPath
-from urllib.request import Request, urlopen
+from urllib.request import Request
 
 import media_connections
 from native_variables import expand
 from ordinal_case import ORDINAL_CASE
+from outbound_guard import urlopen
 
 RADARR="radarr.refresh"
 SONARR="sonarr.refresh"

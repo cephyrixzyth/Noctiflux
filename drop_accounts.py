@@ -19,6 +19,7 @@ from http.cookies import SimpleCookie
 import auth
 import oidc_login
 import console_sessions
+import forms_security
 
 PERIODS = {"day":86400,"week":604800}
 CAPTCHA_VERIFY = "https://api.hcaptcha.com/siteverify"
@@ -62,6 +63,7 @@ def setup(con):
         if name not in columns:
             con.execute(f"ALTER TABLE drop_policy ADD COLUMN {name} {definition}")
     console_sessions.setup(con)
+    forms_security.setup(con)
     console_sessions.retire_with(con, "drop_sessions")
     import drop_sso
     drop_sso.setup(con)

@@ -5,7 +5,6 @@ import variable_names
 import os
 import math
 from urllib.parse import quote, urlsplit
-from urllib.request import urlopen
 import operator
 import re
 from datetime import datetime, timezone
@@ -21,6 +20,7 @@ from pathlib import Path
 
 import native_book
 import native_audiobook
+from outbound_guard import urlopen
 from media_ops import INPUT_OPTIONS, ffmpeg_affinity_options, ffmpeg_with_progress
 
 IMAGE_FILE="image.input"
