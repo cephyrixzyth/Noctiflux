@@ -1877,7 +1877,7 @@ def executed_path_selection(con, key, attempt, plan, location):
     pinned = {("Script:" + item["uid"]).casefold(): item for item in plan.get(SCRIPT_SNAPSHOTS, ())}
     original = queued_original_variables(con, key)
     for document in queued_native_documents(plan):
-        properties = document.get("Properties")
+        properties = document.get("properties")
         for part in document.get("steps", ()):
             kind = part.get("element")
             ports = results.get(((part.get("Uid") or "").casefold(), "ScriptNode" if name_from_element(kind) else kind), ())

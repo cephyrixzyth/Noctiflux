@@ -329,7 +329,7 @@ class SeededConversionTests(unittest.TestCase):
             {"id":"rotate","native":native.ROTATE,"model":{"angle":90},"ports":{"1":"inspect"}},
             {"id":"inspect","native":interchange.LOG,"ports":{"1":None},
              "model":{"message":"{image.width}x{image.height} {image.format} {image.is_portrait} [{SetImageFormat}]"}}],
-            "blueprint":{"Properties":{"Variables":{"SetImageFormat":"Jpeg","SetImageQuality":"80"}}}}
+            "blueprint":{"properties":{"Variables":{"SetImageFormat":"Jpeg","SetImageQuality":"80"}}}}
         working = self.png
         name = working.name
         messages = []

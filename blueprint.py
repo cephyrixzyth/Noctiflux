@@ -106,20 +106,20 @@ def _route_number(element, key, where):
 
 def encode(doc):
     """Describe an engine document as a blueprint."""
-    properties = doc.get("Properties") or {}
+    properties = doc.get("properties") or {}
     result = {"format": FORMAT, "id": doc.get("Uid"), "name": doc.get("Name"), "kind": KINDS[doc.get("Type", 0)]}
     optional = (("summary", doc.get("Description") or properties.get("Description")), ("author", properties.get("Author")),
                 ("icon", doc.get("Icon")), ("tags", doc.get("Tags")), ("variables", properties.get("Variables")),
                 ("inputs", _inputs_out(properties.get("Fields"), False)),
                 ("form", _inputs_out(doc.get("Fields"), True) if doc.get("Type") == 3 else None),
-                ("outcomes", properties.get("Outputs")), ("drop", doc.get("FileDropOptions")))
+                ("outcomes", properties.get("Outputs")), ("drop", doc.get("drop_options")))
     result.update({key: value for key, value in optional if value})
     result["enabled"] = bool(doc.get("Enabled", False))
-    for key, source in (("default", "Default"), ("locked", "ReadOnly")):
+    for key, source in (("default", "Default"), ("locked", "read_only")):
         if doc.get(source):
             result[key] = True
-    if type(doc.get("Revision")) is int:
-        result["revision"] = doc["Revision"]
+    if type(doc.get("revision")) is int:
+        result["revision"] = doc["revision"]
     for key, source in (("created", "DateCreated"), ("modified", "DateModified")):
         if doc.get(source) and doc[source] != UNSET:
             result[key] = doc[source]
@@ -145,7 +145,7 @@ def encode(doc):
             step["outcomes"] = part["Outputs"]
         if part.get("Color"):
             step["color"] = part["Color"]
-        if part.get("ReadOnly"):
+        if part.get("read_only"):
             step["locked"] = True
         steps.append(step)
     result["steps"] = steps
@@ -211,7 +211,7 @@ def decode(blueprint):
             settings = elements.stored_settings(element, settings)
         outputs = step.get("outcomes", declared["outputs"] if declared else max([link["Output"] for link in links], default=0))
         parts.append({"Uid": step["id"], "Name": step.get("title") or "", "Color": step.get("color"),
-                      "ReadOnly": bool(step.get("locked", False)), "element": element,
+                      "read_only": bool(step.get("locked", False)), "element": element,
                       "x": at[0], "y": at[1], "Icon": None, "Label": None,
                       "Inputs": declared["inputs"] if declared else 1, "Outputs": outputs, "CustomColor": None,
                       "links": links or None,
@@ -230,11 +230,11 @@ def decode(blueprint):
     if blueprint.get("author"):
         properties["Author"] = blueprint["author"]
     doc = {"Name": name, "DateCreated": blueprint.get("created") or UNSET, "DateModified": blueprint.get("modified") or UNSET,
-           "Enabled": bool(blueprint.get("enabled", False)), "Revision": blueprint.get("revision", 1), "Type": kind,
-           "Tags": blueprint.get("tags"), "ReadOnly": bool(blueprint.get("locked", False)),
+           "Enabled": bool(blueprint.get("enabled", False)), "revision": blueprint.get("revision", 1), "Type": kind,
+           "Tags": blueprint.get("tags"), "read_only": bool(blueprint.get("locked", False)),
            "Default": bool(blueprint.get("default", False)), "Description": blueprint.get("summary") or "",
-           "Icon": blueprint.get("icon"), "Properties": properties,
-           "Fields": _inputs_in(blueprint.get("form"), True) if kind == 3 else None, "FileDropOptions": blueprint.get("drop"),
+           "Icon": blueprint.get("icon"), "properties": properties,
+           "Fields": _inputs_in(blueprint.get("form"), True) if kind == 3 else None, "drop_options": blueprint.get("drop"),
            "steps": parts}
     if identifier is not None:
         doc = {"Uid": identifier, **doc}

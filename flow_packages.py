@@ -53,7 +53,7 @@ def portable(doc, subflows):
         saved.pop(key, None)
     if doc["Type"] != 2:
         saved.pop("id", None)
-    saved["revision"] = max(doc.get("Revision", 0), 1)
+    saved["revision"] = max(doc.get("revision", 0), 1)
     dependencies = flow_dependencies(doc, subflows)
     if dependencies:
         saved["requires"] = dependencies
@@ -143,7 +143,7 @@ def import_flow(con, incoming, as_drop=False):
     if as_drop and kind == 0:
         kind = 3
     doc.update(Uid=identifier, Name=unique_name(con, workflows.valid_name(doc.get("Name"))),
-               Type=kind, ReadOnly=False, Default=False)
+               Type=kind, read_only=False, Default=False)
     if kind == 1:
         now = workflows.utc_now()
         doc.update(DateCreated=now, DateModified=now)

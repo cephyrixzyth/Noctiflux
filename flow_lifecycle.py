@@ -173,7 +173,7 @@ def duplicate(con,key):
             for link in links:
                 if isinstance(link,dict) and isinstance(link.get("target"),str) and link["target"] in ids:
                     link["target"]=ids[link["target"]]
-        properties=doc.get("Properties")
+        properties=doc.get("properties")
         fields=properties.get("Fields") if isinstance(properties,dict) else None
         for field in fields if isinstance(fields,list) else []:
             path=field.get("FlowElementField") if isinstance(field,dict) else None

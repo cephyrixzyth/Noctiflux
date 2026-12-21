@@ -86,13 +86,13 @@ class BlueprintTests(unittest.TestCase):
                    "IntMinimum": 1, "IntMaximum": 100, "Required": False},
                   {"Name": "Keep", "Type": 2, "DefaultValue": False}, {"Name": "Mode", "Type": 4, "Options": ["Fast|f", "Slow|s"]}]
         doc = copy.deepcopy(next(d for d in flow_defaults.definitions() if d["Type"] == 0))
-        doc.setdefault("Properties", {})["Fields"] = stored
+        doc.setdefault("properties", {})["Fields"] = stored
         published = blueprint.encode(doc)["inputs"]
         self.assertEqual(published[0], {"name": "Quality", "help": "Lower is smaller", "default": 60, "min": 1, "max": 100,
                                         "kind": "slider"})
         self.assertEqual(published[1:], [{"name": "Keep", "default": False, "kind": "flag"},
                                          {"name": "Mode", "options": ["Fast|f", "Slow|s"], "kind": "choice"}])
-        back = blueprint.decode(blueprint.encode(doc))["Properties"]["Fields"]
+        back = blueprint.decode(blueprint.encode(doc))["properties"]["Fields"]
         self.assertEqual([(f["Name"], f["Type"], f.get("DefaultValue")) for f in back],
                          [("Quality", 6, 60), ("Keep", 2, False), ("Mode", 4, None)])
         with self.assertRaisesRegex(blueprint.BlueprintError, "give it a name"):

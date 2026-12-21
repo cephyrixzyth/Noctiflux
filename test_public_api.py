@@ -76,7 +76,7 @@ def flow_response_view(row):
         return converted
 
     converted = camel_members(row)
-    for name in ("Properties", "FileDropOptions"):
+    for name in ("properties", "drop_options"):
         if isinstance(row.get(name), dict):
             converted[name[:1].lower() + name[1:]] = camel_members(row[name])
     if isinstance(row.get("steps"), list):
@@ -120,7 +120,7 @@ class SignedRequests:
         from types import SimpleNamespace
 
         doc = {**workflows.SIGNED_SAVE_DEFAULTS, **workflows.translate_flow(document, signed=True)}
-        doc["Properties"] = workflows.flow_properties(doc.get("Properties"), for_storage=True)
+        doc["properties"] = workflows.flow_properties(doc.get("properties"), for_storage=True)
         with self.con:
             self.con.execute("BEGIN IMMEDIATE")
             return workflows.store_document(self.con, SimpleNamespace(client_address=("127.0.0.1", 0)), doc,
@@ -866,8 +866,8 @@ class PublicWorkflowTests(SignedRequests, unittest.TestCase):
         with self.con:
             self.con.execute("INSERT INTO jobs(id,name,flow,status,stage) VALUES(?,?,?,'Complete','')",
                              (job, "fixture.txt", "Fixture"))
-            file_properties.replace_native_snapshot(self.con, job, {"Properties": values})
-            file_properties.replace_native_snapshot(self.con, job, {"Properties": {"invalid": False}})
+            file_properties.replace_native_snapshot(self.con, job, {"properties": values})
+            file_properties.replace_native_snapshot(self.con, job, {"properties": {"invalid": False}})
             file_properties.replace_native_snapshot(self.con, job, {"MimeType": "text/plain"})
         route = "/api/files/" + str(uuid.UUID(job))
         status, result = self.send("GET", route)
@@ -922,16 +922,16 @@ class PublicWorkflowTests(SignedRequests, unittest.TestCase):
             handler = failure_flows.configure(self.con, {"action":"save-graph","document":doc})
         initial = failure_flows.editor_state(self.con, handler)
         self.assertEqual(initial["document"]["steps"], doc["steps"])
-        self.assertEqual(initial["document"]["Revision"], 1)
+        self.assertEqual(initial["document"]["revision"], 1)
         self.assertFalse(initial["document"]["Enabled"])
         first = initial["document"]
         edit = {"action":"save-graph","id":handler,"stamp":initial["stamp"],
-                "document":dict(first, Description="Test recovery", Enabled=True, Revision=99)}
+                "document":dict(first, Description="Test recovery", Enabled=True, revision=99)}
         with self.con:
             self.assertEqual(failure_flows.configure(self.con, edit), handler)
         saved = failure_flows.editor_state(self.con, handler)
         self.assertEqual(saved["document"], dict(first, Description="Test recovery", Enabled=True,
-                                                 Revision=2, DateModified=saved["document"]["DateModified"]))
+                                                 revision=2, DateModified=saved["document"]["DateModified"]))
         with self.assertRaises(Conflict), self.con:
             failure_flows.configure(self.con, edit)
         with self.assertRaises(Conflict), self.con:
@@ -939,14 +939,14 @@ class PublicWorkflowTests(SignedRequests, unittest.TestCase):
         self.assertEqual(failure_flows.editor_state(self.con, handler), saved)
         self.assertEqual(failure_flows.native.revision_catalog(self.con, handler)[0][0]["steps"], doc["steps"])
 
-        readonly = dict(doc, Uid=str(uuid4()), Name="Protected", ReadOnly=True)
+        readonly = dict(doc, Uid=str(uuid4()), Name="Protected", read_only=True)
         with self.con:
             failure_flows.native.import_handler(self.con, readonly, None)
         key, = self.con.execute("SELECT handler FROM native_failure_imports WHERE uid=?", (readonly["Uid"],)).fetchone()
         state = failure_flows.editor_state(self.con, key)
         with self.assertRaisesRegex(ValueError, "read-only"), self.con:
             failure_flows.configure(self.con, {"action":"save-graph","id":key,"stamp":state["stamp"],
-                                               "document":dict(state["document"],Name="Changed",ReadOnly=False)})
+                                               "document":dict(state["document"],Name="Changed",read_only=False)})
         self.assertEqual(failure_flows.editor_state(self.con, key), state)
 
     def test_state_and_signed_deletion_share_library_references(self):
@@ -1501,7 +1501,7 @@ class PublicWorkflowTests(SignedRequests, unittest.TestCase):
             self.assertEqual(set(archive.namelist()),{"Package.json","Part.json"})
             self.assertEqual(json.loads(archive.read("Part.json"))["id"],child_id)
         status, drop_flow = self.send("POST",endpoint+"?asFileDropFlow=true",json.dumps({
-            **parent,"FileDropOptions":{"Tokens":4,"Extensions":[".TXT"],"MaxFileSize":256,"PreviewMode":2}}))
+            **parent,"drop_options":{"Tokens":4,"Extensions":[".TXT"],"MaxFileSize":256,"PreviewMode":2}}))
         self.assertEqual((status,drop_flow["name"],drop_flow["type"]),(200,"Package (2)",3))
         self.assertEqual(self.con.execute("""SELECT p.uid,p.extensions,p.max_bytes,p.preview_mode,q.cost
             FROM drop_flows p JOIN drop_prices q ON q.flow=p.flow""").fetchone(),
@@ -1610,7 +1610,7 @@ class PublicWorkflowTests(SignedRequests, unittest.TestCase):
     def test_signed_subflow_select_options_keep_portable_labels_and_values(self):
         from flow_editor_catalog import subflow_element
 
-        doc = {"Uid": str(uuid.uuid4()), "Name": "Subflow option fixture", "Properties": {"Fields": [
+        doc = {"Uid": str(uuid.uuid4()), "Name": "Subflow option fixture", "properties": {"Fields": [
             {"Name": "Mode", "Type": 4, "Options": ["Normal|one", "|literal", "Empty|", "Label|a|b", "Plain"]}
         ]}}
         field, = subflow_element(doc)["fields"]
@@ -1779,13 +1779,13 @@ class PublicWorkflowTests(SignedRequests, unittest.TestCase):
 
         root = "/api/flow"
         definition = interchange.to_native("System workflow", ["Copy file"])
-        definition.update(ReadOnly=True, Default=True, Enabled=False)
+        definition.update(read_only=True, Default=True, Enabled=False)
         status, original = self.send("PUT", root, definition)
         self.assertEqual(status, 200, original)
         status, duplicate = self.send("GET", root+"/duplicate/"+original["uid"])
         self.assertEqual(status, 200, duplicate)
         self.assertEqual((duplicate["type"], duplicate["name"]), (0, "System workflow (2)"))
-        self.assertFalse(duplicate["readOnly"])
+        self.assertFalse(duplicate["read_only"])
         self.assertFalse(duplicate["default"])
         self.assertFalse(duplicate["enabled"])
         self.assertNotEqual(duplicate["uid"], original["uid"])
@@ -1874,7 +1874,7 @@ class PublicWorkflowTests(SignedRequests, unittest.TestCase):
         linked = [ordinary["uid"],identifier,str(uuid.uuid4())]
         self.assertEqual(self.send("DELETE",root,{"Uids": [*linked, "not-a-uuid"]})[0],400)
         protected_definition = interchange.to_native("Protected workflow", ["Copy file"])
-        protected_definition["ReadOnly"] = True
+        protected_definition["read_only"] = True
         status, protected = self.send("PUT", root, protected_definition)
         self.assertEqual(status,200,protected)
         self.assertEqual(self.send("DELETE",root,{"Uids": [*linked, protected["uid"]]})[0],400)
@@ -2245,7 +2245,7 @@ class PublicWorkflowTests(SignedRequests, unittest.TestCase):
                 plan = {"blueprint": {"steps": [{"Uid": part, "element": kind,
                         "settings": {"code": source, "outputs": 2} if kind == inline else {}}]}}
                 if authored:
-                    plan["blueprint"]["Properties"] = {"Variables": authored}
+                    plan["blueprint"]["properties"] = {"Variables": authored}
                 if kind == saved:
                     plan["scriptBundle"] = {"documents": {saved[7:]: {"language": 4, "code": code}}}
                 self.con.execute("UPDATE jobs SET steps=? WHERE id=?", (json.dumps(plan), job))
@@ -2534,7 +2534,7 @@ class PublicWorkflowTests(SignedRequests, unittest.TestCase):
         self.assertTrue(graph.snapshot(self.con, key))
 
         entry = native_notifications.empty_document(identifier, file_flow["name"])
-        payload = {**entry, "Revision":9, "Default":True}
+        payload = {**entry, "revision":9, "Default":True}
         self.assertEqual(self.send("PUT", path, {**payload, "steps":[]})[0], 400)
         self.assertEqual(self.send("GET",path+"/"+identifier),(200,file_flow))
         self.assertIsNone(self.con.execute("SELECT flow FROM flow_type_links").fetchone())
@@ -2581,7 +2581,7 @@ class PublicWorkflowTests(SignedRequests, unittest.TestCase):
         self.assertEqual(status,200,saved_subflow)
         self.assertEqual((saved_subflow["uid"],saved_subflow["type"]),(identifier,2))
         self.assertEqual(self.send("PUT",path,payload)[0],200)
-        portal = {**file_flow,"type":3,"fileDropOptions":{"Tokens":7,"Extensions":["txt"],
+        portal = {**file_flow,"type":3,"drop_options":{"Tokens":7,"Extensions":["txt"],
                                                         "MaxFileSize":1048576,"PreviewMode":2}}
         status, publication = self.send("PUT",path,portal)
         self.assertEqual(status,200,publication)
@@ -2612,7 +2612,7 @@ class PublicWorkflowTests(SignedRequests, unittest.TestCase):
         root = "/api/flow"
         definition = interchange.to_native("Upload workflow", ["Copy file"])
         definition["Enabled"] = True
-        definition.update(ReadOnly=True, Default=True)
+        definition.update(read_only=True, Default=True)
         start, end = definition["steps"]
         _, inputs, outputs, element_type, _ = interchange.TYPES[interchange.LOG]
         log = dict(Uid=str(uuid.uuid4()), element=interchange.LOG,
@@ -2622,7 +2622,7 @@ class PublicWorkflowTests(SignedRequests, unittest.TestCase):
                    error_link=dict(Input=1, Output=-1, target=end["Uid"]))
         start["links"][0]["target"] = log["Uid"]
         definition["steps"].insert(1, log)
-        definition["Properties"]["Fields"] = [
+        definition["properties"]["Fields"] = [
             dict(Name="Message", FlowElementField=log["Uid"]+".message")]
         status, original = self.send("PUT", root, definition)
         self.assertEqual(status, 200, original)
@@ -2632,7 +2632,7 @@ class PublicWorkflowTests(SignedRequests, unittest.TestCase):
         self.assertEqual(status, 200, copied)
         self.assertEqual((copied["name"],copied["type"]), ("Upload workflow (2)",3))
         self.assertNotEqual(copied["uid"], original["uid"])
-        self.assertFalse(copied["readOnly"])
+        self.assertFalse(copied["read_only"])
         self.assertFalse(copied["default"])
         self.assertEqual(copied["enabled"], original["enabled"])
         initial, middle, terminal = copied["steps"]
@@ -2662,7 +2662,7 @@ class PublicWorkflowTests(SignedRequests, unittest.TestCase):
         status, copied = self.send("GET", root+"/duplicate/"+source["uid"])
         self.assertEqual(status, 200, copied)
         self.assertEqual(copied["type"], 3)
-        self.assertEqual(copied["fileDropOptions"], {"extensions":[".txt"],"maxFileSize":0,"previewMode":2,"tokens":7})
+        self.assertEqual(copied["drop_options"], {"extensions":[".txt"],"maxFileSize":0,"previewMode":2,"tokens":7})
         result = self.con.execute("""SELECT p.uid,p.max_bytes,q.cost FROM drop_flows p
             JOIN drop_prices q ON q.flow=p.flow ORDER BY p.flow""").fetchall()
         self.assertEqual(result, [(source["uid"],0,7), (copied["uid"],0,7)])
@@ -3494,7 +3494,7 @@ function Script(Branch, Text, Count, Flag, Choices, Optional) {
         prefix = second["Uid"] + "."
         status, saved = self.send("PUT", "/api/flow", {
             "Uid": str(uuid.uuid4()), "Name": "JavaScript parameters", "Enabled": True, "Type": 0,
-            "steps": [source_node, first, second], "Properties": {"Variables": {
+            "steps": [source_node, first, second], "properties": {"Variables": {
                 "Probe": "ready", prefix + "Text": "literal-{Probe}", prefix + "Count": 0,
                 prefix + "Flag": False, prefix + "Optional": None,
             }},
@@ -3556,7 +3556,7 @@ function Script(Probe, Missing, String) {
         part = document["steps"][-1]
         part.update(element="Script:" + saved_script["id"], Type=9, Outputs=1,
                     settings={"Probe": 3, "String": "bound"})
-        document["Properties"] = {"Variables": {part["Uid"] + ".Probe": 17}}
+        document["properties"] = {"Variables": {part["Uid"] + ".Probe": 17}}
         status, saved = self.send("PUT", "/api/flow", document)
         self.assertEqual(status, 200, saved)
         key, = self.con.execute("SELECT id FROM flows WHERE name='Scope fixture flow'").fetchone()

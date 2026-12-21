@@ -277,11 +277,11 @@ def save_graph(con, obj):
         previous = state["document"]
         if obj.get("stamp") != state["stamp"] or identifier != previous["Uid"]:
             raise Conflict("This handler changed. Reopen the graph to make your edits.")
-        if previous["ReadOnly"]:
+        if previous["read_only"]:
             raise ValueError("This flow is read-only.")
         change = dict(previous)
 
-    for key in ("Name","Description","Tags","Properties","steps","Enabled","Default"):
+    for key in ("Name","Description","Tags","properties","steps","Enabled","Default"):
         if key in doc:
             change[key] = doc[key]
     if any(type(change[key]) is not bool for key in ("Enabled","Default")):
@@ -292,7 +292,7 @@ def save_graph(con, obj):
     description = change.get("Description")
     if description is not None and not isinstance(description, str):
         raise ValueError("Enter a valid flow description.")
-    properties = change.get("Properties")
+    properties = change.get("properties")
     if properties is not None and not isinstance(properties,dict):
         raise ValueError("Enter valid flow properties.")
     change["Name"] = workflows.save_flow_name(con,workflows.valid_name(change.get("Name")),

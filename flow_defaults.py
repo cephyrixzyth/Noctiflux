@@ -27,7 +27,7 @@ def starter(name, summary, icon, steps, kind=0, drop=None, fields=None):
     for row, (key, element, title, settings, routes) in enumerate(steps):
         known = table[element]
         model = {**known["model"], **settings} if known["model"] or settings else None
-        parts.append({"Uid": identity[key], "Name": title, "Color": None, "ReadOnly": False,
+        parts.append({"Uid": identity[key], "Name": title, "Color": None, "read_only": False,
                       "element": element, "x": 96 + 264 * row, "y": 96, "Icon": None, "Label": None,
                       "Inputs": known["inputs"], "Outputs": known["outputs"], "CustomColor": None,
                       "links": [{"Input": 1, "Output": outcome, "target": identity[target]}
@@ -37,9 +37,9 @@ def starter(name, summary, icon, steps, kind=0, drop=None, fields=None):
               "ConditionField": identity[field["ConditionField"][0]] + "." + field["ConditionField"][1]
               if field["ConditionField"] else ""} for field in fields] if fields is not None else None
     return {"Uid": str(uuid5(NAMESPACE, name)), "Name": name, "DateCreated": UNSET, "DateModified": UNSET,
-            "Enabled": False, "Revision": 1, "Type": kind, "Tags": None, "ReadOnly": False, "Default": False,
-            "Description": summary, "Icon": icon, "Properties": {"Outputs": None, "Fields": [], "Variables": {}},
-            "Fields": bound, "FileDropOptions": drop, "steps": parts}
+            "Enabled": False, "revision": 1, "Type": kind, "Tags": None, "read_only": False, "Default": False,
+            "Description": summary, "Icon": icon, "properties": {"Outputs": None, "Fields": [], "Variables": {}},
+            "Fields": bound, "drop_options": drop, "steps": parts}
 
 
 def _encode(name, summary, check, codec):

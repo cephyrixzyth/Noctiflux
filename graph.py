@@ -1725,7 +1725,7 @@ def _iterate(steps, get_name, get_path, variables, definitions, original_name, o
             variables[_ORIGINAL_WORKING] = False
         return
     nodes = {node["id"]: node for node in steps["nodes"]}
-    initial = steps.get("blueprint",{}).get("Properties",{}).get("Variables")
+    initial = steps.get("blueprint",{}).get("properties",{}).get("Variables")
     if initial:
         from native_javascript import SCRIPTS, is_part_parameter_key
 
@@ -1954,7 +1954,7 @@ def _iterate(steps, get_name, get_path, variables, definitions, original_name, o
                         raise failure
                     raise ValueError(reason)
                 if subflow_uid:
-                    for field in subflow["blueprint"].get("Properties", {}).get("Fields", []) or []:
+                    for field in subflow["blueprint"].get("properties", {}).get("Fields", []) or []:
                         binding = field.get("FlowElementField")
                         if isinstance(binding, str) and binding.strip() and field["Name"] in node["model"]:
                             variables[binding] = deepcopy(node["model"][field["Name"]])

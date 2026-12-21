@@ -268,7 +268,7 @@ def resolve_output_path(steps, options):
     document = steps.get("blueprint")
     parts = [part for part in (document or {}).get("steps", [])
              if part.get("element") == interchange.OUTPUT_PATH]
-    fields = ((document or {}).get("Properties") or {}).get("Fields") or []
+    fields = ((document or {}).get("properties") or {}).get("Fields") or []
     configured = any(f.get("Name") == "Output_File" and f.get("Type") == 4 and
                      f.get("Options") == ["Replace Original","Save to Folder"] for f in fields)
     if not nodes and not parts and not (configured and "outputMode" in options):
@@ -288,7 +288,7 @@ def resolve_output_path(steps, options):
         raise ValueError("Configure a matching native path mapping for the template output")
     label, inputs, outputs, node_type, icon = interchange.TYPES[kind]
     if document:
-        props = document.setdefault("Properties", {})
+        props = document.setdefault("properties", {})
         variables = props.get("Variables") or {}
         props["Variables"] = variables
         variables["Output_File"] = mode

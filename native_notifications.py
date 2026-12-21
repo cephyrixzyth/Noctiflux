@@ -635,7 +635,7 @@ def duplicate_handler(con,handler):
         # Local actions can include literal braces that native graphs cannot encode.
         con.execute("INSERT INTO failure_flows(name,steps,is_default) VALUES(?,?,0)",(name,json.dumps(actions)))
         return
-    doc.update(Name=name,Uid=str(uuid4()),Revision=1)
+    doc.update(Name=name,Uid=str(uuid4()),revision=1)
     doc.pop("Default",None)
     ids = {part["Uid"]:str(uuid4()) for part in doc["steps"]}
     for part in doc["steps"]:
@@ -659,7 +659,7 @@ def empty_document(identifier, name):
     identity = UUID(identifier)
     entry = dict(Uid=str(uuid5(identity,"entry")),element="flow.failure_input",
                  Inputs=0,Outputs=1,Type=0,settings={},x=80,y=60)
-    return dict(Uid=str(identity),Name=name,Revision=1,Type=1,steps=[entry])
+    return dict(Uid=str(identity),Name=name,revision=1,Type=1,steps=[entry])
 
 
 def export_handler(con,handler):

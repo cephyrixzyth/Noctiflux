@@ -475,12 +475,12 @@ def native_outputs(kind, model, declared=None):
 def compile_native(doc, extension_elements=None):
     if not isinstance(doc, dict) or doc.get("Type") not in (0, 1, 2, 3) or not isinstance(doc.get("steps"), list):
         raise ValueError("Expected a Noctiflux blueprint with steps")
-    envelope = {"Name", "Uid", "Type", "Revision", "Description", "Icon", "Properties", "steps", "SubFlows", "Tags",
-                "Enabled", "ReadOnly", "Default", "DateCreated", "DateModified"}
-    unknown = set(doc) - envelope - {"Fields", "FileDropOptions"}
+    envelope = {"Name", "Uid", "Type", "revision", "Description", "Icon", "properties", "steps", "SubFlows", "Tags",
+                "Enabled", "read_only", "Default", "DateCreated", "DateModified"}
+    unknown = set(doc) - envelope - {"Fields", "drop_options"}
     unsupported = unknown | ({"Fields"} if doc.get("Fields") and doc["Type"] != 3 else set())
-    if doc.get("FileDropOptions") and doc["Type"] != 3:
-        unsupported.add("FileDropOptions")
+    if doc.get("drop_options") and doc["Type"] != 3:
+        unsupported.add("drop_options")
     if unsupported:
         raise ValueError("Unsupported Noctiflux settings: " + ", ".join(sorted(unsupported)))
     if doc["Type"] == 3:
@@ -491,7 +491,7 @@ def compile_native(doc, extension_elements=None):
     tags = doc.get("Tags")
     if tags is not None and (not isinstance(tags,list) or not all(isinstance(tag,str) for tag in tags)):
         raise ValueError("Flow tags must be a list of strings")
-    props = doc.get("Properties", {})
+    props = doc.get("properties", {})
     supported_properties = {"Description", "Author", "Variables", "Fields"}
     if doc["Type"] == 2:
         supported_properties.add("Outputs")
@@ -603,7 +603,7 @@ def compile_native(doc, extension_elements=None):
             if actual != (inputs, outputs, node_type):
                 raise ValueError("unsupported port or element type")
             supported = {"Uid", "Name", "element", "x", "y", "Icon", "Label", "Inputs",
-                         "Outputs", "links", "Type", "settings", "ReadOnly", "Color", "CustomColor"}
+                         "Outputs", "links", "Type", "settings", "read_only", "Color", "CustomColor"}
             error_target = None
             if reference or script or kind in NATIVE_TYPES or kind == FAIL or extension:
                 supported.add("error_link")
@@ -723,7 +723,7 @@ def clear_part_editor_fields(doc):
     clean = []
     for part in parts:
         if isinstance(part, dict):
-            part = {**part, "ReadOnly": False}
+            part = {**part, "read_only": False}
             part.pop("Icon", None)
             part.pop("CustomColor", None)
         clean.append(part)
@@ -810,5 +810,5 @@ def to_native(name, steps, *, namespace=None):
             raise ValueError(f"Node {key} has no supported Noctiflux equivalent")
         if node.get("error"):
             parts[-1]["error_link"] = {"Input":1, "Output":-1, "target":uid[node["error"]]}
-    return dict(Name=name, Type=0, Revision=1, Description="", Icon="fas fa-file",
-                Properties={"Fields": [], "Variables": {}}, steps=parts)
+    return dict(Name=name, Type=0, revision=1, Description="", Icon="fas fa-file",
+                properties={"Fields": [], "Variables": {}}, steps=parts)

@@ -9,7 +9,7 @@ import interchange as ff
 
 class InterchangeTests(unittest.TestCase):
     def setUp(self):
-        self.doc = {"Name": "Validate filename", "Type": 0, "Properties": {"Fields": [], "Variables": {}}, "steps": []}
+        self.doc = {"Name": "Validate filename", "Type": 0, "properties": {"Fields": [], "Variables": {}}, "steps": []}
         for key, kind, model, links in [
             ("input", ff.INPUT, {}, [(1, "match")]),
             ("match", ff.MATCH, {"value": "*.txt"}, [(1, "ok"), (2, "fail")]),
@@ -582,7 +582,7 @@ class InterchangeTests(unittest.TestCase):
         self.assertEqual(list(it), ["Copy file"])
 
     def test_flow_variables_initialize_each_run(self):
-        self.doc["Properties"]["Variables"]={"suffix":"txt"}
+        self.doc["properties"]["Variables"]={"suffix":"txt"}
         self.doc["steps"][1]["settings"]["value"]="*.{suffix}"
         steps=ff.from_native(self.doc)["steps"]
         self.assertFalse(graph.is_native_draft(steps))
@@ -630,9 +630,9 @@ class InterchangeTests(unittest.TestCase):
             ff.to_native("Archive", ["Gzip compress"])
 
     def test_template_metadata_round_trips_with_executable_flow(self):
-        self.doc["Properties"]["Fields"]=[{"Name":"extension","Type":4,"options":["txt","jpg"],
+        self.doc["properties"]["Fields"]=[{"Name":"extension","Type":4,"options":["txt","jpg"],
                                             "Required":True,"DefaultValue":"jpg"}]
-        self.doc["Properties"]["Variables"]={"extension":"txt"}
+        self.doc["properties"]["Variables"]={"extension":"txt"}
         self.doc["steps"][1]["settings"]["value"]="*.{extension}"
         flow=ff.from_native(self.doc)
         self.assertFalse(graph.is_native_draft(flow["steps"]))
@@ -640,7 +640,7 @@ class InterchangeTests(unittest.TestCase):
         self.assertEqual(list(graph.iterate(flow["steps"],lambda:"x.txt",lambda:None)),["Copy file","Copy file"])
 
     def test_lossless_nested_draft_edit_export_and_block_enqueue(self):
-        self.doc["Properties"]["Fields"] = [{"config": [None, False, {"uid": "unknown"}]}]
+        self.doc["properties"]["Fields"] = [{"config": [None, False, {"uid": "unknown"}]}]
         self.doc["steps"][1]["settings"]["nested"] = {"list": [1, "queued", []]}
         draft = ff.from_native(self.doc)
         self.assertTrue(graph.is_native_draft(draft["steps"]))

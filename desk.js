@@ -477,7 +477,7 @@ function matchesFieldCondition(field,value){
 }
 function templateInputs(doc,host){
     const controls=new Map()
-    for(const field of doc.Properties.Fields){
+    for(const field of doc.properties.Fields){
         if(typeof field?.Name!=='string'||!field.Name) continue
         const type=field.Type??0
         const label=make('label',field.Name)
@@ -495,7 +495,7 @@ function templateInputs(doc,host){
             }
         }
         const binding=templateBinding(doc,field)
-        const current=binding.part?binding.part.settings?.[binding.key]:doc.Properties.Variables?.[binding.key]
+        const current=binding.part?binding.part.settings?.[binding.key]:doc.properties.Variables?.[binding.key]
         const initial=field.DefaultValue??current
         if(type===2) input.checked=initial===true||initial==='true'
         else if(percent){
@@ -547,7 +547,7 @@ function templateInputs(doc,host){
             const selected=value(control)
             if((field.Required&&(selected===''||selected==null))||!input.reportValidity()) throw Error('Check '+field.Name)
             const {part,key}=templateBinding(target,field)
-            const destination=part?(part.settings??={}):(target.Properties.Variables??={})
+            const destination=part?(part.settings??={}):(target.properties.Variables??={})
             Object.defineProperty(destination,key,{value:selected,enumerable:true,writable:true,configurable:true})
         }
     }
@@ -573,7 +573,7 @@ function createFromTemplate(flow){
                 const doc=structuredClone(flow.steps.blueprint)
                 doc.Uid=crypto.randomUUID()
                 doc.Name=title
-                doc.Revision=1
+                doc.revision=1
                 if(apply) apply(doc)
                 payload={blueprint:doc}
             }
@@ -778,12 +778,12 @@ function flowItem(flow,canEdit,canPublish) {
         document.getElementById('saved-flow-'+result.id)?.focus()
     }
     if(canEdit)row.append(actionButton('Duplicate',()=>duplicate(false)))
-    if(flow.steps.blueprint?.Properties?.Fields?.length) row.append(actionButton("Use template",()=>createFromTemplate(flow)))
+    if(flow.steps.blueprint?.properties?.Fields?.length) row.append(actionButton("Use template",()=>createFromTemplate(flow)))
     if(flow.steps.blueprint) row.append(actionButton('Open in editor',()=>{location.href='/blueprints/editor#'+flow.steps.blueprint.Uid}))
     const doc = flow.steps.blueprint
     if(canPublish && (!doc || doc.Type===0))
         row.append(actionButton('Duplicate as drop form',()=>duplicate(true)))
-    if(canEdit && doc && doc.Type!==3 && !doc.ReadOnly){
+    if(canEdit && doc && doc.Type!==3 && !doc.read_only){
         const enabled = doc.Enabled!==false
         row.append(actionButton(enabled?'Disable blueprint':'Enable blueprint',
             ()=>post('/flows',{action:'flow-state',uid:doc.Uid,enabled:!enabled})))
@@ -806,7 +806,7 @@ function flowItem(flow,canEdit,canPublish) {
         area.rows = 14
         area.style.width = '100%'
         area.value = JSON.stringify(flow.steps.blueprint || flow.steps, null, 2)
-        if(flow.steps.blueprint) name.readOnly=true
+        if(flow.steps.blueprint) name.read_only=true
         const message = make('p', '')
         modal.append(make('h2','Edit blueprint'), make('label','Name'), name, make('label',flow.steps.blueprint?'Noctiflux definition (JSON)':'Steps (JSON)'), area, message,
             actionButton('Cancel', () => modal.close()), actionButton('Save revision', async () => {
@@ -1369,7 +1369,7 @@ async function showSignInIdentity() {
     dialog.append(make('h2','Sign-in identity'))
     for (const [key,title] of Object.entries({issuer:'OpenID Connect issuer',subject:'OpenID Connect subject'})) {
         const field = document.createElement('input')
-        field.readOnly = true
+        field.read_only = true
         field.value = identity[key]
         field.onfocus = () => field.select()
         const label = make('label',title)
@@ -1831,7 +1831,7 @@ async function editApiSettings() {
     const feedback = make('p','')
     feedback.setAttribute('role','status')
     const generated = document.createElement('input')
-    generated.readOnly = true
+    generated.read_only = true
     generated.hidden = true
     generated.setAttribute('aria-label', 'Generated API token')
 
@@ -2025,7 +2025,7 @@ function editLocalAccount(account, state, update, first = false) {
             if (result.accounts) update(result.accounts)
             if (result.initialPassword) {
                 const credential = document.createElement('input')
-                credential.readOnly = true
+                credential.read_only = true
                 credential.value = result.initialPassword
                 credential.onfocus = () => credential.select()
                 const next = actionButton(signInRequired ? 'Sign in' : 'Done',()=>dialog.close())

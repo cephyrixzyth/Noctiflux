@@ -376,7 +376,7 @@ def publish(con, obj):
         parsed = json.loads(encoded)
         doc = parsed.get("blueprint") if isinstance(parsed,dict) else None
         if doc and doc.get("Type")==3:
-            publish_native(con,key,doc["Uid"],doc.get("FileDropOptions"))
+            publish_native(con,key,doc["Uid"],doc.get("drop_options"))
         else:
             con.execute("INSERT OR IGNORE INTO drop_flows(flow,uid) VALUES(?,?)", (key,str(uuid.uuid4())))
     else:

@@ -2032,7 +2032,7 @@ class Handler(BaseHTTPRequestHandler):
                     key, previous = public_workflows.find_flow(public_workflows.flow_catalog(con),obj.get("uid"))
                     if previous["Type"] == 3 and self.actor[1] != "admin":
                         return self.send_error(403)
-                    if previous["ReadOnly"]:
+                    if previous["read_only"]:
                         raise ValueError("Flow is read-only")
                     public_workflows.write_flow(con,key,{**previous,"Enabled":enabled},previous)
                 return self.reply({"enabled":enabled})

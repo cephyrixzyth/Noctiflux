@@ -208,7 +208,7 @@ def change(con, handler, identifier, action, fields):
         workflows.signed_audit(con, handler, "/failures", "save")
         flow_packages.set_default(con, identifier, chosen)
         return flow_packages.failure_catalog(con)[key]
-    if previous["ReadOnly"] and not (failure and action in ("enable", "disable")):
+    if previous["read_only"] and not (failure and action in ("enable", "disable")):
         raise ValueError("This blueprint is locked")
     workflows.signed_audit(con, handler, route, "save")
     doc = dict(previous)
@@ -278,7 +278,7 @@ def serve(handler, con, suffix, body):
                 return handler.reply(readiness(con, doc))
             if sum(part["Type"] in (0, 7) for part in doc["steps"]) != 1:
                 raise blueprint.BlueprintError("A blueprint needs exactly one source step")
-            doc["Properties"] = workflows.flow_properties(doc["Properties"], for_storage=True)
+            doc["properties"] = workflows.flow_properties(doc["properties"], for_storage=True)
             with con:
                 con.execute("BEGIN IMMEDIATE")
                 catalog, failures = documents(con)
@@ -345,7 +345,7 @@ def serve(handler, con, suffix, body):
                         if several:
                             continue
                         raise
-                    if doc["ReadOnly"]:
+                    if doc["read_only"]:
                         raise ValueError("This blueprint is locked")
                     guard_drop(handler, doc)
                     workflows.signed_audit(con, handler, "/failures" if failure else "/flows", "delete")

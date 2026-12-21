@@ -2,7 +2,7 @@
 from functools import lru_cache
 
 import elements as element_registry
-PART_DEFAULTS = {"readOnly":False, "baseClass":None, "description":None, "displayName":None,
+PART_DEFAULTS = {"read_only":False, "baseClass":None, "description":None, "displayName":None,
                  "icon":None, "variables":None, "noEditorOnAdd":False, "inputs":0, "outputs":0,
                  "helpUrl":None, "type":0, "failureNode":False, "group":None, "outputLabels":None,
                  "fields":[], "tabs":[], "model":{}, "obsolete":False, "obsoleteMessage":None,
@@ -64,7 +64,7 @@ def script_element(doc):
 def subflow_element(doc):
     from public_workflows import description_fields
 
-    props = doc.get("Properties") or {}
+    props = doc.get("properties") or {}
     configured = props.get("Outputs")
     labels = []
     if isinstance(configured, dict):
