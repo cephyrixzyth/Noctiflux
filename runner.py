@@ -83,7 +83,7 @@ def declared_parts(steps):
     return len(parts) if isinstance(parts, list) and parts else None
 
 
-def run_with_outcome(steps, initial_name, folder, source_name, trace, provenance=None, properties=None, agent_name="Internal Processing Node", library_uid=None, cancelled=None, on_log=None, source_relative=None, source_times=None, mail_relay=None, on_result=None, drop_output=None, drop_root=None, drop_context=None, library_context=None, remote_input=False, transferred_input=False, resources=None, on_progress=None, on_iterator_visit=None, on_step_info=None, terminal_handoff=False, script_context=None, on_failed_scratch=None, drop_upload=None, temporary_workspace=False, downloaded_input=None, inline_library_output=None, *, report_native_title=False):
+def run_with_outcome(steps, initial_name, folder, source_name, trace, provenance=None, properties=None, agent_name="Built-in Worker", library_uid=None, cancelled=None, on_log=None, source_relative=None, source_times=None, mail_relay=None, on_result=None, drop_output=None, drop_root=None, drop_context=None, library_context=None, remote_input=False, transferred_input=False, resources=None, on_progress=None, on_iterator_visit=None, on_step_info=None, terminal_handoff=False, script_context=None, on_failed_scratch=None, drop_upload=None, temporary_workspace=False, downloaded_input=None, inline_library_output=None, *, report_native_title=False):
     startup_started = time.monotonic_ns()
     if native_files.needs_provenance(steps) and not provenance:
         raise ValueError("This native file operation requires a mapped watched-library source")

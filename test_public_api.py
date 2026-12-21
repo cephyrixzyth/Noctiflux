@@ -2907,7 +2907,7 @@ class PublicWorkflowTests(SignedRequests, unittest.TestCase):
 
         self.assertEqual(self.send("POST", route + "/force", {"ids": [identifier, sibling]}), (204, b""))
         self.assertEqual(self.send("POST", route + "/prioritize", {"ids": [identifier]}), (204, b""))
-        claim = self.con.execute(CLAIM, (0, time.time(), str(agent_uid("Internal Processing Node")))).fetchone()
+        claim = self.con.execute(CLAIM, (0, time.time(), str(agent_uid("Built-in Worker")))).fetchone()
         self.assertEqual(claim[0], uuid.UUID(identifier).hex)
         self.assertEqual(self.send("POST", route + "/status", {"ids": [identifier], "status": "done"}), (204, b""))
         for body in ({}, {"ids": [identifier], "variable_mode": "Replace"}, {"ids": [identifier], "variables": []},
@@ -3136,7 +3136,7 @@ class PublicWorkflowTests(SignedRequests, unittest.TestCase):
         route = "/api/files"
         self.add_file(flow, file)
         key = self.files()[0]["id"]
-        params = (0, time.time(), str(agent_uid("Internal Processing Node")))
+        params = (0, time.time(), str(agent_uid("Built-in Worker")))
 
         def mark(status):
             self.assertEqual(self.send("POST", route + "/status", {"ids": [key], "status": status}), (204, b""))

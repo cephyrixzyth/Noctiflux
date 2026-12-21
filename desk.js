@@ -1286,7 +1286,7 @@ function identityControls(data) {
     if (bar.dataset.user===data.user) return
     bar.dataset.user=data.user
     if (consoleArea(data,'Agents',data.role==='admin')) bar.append(actionButton('Processing agents',editProcessingAgents))
-    if (consoleArea(data,'Plugins',data.role==='admin')) bar.append(actionButton('Plugins',showPluginManager))
+    if (consoleArea(data,'Plugins',data.role==='admin')) bar.append(actionButton('Integrations',showPluginManager))
     if (consoleArea(data,'Log',data.role==='admin')) bar.append(actionButton('Server and node logs',showServiceLogs))
     if (consoleArea(data,'Variables',data.role==='admin')) bar.append(actionButton('Variables',()=>editConsoleCatalog('variable')))
     if (consoleArea(data,'Tags',data.role==='admin')) bar.append(actionButton('Tags',()=>editConsoleCatalog('tag')))
@@ -1384,108 +1384,38 @@ async function showSignInIdentity() {
 
 async function showPluginManager() {
     const dialog = document.createElement('dialog')
-    dialog.setAttribute('aria-label','Plugins')
+    dialog.setAttribute('aria-label','Integrations')
     dialog.className = 'plugin-manager'
     const search = document.createElement('input')
     search.type = 'search'
-    search.setAttribute('aria-label','Search plugins')
-    search.placeholder = 'Search plugins'
-    const installed = document.createElement('ul')
-    const available = document.createElement('ul')
+    search.setAttribute('aria-label','Search integrations')
+    search.placeholder = 'Search integrations'
+    const integrations = document.createElement('ul')
+    const commands = document.createElement('ul')
+    const commandsTitle = make('h3','Command plugins')
     const status = make('p','')
     status.setAttribute('role','status')
-    const automatic = document.createElement('input')
-    automatic.type = 'checkbox'
-    const autoLabel = make('label','Automatic plugin updates')
-    autoLabel.prepend(automatic,' ')
-    const selection = new Set()
-    let model
-    let busy = false
-
-    const reload = async () => {
-        const response = await fetch('/console-plugins',{cache:'no-store'})
-        if (!response.ok) throw Error('Could not load plugins')
-        model = await response.json()
-        const availablePackages = new Set(model.available.map(plugin => plugin.package))
-        for (const name of selection) {
-            if (!availablePackages.has(name)) selection.delete(name)
-        }
-        automatic.checked = model.automatic
-        render()
-    }
-    const change = async body => {
-        if (busy) return
-        busy = true
-        status.textContent = 'Applying changes…'
-        render()
-        try {
-            const response = await fetch('/console-plugins',{
-                method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify(body)
-            })
-            const result = await response.json()
-            if (!response.ok) throw Error(result.error || 'Could not change plugins')
-            if (body.action === 'install') selection.clear()
-            await reload()
-            status.textContent = body.action === 'automatic' ? 'Update setting saved.'
-                : result.changed.length ? `${result.changed.length} package(s) changed.` : 'All installed packages are current.'
-        } catch (error) {
-            if (body.action === 'install' || body.action === 'update') await reload().catch(() => {})
-            automatic.checked = model.automatic
-            status.textContent = error.message
-        } finally {
-            busy = false
-            render()
-        }
-    }
-    const remove = async plugin => {
-        const used = plugin.usedBy.length
-        const settings = plugin.hasSettings ? ' and clear its settings' : ''
-        const dependencies = used ? ' even though blueprints or jobs use it' : ''
-        if (window.confirm(`Remove ${plugin.name} from original Noctiflux agents${settings}${dependencies}?`)) {
-            await change({action:'remove',filename:plugin.filename,force:Boolean(used)})
-        }
-    }
-    const check = actionButton('Update all',()=>change({action:'update'}))
-    const add = actionButton('Install selected',()=>change({action:'install',packages:[...selection]}))
+    const response = await fetch('/console-plugins',{cache:'no-store'})
+    if (!response.ok) throw Error('Could not load integrations')
+    const model = await response.json()
+    const packages = model.packages || []
+    const operations = model.operations || []
     const render = () => {
         const query = search.value.trim().toLowerCase()
-        const matches = item => item.name.toLowerCase().includes(query)
-        installed.replaceChildren(...model.installed.filter(matches).map(plugin => {
-            const row = make('li', [plugin.name, plugin.version, plugin.updateAvailable && 'Update '+plugin.latest].filter(Boolean).join(' · '))
-            if (plugin.hasSettings) row.append(' ', actionButton('Settings',()=>editPluginSettings(plugin.filename)))
-            if (plugin.usedBy.length) row.append(' ', actionButton('Used by',()=>showText(plugin.name,
-                plugin.usedBy.map(ref=>ref.kind+' · '+ref.name).join('\n'))))
-            const button = actionButton('Remove',()=>remove(plugin))
-            button.disabled = busy
-            row.append(' ',button)
-            return row
-        }), ...model.operations.filter(name=>name.toLowerCase().includes(query)).map(name=>make('li',name)))
-        available.replaceChildren(...model.available.filter(matches).map(plugin => {
-            const field = document.createElement('input')
-            field.type = 'checkbox'
-            field.checked = selection.has(plugin.package)
-            field.disabled = busy
-            field.onchange = () => {
-                if (field.checked) selection.add(plugin.package)
-                else selection.delete(plugin.package)
-                add.disabled = !selection.size
-            }
-            const label = document.createElement('label')
-            label.append(field,' ',plugin.name,' · ',plugin.version)
-            const row = document.createElement('li')
-            row.append(label)
+        integrations.replaceChildren(...packages.filter(item => item.name.toLowerCase().includes(query)).map(item => {
+            const row = make('li', item.name)
+            if (item.configurable) row.append(' ', actionButton('Settings',()=>editPluginSettings(item.filename)))
             return row
         }))
-        add.disabled = busy || !selection.size
-        check.disabled = busy
-        automatic.disabled = busy
+        const shown = operations.filter(name => name.toLowerCase().includes(query))
+        commands.replaceChildren(...shown.map(name => make('li',name)))
+        commandsTitle.hidden = commands.hidden = !shown.length
+        status.textContent = integrations.children.length || shown.length ? '' : 'Nothing matches.'
     }
     search.oninput = render
-    automatic.onchange = () => change({action:'automatic',enabled:automatic.checked})
-    await reload()
-    if (model.error) status.textContent = model.error
-    dialog.append(make('h2','Plugins'),search,autoLabel,check,make('h3','Installed'),installed,
-        make('h3','Available for Noctiflux agents'),available,add,status,actionButton('Close',()=>dialog.close()))
+    render()
+    dialog.append(make('h2','Integrations'),search,integrations,commandsTitle,commands,status,
+        actionButton('Close',()=>dialog.close()))
     dialog.onclose = () => dialog.remove()
     document.body.append(dialog)
     dialog.showModal()

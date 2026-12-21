@@ -23,7 +23,7 @@ import reprocess
 import agent_preflight
 
 
-LOCAL_NAME = "Internal Processing Node"
+LOCAL_NAME = "Built-in Worker"
 LOCAL_ADDRESS = "NoctifluxServer"
 ALL_HOURS = "1" * 672
 POLL_FRESH_SECONDS = 12

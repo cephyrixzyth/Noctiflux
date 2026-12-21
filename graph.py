@@ -1388,7 +1388,7 @@ def original_file_dates(variables, created, modified):
                           prefix+".year":local.year,prefix+".month":local.month,prefix+".day":local.day})
 
 
-def iterate(steps, get_name, get_path, source_name=None, on_node=None, on_error=None, provenance=None, on_name=None, on_output=None, properties=None, agent_name="Internal Processing Node", library_uid=None, cancelled=None, on_log=None, source_relative=None, source_times=None, mail_relay=None, on_result=None, drop_output=None, drop_root=None, drop_context=None, library_context=None, remote_input=False, on_formula_output=None, transferred_input=False, on_progress=None, on_iterator_visit=None, on_step_info=None, on_published=None, on_terminal_output=None,
+def iterate(steps, get_name, get_path, source_name=None, on_node=None, on_error=None, provenance=None, on_name=None, on_output=None, properties=None, agent_name="Built-in Worker", library_uid=None, cancelled=None, on_log=None, source_relative=None, source_times=None, mail_relay=None, on_result=None, drop_output=None, drop_root=None, drop_context=None, library_context=None, remote_input=False, on_formula_output=None, transferred_input=False, on_progress=None, on_iterator_visit=None, on_step_info=None, on_published=None, on_terminal_output=None,
             on_reported_size=None, script_temp=None, script_context=None, drop_upload=None, on_temporary_selection=None,
             downloaded_original=False, inline_library_output=None, workspace=None, *, report_native_title=False):
     from native_files import PATTERN_ALIAS_RECOVERY, PUBLISHED_WORKING, is_mapping_path, needs_provenance, reported_file_path, source_folder_mapping

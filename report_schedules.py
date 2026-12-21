@@ -918,7 +918,7 @@ def scheduled_files_processed(con, since, until, filters):
         ("storage", "Total Size", preview_file_size(sum(row[2] for row in ranked))),
         ("period", "Total Time", calendar_processing_duration(sum(row[3] for row in points))),
     ]
-    most = [("Internal Processing Agent" if name in ("NoctifluxServer", "Local") else name, culture_number(count))
+    most = [("Built-in Worker" if name in ("NoctifluxServer", "Local") else name, culture_number(count))
             for name, count in agents.most_common(6)]
     largest = [(name, agent, preview_file_size(size))
                for name, agent, size in sorted(ranked, key=lambda row: -row[2])[:6]]

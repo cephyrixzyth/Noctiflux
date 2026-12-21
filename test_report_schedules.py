@@ -447,7 +447,7 @@ class ScheduledReports(unittest.TestCase):
             ("Total Files", "2"), ("Total Size", "16.00 KB"), ("Total Time", "1 minute, 11 seconds"),
         ])
         sections = {title: rows for title, _, rows in table["sections"]}
-        self.assertEqual(sections["Most Files"], [("West", "1"), ("Internal Processing Agent", "1")])
+        self.assertEqual(sections["Most Files"], [("West", "1"), ("Built-in Worker", "1")])
         ranked = [("first", "West", "8.00 KB"), ("second", "Internal Agent", "8.00 KB")]
         self.assertEqual(sections["Top Savings"], ranked)
         self.assertEqual(sections["Longest Time Taken"], ranked)

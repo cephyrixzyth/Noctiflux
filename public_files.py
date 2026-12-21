@@ -47,7 +47,7 @@ MIN_DATE = "0001-01-01T00:00:00"
 EPOCH_DATE = "1970-01-01T00:00:00Z"
 SIGNED_LIST_STATUS = "CASE WHEN external_queued_claim=1 THEN 0 ELSE signed_status END"
 TICKS_PER_SECOND = 10_000_000
-LOCAL_AGENT = "Internal Processing Node"
+LOCAL_AGENT = "Built-in Worker"
 SOURCE_CREATION_NS = """COALESCE(json_extract(s.source_times,'$.created_ns'),
                                  json_extract(p.facts,'$.created_ns'))"""
 FILE_DETECTION_TIME = """CASE WHEN historical.document IS NULL THEN COALESCE(detection.detected,r.queued)

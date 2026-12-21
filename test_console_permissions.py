@@ -85,8 +85,8 @@ class ConsolePermissionsTests(unittest.TestCase):
                                 self.assertEqual(view["rows"],[] if area=="Files" else [{"id":"fixture-job","status":0}])
                             else:
                                 self.assertIsNone(view)
-                            expected_agents = ([{"uid":agent_uid, "name":"Fixture agent"},
-                                                {"uid":agents.local_uid(), "name":agents.LOCAL_NAME}]
+                            expected_agents = ([{"uid":agents.local_uid(), "name":agents.LOCAL_NAME},
+                                                {"uid":agent_uid, "name":"Fixture agent"}]
                                                if area == "Files" else [])
                             self.assertEqual(snapshot["manualAgents"], expected_agents)
                             self.assertEqual(bool(snapshot["libraries"]), area == "Libraries")

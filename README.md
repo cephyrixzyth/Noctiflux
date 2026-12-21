@@ -644,7 +644,7 @@ Movie and episode metadata blueprints use the TMDB v3 API. Set NOCTIFLUX_TMDB_TO
 
 The seeded YouTube Download blueprint takes a video URL in the desk. It uses an operator-installed yt-dlp and FFmpeg, selectable with NOCTIFLUX_YTDLP and NOCTIFLUX_FFMPEG. Set NOCTIFLUX_NATIVE_PATH_MAP to map /media/music-videos to an existing output directory. The managed local instance maps that path into its private data/delivered/music-videos folder.
 
-The native Is Processing On Agent condition compares the configured node UUID with the executing worker UUID. To pin a worker's identity, set NOCTIFLUX_AGENT_UID on its Noctiflux worker process. By default Noctiflux uses a version 5 UUID with the URL namespace and the name `noctiflux:agent:<worker name>`. The local server worker name defaults to `Internal Processing Node`.
+The native Is Processing On Agent condition compares the configured node UUID with the executing worker UUID. To pin a worker's identity, set NOCTIFLUX_AGENT_UID on its Noctiflux worker process. By default Noctiflux uses a version 5 UUID with the URL namespace and the name `noctiflux:agent:<worker name>`. The local server worker name defaults to `Built-in Worker`.
 
 PDF text conditions use PdfPig 0.1.16 through the .NET 10 PDF reader. Publish it with `dotnet publish pdf_reader/PdfReader.csproj -c Release -o ./pdf-reader` and set `NOCTIFLUX_PDF_READER` to the published PdfReader.dll on each worker.
 
