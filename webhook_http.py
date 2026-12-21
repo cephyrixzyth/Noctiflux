@@ -8,6 +8,8 @@ import re
 import time
 from urllib.parse import quote, urljoin, urlsplit
 
+import outbound_guard
+
 
 LIMIT = 1024 * 1024
 METHODS = {"GET", "HEAD", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"}
@@ -95,7 +97,7 @@ def request(allowed, deadline, payload):
             uri += "?" + quote(parts.query, safe="/?:!$&'()*+,;=@%[]-._~")
         connect = http.client.HTTPSConnection if parts.scheme == "https" else http.client.HTTPConnection
         try:
-            with closing(connect(host, port, timeout=remaining())) as conn:
+            with closing(outbound_guard.guard(connect(host, port, timeout=remaining()))) as conn:
                 conn.connect()
                 socket = conn.sock
                 socket.settimeout(remaining())

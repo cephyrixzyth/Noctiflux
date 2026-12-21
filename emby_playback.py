@@ -1,9 +1,10 @@
 """Resolve Emby playback links using the configured server and account."""
 import json
 from urllib.parse import quote, urlencode, urlsplit
-from urllib.request import HTTPRedirectHandler, Request, build_opener
+from urllib.request import HTTPRedirectHandler, Request
 
 import media_connections
+from outbound_guard import build_opener
 
 
 class _NoRedirect(HTTPRedirectHandler):
@@ -46,7 +47,7 @@ def playback_url(con, path, meta_id):
     for pair in config["mapping"]:
         if pair["Key"]:
             path = path.replace(pair["Key"], pair["Value"])
-    client = build_opener(_NoRedirect())
+    client = build_opener(_NoRedirect)
     try:
         user_id = first_item_id(request_json(client,server,token,"/Users",{"Name":user}))
         if not user_id:

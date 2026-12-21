@@ -5,10 +5,11 @@ import re
 from http.client import HTTPException
 from urllib.error import HTTPError
 from urllib.parse import urlsplit
-from urllib.request import Request, urlopen
+from urllib.request import Request
 from uuid import uuid4
 
 from native_variables import Double, expand
+from outbound_guard import urlopen
 
 KIND = "web.request"
 FIELDS = {"url", "method", "content_type", "headers", "body", "response_variable"}

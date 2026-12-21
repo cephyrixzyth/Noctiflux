@@ -429,6 +429,8 @@ docker run --name noctiflux -p 127.0.0.1:8787:8787 -p 127.0.0.1:8788:8788 \
   --env NOCTIFLUX_ADMIN_PASSWORD -v noctiflux-data:/data -v noctiflux-common:/app/common noctiflux
 ```
 
+Started without `NOCTIFLUX_ADMIN_PASSWORD`, a new desk prints a claim key in its log (`docker logs noctiflux`). The first browser has to enter that key to create the administrator. [Desk security](#desk-security) covers this and the settings for HTTPS and reverse proxies.
+
 Open **Docker Mods** as an administrator to create, import, edit, order, enable or export shell scripts. Native installations need `python3 -m pip install -r requirements-docker-mods.txt` to import scripts with YAML metadata. Signed clients can use `/api/docker-mods` for the same definitions: `GET` the list or `/{id}`, `POST` to create, `PUT /{id}` to change, `POST /{id}/enable` or `/disable`, `POST /move` with `ids` and `direction`, `GET /{id}/export`, and `DELETE /{id}` or `POST /delete` with `ids`. Imports are disabled until you enable them. Enabled scripts run with the container process's permissions. Keep only scripts you trust enabled.
 
 Containerized runners apply enabled scripts in list order before processing. Select **Apply enabled mods at server startup** to apply them during startup and after definitions change. Successful revisions are recorded in the container's writable layer. Recreating a container reapplies enabled mods. The `/app/common` volume preserves files placed there by a mod. Disabling or deleting an installed mod calls its last installed script with `--uninstall` during reconciliation.
@@ -548,6 +550,31 @@ To enable password recovery, configure **Email settings** and assign a local acc
 Saved plugin values and media access tokens use authenticated encryption. For a standalone installation with saved plugin or media credentials, install `requirements-plugin-settings.txt` before startup. The first startup on the new version encrypts existing settings and removes their plaintext from the current SQLite file and write-ahead log. The server stores the key in the owner-only `queue.sqlite.plugin-key` file beside its database. Noctiflux backups with encrypted settings contain both the database and the key.
 
 To install trusted custom operations, point NOCTIFLUX_PLUGIN_DIR at an operator-controlled directory before startup. A JSON manifest supplies a name, command argument list, and optional output suffix. For example, on macOS, a manifest with `{"name":"Copy bytes","command":["/bin/cp","{input}","{output}"]}` adds a copy operation. Commands run as the processing worker's OS account. Install matching commands on any node that will use them.
+
+### Desk security
+
+The desk reads these environment variables at startup. Lists are separated by commas or spaces.
+
+| Variable | Purpose |
+| --- | --- |
+| `NOCTIFLUX_CLAIM_KEY` | Your own claim key, at least 8 letters or digits, in place of the printed one |
+| `NOCTIFLUX_UNCLAIMED=open` | Let anyone who can reach a desk without accounts use it as administrator |
+| `NOCTIFLUX_DESK_ORIGINS` | Extra addresses the desk answers on, such as `https://desk.example` |
+| `NOCTIFLUX_RELAYS` | Addresses or CIDRs of reverse proxies whose forwarding headers are believed |
+| `NOCTIFLUX_DESK_TLS=on` | Serve the desk over HTTPS on its own port |
+| `NOCTIFLUX_HSTS_DAYS` | Days (up to 730) that browsers insist on HTTPS. Set it only once browsers trust the certificate |
+| `NOCTIFLUX_OUTBOUND=public` | Refuse requests from blueprints and integrations to private networks |
+| `NOCTIFLUX_OUTBOUND_ALLOW` | Addresses or CIDRs exempt from the outbound rules |
+
+**Claiming a desk.** A desk without accounts is open to a browser on the same machine. A browser elsewhere, or one behind a proxy, has to enter the claim key and create the first administrator. The key is printed at startup and changes at each start until the desk has an account.
+
+**HTTPS.** With `NOCTIFLUX_DESK_TLS=on` the desk uses `certificates/desk.pfx` in the data folder when that file exists. Otherwise it makes its own certificate for the hosts in `NOCTIFLUX_DESK_ORIGINS` and renews it before it expires. Both need `requirements-oidc.txt`, which Docker installs already include. Browsers warn about a self-made certificate until you trust it. The desk checks for a new certificate every hour without a restart.
+
+**Reverse proxies.** Add the public address to `NOCTIFLUX_DESK_ORIGINS` and the proxy's address to `NOCTIFLUX_RELAYS`. Without the second setting every visitor appears to come from the proxy and shares its sign-in limits.
+
+**Sign-in.** Failed attempts pause the account name and, after five times as many, the address they came from. The sign-in page says how many tries are left and how long a pause lasts. Password reset mail is limited to 3 per recipient and 12 per address in 15 minutes. **My devices** lists your signed-in browsers and signs out any of them. A sign-in ends after 30 days, or after the configured session lifetime if that is longer.
+
+**Outbound requests.** Web requests, webhooks, notifications and media server connections use HTTP or HTTPS only, and each redirect is checked again. Cloud metadata and link-local addresses are always refused unless `NOCTIFLUX_OUTBOUND_ALLOW` names them. Local networks stay reachable by default because media servers live there. These rules do not cover scripts, shell commands, command plugins, the identity provider or model servers.
 
 Stop the server for a cold backup. Restore into a new directory.
 

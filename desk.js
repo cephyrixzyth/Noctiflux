@@ -1305,6 +1305,7 @@ function identityControls(data) {
     if (data.role==='admin') bar.append(actionButton('Network access',editAccessRules))
     if (data.role==='admin') bar.append(actionButton('Audit log',()=>window.openAudit()))
     if (!data.secured) return
+    bar.append(actionButton('My devices',showMyDevices))
     if (data.localAccount) bar.append(actionButton('Change password',editOwnPassword))
     if (data.oidcAccount) bar.append(actionButton('Sign-in identity',showSignInIdentity))
     const form=document.createElement('form')
@@ -1313,6 +1314,50 @@ function identityControls(data) {
     form.action='/logout'
     form.append(make('button','Sign out '+data.user))
     bar.append(form)
+}
+
+async function showMyDevices() {
+    const dialog = document.createElement('dialog')
+    dialog.setAttribute('aria-label','My devices')
+    const list = document.createElement('div')
+    const feedback = make('p','')
+    feedback.setAttribute('role','alert')
+    const everyoneElse = actionButton('Sign out all other devices',()=>end('others'))
+    async function load() {
+        const response = await fetch('/my-devices', {cache:'no-store'})
+        if (!response.ok) throw Error('Could not load your devices')
+        const devices = await response.json()
+        list.replaceChildren(...devices.map(device => {
+            const when = value => new Date(value*1000).toLocaleString()
+            const row = item(device.device+(device.current ? ' (this device)' : ''),
+                `${device.address} · signed in ${when(device.opened)} · last used ${when(device.seen)}`)
+            if (!device.current) {
+                const button = actionButton('Sign out',()=>end(device.id))
+                button.setAttribute('aria-label','Sign out '+device.device+' at '+device.address)
+                row.append(button)
+            }
+            return row
+        }))
+        everyoneElse.hidden = devices.every(device=>device.current)
+    }
+    async function end(target) {
+        feedback.textContent = ''
+        try {
+            await post('/my-devices',{end:target})
+            await load()
+        } catch (error) {
+            feedback.textContent = error.message
+        }
+    }
+    dialog.append(make('h2','My devices'),list,feedback,everyoneElse,actionButton('Close',()=>dialog.close()))
+    dialog.onclose = () => dialog.remove()
+    try {
+        await load()
+    } catch (error) {
+        feedback.textContent = error.message
+    }
+    document.body.append(dialog)
+    dialog.showModal()
 }
 
 async function showSignInIdentity() {

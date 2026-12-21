@@ -23,7 +23,7 @@ import threading
 import time
 import uuid
 from contextlib import closing
-from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from http.server import BaseHTTPRequestHandler
 from pathlib import Path
 from urllib.parse import parse_qs, quote, unquote, urlsplit
 
@@ -60,6 +60,10 @@ import server_restore
 import server_upgrade_backup
 import auth
 import console_permissions
+import desk_claim
+import desk_gate
+import desk_tls
+import desk_visits
 import local_accounts
 import forms_recovery
 import forms_security
@@ -729,18 +733,41 @@ class Handler(BaseHTTPRequestHandler):
     def parse_request(self):
         self.public_api_response = False
         self.protocol_version = BaseHTTPRequestHandler.protocol_version
-        return super().parse_request()
+        self.page_policy = self.desk_origin = None
+        self.answer_code = 0
+        if not super().parse_request():
+            return False
+        desk_gate.identify(self)
+        return True
+
+    def send_response(self, code, message=None):
+        self.answer_code = int(code)
+        self.header_names = set()
+        super().send_response(code, message)
+
+    def send_header(self, keyword, value):
+        if self.answer_code:
+            self.header_names.add(keyword.lower())
+        super().send_header(keyword, value)
 
     def end_headers(self):
         if cookie := getattr(self, "refreshed_session_cookie", None):
             self.send_header("Set-Cookie", cookie)
             self.refreshed_session_cookie = None
+        # Interim answers such as 100 and 101 carry no page to protect.
+        if self.answer_code >= 200:
+            for name, value in desk_gate.protections(self, self.page_policy).items():
+                if name.lower() not in self.header_names:
+                    self.send_header(name, value)
+        self.answer_code = 0
         super().end_headers()
 
     def reply(self, data, kind="application/json", code=200, etag=None, headers=None):
         body = data if isinstance(data, bytes) else json.dumps(data).encode()
         if self.public_api_response and kind == "application/json":
             kind = "application/json; charset=utf-8" if body else None
+        if kind is not None and kind.startswith("text/html"):
+            self.page_policy = desk_gate.page_policy(body, self.path)
         self.send_response(code)
         if etag is not None:
             self.send_header("ETag", f'"{etag}"')
@@ -761,8 +788,9 @@ class Handler(BaseHTTPRequestHandler):
             if not access_rules.permits(con,"agent" if agent_request else "console",self.client_address[0]):
                 return False
         origin = self.headers.get("Origin")
-        if host in {f"localhost:{PORT}", f"127.0.0.1:{PORT}"}:
-            return origin is None or origin == f"http://{host}"
+        self.desk_origin = desk_gate.origin_used(self, PORT)
+        if self.desk_origin is not None:
+            return origin is None or origin == self.desk_origin
         return (agent_request and AGENT_ORIGIN is not None
                 and host.lower() == AGENT_ORIGIN.partition("://")[2]
                 and (origin is None or origin == AGENT_ORIGIN))
@@ -1043,6 +1071,9 @@ class Handler(BaseHTTPRequestHandler):
             if self.path == "/access-rules":
                 if self.actor[1]!="admin": return self.send_error(403)
                 return self.reply(access_rules.snapshot(con))
+            if path == "/my-devices":
+                return self.reply(desk_visits.listing(con, self.actor[0], getattr(self, "desk_session", None), time.time()),
+                                  headers={"Cache-Control": "no-store"})
             if self.path == "/sign-in-settings":
                 if self.actor[1]!="admin": return self.send_error(403)
                 return self.reply(forms_security.settings(con), headers={"Cache-Control":"no-store"})
@@ -1514,6 +1545,8 @@ class Handler(BaseHTTPRequestHandler):
             with closing(db()) as con, con:
                 if self.path == forms_recovery.RESET:
                     return forms_recovery.receive_request(self, con)
+                if self.path == desk_claim.PATH:
+                    return desk_claim.redeem(self, con)
                 if self.path == "/login":
                     return auth.login_with_audit(self,con)
                 if self.path == "/logout":
@@ -2126,6 +2159,13 @@ class Handler(BaseHTTPRequestHandler):
                     auth.change_password(con, self.actor[0], session, obj)
                     audit_log.observed(con, "Authentication", self.actor[0], "Password changed", "Forms sign-in",
                                        *self.actor, self.client_address[0])
+                elif self.path == "/my-devices":
+                    con.execute("BEGIN IMMEDIATE")
+                    ended = desk_visits.end(con, self.actor[0], getattr(self, "desk_session", None), obj.get("end"),
+                                            time.time())
+                    if ended:
+                        audit_log.observed(con, "Authentication", self.actor[0], "Devices signed out", str(ended),
+                                           *self.actor, self.client_address[0])
                 elif self.path == "/report-schedules":
                     report_schedules.configure(con,obj)
                 elif self.path == "/media-connections":
@@ -2204,8 +2244,10 @@ if __name__ == "__main__" and "--copy-db" in sys.argv[1:]:
 
 
 if __name__ == "__main__":
-    server = ThreadingHTTPServer((os.environ.get("NOCTIFLUX_LISTEN", "127.0.0.1"), PORT), Handler)
+    server = desk_tls.DeskServer((os.environ.get("NOCTIFLUX_LISTEN", "127.0.0.1"), PORT), Handler)
     DATA.mkdir(exist_ok=True, parents=True)
+    if desk_tls.wanted():
+        server.identity = desk_tls.Identity(DATA)
     guard = ExitStack()
     guard.enter_context(backup.exclusive(DATA))
     configured, pending_switch = server_database_switch.initial(DATA, os.environ.get(server_database.SERVER_CONNECTION))
@@ -2294,6 +2336,8 @@ if __name__ == "__main__":
         Handler.search_order.start_retention(db)
     with closing(db()) as con:
         service_logs.start(DATA, service_logs.settings(con))
+        if not (address := desk_gate.plain_address(server.server_address[0])) or not address.is_loopback:
+            desk_claim.announce(con)
     logging.getLogger("server").info("Noctiflux listening on port %s", PORT)
     if docker_mods.available():
         apply_startup_mods()

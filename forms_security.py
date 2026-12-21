@@ -8,6 +8,9 @@ import time
 DEFAULT_ATTEMPTS = 10
 DEFAULT_MINUTES = 20
 DEFAULT_EXPIRY = 1440
+# One household or proxy can share an address, so it gets more room than an account.
+ADDRESS_ALLOWANCE = 5
+TRACKED = 20_000
 MAX_SETTING = 2**31 - 1
 attempts = {}
 guard = threading.Lock()
@@ -44,6 +47,35 @@ def scope(con, username):
     return (database or con, username)
 
 
+def address_scope(con, address):
+    return scope(con, ("address", address))
+
+
+def address_limits(options):
+    return {**options, "maxAttempts": options["maxAttempts"] * ADDRESS_ALLOWANCE}
+
+
+def tries_left(key, options):
+    with guard:
+        state = attempts.get(key)
+        recent = state and state[1] >= time.time() - options["lockoutMinutes"] * 60
+        return max(0, options["maxAttempts"] - (state[0] if recent else 0))
+
+
+def spoken(seconds):
+    count, unit = (seconds, "second") if seconds < 60 else (math.ceil(seconds / 60), "minute")
+    return f"{count} {unit}" + ("" if count == 1 else "s")
+
+
+def make_room(now):
+    # Sign-in names come from strangers, so the table has to stay bounded.
+    if len(attempts) < TRACKED:
+        return
+    oldest = sorted(attempts, key=lambda key: (attempts[key][2] > now, attempts[key][1]))
+    for key in oldest[:TRACKED // 10]:
+        del attempts[key]
+
+
 def clear(key):
     with guard:
         attempts.pop(key, None)
@@ -72,5 +104,6 @@ def finish(key, verified, options):
             window = options["lockoutMinutes"] * 60
             count = previous[0] + 1 if previous and previous[1] >= now - window else 1
             until = now + window if count >= options["maxAttempts"] else 0
+            make_room(now)
             attempts[key] = (count, now, until)
         return 0

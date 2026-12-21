@@ -4,9 +4,10 @@ import media_connections
 import re
 from urllib.error import HTTPError
 from urllib.parse import quote
-from urllib.request import Request, urlopen
+from urllib.request import Request
 
 from ordinal_case import ORDINAL_CASE
+from outbound_guard import urlopen
 
 KIND="jellyfin.refresh"
 EMBY="emby.refresh"

@@ -8,6 +8,7 @@ from pathlib import Path
 from urllib.parse import quote, urljoin, urlsplit, urlunsplit
 
 import native_files
+import outbound_guard
 import plugin_settings
 from native_variables import expand
 
@@ -47,7 +48,7 @@ def _legacy_request_target(target):
 
 def _connect(server):
     connection_type = HTTPSConnection if server.scheme == "https" else HTTPConnection
-    return connection_type(server.hostname, server.port, timeout=60)
+    return outbound_guard.guard(connection_type(server.hostname, server.port, timeout=60))
 
 
 def _dav_request(connection, origin, method, target, headers, *, legacy, reader=None, offset=0, length=None,

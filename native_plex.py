@@ -4,8 +4,10 @@ import ssl
 import unicodedata
 import media_connections
 from urllib.parse import quote
-from urllib.request import Request,urlopen
+from urllib.request import Request
 from xml.etree import ElementTree
+
+from outbound_guard import urlopen
 
 UPDATER="plex.refresh"
 ANALYZE="plex.analyze"

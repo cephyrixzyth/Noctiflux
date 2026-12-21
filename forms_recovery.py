@@ -9,6 +9,8 @@ from urllib.parse import parse_qs
 
 import audit_log
 import auth
+import desk_gate
+import forms_security
 import native_email
 
 
@@ -55,9 +57,20 @@ def receive_request(handler, con):
         return handler.send_error(400)
     values = parse_qs(handler.rfile.read(size).decode(), max_num_fields=4).get("identity", [])
     identity = values[0].strip() if len(values) == 1 else ""
-    if identity:
-        request_link(con, identity, "http://" + handler.headers["Host"], handler.client_address[0])
+    if identity and may_request(con, identity, handler.client_address[0]):
+        request_link(con, identity, desk_gate.base_url(handler), handler.client_address[0])
     return page(handler, "Reset password", f"<p>{REQUESTED}</p>")
+
+
+def may_request(con, identity, address):
+    """Limit reset mail per recipient and per caller. The page answers the same either way."""
+    checks = ((("reset", identity.casefold()), 3), (("reset from", address), 12))
+    keys = [(forms_security.scope(con, name), limit) for name, limit in checks]
+    if any(forms_security.retry_after(key) for key, _ in keys):
+        return False
+    for key, limit in keys:
+        forms_security.finish(key, False, {"maxAttempts": limit, "lockoutMinutes": 15})
+    return True
 
 
 def request_link(con, identity, base, ip):

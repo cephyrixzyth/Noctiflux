@@ -3,6 +3,9 @@ import argparse
 import audit_log
 import console_sessions
 import console_permissions
+import desk_claim
+import desk_gate
+import desk_visits
 import forms_security
 import oidc_login
 import getpass
@@ -14,6 +17,7 @@ import sqlite3
 import time
 from email.errors import HeaderParseError
 from email.headerregistry import Address
+from html import escape
 from http.cookies import SimpleCookie
 from pathlib import Path
 from urllib.parse import parse_qs
@@ -110,6 +114,7 @@ def setup(con):
     """)
     oidc_login.setup(con)
     console_sessions.retire_with(con, "sessions")
+    desk_visits.setup(con)
     initial_account(con)
 
 
@@ -127,8 +132,8 @@ def principal(con, handler):
     external=oidc_login.principal(con,handler)
     if external:
         return external
-    if not oidc_login.enabled(con) and not con.execute("SELECT 1 FROM users LIMIT 1").fetchone():
-        return ("local","admin")
+    if desk_claim.unclaimed(con):
+        return ("local","admin") if desk_claim.admits(handler) else None
     cookies = SimpleCookie()
     cookies.load(handler.headers.get("Cookie",""))
     token = cookies.get("hf_session")
@@ -139,16 +144,18 @@ def principal(con, handler):
             return None
         row = con.execute("""SELECT name,role FROM sessions JOIN users ON sessions.user=users.name
                              WHERE id=? AND expires>?""", (session.key, now)).fetchone()
-        if row:
-            console_sessions.renew(con, handler, "sessions", session, now)
-            handler.forms_session = session.key
+        if row and desk_visits.still_valid(con, session.key, now, handler):
+            console_sessions.renew(con, handler, "sessions", session, now, secure=desk_gate.secure(handler))
+            handler.forms_session = handler.desk_session = session.key
             return row
 
 
 def authorize(handler, con, write=False):
     actor = principal(con,handler)
     if not actor:
-        if not write and handler.path=="/":
+        if not write and handler.path=="/" and desk_claim.unclaimed(con):
+            desk_claim.page(handler)
+        elif not write and handler.path=="/":
             handler.reply(oidc_login.login_page(con, LOGIN),"text/html; charset=utf-8")
         else:
             handler.send_error(401)
@@ -156,7 +163,7 @@ def authorize(handler, con, write=False):
     if not console_permissions.route_allowed(actor[1], handler.path, write):
         handler.send_error(403)
         return False
-    if console_permissions.mask(actor[1]) is None and write and handler.path != "/change-password" and (actor[1]=="viewer" or actor[1]!="admin" and handler.path in ("/report-schedules","/smtp-settings","/api-settings","/docker-mods","/flux-settings","/system-maintenance","/backups","/backups/import","/forge-settings","/media-connections","/settings","/libraries","/drop-settings","/tasks","/repository","/failures","/webhooks","/access-rules","/sign-in-settings","/recovery-emails","/oidc-settings")):
+    if console_permissions.mask(actor[1]) is None and write and handler.path not in console_permissions.OWN_ACCOUNT and (actor[1]=="viewer" or actor[1]!="admin" and handler.path in ("/report-schedules","/smtp-settings","/api-settings","/docker-mods","/flux-settings","/system-maintenance","/backups","/backups/import","/forge-settings","/media-connections","/settings","/libraries","/drop-settings","/tasks","/repository","/failures","/webhooks","/access-rules","/sign-in-settings","/recovery-emails","/oidc-settings")):
         handler.send_error(403)
         return False
     handler.actor = actor
@@ -196,14 +203,29 @@ def log_sign_in(con, name, action, observe):
         observe(name, action)
 
 
-def reject_login(handler, con, name, wait, observe):
-    with con:
-        log_sign_in(con, name, "Sign-in blocked by lockout" if wait else "Sign-in failed", observe)
+def login_page(con, notice, location):
+    page = oidc_login.login_page(con, LOGIN)
+    page = page.replace(b"<form ", f'<p role="alert">{escape(notice)}</p><form '.encode(), 1)
+    return page.replace(b'action="/login"', f'action="{escape(location if location != "/" else "/login")}"'.encode(), 1)
+
+
+def reject_login(handler, con, name, wait, observe, *, known, left=None, minutes=0, location="/"):
+    if known:
+        with con:
+            log_sign_in(con, name, "Sign-in blocked by lockout" if wait else "Sign-in failed", observe)
+    headers = {"Cache-Control": "no-store"}
     if wait:
-        return handler.reply(b"Account temporarily locked. Try signing in again later.",
-                             kind="text/plain; charset=utf-8", code=429,
-                             headers={"Retry-After":str(wait), "Cache-Control":"no-store"})
-    return handler.send_error(401,"Sign-in failed")
+        headers["Retry-After"] = str(wait)
+        notice = f"Too many failed tries. Try again in {forms_security.spoken(wait)}."
+    elif left == 0:
+        notice = f"That sign-in did not work. Sign-in is now paused for {forms_security.spoken(minutes * 60)}."
+    else:
+        notice = "That sign-in did not work."
+        if left <= 3:
+            notice += (f" {left} more failed {'try' if left == 1 else 'tries'} will pause sign-in"
+                       f" for {forms_security.spoken(minutes * 60)}.")
+    return handler.reply(login_page(con, notice, location), "text/html; charset=utf-8",
+                         code=429 if wait else 401, headers=headers)
 
 
 def login(handler, con, *, location="/", observe=None):
@@ -214,40 +236,56 @@ def login(handler, con, *, location="/", observe=None):
     name = form.get("user",[""])[0]
     password = form.get("password",[""])[0]
     row = credentials(con, name)
-    if row is None:
-        password_matches(password, None)
-        return handler.send_error(401,"Sign-in failed")
+    options = forms_security.settings(con)
+    # Unknown names are counted like real ones, so a pause does not reveal which accounts exist.
     key = forms_security.scope(con, name)
-    if wait := forms_security.retry_after(key):
-        return reject_login(handler, con, name, wait, observe)
+    origin = forms_security.address_scope(con, getattr(handler, "client_address", ("",))[0])
+
+    def reject(wait=0):
+        return reject_login(handler, con, name, wait, observe, known=row is not None, location=location,
+                            left=forms_security.tries_left(key, options), minutes=options["lockoutMinutes"])
+
+    if wait := max(forms_security.retry_after(key), forms_security.retry_after(origin)):
+        return reject(wait)
     verified = password_matches(password, row)
-    if not con.in_transaction:
-        con.execute("BEGIN IMMEDIATE")
-    current = credentials(con, name)
-    if current != row:
-        if current is None:
-            con.rollback()
-            return handler.send_error(401,"Sign-in failed")
-        verified = password_matches(password, current)
-    wait = forms_security.finish(key, verified, forms_security.settings(con))
+    if row is not None:
+        if not con.in_transaction:
+            con.execute("BEGIN IMMEDIATE")
+        current = credentials(con, name)
+        if current != row:
+            row = current
+            verified = password_matches(password, current)
+            if current is None:
+                con.rollback()
+    wait = forms_security.finish(key, verified, options)
+    if not verified and not wait:
+        forms_security.finish(origin, False, forms_security.address_limits(options))
     if wait or not verified:
-        return reject_login(handler, con, name, wait, observe)
+        return reject(wait)
+    open_session(handler, con, name, time.time(), location=location, observe=observe)
+
+
+def open_session(handler, con, name, now, *, location="/", observe=None):
     token = secrets.token_urlsafe(32)
-    now = time.time()
     session = console_sessions.issue(con, token, now)
     con.execute("DELETE FROM sessions WHERE expires<=?", (now,))
     con.execute("INSERT INTO sessions VALUES(?,?,?)", (session.key, name, session.deadline / 1000))
+    desk_visits.opened(con, session.key, now, handler)
     log_sign_in(con, name, "sign in", observe)
     con.commit()
-    redirect(handler,console_sessions.cookie(con, session),location=location)
+    redirect(handler,console_sessions.cookie(con, session, secure=desk_gate.secure(handler)),location=location)
 
 
-def login_with_audit(handler, con, *, location="/"):
+def sign_in_observer(handler, con):
     def observe(name, action):
         role, = con.execute("SELECT role FROM users WHERE name=?", (name,)).fetchone()
         action = "Signed in" if action=="sign in" else action
         audit_log.observed(con,"Authentication",name,action,"Forms sign-in",name,role,handler.client_address[0])
-    return login(handler,con,location=location,observe=observe)
+    return observe
+
+
+def login_with_audit(handler, con, *, location="/"):
+    return login(handler,con,location=location,observe=sign_in_observer(handler,con))
 
 
 def redirect(handler,cookie,*,location="/"):
