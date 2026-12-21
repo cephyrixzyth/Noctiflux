@@ -45,7 +45,7 @@ def references(con):
     result = []
     for doc in flow_catalog(con).values():
         models = [part.get("settings") for part in doc["steps"]]
-        names = {match[1] for value in (*strings(models), *strings(doc.get("Variables")))
+        names = {match[1] for value in (*strings(models), *strings((doc.get("properties") or {}).get("variables")))
                  for match in TOKEN.finditer(value) if match[1].startswith("resource.")}
         if names:
             result.append((flow_ref(doc), names))

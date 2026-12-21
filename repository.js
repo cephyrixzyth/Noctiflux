@@ -82,8 +82,8 @@
           const placeholder='path.template'
           const needsOutput=Object.values(bundle.flows).some(({steps})=>
             steps.nodes?.some(n=>n.native===placeholder) || steps.blueprint?.steps?.some(p=>p.element===placeholder) ||
-            steps.blueprint?.properties?.Fields?.some(f=>f.Type===4&&f.Name==='Output_File'&&JSON.stringify(f.Options)===JSON.stringify(['Replace Original','Save to Folder'])))
-          const choice=needsOutput?await chooseOutput(Object.values(bundle.flows).some(({steps})=>steps.blueprint?.properties?.Fields?.some(f=>(f.Type===5&&f.Options?.length)||(f.Type===2&&f.Name==='Delete_Directory_If_Empty')))):{}
+            steps.blueprint?.properties?.fields?.some(f=>f.Type===4&&f.Name==='Output_File'&&JSON.stringify(f.Options)===JSON.stringify(['Replace Original','Save to Folder'])))
+          const choice=needsOutput?await chooseOutput(Object.values(bundle.flows).some(({steps})=>steps.blueprint?.properties?.fields?.some(f=>(f.Type===5&&f.Options?.length)||(f.Type===2&&f.Name==='Delete_Directory_If_Empty')))):{}
           if(!choice)return
           await post('/repository',{action:'instantiate',id:item.id,version:v.version,digest:v.digest,name:item.name,...choice})
           result.textContent='Created '+item.name+' in the blueprint library.'

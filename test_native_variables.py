@@ -125,9 +125,9 @@ class VariableFlowTests(unittest.TestCase):
             label,inputs,outputs,typ,icon = interchange.TYPES[kind]
             if outputs is None:
                 outputs = models[i]["outputs"]
-            parts.append(dict(Uid=ids[i],Name=label,element=kind,settings=models[i],Inputs=inputs,
-                              Outputs=outputs,Type=typ,links=[
-                                  dict(Output=port,Input=1,target=ids[target]) for port,target in links[i]]))
+            parts.append(dict(Uid=ids[i],Name=label,element=kind,settings=models[i],inputs=inputs,
+                              outputs=outputs,Type=typ,links=[
+                                  dict(output=port,input=1,target=ids[target]) for port,target in links[i]]))
         doc=dict(Type=0,Uid=str(uuid4()),Name="Variable branching",steps=parts)
         saved=interchange.from_native(doc)["steps"]
         self.assertFalse(graph.is_native_draft(saved),saved.get("diagnostics"))

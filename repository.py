@@ -268,7 +268,7 @@ def resolve_output_path(steps, options):
     document = steps.get("blueprint")
     parts = [part for part in (document or {}).get("steps", [])
              if part.get("element") == interchange.OUTPUT_PATH]
-    fields = ((document or {}).get("properties") or {}).get("Fields") or []
+    fields = ((document or {}).get("properties") or {}).get("fields") or []
     configured = any(f.get("Name") == "Output_File" and f.get("Type") == 4 and
                      f.get("Options") == ["Replace Original","Save to Folder"] for f in fields)
     if not nodes and not parts and not (configured and "outputMode" in options):
@@ -289,15 +289,15 @@ def resolve_output_path(steps, options):
     label, inputs, outputs, node_type, icon = interchange.TYPES[kind]
     if document:
         props = document.setdefault("properties", {})
-        variables = props.get("Variables") or {}
-        props["Variables"] = variables
+        variables = props.get("variables") or {}
+        props["variables"] = variables
         variables["Output_File"] = mode
         folder = options.get("outputFolder") or "/media"
         variables["Destination_Folder"] = folder
         delete = options.get("deleteOriginal", False)
         if type(delete) is not bool:
             raise ValueError("Delete Original must be a boolean")
-        patterns = cleanup_patterns(props.get("Fields"))
+        patterns = cleanup_patterns(props.get("fields"))
         cleanup = options.get("deleteDirectoryIfEmpty",False)
         has_cleanup = bool(patterns) or any(f.get("Name")=="Delete_Directory_If_Empty" and f.get("Type")==2 for f in fields)
         if type(cleanup) is not bool or (cleanup and not (delete and has_cleanup and mode=="Save to Folder")):
@@ -328,13 +328,13 @@ def resolve_output_path(steps, options):
                     uid = str(uuid.uuid4())
                 occupied.add(uid)
                 _, ins, outs, typ, image = interchange.TYPES[target_kind]
-                branches.append(dict(Uid=uid, Name="", Label="", element=target_kind,
+                branches.append(dict(Uid=uid, Name="", label="", element=target_kind,
                                      x=part.get("x",0), y=part.get("y",0),
-                                     Inputs=ins, Outputs=outs, Type=typ, icon=image, settings=target_model))
-            part.update(Name="Output_File", Label="", element="logic.if_text",
-                        Inputs=1, Outputs=2, Type=3, icon="fas fa-question",
+                                     inputs=ins, outputs=outs, Type=typ, icon=image, settings=target_model))
+            part.update(Name="Output_File", label="", element="logic.if_text",
+                        inputs=1, outputs=2, Type=3, icon="fas fa-question",
                         settings={"outputs":2,"options":["Replace Original","Save to Folder"],"variable":"Output_File"},
-                        links=[{"Input":1,"Output":n,"target":branch["Uid"]}
+                        links=[{"input":1,"output":n,"target":branch["Uid"]}
                                            for n,branch in enumerate(branches,1)])
             if patterns:
                 test_id = "00e14acb-e0e2-4fc2-9167-724648c48352"
@@ -342,17 +342,17 @@ def resolve_output_path(steps, options):
                 test_id = str(uuid.uuid4()) if test_id in occupied else test_id
                 delete_id = str(uuid.uuid4()) if delete_id in occupied else delete_id
                 occupied.update((test_id,delete_id))
-                branches[1]["links"] = [{"Input":1,"Output":1,"target":test_id}]
+                branches[1]["links"] = [{"input":1,"output":1,"target":test_id}]
                 for uid,title,target_kind,model in (
                         (test_id,"Delete Directory If Empty","logic.if_true",{"variable":"Delete_Directory_If_Empty"}),
                         (delete_id,"Delete Source Folder If Empty",native_files.DELETE,{"if_empty":True,"include_patterns":patterns})):
                     _,ins,outs,typ,image = interchange.TYPES[target_kind]
-                    branches.append(dict(Uid=uid,Name=title,Label="",element=target_kind,settings=model,
+                    branches.append(dict(Uid=uid,Name=title,label="",element=target_kind,settings=model,
                                          x=part.get("x",0),y=part.get("y",0)+220,
-                                         Inputs=ins,Outputs=outs,Type=typ,icon=image))
-                branches[-2]["links"] = [{"Input":1,"Output":1,"target":delete_id}]
-            if part is parts[0] and props.get("Fields"):
-                props["Fields"] = output_fields(props["Fields"], branches[1]["Uid"])
+                                         inputs=ins,outputs=outs,Type=typ,icon=image))
+                branches[-2]["links"] = [{"input":1,"output":1,"target":delete_id}]
+            if part is parts[0] and props.get("fields"):
+                props["fields"] = output_fields(props["fields"], branches[1]["Uid"])
             index = document["steps"].index(part) + 1
             document["steps"][index:index] = branches
         compiled = interchange.from_native(document)["steps"]

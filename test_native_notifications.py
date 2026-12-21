@@ -102,7 +102,7 @@ class NotificationTests(unittest.TestCase):
 
     def test_pushbullet_routes_after_durable_delivery(self):
         def edge(port,target):
-            return {"Input":1,"Output":port,"target":target}
+            return {"input":1,"output":port,"target":target}
         parts = [{"Uid":"entry","element":"flow.failure_input","links":[edge(1,"push")]},
                  {"Uid":"push","element":"notify.pushbullet",
                   "settings":{"title":"Failed","message":"{Filename}"},
@@ -159,7 +159,7 @@ class NotificationTests(unittest.TestCase):
 
     def test_chained_actions_follow_connections(self):
         def link(target):
-            return [{"Input":1,"Output":1,"target":target}]
+            return [{"input":1,"output":1,"target":target}]
         start={"Uid":"start","element":"flow.failure_input","links":link("first")}
         first={"Uid":"first","element":"notify.desk",
                "settings":{"title":"Local"},"links":link("second")}
@@ -177,7 +177,7 @@ class NotificationTests(unittest.TestCase):
     def test_failed_assignment_routes_to_recovery(self):
         from native_variables import SET
         def link(target,port=1):
-            return {"Input":1,"Output":port,"target":target}
+            return {"input":1,"output":port,"target":target}
         parts=[{"Uid":"in","element":"flow.failure_input","links":[link("set")]},
                {"Uid":"set","element":SET,"settings":{"variable":"{Filename}","value":"ok"},
                 "links":[link("normal")],"error_link":link("recover",-1)}]

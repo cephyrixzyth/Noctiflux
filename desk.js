@@ -477,7 +477,7 @@ function matchesFieldCondition(field,value){
 }
 function templateInputs(doc,host){
     const controls=new Map()
-    for(const field of doc.properties.Fields){
+    for(const field of doc.properties.fields){
         if(typeof field?.Name!=='string'||!field.Name) continue
         const type=field.Type??0
         const label=make('label',field.Name)
@@ -495,7 +495,7 @@ function templateInputs(doc,host){
             }
         }
         const binding=templateBinding(doc,field)
-        const current=binding.part?binding.part.settings?.[binding.key]:doc.properties.Variables?.[binding.key]
+        const current=binding.part?binding.part.settings?.[binding.key]:doc.properties.variables?.[binding.key]
         const initial=field.DefaultValue??current
         if(type===2) input.checked=initial===true||initial==='true'
         else if(percent){
@@ -547,7 +547,7 @@ function templateInputs(doc,host){
             const selected=value(control)
             if((field.Required&&(selected===''||selected==null))||!input.reportValidity()) throw Error('Check '+field.Name)
             const {part,key}=templateBinding(target,field)
-            const destination=part?(part.settings??={}):(target.properties.Variables??={})
+            const destination=part?(part.settings??={}):(target.properties.variables??={})
             Object.defineProperty(destination,key,{value:selected,enumerable:true,writable:true,configurable:true})
         }
     }
@@ -778,7 +778,7 @@ function flowItem(flow,canEdit,canPublish) {
         document.getElementById('saved-flow-'+result.id)?.focus()
     }
     if(canEdit)row.append(actionButton('Duplicate',()=>duplicate(false)))
-    if(flow.steps.blueprint?.properties?.Fields?.length) row.append(actionButton("Use template",()=>createFromTemplate(flow)))
+    if(flow.steps.blueprint?.properties?.fields?.length) row.append(actionButton("Use template",()=>createFromTemplate(flow)))
     if(flow.steps.blueprint) row.append(actionButton('Open in editor',()=>{location.href='/blueprints/editor#'+flow.steps.blueprint.Uid}))
     const doc = flow.steps.blueprint
     if(canPublish && (!doc || doc.Type===0))

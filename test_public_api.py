@@ -749,8 +749,8 @@ class PublicWorkflowTests(SignedRequests, unittest.TestCase):
         def part(kind, model, ports, next_part=None):
             inputs, outputs, category = ports
             return dict(Uid=str(uuid.uuid4()), element=kind, Type=category,
-                        Inputs=inputs, Outputs=outputs, settings=model, links=[
-                            dict(Input=1, Output=1, target=next_part["Uid"])] if next_part else [])
+                        inputs=inputs, outputs=outputs, settings=model, links=[
+                            dict(input=1, output=1, target=next_part["Uid"])] if next_part else [])
 
         outcome = part(ff.LOG, {"message":"Failure destination reached", "log_type":2}, (1,1,3))
         target_input = part(ff.FAILURE_INPUT, {}, (0,1,0), outcome)
@@ -764,7 +764,7 @@ class PublicWorkflowTests(SignedRequests, unittest.TestCase):
                 transfer = part(ff.GOTO_FLOW, {"blueprint":{"Uid":target["Uid"],"Name":target["Name"]},
                                                "update_blueprint_used":True}, (1,0,3))
                 if catch:
-                    transfer["error_link"] = dict(Input=1, Output=-1, target=recovered["Uid"])
+                    transfer["error_link"] = dict(input=1, output=-1, target=recovered["Uid"])
                 source = dict(Name=f"Goto with catch {catch}", Type=0, enabled=True,
                               steps=[part(ff.INPUT, {}, (0,1,0), transfer), transfer] + ([recovered] if catch else []))
                 status, saved = self.send("PUT", "/api/flow", source)
@@ -821,13 +821,13 @@ class PublicWorkflowTests(SignedRequests, unittest.TestCase):
         handler = {"Uid": str(uuid.uuid4()), "Name": "Diagnostic handler", "Type": 1, "enabled": True,
                    "default": True, "steps": [
                        {"Uid": first, "element": interchange.FAILURE_INPUT, "Type": 0,
-                        "Name": "Failure Input", "Inputs": 0, "Outputs": 1, "settings": {},
-                        "links": [{"Output": 1, "Input": 1, "target": action}]},
+                        "Name": "Failure Input", "inputs": 0, "outputs": 1, "settings": {},
+                        "links": [{"output": 1, "input": 1, "target": action}]},
                        {"Uid": action, "element": "Script:" + script["id"], "Type": 9,
-                        "Name": "Script", "Inputs": 1, "Outputs": 1, "settings": {}, "links": [],
-                        "error_link": {"Output": -1, "Input": 1, "target": recovery}},
+                        "Name": "Script", "inputs": 1, "outputs": 1, "settings": {}, "links": [],
+                        "error_link": {"output": -1, "input": 1, "target": recovery}},
                        {"Uid": recovery, "element": interchange.LOG, "Type": 3,
-                        "Name": "Recovery", "Inputs": 1, "Outputs": 1, "links": [],
+                        "Name": "Recovery", "inputs": 1, "outputs": 1, "links": [],
                         "settings": {"log_type": 2, "message": "Recovered {FailureReason}"}},
                    ]}
         status, saved = self.send("PUT", "/api/flow", handler)
@@ -913,9 +913,9 @@ class PublicWorkflowTests(SignedRequests, unittest.TestCase):
         uid = str(uuid4())
         doc = failure_flows.native.empty_document(uid, "Desk recovery")
         root, = doc["steps"]
-        log = {"Uid":str(uuid4()),"element":LOG,"Inputs":1,"Outputs":1,
+        log = {"Uid":str(uuid4()),"element":LOG,"inputs":1,"outputs":1,
                "settings":{"log_type":2,"message":"Failure: {FailureReason}"}}
-        root["links"] = [{"Input":1,"Output":1,"target":log["Uid"]}]
+        root["links"] = [{"input":1,"output":1,"target":log["Uid"]}]
         doc["steps"].append(log)
         doc.update(default=True, tags=["operations"], enabled=False)
         with self.con:
@@ -1464,9 +1464,9 @@ class PublicWorkflowTests(SignedRequests, unittest.TestCase):
         from zipfile import ZipFile
 
         def node(kind, inputs, outputs, node_type, target=None):
-            return dict(Uid=str(uuid.uuid4()), element=kind, Inputs=inputs, Outputs=outputs,
+            return dict(Uid=str(uuid.uuid4()), element=kind, inputs=inputs, outputs=outputs,
                         Type=node_type, settings={}, links=[
-                            dict(Input=1, Output=1, target=target)] if target else [])
+                            dict(input=1, output=1, target=target)] if target else [])
 
         child_id = str(uuid.uuid4())
         ending = node(ff.SUBFLOW_OUTPUT,1,0,1)
@@ -1512,7 +1512,7 @@ class PublicWorkflowTests(SignedRequests, unittest.TestCase):
         entry, log = str(uuid.uuid4()), str(uuid.uuid4())
         doc = dict(Uid=str(uuid.uuid4()),Name="Signed failure",Type=1, default=True, steps=[
             dict(Uid=entry,element="flow.failure_input",
-                 links=[dict(Input=1,Output=1,target=log)]),
+                 links=[dict(input=1,output=1,target=log)]),
             dict(Uid=log,element=interchange.LOG,settings={"log_type":2,"message":"Fixture failure"})])
         status, imported = self.send("POST","/api/flow/import",json.dumps(doc))
         self.assertEqual(status,200,imported)
@@ -1610,7 +1610,7 @@ class PublicWorkflowTests(SignedRequests, unittest.TestCase):
     def test_signed_subflow_select_options_keep_portable_labels_and_values(self):
         from flow_editor_catalog import subflow_element
 
-        doc = {"Uid": str(uuid.uuid4()), "Name": "Subflow option fixture", "properties": {"Fields": [
+        doc = {"Uid": str(uuid.uuid4()), "Name": "Subflow option fixture", "properties": {"fields": [
             {"Name": "Mode", "Type": 4, "Options": ["Normal|one", "|literal", "Empty|", "Label|a|b", "Plain"]}
         ]}}
         field, = subflow_element(doc)["fields"]
@@ -1638,9 +1638,9 @@ class PublicWorkflowTests(SignedRequests, unittest.TestCase):
                 "Uid": identity, "Name": "Deferred failure completion", "Type": 1, "enabled": True, "default": True,
                 "steps": [
                     {"Uid": entry, "Type": 7, "element": interchange.FAILURE_INPUT,
-                     "links": [{"Input": 1, "Output": 1, "target": delay}]},
+                     "links": [{"input": 1, "output": 1, "target": delay}]},
                     {"Uid": delay, "Type": 3, "element": interchange.SLEEP, "settings": {"milliseconds": 60000},
-                     "links": [{"Input": 1, "Output": 1, "target": missing if recover else terminal}]},
+                     "links": [{"input": 1, "output": 1, "target": missing if recover else terminal}]},
                     {"Uid": terminal, "Type": 3, "element": interchange.COMPLETE},
                 ],
             }
@@ -1798,7 +1798,7 @@ class PublicWorkflowTests(SignedRequests, unittest.TestCase):
         entry, message = str(uuid.uuid4()), str(uuid.uuid4())
         flow = dict(Name="Report failure", Type=1, steps=[
             dict(Uid=entry, element="flow.failure_input",
-                 links=[dict(Input=1, Output=1, target=message)]),
+                 links=[dict(input=1, output=1, target=message)]),
             dict(Uid=message, element=interchange.LOG,
                  settings={"log_type":2,"message":"Copied handler ran"}),
         ])
@@ -1835,7 +1835,7 @@ class PublicWorkflowTests(SignedRequests, unittest.TestCase):
         root = "/api/flow"
         entry, record = str(uuid.uuid4()), str(uuid.uuid4())
         part = dict(Uid=entry, element="flow.failure_input",
-                    Type=0, Inputs=0, Outputs=1, links=[])
+                    Type=0, inputs=0, outputs=1, links=[])
         starter = dict(Name="Failures", Type=1, enabled=True, steps=[part])
         status, initial = self.send("PUT", root, starter)
         self.assertEqual(status, 200, initial)
@@ -1850,7 +1850,7 @@ class PublicWorkflowTests(SignedRequests, unittest.TestCase):
         self.assertEqual((second["name"],second["default"],second["enabled"]), ("Failures (2)",False,False))
 
         _, saved = self.send("PUT", root, {**initial, "description":"A saved handler",
-            "steps":[{**part,"links":[dict(Input=1,Output=1,target=record)]},
+            "steps":[{**part,"links":[dict(input=1,output=1,target=record)]},
                      dict(Uid=record, element=interchange.LOG, Type=3,
                           settings={"log_type":2,"message":"Saved message"})]})
         self.assertEqual(saved["uid"], identifier)
@@ -2068,12 +2068,12 @@ class PublicWorkflowTests(SignedRequests, unittest.TestCase):
         first["links"][0]["target"] = script
         definition["steps"][1:1] = [
             {"Uid": script, "element": native_javascript.INLINE, "Type": 2,
-             "Inputs": 1, "Outputs": 1, "settings": {"code": "return 1;", "outputs": 1},
-             "links": [dict(Input=1, Output=1, target=pattern)]},
+             "inputs": 1, "outputs": 1, "settings": {"code": "return 1;", "outputs": 1},
+             "links": [dict(input=1, output=1, target=pattern)]},
             {"Uid": pattern, "element": interchange.PATTERN_REPLACE, "Type": 2,
-             "Inputs": 1, "Outputs": 2, "settings": {"use_working_file_name": True,
+             "inputs": 1, "outputs": 2, "settings": {"use_working_file_name": True,
                  "replacements": [{"Key": "selected", "Value": "renamed"}]},
-             "links": [dict(Input=1, Output=1, target=terminal["Uid"])]},
+             "links": [dict(input=1, output=1, target=terminal["Uid"])]},
         ]
         code, flow = self.send("PUT", "/api/flow", definition)
         self.assertEqual(code, 200, flow)
@@ -2161,8 +2161,8 @@ class PublicWorkflowTests(SignedRequests, unittest.TestCase):
         first, terminal = definition["steps"]
         selection = {
             "Uid": str(uuid.uuid4()), "element": interchange.SET_WORKING_FILE,
-            "Type": 2, "Inputs": 1, "Outputs": 1, "settings": {"file": str(output)},
-            "links": [dict(Input=1, Output=1, target=terminal["Uid"])],
+            "Type": 2, "inputs": 1, "outputs": 1, "settings": {"file": str(output)},
+            "links": [dict(input=1, output=1, target=terminal["Uid"])],
         }
         first["links"][0]["target"] = selection["Uid"]
         definition["steps"].insert(1, selection)
@@ -2205,17 +2205,17 @@ class PublicWorkflowTests(SignedRequests, unittest.TestCase):
     def test_legacy_output_path_requires_authored_template_values(self):
         from libraries import queued_selection_path
 
-        properties = {"Variables": {"Destination": "/publication", "OutputName": "result.txt"}}
+        properties = {"variables": {"Destination": "/publication", "OutputName": "result.txt"}}
         self.assertEqual(queued_selection_path("{Destination}/{OutputName}", properties),
                          "/publication/result.txt")
         self.assertIsNone(queued_selection_path("{Destination}/{file.name}", properties))
         self.assertIsNone(queued_selection_path("{Destination}/{OutputName!}", properties))
         self.assertIsNone(queued_selection_path("{Destination}/{OutputName}",
-                         {"Variables": {"Destination": "/publication", "OutputName": "{runtimeName}"}}))
+                         {"variables": {"Destination": "/publication", "OutputName": "{runtimeName}"}}))
         original = {"folder.original.path": "/library/source"}
         self.assertEqual(queued_selection_path("{folder.original.path}/result.txt", None, original=original),
                          "/library/source/result.txt")
-        override = {"Variables": {"folder.original.path": "/publication"}}
+        override = {"variables": {"folder.original.path": "/publication"}}
         self.assertEqual(queued_selection_path("{folder.original.path}/result.txt", override, original=original),
                          "/publication/result.txt")
         self.assertIsNone(queued_selection_path("{file.path}/result.txt", None, original=original))
@@ -2245,7 +2245,7 @@ class PublicWorkflowTests(SignedRequests, unittest.TestCase):
                 plan = {"blueprint": {"steps": [{"Uid": part, "element": kind,
                         "settings": {"code": source, "outputs": 2} if kind == inline else {}}]}}
                 if authored:
-                    plan["blueprint"]["properties"] = {"Variables": authored}
+                    plan["blueprint"]["properties"] = {"variables": authored}
                 if kind == saved:
                     plan["scriptBundle"] = {"documents": {saved[7:]: {"language": 4, "code": code}}}
                 self.con.execute("UPDATE jobs SET steps=? WHERE id=?", (json.dumps(plan), job))
@@ -2411,13 +2411,13 @@ class PublicWorkflowTests(SignedRequests, unittest.TestCase):
         import native_notifications
 
         def part(kind, model, outputs=1):
-            return dict(Uid=str(uuid.uuid4()),element=kind,Type=1,Inputs=1,Outputs=outputs,settings=model)
+            return dict(Uid=str(uuid.uuid4()),element=kind,Type=1,inputs=1,outputs=outputs,settings=model)
 
         def handler(identifier, name, actions, **options):
             document = native_notifications.empty_document(identifier,name)
             document["steps"].extend(actions)
             for start,end in zip(document["steps"],document["steps"][1:]):
-                start["links"] = [dict(Input=1,Output=1,target=end["Uid"])]
+                start["links"] = [dict(input=1,output=1,target=end["Uid"])]
             status, result = self.send("PUT","/api/flow",document | options)
             self.assertEqual(status,200,result)
             return result
@@ -2572,9 +2572,9 @@ class PublicWorkflowTests(SignedRequests, unittest.TestCase):
 
         entry_id, output_id = str(uuid.uuid4()), str(uuid.uuid4())
         subflow = dict(Uid=identifier, Name=file_flow["name"], Type=2, steps=[
-            dict(Uid=entry_id, element=interchange.SUBFLOW_INPUT, Type=0, Inputs=0, Outputs=1,
-                 links=[dict(Input=1,Output=1,target=output_id)]),
-            dict(Uid=output_id, element=interchange.SUBFLOW_OUTPUT, Type=1, Inputs=1, Outputs=0,
+            dict(Uid=entry_id, element=interchange.SUBFLOW_INPUT, Type=0, inputs=0, outputs=1,
+                 links=[dict(input=1,output=1,target=output_id)]),
+            dict(Uid=output_id, element=interchange.SUBFLOW_OUTPUT, Type=1, inputs=1, outputs=0,
                  settings={"output":1}),
         ])
         status, saved_subflow = self.send("PUT",path,subflow)
@@ -2616,13 +2616,13 @@ class PublicWorkflowTests(SignedRequests, unittest.TestCase):
         start, end = definition["steps"]
         _, inputs, outputs, element_type, _ = interchange.TYPES[interchange.LOG]
         log = dict(Uid=str(uuid.uuid4()), element=interchange.LOG,
-                   Inputs=inputs, Outputs=outputs, Type=element_type,
+                   inputs=inputs, outputs=outputs, Type=element_type,
                    settings={"log_type": 0, "message": "Initial"},
-                   links=[dict(Input=1, Output=1, target=end["Uid"])],
-                   error_link=dict(Input=1, Output=-1, target=end["Uid"]))
+                   links=[dict(input=1, output=1, target=end["Uid"])],
+                   error_link=dict(input=1, output=-1, target=end["Uid"]))
         start["links"][0]["target"] = log["Uid"]
         definition["steps"].insert(1, log)
-        definition["properties"]["Fields"] = [
+        definition["properties"]["fields"] = [
             dict(Name="Message", FlowElementField=log["Uid"]+".message")]
         status, original = self.send("PUT", root, definition)
         self.assertEqual(status, 200, original)
@@ -3435,8 +3435,8 @@ class PublicWorkflowTests(SignedRequests, unittest.TestCase):
         self.assertEqual(code,201,script)
         start, evaluate, confirm = [str(uuid.uuid4()) for _ in range(3)]
         def part(uid,kind,category,inputs,model,link=None):
-            return dict(Uid=uid,element=kind,Type=category,Inputs=inputs,Outputs=1,settings=model,
-                        links=[dict(Input=1,Output=1,target=link)] if link else [])
+            return dict(Uid=uid,element=kind,Type=category,inputs=inputs,outputs=1,settings=model,
+                        links=[dict(input=1,output=1,target=link)] if link else [])
         code, saved = self.send("PUT","/api/flow",{"Name":"Pinned script","Type":0,"enabled":True,
             "steps":[part(start,"file.input",0,0,{},evaluate),
                      part(evaluate,"Script:Scorer",9,1,{},confirm),
@@ -3484,8 +3484,8 @@ function Script(Branch, Text, Count, Flag, Choices, Optional) {
         self.assertEqual(status, 201, script)
 
         def part(kind, node_type, model, next_id=None):
-            return dict(Uid=str(uuid.uuid4()), element=kind, Type=node_type, Inputs=int(node_type != 0),
-                        Outputs=1, settings=model, links=[dict(Input=1, Output=1, target=next_id)] if next_id else [])
+            return dict(Uid=str(uuid.uuid4()), element=kind, Type=node_type, inputs=int(node_type != 0),
+                        outputs=1, settings=model, links=[dict(input=1, output=1, target=next_id)] if next_id else [])
 
         model = dict(Text="  expanded-{Probe} {Missing}  ", Count="03", Flag="TRUE", Choices=["{Probe}", "second"])
         second = part("Script:" + script["id"], 9, {**model, "Branch": "saved", "Optional": "saved"})
@@ -3494,7 +3494,7 @@ function Script(Branch, Text, Count, Flag, Choices, Optional) {
         prefix = second["Uid"] + "."
         status, saved = self.send("PUT", "/api/flow", {
             "Uid": str(uuid.uuid4()), "Name": "JavaScript parameters", "enabled": True, "Type": 0,
-            "steps": [source_node, first, second], "properties": {"Variables": {
+            "steps": [source_node, first, second], "properties": {"variables": {
                 "Probe": "ready", prefix + "Text": "literal-{Probe}", prefix + "Count": 0,
                 prefix + "Flag": False, prefix + "Optional": None,
             }},
@@ -3554,9 +3554,9 @@ function Script(Probe, Missing, String) {
         document = interchange.to_native("Scope fixture flow", ["Copy file"])
         document["enabled"] = True
         part = document["steps"][-1]
-        part.update(element="Script:" + saved_script["id"], Type=9, Outputs=1,
+        part.update(element="Script:" + saved_script["id"], Type=9, outputs=1,
                     settings={"Probe": 3, "String": "bound"})
-        document["properties"] = {"Variables": {part["Uid"] + ".Probe": 17}}
+        document["properties"] = {"variables": {part["Uid"] + ".Probe": 17}}
         status, saved = self.send("PUT", "/api/flow", document)
         self.assertEqual(status, 200, saved)
         key, = self.con.execute("SELECT id FROM flows WHERE name='Scope fixture flow'").fetchone()
@@ -3593,7 +3593,7 @@ function Script() { return watched === 'sample.txt' ? 0 : job.fail('Missing Shar
         self.assertEqual(status, 201, parameterless)
         document = interchange.to_native("Parameterless module flow", ["Copy file"])
         document["enabled"] = True
-        document["steps"][-1].update(element="Script:" + parameterless["id"], Type=9, Outputs=1, settings={})
+        document["steps"][-1].update(element="Script:" + parameterless["id"], Type=9, outputs=1, settings={})
         status, saved = self.send("PUT", "/api/flow", document)
         self.assertEqual(status, 200, saved)
         key, = self.con.execute("SELECT id FROM flows WHERE name='Parameterless module flow'").fetchone()
@@ -3637,10 +3637,10 @@ function Script() {
         document["enabled"] = True
         step = document["steps"][1]
         following = str(uuid.uuid4())
-        step.update(element="Script:" + script["id"], Type=9, Outputs=1, settings={},
-                    links=[{"Input": 1, "Output": 1, "target": following}])
+        step.update(element="Script:" + script["id"], Type=9, outputs=1, settings={},
+                    links=[{"input": 1, "output": 1, "target": following}])
         document["steps"].append(dict(Uid=following, element="function.javascript",
-            Type=2, Inputs=1, Outputs=1, links=[], settings={"outputs": 1, "code": """
+            Type=2, inputs=1, outputs=1, links=[], settings={"outputs": 1, "code": """
 if (vars.get("DynamicVersion") !== 17 || vars.get("DynamicMissing") !== true)
     return job.fail('The queued dynamic import changed');
 return 0;
@@ -3700,12 +3700,12 @@ return 0;
         start, evaluate, error = [str(uuid.uuid4()) for _ in range(3)]
         document = {"Uid": str(uuid.uuid4()), "Name": "Named Shell flow", "Type": 0, "enabled": True,
                     "steps": [
-                        {"Uid": start, "element": interchange.INPUT, "Type": 0, "Inputs": 0, "Outputs": 1,
-                         "settings": {}, "links": [{"Input": 1, "Output": 1, "target": evaluate}]},
-                        {"Uid": evaluate, "element": "Script:" + script["id"], "Type": 9, "Inputs": 1,
-                         "Outputs": 2, "settings": {"Probe": "MODEL"},
-                         "links": [{"Input": 1, "Output": 1, "target": error}]},
-                        {"Uid": error, "element": interchange.FAIL, "Type": 3, "Inputs": 1, "Outputs": 0,
+                        {"Uid": start, "element": interchange.INPUT, "Type": 0, "inputs": 0, "outputs": 1,
+                         "settings": {}, "links": [{"input": 1, "output": 1, "target": evaluate}]},
+                        {"Uid": evaluate, "element": "Script:" + script["id"], "Type": 9, "inputs": 1,
+                         "outputs": 2, "settings": {"Probe": "MODEL"},
+                         "links": [{"input": 1, "output": 1, "target": error}]},
+                        {"Uid": error, "element": interchange.FAIL, "Type": 3, "inputs": 1, "outputs": 0,
                          "settings": {"reason": "Wrong branch"}, "links": []},
                     ]}
         status, saved = self.send("PUT", "/api/flow", document)

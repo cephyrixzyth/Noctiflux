@@ -65,7 +65,7 @@ def subflow_element(doc):
     from public_workflows import description_fields
 
     props = doc.get("properties") or {}
-    configured = props.get("Outputs")
+    configured = props.get("outputs")
     labels = []
     if isinstance(configured, dict):
         labels = [str(value) for value in configured.values()]
@@ -74,7 +74,7 @@ def subflow_element(doc):
                   for value in configured]
     fields = []
     model = {"output":1}
-    for field in props.get("Fields") or []:
+    for field in props.get("fields") or []:
         name = field.get("Name") if isinstance(field, dict) else None
         if not isinstance(name, str) or not name:
             continue

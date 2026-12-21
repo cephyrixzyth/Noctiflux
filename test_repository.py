@@ -63,7 +63,7 @@ class RepositoryTests(unittest.TestCase):
         placeholder = {"start":"end","nodes":[{"id":"end","native":interchange.OUTPUT_PATH,
                                                 "model":{},"ports":{}}]}
         doc = interchange.to_native("Example",placeholder)
-        doc["properties"]["Fields"] = [{"Name":"Output","Type":5,"Options":["video"]}]
+        doc["properties"]["fields"] = [{"Name":"output","Type":5,"Options":["video"]}]
         mapping = json.dumps({"/first":"/tmp/first","/second":"/tmp/second"})
         with patch.dict("os.environ",NOCTIFLUX_NATIVE_PATH_MAP=mapping):
             first = repository.resolve_output_path(interchange.from_native(doc)["steps"],
@@ -76,9 +76,9 @@ class RepositoryTests(unittest.TestCase):
             second = json.loads(self.db.execute("SELECT steps FROM flows WHERE id=?",(created,)).fetchone()[0])
         original = first["blueprint"]
         updated = second["blueprint"]
-        self.assertEqual(updated["properties"]["Fields"],original["properties"]["Fields"])
+        self.assertEqual(updated["properties"]["fields"],original["properties"]["fields"])
         self.assertEqual([p["Uid"] for p in updated["steps"]],[p["Uid"] for p in original["steps"]])
-        uid = next(f["FlowElementField"].split(".")[0] for f in updated["properties"]["Fields"]
+        uid = next(f["FlowElementField"].split(".")[0] for f in updated["properties"]["fields"]
                    if f["Name"]=="Destination_Folder")
         for document,folder in ((original,"/first"),(updated,"/second")):
             move = next(p for p in document["steps"] if p["Uid"]==uid)

@@ -39,12 +39,12 @@ class BlueprintTests(unittest.TestCase):
     def test_references_and_dynamic_outcomes(self):
         module = "0d5b4d2e-7d43-4a53-8a5f-0e1c2e9a7b11"
         doc = {"Uid": "5f0c7a0e-1111-4222-8333-444455556666", "Name": "Calls a module", "Type": 0, "steps": [
-            {"Uid": "a", "element": "file.input", "Outputs": 1, "x": 1, "y": 2,
-             "links": [{"Input": 1, "Output": 1, "target": "b"}]},
-            {"Uid": "b", "element": "SubFlow:" + module, "Outputs": 3, "settings": {"output": 1},
-             "links": [{"Input": 1, "Output": 3, "target": "c"}],
-             "error_link": {"Input": 1, "Output": -1, "target": "c"}},
-            {"Uid": "c", "element": "flow.fail", "Outputs": 0, "settings": {"reason": "stop"}}]}
+            {"Uid": "a", "element": "file.input", "outputs": 1, "x": 1, "y": 2,
+             "links": [{"input": 1, "output": 1, "target": "b"}]},
+            {"Uid": "b", "element": "SubFlow:" + module, "outputs": 3, "settings": {"output": 1},
+             "links": [{"input": 1, "output": 3, "target": "c"}],
+             "error_link": {"input": 1, "output": -1, "target": "c"}},
+            {"Uid": "c", "element": "flow.fail", "outputs": 0, "settings": {"reason": "stop"}}]}
         saved = blueprint.encode(doc)
         call = saved["steps"][1]
         self.assertEqual((call["element"], call["outcomes"], call["routes"], call["on_error"]),
@@ -86,13 +86,13 @@ class BlueprintTests(unittest.TestCase):
                    "IntMinimum": 1, "IntMaximum": 100, "Required": False},
                   {"Name": "Keep", "Type": 2, "DefaultValue": False}, {"Name": "Mode", "Type": 4, "Options": ["Fast|f", "Slow|s"]}]
         doc = copy.deepcopy(next(d for d in flow_defaults.definitions() if d["Type"] == 0))
-        doc.setdefault("properties", {})["Fields"] = stored
+        doc.setdefault("properties", {})["fields"] = stored
         published = blueprint.encode(doc)["inputs"]
         self.assertEqual(published[0], {"name": "Quality", "help": "Lower is smaller", "default": 60, "min": 1, "max": 100,
                                         "kind": "slider"})
         self.assertEqual(published[1:], [{"name": "Keep", "default": False, "kind": "flag"},
                                          {"name": "Mode", "options": ["Fast|f", "Slow|s"], "kind": "choice"}])
-        back = blueprint.decode(blueprint.encode(doc))["properties"]["Fields"]
+        back = blueprint.decode(blueprint.encode(doc))["properties"]["fields"]
         self.assertEqual([(f["Name"], f["Type"], f.get("DefaultValue")) for f in back],
                          [("Quality", 6, 60), ("Keep", 2, False), ("Mode", 4, None)])
         with self.assertRaisesRegex(blueprint.BlueprintError, "give it a name"):

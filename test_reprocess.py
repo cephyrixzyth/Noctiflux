@@ -16,8 +16,8 @@ class ReprocessTests(unittest.TestCase):
         doc = {"Name":"Transfer", "Type":0, "steps":[]}
         for key, kind, model in [("in",interchange.INPUT,{}), ("again",reprocess.KIND,{"worker":{"uid":target},"hold_minutes":2})]:
             label, inputs, outputs, typ, icon = interchange.TYPES[kind]
-            doc["steps"].append(dict(Uid=key, element=kind, settings=model, Inputs=inputs, Outputs=outputs,
-                                     Type=typ, links=[dict(Input=1,Output=1,target="again")] if outputs else []))
+            doc["steps"].append(dict(Uid=key, element=kind, settings=model, inputs=inputs, outputs=outputs,
+                                     Type=typ, links=[dict(input=1,output=1,target="again")] if outputs else []))
         steps = interchange.from_native(doc)["steps"]
         with TemporaryDirectory() as tmp, patch.object(app,"DATA",Path(tmp)):
             app.setup()

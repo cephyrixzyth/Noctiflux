@@ -198,7 +198,7 @@ def authored_output_links(links, count):
             break
         if not isinstance(link, dict):
             raise ValueError("Invalid failure flow connection")
-        port = link.get("Output", 0)
+        port = link.get("output", 0)
         if type(port) is int and 1 <= port <= count:
             selected.setdefault(port, link)
     return selected.items()
@@ -248,7 +248,7 @@ def compile_handler(doc, *, node_order=None, authored=False):
             if action in ("NativeTerminal","NativeCondition","NativeLog","NativeFunction","NativeWebRequest","NativeCommand"):
                 step["kind"] = kind
             if action == "NativeFunction" and kind != native_javascript.INLINE:
-                step.update(part=uid, outputs=part.get("Outputs"))
+                step.update(part=uid, outputs=part.get("outputs"))
                 if model is None:
                     step["model"] = {}
             if action == "NativeNotification":
@@ -261,7 +261,7 @@ def compile_handler(doc, *, node_order=None, authored=False):
                 count = native_shell.output_count(step["model"])
                 branched = True
             elif action in ("NativeCondition","NativeFunction"):
-                count = native_outputs(kind,step["model"],part.get("Outputs"))
+                count = native_outputs(kind,step["model"],part.get("outputs"))
                 branched = True
             elif action == "NativeWebRequest" or action == "NativeNotification" and step["provider"] != "Local":
                 count = 2
@@ -273,7 +273,7 @@ def compile_handler(doc, *, node_order=None, authored=False):
             target = error.get("target") if isinstance(error,dict) else None
             if (uid == start or not can_route_error(kind,actions[uid]["action"])
                     or not isinstance(target,str) or target not in nodes
-                    or error != {"Input":1,"Output":-1,"target":target}):
+                    or error != {"input":1,"output":-1,"target":target}):
                 raise ValueError("Unsupported failure error connection")
             edges[uid][-1] = target
             order.add(target,uid)
@@ -302,10 +302,10 @@ def compile_handler(doc, *, node_order=None, authored=False):
                 order.add(endpoint, uid)
         else:
             for link in links:
-                port = link.get("Output") if isinstance(link,dict) else None
+                port = link.get("output") if isinstance(link,dict) else None
                 target = link.get("target") if isinstance(link,dict) else None
                 if (type(port) is not int or not 1 <= port <= count or port in edges[uid]
-                        or not isinstance(target,str) or target not in nodes or link.get("Input") != 1):
+                        or not isinstance(target,str) or target not in nodes or link.get("input") != 1):
                     raise ValueError("Invalid failure flow connection")
                 edges[uid][port] = target
                 order.add(target,uid)
@@ -658,7 +658,7 @@ def empty_document(identifier, name):
 
     identity = UUID(identifier)
     entry = dict(Uid=str(uuid5(identity,"entry")),element="flow.failure_input",
-                 Inputs=0,Outputs=1,Type=0,settings={},x=80,y=60)
+                 inputs=0,outputs=1,Type=0,settings={},x=80,y=60)
     return dict(Uid=str(identity),Name=name,revision=1,Type=1,steps=[entry])
 
 
@@ -755,8 +755,8 @@ def encode_handler(identifier, name, steps, document=None):
             elif outputs is None or kind == native_javascript.INLINE:
                 outputs = native_outputs(kind,step["model"])
             bottom += 100
-            parts[uid] = dict(Uid=uid,element=kind,Inputs=inputs,Outputs=outputs,Type=typ,
-                              Label=label,x=80,y=bottom,settings=step["model"])
+            parts[uid] = dict(Uid=uid,element=kind,inputs=inputs,outputs=outputs,Type=typ,
+                              label=label,x=80,y=bottom,settings=step["model"])
             if icon:
                 parts[uid]["icon"] = icon
             doc["steps"].append(parts[uid])
@@ -765,7 +765,7 @@ def encode_handler(identifier, name, steps, document=None):
     keep = set(matched) | {start["Uid"]}
     doc["steps"] = [p for p in doc["steps"] if p["Uid"] in keep]
     if not order or matched[0] != order[0]:
-        start["links"] = [{"Input":1,"Output":1,"target":matched[0]}]
+        start["links"] = [{"input":1,"output":1,"target":matched[0]}]
     old_steps = {uid:(i,step) for i,(uid,step) in enumerate(zip(order,original))}
     def connections(step,index,uids):
         routes = step.get("routes")
@@ -781,21 +781,21 @@ def encode_handler(identifier, name, steps, document=None):
             part["settings"] = new["model"]
             kind = part["element"]
             if new["action"] == "NativeCommand":
-                part["Outputs"] = native_shell.output_count(new["model"])
+                part["outputs"] = native_shell.output_count(new["model"])
             elif kind == native_javascript.INLINE or kind in TYPES and TYPES[kind][2] is None:
-                part["Outputs"] = native_outputs(kind,new["model"])
+                part["outputs"] = native_outputs(kind,new["model"])
         if native_javascript.name_from_element(element(new)):
             part["element"] = new["kind"]
-            part["Outputs"] = new["outputs"]
+            part["outputs"] = new["outputs"]
         routes = connections(new,index,matched)
         if element(new)==LOG_IMAGE and "2" in routes:
-            part["Outputs"] = 2
+            part["outputs"] = 2
         prior = old_steps.get(uid)
         if prior is None or connections(prior[1],prior[0],order) != routes:
-            part["links"] = [{"Input":1,"Output":int(port),"target":target}
+            part["links"] = [{"input":1,"output":int(port),"target":target}
                                          for port,target in routes.items() if port!="-1"]
             if "-1" in routes:
-                part["error_link"] = {"Input":1,"Output":-1,"target":routes["-1"]}
+                part["error_link"] = {"input":1,"output":-1,"target":routes["-1"]}
             else:
                 part.pop("error_link",None)
     rebuilt_order = []

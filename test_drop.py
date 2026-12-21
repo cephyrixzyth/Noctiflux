@@ -285,12 +285,12 @@ class DropHTTPTests(unittest.TestCase):
         entry, finish = str(uuid4()), str(uuid4())
         document = {
             "Name":"Fixture", "Uid":str(uuid4()), "Type":3,
-            "Fields":[{"Name":"Scale","Variable":"scale","Type":3,"Data":{"Minimum":2,"Maximum":5}}],
+            "fields":[{"Name":"Scale","Variable":"scale","Type":3,"Data":{"Minimum":2,"Maximum":5}}],
             "steps":[
                 {"Uid":entry,"element":"file.input","Type":0,"settings":{},
-                 "Inputs":0,"Outputs":1,"links":[{"Input":1,"Output":1,"target":finish}]},
+                 "inputs":0,"outputs":1,"links":[{"input":1,"output":1,"target":finish}]},
                 {"Uid":finish,"element":"flow.complete","Type":3,"settings":{},
-                 "Inputs":1,"Outputs":0,"links":[]},
+                 "inputs":1,"outputs":0,"links":[]},
             ],
         }
         steps = json.dumps(from_native(document)["steps"])
@@ -888,7 +888,7 @@ class DropHTTPTests(unittest.TestCase):
 
         import drop_fields
 
-        fields = drop_fields.schema({"Fields": [{"Name": "Overlay", "Variable": "overlay", "Type": 7}]})
+        fields = drop_fields.schema({"fields": [{"Name": "Overlay", "Variable": "overlay", "Type": 7}]})
         for media_type in ("image/bmp", "image/svg+xml", "image/AVIF", "image/vnd.noctiflux.fixture"):
             with self.subTest(media_type=media_type):
                 values = {"overlay": f"data:{media_type};base64,AQID"}

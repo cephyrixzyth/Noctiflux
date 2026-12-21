@@ -14,7 +14,7 @@ MAX_HEADER = 16384
 
 
 def schema(doc):
-    declarations = (doc or {}).get("Fields") or []
+    declarations = (doc or {}).get("fields") or []
     if not isinstance(declarations, list):
         raise ValueError("FileDrop fields must be a list")
     result = []

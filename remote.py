@@ -1013,7 +1013,7 @@ def handle(handler, con, data, claim_query):
 
                 queued, = con.execute("SELECT steps FROM jobs WHERE id=?", (key,)).fetchone()
                 if stage == MISSING_GOTO_REASON and (node := missing_goto_parts(json.loads(queued)).get(part.casefold())):
-                    explicit_failure = node.get("Name") or node.get("Label") or elements.short("flow.goto")
+                    explicit_failure = node.get("Name") or node.get("label") or elements.short("flow.goto")
             if explicit_failure:
                 con.execute("UPDATE jobs SET stage=? WHERE id=?", (explicit_failure,key))
         con.execute("UPDATE jobs SET result=?,status=?,stage=? WHERE id=?", (name,status,stage,key))

@@ -1725,7 +1725,7 @@ def _iterate(steps, get_name, get_path, variables, definitions, original_name, o
             variables[_ORIGINAL_WORKING] = False
         return
     nodes = {node["id"]: node for node in steps["nodes"]}
-    initial = steps.get("blueprint",{}).get("properties",{}).get("Variables")
+    initial = steps.get("blueprint",{}).get("properties",{}).get("variables")
     if initial:
         from native_javascript import SCRIPTS, is_part_parameter_key
 
@@ -1747,7 +1747,7 @@ def _iterate(steps, get_name, get_path, variables, definitions, original_name, o
     elif document.get("Type") == 1:
         depth = 1
     native_parts = {part["Uid"]:part for part in parts}
-    labels = {part["Uid"]: part.get("Name") or part.get("Label") or part.get("element")
+    labels = {part["Uid"]: part.get("Name") or part.get("label") or part.get("element")
               for part in steps.get("blueprint", {}).get("steps", [])} if on_node else {}
     key = steps["start"]
     while key is not None:
@@ -1817,14 +1817,14 @@ def _iterate(steps, get_name, get_path, variables, definitions, original_name, o
             if uid == "flow.execute":
                 return
             fallback = elements.short(uid)
-            name = part.get("Name") or part.get("Label") or fallback or node.get("op") or node.get("condition")
+            name = part.get("Name") or part.get("label") or fallback or node.get("op") or node.get("condition")
             level = depth
             if uid == "subflow.input":
                 name = steps["blueprint"].get("Name")
                 uid = "FlowStart"
                 level -= 1
             elif uid.startswith("SubFlow:"):
-                name = part.get("Label") or part.get("Name")
+                name = part.get("label") or part.get("Name")
                 uid = "FlowEnd"
             elif uid == "flow.failure_input":
                 level -= 1
@@ -1872,7 +1872,7 @@ def _iterate(steps, get_name, get_path, variables, definitions, original_name, o
                             and str(plan.get("blueprint", {}).get("Uid", "")).lower() == subflow_uid), None)
             if subflow is None:
                 part = native_parts.get(key, {})
-                element = part.get("Name") or part.get("Label") or native_kind
+                element = part.get("Name") or part.get("label") or native_kind
                 retained = variables[_ORIGINAL_WORKING] and _RENAMED_ORIGINAL not in variables
                 failure = ExplicitFlowFailure(f"Failed to locate sub flow '{subflow_uid}'.", element, key, retained)
                 capture_failed_working_file(failure, get_path(), variables.get(_WORKING_REFERENCE), variables)
@@ -1880,7 +1880,7 @@ def _iterate(steps, get_name, get_path, variables, definitions, original_name, o
         if native_kind in (GOTO_FLOW, FOLDER_ITERATOR, LIST_ITERATOR):
             target_labels = {GOTO_FLOW: elements.short(GOTO_FLOW), FOLDER_ITERATOR: "Folder Iterator", LIST_ITERATOR: "List Iterator"}
             part = native_parts.get(key, {})
-            element = part.get("Name") or part.get("Label") or elements.short("flow.goto")
+            element = part.get("Name") or part.get("label") or elements.short("flow.goto")
             retained = variables[_ORIGINAL_WORKING] and _RENAMED_ORIGINAL not in variables
             ref = node["model"].get(target_setting(native_kind))
             if ref is None:
@@ -1930,7 +1930,7 @@ def _iterate(steps, get_name, get_path, variables, definitions, original_name, o
                 if isinstance(failure, NativeFlowFailure):
                     raise failure
                 part = native_parts.get(key, {})
-                raise NativeFlowFailure(reason, part.get("Name") or part.get("Label") or elements.short("flow.goto"),
+                raise NativeFlowFailure(reason, part.get("Name") or part.get("label") or elements.short("flow.goto"),
                                         variables[_ORIGINAL_WORKING])
             variables[_LAST_FAILURE] = reason
             if on_error:
@@ -1947,14 +1947,14 @@ def _iterate(steps, get_name, get_path, variables, definitions, original_name, o
                     part = native_parts.get(key, {})
                     from interchange import FAIL
                     if part.get("element") == FAIL:
-                        element = part.get("Name") or part.get("Label") or elements.short("flow.fail")
+                        element = part.get("Name") or part.get("label") or elements.short("flow.fail")
                         retained = variables[_ORIGINAL_WORKING] and _RENAMED_ORIGINAL not in variables
                         failure = ExplicitFlowFailure(node["fail"], element, key, retained)
                         capture_failed_working_file(failure, get_path(), reference, variables)
                         raise failure
                     raise ValueError(reason)
                 if subflow_uid:
-                    for field in subflow["blueprint"].get("properties", {}).get("Fields", []) or []:
+                    for field in subflow["blueprint"].get("properties", {}).get("fields", []) or []:
                         binding = field.get("FlowElementField")
                         if isinstance(binding, str) and binding.strip() and field["Name"] in node["model"]:
                             variables[binding] = deepcopy(node["model"][field["Name"]])
@@ -2027,7 +2027,7 @@ def _iterate(steps, get_name, get_path, variables, definitions, original_name, o
                                         UnreadableCopySource, MissingVariableName, MissingRunReference,
                                         CommandPlatformUnavailable)):
                         part = native_parts.get(key, {})
-                        element = part.get("Name") or part.get("Label") or node["native"]
+                        element = part.get("Name") or part.get("label") or node["native"]
                         retained = variables[_ORIGINAL_WORKING] and _RENAMED_ORIGINAL not in variables
                         reason = exc.reported_reason if hasattr(exc, "reported_reason") else str(exc)
                         failure = ExplicitFlowFailure(reason, element, key, retained)
@@ -2045,7 +2045,7 @@ def _iterate(steps, get_name, get_path, variables, definitions, original_name, o
                         raise failure from exc
                     if isinstance(exc, NativeFlowFailure) and exc.element is None:
                         part = native_parts.get(key, {})
-                        exc.element = part.get("Name") or part.get("Label") or node["native"]
+                        exc.element = part.get("Name") or part.get("label") or node["native"]
                         if script_failure:
                             exc.element = "Script: " + exc.element
                     if (node.get("native") == "library.deliver"

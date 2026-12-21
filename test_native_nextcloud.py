@@ -247,8 +247,8 @@ class NextcloudTests(TestCase):
             _, inputs, outputs, type_, _ = interchange.TYPES[kind]
             if outputs is None:
                 outputs = model["outputs"]
-            return dict(Uid=uid, element=kind, Type=type_, Inputs=inputs, Outputs=outputs, settings=model,
-                        links=[dict(Input=1, Output=1, target=link)] if link else [])
+            return dict(Uid=uid, element=kind, Type=type_, inputs=inputs, outputs=outputs, settings=model,
+                        links=[dict(input=1, output=1, target=link)] if link else [])
 
         script = '''if(job.working_file !== "nc:Archive/remote.txt" ||
                        job.working_file_name !== "remote.txt" || job.working_file_size !== 0 ||

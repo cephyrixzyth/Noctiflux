@@ -46,10 +46,10 @@ class FailureFlows(unittest.TestCase):
                 "Uid":"d0df53c5-ba2a-492f-b5e9-1acfdd9d0d21","Name":"Metadata fixture","Type":1,
                 "steps":[
                     {"Uid":"start","element":FAILURE_INPUT,
-                     "links":[{"Input":1,"Output":1,"target":"delay"}]},
+                     "links":[{"input":1,"output":1,"target":"delay"}]},
                     {"Uid":"delay","element":SLEEP,"settings":{"milliseconds":1},
-                     "links":[{"Input":1,"Output":1,"target":"function"}]},
-                    {"Uid":"function","element":INLINE,"Type":2,"Inputs":1,"Outputs":1,"settings":{
+                     "links":[{"input":1,"output":1,"target":"function"}]},
+                    {"Uid":"function","element":INLINE,"Type":2,"inputs":1,"outputs":1,"settings":{
                         "outputs":1,"code":"""
 if (job.original_metadata !== job.metadata) throw Error('Metadata alias lost');
 if (job.metadata.Accuracy !== 1.23456789012345) throw Error('Metadata precision lost');
@@ -191,17 +191,17 @@ return 1;
             "Type":1,"Name":"On failure","Uid":"d0df53c5-ba2a-492f-b5e9-1acfdd9d0d21",
             "steps":[
                 {"Uid":"start","element":"flow.failure_input",
-                 "links":[{"Input":1,"Output":1,"target":"request"}]},
-                {"Uid":"request","element":KIND,"Type":8,"Inputs":1,"Outputs":2,
+                 "links":[{"input":1,"output":1,"target":"request"}]},
+                {"Uid":"request","element":KIND,"Type":8,"inputs":1,"outputs":2,
                  "settings":{"url":f"http://127.0.0.1:{receiver.server_port}/{{file.stem}}",
                           "method":"POST","content_type":"text/plain","response_variable":"received",
                           "body":"{FlowName}|{FailureReason}",
                           "headers":[{"Key":"X-Failed","Value":"{FailedElement}"}]},
-                 "links":[{"Input":1,"Output":1,"target":"delay"},
-                                      {"Input":1,"Output":2,"target":"rejected"}],
-                 "error_link":{"Input":1,"Output":-1,"target":"error"}},
+                 "links":[{"input":1,"output":1,"target":"delay"},
+                                      {"input":1,"output":2,"target":"rejected"}],
+                 "error_link":{"input":1,"output":-1,"target":"error"}},
                 {"Uid":"delay","element":SLEEP,"settings":{"milliseconds":1},
-                 "links":[{"Input":1,"Output":1,"target":"sent"}]},
+                 "links":[{"input":1,"output":1,"target":"sent"}]},
                 {"Uid":"sent","element":LOG,"settings":{"log_type":2,
                  "message":"Sent {web.status_code} {received.number} {received.list}"}},
                 {"Uid":"rejected","element":LOG,"settings":{"log_type":2,"message":"Rejected {web.status_code}"}},
@@ -280,8 +280,8 @@ return 2.9;
             ]
             entries = ((0, 1, "function"),(1, 2, "delay"),(2, 1, "log"))
             for part, port, target in entries:
-                parts[part].setdefault("links",[]).append({"Input":1,"Output":port,"target":target})
-            parts[1]["error_link"] = {"Input":1,"Output":-1,"target":"log"}
+                parts[part].setdefault("links",[]).append({"input":1,"output":port,"target":target})
+            parts[1]["error_link"] = {"input":1,"output":-1,"target":"log"}
             document = {"Uid":"d0df53c5-ba2a-492f-b5e9-1acfdd9d0d21","Name":"Function fixture","Type":1,"steps":parts}
             f.configure(db,{"action":"import","document":document})
             db.commit()
@@ -336,12 +336,12 @@ return 2.9;
             part_id = "a2f5c7d9-9ff9-49fb-ac5a-7d1dff2edc98"
             document = {"Uid":identifier,"Name":"Script failure","Type":1,"steps":[
                 {"Uid":"start","element":"flow.failure_input",
-                 "links":[{"Input":1,"Output":1,"target":"delay"}]},
+                 "links":[{"input":1,"output":1,"target":"delay"}]},
                 {"Uid":"delay","element":SLEEP,"settings":{"milliseconds":60000},
-                 "links":[{"Input":1,"Output":1,"target":part_id}]},
-                {"Uid":part_id,"element":"Script:Branch scorer","Type":9,"Outputs":2,
+                 "links":[{"input":1,"output":1,"target":part_id}]},
+                {"Uid":part_id,"element":"Script:Branch scorer","Type":9,"outputs":2,
                  "settings":{"Suffix":"{FailedElement}"},
-                 "links":[{"Input":1,"Output":2,"target":"log"}]},
+                 "links":[{"input":1,"output":2,"target":"log"}]},
                 {"Uid":"log","element":LOG,"settings":{"log_type":2,"message":"script value {result}"}},
             ]}
             f.configure(db,{"action":"import","document":document})
@@ -406,7 +406,7 @@ return 2.9;
             f.setup(db)
             doc = {"Uid":"83501700-ade9-45f9-a561-38d75d91f687","Name":"Dispatch","Type":1,
                    "steps":[{"Uid":"in","element":"flow.failure_input",
-                             "links":[{"Input":1,"Output":1,"target":"log"}]},
+                             "links":[{"input":1,"output":1,"target":"log"}]},
                             {"Uid":"log","element":LOG,"settings":{"message":"failed","log_type":2}}]}
             f.configure(db,{"action":"import","document":doc})
             db.commit()
@@ -432,7 +432,7 @@ return 2.9;
             parts = [{"Uid":"entry","element":"flow.failure_input"}]
             for number in range(40):
                 uid = str(number)
-                parts[-1]["links"] = [{"Input":1,"Output":1,"target":uid}]
+                parts[-1]["links"] = [{"input":1,"output":1,"target":uid}]
                 parts.append({"Uid":uid,"element":LOG,"settings":{"log_type":2,"message":uid}})
             f.configure(db,{"action":"import","document":{"Type":1,"Name":"Long handler",
                         "Uid":"d0df53c5-ba2a-492f-b5e9-1acfdd9d0d21","steps":parts}})
@@ -457,7 +457,7 @@ return 2.9;
                      {"Uid":"match","element":LOG,"settings":{"log_type":2,"message":"matched"}},
                      {"Uid":"other","element":LOG,"settings":{"log_type":2,"message":"other"}}]
             for index,port,target in [(0,1,"check"),(1,1,"match"),(1,2,"other")]:
-                parts[index].setdefault("links",[]).append({"Input":1,"Output":port,"target":target})
+                parts[index].setdefault("links",[]).append({"input":1,"output":port,"target":target})
             steps = f.native.compile_handler({"Type":1,"steps":parts})
             f.configure(db,{"name":"Extensions","steps":steps,"default":True})
             for filename in ("video.MKV","audio.flac"):
@@ -479,7 +479,7 @@ return 2.9;
                      {"Uid":"end","element":COMPLETE},
                      {"Uid":"fail","element":FAIL,"settings":{"reason":"handler stopped on {file.name}"}}]
             for index,port,target in [(0,1,"branch"),(1,1,"end"),(1,2,"fail")]:
-                parts[index].setdefault("links",[]).append({"Input":1,"Output":port,"target":target})
+                parts[index].setdefault("links",[]).append({"input":1,"output":port,"target":target})
             steps = f.native.compile_handler({"Type":1,"steps":parts})
             f.configure(db,{"name":"Recovery","steps":steps,"default":True})
             for name in ("one.txt","two.wav"):
@@ -506,7 +506,7 @@ return 2.9;
                      {"Uid":"a","element":LOG,"settings":{"log_type":2,"message":"A"}},
                      {"Uid":"b","element":LOG,"settings":{"log_type":2,"message":"B"}}]
             for index,port,target in [(0,1,"check"),(1,1,"a"),(1,2,"b")]:
-                parts[index].setdefault("links",[]).append({"Input":1,"Output":port,"target":target})
+                parts[index].setdefault("links",[]).append({"input":1,"output":port,"target":target})
             doc = {"Name":"Branch test","Uid":"d0df53c5-ba2a-492f-b5e9-1acfdd9d0d21","Type":1,"steps":parts}
             f.configure(db,{"action":"import","document":doc})
             db.commit()

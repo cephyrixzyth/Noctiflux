@@ -294,8 +294,8 @@ exit 0
         model = {"code": code, "outputs": 1}
         start["links"][0]["target"] = uid
         flow["steps"].insert(1, {"Uid": uid, "Type": 2, "element": interchange.CSHARP,
-                                "Inputs": 1, "Outputs": 1, "settings": model,
-                                "links": [dict(Input=1, Output=1, target=finish["Uid"])]})
+                                "inputs": 1, "outputs": 1, "settings": model,
+                                "links": [dict(input=1, output=1, target=finish["Uid"])]})
         with tempfile.TemporaryDirectory() as folder, patch.dict(
                 os.environ, NOCTIFLUX_DOTNET_SDK="/fixture-compiler", NOCTIFLUX_TRUSTED_SHELL_DIR=folder):
             trusted = Path(folder) / (shell.digest(code) + ".cs")

@@ -1773,7 +1773,7 @@ def queued_selection_path(template, properties, *, original=None):
     remainder = TOKEN.sub("", template)
     if "{" in remainder and "}" in remainder:
         return None
-    authored = properties.get("Variables") if isinstance(properties, dict) else None
+    authored = properties.get("variables") if isinstance(properties, dict) else None
     authored = authored if isinstance(authored, dict) else {}
     original = original or {}
     values = {}

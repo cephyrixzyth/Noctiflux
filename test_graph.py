@@ -298,9 +298,9 @@ class GraphTests(unittest.TestCase):
         child_uid = str(uuid4())
         def part(key, kind, metadata, *, output=None, model=None):
             inputs, outputs, category = metadata
-            return {"Uid": key, "element": kind, "Inputs": inputs, "Outputs": outputs,
+            return {"Uid": key, "element": kind, "inputs": inputs, "outputs": outputs,
                     "Type": category, "settings": model or {}, "links": [
-                        {"Input": 1, "Output": 1, "target": output}] if output else []}
+                        {"input": 1, "output": 1, "target": output}] if output else []}
 
         child = {"Type": 2, "Uid": child_uid, "Name": "Disabled child", "enabled": False, "steps": [
             part("start", interchange.SUBFLOW_INPUT, (0,1,0), output="end"),
@@ -331,9 +331,9 @@ class GraphTests(unittest.TestCase):
         from uuid import uuid4
 
         def part(key, kind, inputs, outputs, category, model=None, *, port=1, next_part=None):
-            return {"Uid": key, "element": kind, "Inputs": inputs, "Outputs": outputs,
+            return {"Uid": key, "element": kind, "inputs": inputs, "outputs": outputs,
                     "Type": category, "settings": model or {}, "links": [
-                        {"Input": 1, "Output": port, "target": next_part}] if next_part else []}
+                        {"input": 1, "output": port, "target": next_part}] if next_part else []}
 
         child_uid = str(uuid4())
         child = {"Uid": child_uid, "Name": "Returning child", "Type": 2, "steps": [
@@ -359,12 +359,12 @@ class GraphTests(unittest.TestCase):
         from uuid import uuid4
 
         flow = {"Uid": str(uuid4()), "Name": "Unresolved Goto", "Type": 0, "steps": [
-            {"Uid":"input", "element":interchange.INPUT, "Inputs":0, "Outputs":1, "Type":0,
-             "settings":{}, "links":[{"Input":1, "Output":1, "target":"transfer"}]},
-            {"Uid":"transfer", "element":interchange.GOTO_FLOW, "Inputs":1, "Outputs":0, "Type":3,
+            {"Uid":"input", "element":interchange.INPUT, "inputs":0, "outputs":1, "Type":0,
+             "settings":{}, "links":[{"input":1, "output":1, "target":"transfer"}]},
+            {"Uid":"transfer", "element":interchange.GOTO_FLOW, "inputs":1, "outputs":0, "Type":3,
              "settings":{"blueprint":{"Uid":str(uuid4())}, "update_blueprint_used":True},
-             "error_link":{"Input":1, "Output":-1, "target":"recovery"}},
-            {"Uid":"recovery", "element":interchange.LOG, "Inputs":1, "Outputs":1, "Type":3,
+             "error_link":{"input":1, "output":-1, "target":"recovery"}},
+            {"Uid":"recovery", "element":interchange.LOG, "inputs":1, "outputs":1, "Type":3,
              "settings":{"message":"recovered", "log_type":2}},
         ]}
         self.save(1, interchange.from_native(flow)["steps"])
@@ -438,12 +438,12 @@ class GraphTests(unittest.TestCase):
                     reference = {"Uid": str(uuid4())} if configured else None
                     _, inputs, outputs, native_type, _ = interchange.TYPES[kind]
                     definition = {"Uid": str(uuid4()), "Name": "Unresolved child", "Type": 0, "steps": [
-                        {"Uid": "input", "element": interchange.INPUT, "Inputs": 0, "Outputs": 1,
-                         "Type": 0, "settings": {}, "links": [{"Input": 1, "Output": 1, "target": "caller"}]},
-                        {"Uid": "caller", "element": kind, "Inputs": inputs, "Outputs": outputs,
+                        {"Uid": "input", "element": interchange.INPUT, "inputs": 0, "outputs": 1,
+                         "Type": 0, "settings": {}, "links": [{"input": 1, "output": 1, "target": "caller"}]},
+                        {"Uid": "caller", "element": kind, "inputs": inputs, "outputs": outputs,
                          "Type": native_type, "settings": {interchange.target_setting(kind): reference},
-                         "error_link": {"Input": 1, "Output": -1, "target": "recovery"}},
-                        {"Uid": "recovery", "element": interchange.LOG, "Inputs": 1, "Outputs": 1,
+                         "error_link": {"input": 1, "output": -1, "target": "recovery"}},
+                        {"Uid": "recovery", "element": interchange.LOG, "inputs": 1, "outputs": 1,
                          "Type": 3, "settings": {"log_type": 2, "message": "unexpected recovery"}},
                     ]}
                     job_id = 2 * index + int(configured) + 1

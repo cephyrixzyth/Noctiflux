@@ -27,10 +27,10 @@ def starter(name, summary, icon, steps, kind=0, drop=None, fields=None):
     for row, (key, element, title, settings, routes) in enumerate(steps):
         known = table[element]
         model = {**known["model"], **settings} if known["model"] or settings else None
-        parts.append({"Uid": identity[key], "Name": title, "Color": None, "read_only": False,
-                      "element": element, "x": 96 + 264 * row, "y": 96, "icon": None, "Label": None,
-                      "Inputs": known["inputs"], "Outputs": known["outputs"], "CustomColor": None,
-                      "links": [{"Input": 1, "Output": outcome, "target": identity[target]}
+        parts.append({"Uid": identity[key], "Name": title, "color": None, "read_only": False,
+                      "element": element, "x": 96 + 264 * row, "y": 96, "icon": None, "label": None,
+                      "inputs": known["inputs"], "outputs": known["outputs"], "custom_color": None,
+                      "links": [{"input": 1, "output": outcome, "target": identity[target]}
                                             for outcome, target in sorted(routes.items())] or None,
                       "error_link": None, "Type": known["type"], "settings": model})
     bound = [{**field, "Variable": identity[field["Variable"][0]] + "." + field["Variable"][1],
@@ -38,8 +38,8 @@ def starter(name, summary, icon, steps, kind=0, drop=None, fields=None):
               if field["ConditionField"] else ""} for field in fields] if fields is not None else None
     return {"Uid": str(uuid5(NAMESPACE, name)), "Name": name, "created": UNSET, "modified": UNSET,
             "enabled": False, "revision": 1, "Type": kind, "tags": None, "read_only": False, "default": False,
-            "description": summary, "icon": icon, "properties": {"Outputs": None, "Fields": [], "Variables": {}},
-            "Fields": bound, "drop_options": drop, "steps": parts}
+            "description": summary, "icon": icon, "properties": {"outputs": None, "fields": [], "variables": {}},
+            "fields": bound, "drop_options": drop, "steps": parts}
 
 
 def _encode(name, summary, check, codec):

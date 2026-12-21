@@ -108,11 +108,11 @@ def encode(doc):
     """Describe an engine document as a blueprint."""
     properties = doc.get("properties") or {}
     result = {"format": FORMAT, "id": doc.get("Uid"), "name": doc.get("Name"), "kind": KINDS[doc.get("Type", 0)]}
-    optional = (("summary", doc.get("description") or properties.get("description")), ("author", properties.get("Author")),
-                ("icon", doc.get("icon")), ("tags", doc.get("tags")), ("variables", properties.get("Variables")),
-                ("inputs", _inputs_out(properties.get("Fields"), False)),
-                ("form", _inputs_out(doc.get("Fields"), True) if doc.get("Type") == 3 else None),
-                ("outcomes", properties.get("Outputs")), ("drop", doc.get("drop_options")))
+    optional = (("summary", doc.get("description") or properties.get("description")), ("author", properties.get("author")),
+                ("icon", doc.get("icon")), ("tags", doc.get("tags")), ("variables", properties.get("variables")),
+                ("inputs", _inputs_out(properties.get("fields"), False)),
+                ("form", _inputs_out(doc.get("fields"), True) if doc.get("Type") == 3 else None),
+                ("outcomes", properties.get("outputs")), ("drop", doc.get("drop_options")))
     result.update({key: value for key, value in optional if value})
     result["enabled"] = bool(doc.get("enabled", False))
     for key, source in (("default", "default"), ("locked", "read_only")):
@@ -133,7 +133,7 @@ def encode(doc):
             step["at"] = [part["x"], part["y"]]
         if part.get("settings"):
             step["settings"] = elements.publish_settings(element, part["settings"])
-        routes = {_route_key(element, link["Output"]): link["target"]
+        routes = {_route_key(element, link["output"]): link["target"]
                   for link in part.get("links") or [] if isinstance(link, dict)}
         if routes:
             step["routes"] = routes
@@ -141,10 +141,10 @@ def encode(doc):
         if isinstance(failure, dict) and failure.get("target"):
             step["on_error"] = failure["target"]
         declared = elements.table().get(element)
-        if type(part.get("Outputs")) is int and (declared is None or declared["outputs"] != part["Outputs"]):
-            step["outcomes"] = part["Outputs"]
-        if part.get("Color"):
-            step["color"] = part["Color"]
+        if type(part.get("outputs")) is int and (declared is None or declared["outputs"] != part["outputs"]):
+            step["outcomes"] = part["outputs"]
+        if part.get("color"):
+            step["color"] = part["color"]
         if part.get("read_only"):
             step["locked"] = True
         steps.append(step)
@@ -193,10 +193,10 @@ def decode(blueprint):
         for key, target in routes.items():
             if target not in known:
                 raise BlueprintError(f"{where}: outcome '{key}' leads to a step that does not exist")
-            links.append({"Input": 1, "Output": _route_number(element, key, where), "target": target})
-        if len({link["Output"] for link in links}) != len(links):
+            links.append({"input": 1, "output": _route_number(element, key, where), "target": target})
+        if len({link["output"] for link in links}) != len(links):
             raise BlueprintError(f"{where}: an outcome is routed twice")
-        links.sort(key=lambda link: link["Output"])
+        links.sort(key=lambda link: link["output"])
         failure = step.get("on_error")
         if failure is not None and failure not in known:
             raise BlueprintError(f"{where}: on_error leads to a step that does not exist")
@@ -209,32 +209,32 @@ def decode(blueprint):
             raise BlueprintError(f"{where}: settings must be an object")
         if settings:
             settings = elements.stored_settings(element, settings)
-        outputs = step.get("outcomes", declared["outputs"] if declared else max([link["Output"] for link in links], default=0))
-        parts.append({"Uid": step["id"], "Name": step.get("title") or "", "Color": step.get("color"),
+        outputs = step.get("outcomes", declared["outputs"] if declared else max([link["output"] for link in links], default=0))
+        parts.append({"Uid": step["id"], "Name": step.get("title") or "", "color": step.get("color"),
                       "read_only": bool(step.get("locked", False)), "element": element,
-                      "x": at[0], "y": at[1], "icon": None, "Label": None,
-                      "Inputs": declared["inputs"] if declared else 1, "Outputs": outputs, "CustomColor": None,
+                      "x": at[0], "y": at[1], "icon": None, "label": None,
+                      "inputs": declared["inputs"] if declared else 1, "outputs": outputs, "custom_color": None,
                       "links": links or None,
                       "Type": declared["type"] if declared else _saved_type(element), "settings": settings if settings else None})
         if failure:
-            parts[-1]["error_link"] = {"Input": 1, "Output": -1, "target": failure}
+            parts[-1]["error_link"] = {"input": 1, "output": -1, "target": failure}
     identifier = blueprint.get("id")
     if identifier is not None:
         try:
             identifier = str(UUID(identifier))
         except (ValueError, TypeError, AttributeError):
             raise BlueprintError("Blueprint id must be a UUID") from None
-    properties = {"Outputs": blueprint.get("outcomes") if kind == 2 else None,
-                  "Fields": _inputs_in(blueprint.get("inputs"), False) or [],
-                  "Variables": blueprint.get("variables") or {}}
+    properties = {"outputs": blueprint.get("outcomes") if kind == 2 else None,
+                  "fields": _inputs_in(blueprint.get("inputs"), False) or [],
+                  "variables": blueprint.get("variables") or {}}
     if blueprint.get("author"):
-        properties["Author"] = blueprint["author"]
+        properties["author"] = blueprint["author"]
     doc = {"Name": name, "created": blueprint.get("created") or UNSET, "modified": blueprint.get("modified") or UNSET,
            "enabled": bool(blueprint.get("enabled", False)), "revision": blueprint.get("revision", 1), "Type": kind,
            "tags": blueprint.get("tags"), "read_only": bool(blueprint.get("locked", False)),
            "default": bool(blueprint.get("default", False)), "description": blueprint.get("summary") or "",
            "icon": blueprint.get("icon"), "properties": properties,
-           "Fields": _inputs_in(blueprint.get("form"), True) if kind == 3 else None, "drop_options": blueprint.get("drop"),
+           "fields": _inputs_in(blueprint.get("form"), True) if kind == 3 else None, "drop_options": blueprint.get("drop"),
            "steps": parts}
     if identifier is not None:
         doc = {"Uid": identifier, **doc}

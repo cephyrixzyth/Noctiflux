@@ -20,7 +20,7 @@ import native_jellyfin
 import native_email
 from native_book import EBOOK
 
-CONNECTION_DEFAULTS = {"Input": 0, "Output": 0, "target": str(uuid.UUID(int=0))}
+CONNECTION_DEFAULTS = {"input": 0, "output": 0, "target": str(uuid.UUID(int=0))}
 SET_WORKING_FILE = "file.select"
 PATTERN_REPLACE = "text.replace_pattern"
 PATTERN_MATCH = "text.pattern_match"
@@ -477,8 +477,8 @@ def compile_native(doc, extension_elements=None):
         raise ValueError("Expected a Noctiflux blueprint with steps")
     envelope = {"Name", "Uid", "Type", "revision", "description", "icon", "properties", "steps", "modules", "tags",
                 "enabled", "read_only", "default", "created", "modified"}
-    unknown = set(doc) - envelope - {"Fields", "drop_options"}
-    unsupported = unknown | ({"Fields"} if doc.get("Fields") and doc["Type"] != 3 else set())
+    unknown = set(doc) - envelope - {"fields", "drop_options"}
+    unsupported = unknown | ({"fields"} if doc.get("fields") and doc["Type"] != 3 else set())
     if doc.get("drop_options") and doc["Type"] != 3:
         unsupported.add("drop_options")
     if unsupported:
@@ -492,22 +492,22 @@ def compile_native(doc, extension_elements=None):
     if tags is not None and (not isinstance(tags,list) or not all(isinstance(tag,str) for tag in tags)):
         raise ValueError("Flow tags must be a list of strings")
     props = doc.get("properties", {})
-    supported_properties = {"description", "Author", "Variables", "Fields"}
+    supported_properties = {"description", "author", "variables", "fields"}
     if doc["Type"] == 2:
-        supported_properties.add("Outputs")
+        supported_properties.add("outputs")
     if not isinstance(props, dict) or any(v for k, v in props.items() if k not in supported_properties) or doc.get("modules"):
         raise ValueError("Flow parameters, bundled subflows or other execution properties require a native implementation")
-    output_labels = props.get("Outputs") if doc["Type"] == 2 else None
+    output_labels = props.get("outputs") if doc["Type"] == 2 else None
     if output_labels is not None and (not isinstance(output_labels, list) or not all(
             isinstance(item, dict) and type(item.get("Key", 0)) is int
             and (item.get("Value") is None or isinstance(item["Value"], str)) for item in output_labels)):
         raise ValueError("Subflow outputs must be a list of numbered labels")
-    fields = props.get("Fields")
+    fields = props.get("fields")
     if fields is not None and (not isinstance(fields,list) or not all(
             isinstance(field,dict) and isinstance(field.get("Name"),str) and field["Name"].strip()
             for field in fields)):
         raise ValueError("Template fields must be a list of named fields")
-    initial = props.get("Variables")
+    initial = props.get("variables")
     if initial is not None and not isinstance(initial,dict):
         raise ValueError("Initial flow variables must be a JSON object")
     parts = doc["steps"]
@@ -520,7 +520,7 @@ def compile_native(doc, extension_elements=None):
         if not isinstance(part, dict):
             raise ValueError(f"Invalid part at position {i + 1}")
         key, kind = part.get("Uid"), part.get("element")
-        label = f"{part.get('Name') or part.get('Label') or kind} ({key})"
+        label = f"{part.get('Name') or part.get('label') or kind} ({key})"
         try:
             if isinstance(kind, str) and doc["Type"] == 2:
                 if kind.endswith(SUBFLOW_INPUT):
@@ -536,13 +536,13 @@ def compile_native(doc, extension_elements=None):
                 inputs, outputs = 0, 1
                 node_type = 7 if part.get("Type") == 7 else 0
             elif reference or script:
-                inputs, outputs, node_type = 1, part.get("Outputs"), 9 if script else 10
+                inputs, outputs, node_type = 1, part.get("outputs"), 9 if script else 10
             elif isinstance(kind, str) and kind in TYPES:
                 _, inputs, outputs, node_type, _ = TYPES[kind]
             elif extension:
                 inputs, outputs, node_type = (extension[key] for key in ("inputs", "outputs", "type"))
                 if outputs is None:
-                    outputs = part.get("Outputs")
+                    outputs = part.get("outputs")
                     if type(outputs) is not int or not 0 <= outputs <= 255:
                         raise ValueError("Expected a valid output count")
             else:
@@ -558,7 +558,7 @@ def compile_native(doc, extension_elements=None):
                     if isinstance(entry, dict) else entry for entry in model["match_conditions"]
                 ]}
             if reference or script or kind in NATIVE_TYPES:
-                outputs = native_outputs(kind, model, part.get("Outputs"))
+                outputs = native_outputs(kind, model, part.get("outputs"))
                 if outputs is None:
                     if kind in URL_TYPES:
                         raise ValueError("Unsupported URL node settings or unrecognized function code")
@@ -587,7 +587,7 @@ def compile_native(doc, extension_elements=None):
                 node_type = 3
             if kind in (SHELL, CSHARP) and part.get("Type") == 3:
                 node_type = 3
-            declared_outputs = part.get("Outputs")
+            declared_outputs = part.get("outputs")
             if declared_outputs == 0 and kind in (
                     "logic.matches", native_javascript.INLINE, RANDOM,
                     SHELL, BATCH, POWERSHELL, CSHARP):
@@ -597,20 +597,20 @@ def compile_native(doc, extension_elements=None):
                 declared_outputs = outputs
             if doc["Type"] == 1:
                 # Failure editor documents can omit port metadata. Their actions define the ports.
-                actual = (part.get("Inputs", inputs), part.get("Outputs", outputs), part.get("Type", node_type))
+                actual = (part.get("inputs", inputs), part.get("outputs", outputs), part.get("Type", node_type))
             else:
-                actual = (part.get("Inputs"), declared_outputs, part.get("Type"))
+                actual = (part.get("inputs"), declared_outputs, part.get("Type"))
             if actual != (inputs, outputs, node_type):
                 raise ValueError("unsupported port or element type")
-            supported = {"Uid", "Name", "element", "x", "y", "icon", "Label", "Inputs",
-                         "Outputs", "links", "Type", "settings", "read_only", "Color", "CustomColor"}
+            supported = {"Uid", "Name", "element", "x", "y", "icon", "label", "inputs",
+                         "outputs", "links", "Type", "settings", "read_only", "color", "custom_color"}
             error_target = None
             if reference or script or kind in NATIVE_TYPES or kind == FAIL or extension:
                 supported.add("error_link")
                 error_edge = part.get("error_link")
                 if error_edge is not None:
-                    if (not isinstance(error_edge, dict) or set(error_edge) != {"Input","Output","target"}
-                            or error_edge["Input"] != 1 or error_edge["Output"] != -1 or not isinstance(error_edge["target"], str)):
+                    if (not isinstance(error_edge, dict) or set(error_edge) != {"input","output","target"}
+                            or error_edge["input"] != 1 or error_edge["output"] != -1 or not isinstance(error_edge["target"], str)):
                         raise ValueError("unsupported error connection")
                     error_target = error_edge["target"]
             if set(part) - supported:
@@ -625,10 +625,10 @@ def compile_native(doc, extension_elements=None):
             # can still return to an explicitly stored output connection.
             max_port = MAX_SUBFLOW_OUTPUT if kind == GOTO_FLOW else outputs
             for edge in connections:
-                if not isinstance(edge, dict) or set(edge) != {"Input", "Output", "target"}:
+                if not isinstance(edge, dict) or set(edge) != {"input", "output", "target"}:
                     raise ValueError("unsupported connection")
-                port = edge["Output"]
-                if type(port) is not int or not 1 <= port <= max_port or port in links or edge["Input"] != 1 or not isinstance(edge["target"], str):
+                port = edge["output"]
+                if type(port) is not int or not 1 <= port <= max_port or port in links or edge["input"] != 1 or not isinstance(edge["target"], str):
                     raise ValueError("invalid or ambiguous port")
                 links[port] = edge["target"]
             if reference or script or kind in NATIVE_TYPES or extension:
@@ -725,7 +725,7 @@ def clear_part_editor_fields(doc):
         if isinstance(part, dict):
             part = {**part, "read_only": False}
             part.pop("icon", None)
-            part.pop("CustomColor", None)
+            part.pop("custom_color", None)
         clean.append(part)
     return {**doc, "steps": clean}
 
@@ -781,10 +781,10 @@ def to_native(name, steps, *, namespace=None):
             outputs=len(links)
         elif outputs is None:
             outputs = native_outputs(kind,model)
-        parts.append(dict(Uid=key, Name="", Label=label, element=kind,
-                          Inputs=inputs, Outputs=outputs, Type=node_type, icon=icon,
+        parts.append(dict(Uid=key, Name="", label=label, element=kind,
+                          inputs=inputs, outputs=outputs, Type=node_type, icon=icon,
                           x=80, y=60 + 90 * len(parts), settings=model,
-                          links=[{"Input": 1, "Output": n, "target": uid[target]}
+                          links=[{"input": 1, "output": n, "target": uid[target]}
                                              for n, target in links if target is not None]))
 
     first = steps["start"]
@@ -809,6 +809,6 @@ def to_native(name, steps, *, namespace=None):
         else:
             raise ValueError(f"Node {key} has no supported Noctiflux equivalent")
         if node.get("error"):
-            parts[-1]["error_link"] = {"Input":1, "Output":-1, "target":uid[node["error"]]}
+            parts[-1]["error_link"] = {"input":1, "output":-1, "target":uid[node["error"]]}
     return dict(Name=name, Type=0, revision=1, description="", icon="fas fa-file",
-                properties={"Fields": [], "Variables": {}}, steps=parts)
+                properties={"fields": [], "variables": {}}, steps=parts)

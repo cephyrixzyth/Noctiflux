@@ -18,15 +18,15 @@ from operations import OPS
 
 
 FLOW_FIELDS = ("Uid", "Name", "enabled", "revision", "Type", "tags", "read_only", "steps",
-               "default", "description", "icon", "properties", "Fields", "drop_options",
+               "default", "description", "icon", "properties", "fields", "drop_options",
                "created", "modified", "modules")
 FLOW_WIRE_FIELDS = tuple(key for key in FLOW_FIELDS if key != "modules")
-PART_FIELDS = ("Uid", "Name", "Color", "read_only", "element", "x", "y", "icon",
-               "Label", "Inputs", "Outputs", "CustomColor", "links", "error_link",
+PART_FIELDS = ("Uid", "Name", "color", "read_only", "element", "x", "y", "icon",
+               "label", "inputs", "outputs", "custom_color", "links", "error_link",
                "Type", "settings")
-LINK_FIELDS = ("Input", "Output", "target")
+LINK_FIELDS = ("input", "output", "target")
 SINGLE_LITERAL = re.compile(r"[+-]?(?:[0-9]+(?:\.[0-9]*)?|\.[0-9]+)(?:[eE][+-]?[0-9]+)?")
-PROPERTY_FIELDS = ("description", "Author", "Outputs", "Fields", "Variables")
+PROPERTY_FIELDS = ("description", "author", "outputs", "fields", "variables")
 FLOW_FIELD_TEXT = ("Name", "description", "FlowElementField", "Suffix", "IfName", "IfValue")
 FLOW_FIELD_TEXT_DEFAULTS = {"Name": "", "IfName": "", "IfValue": ""}
 FLOW_FIELD_INTEGERS = ("Type", "IntMinimum", "IntMaximum")
@@ -37,7 +37,7 @@ DROP_FIELD_MEMBERS = ("Name", "Variable", "description", "ConditionField", "Cond
 DROP_OPTION_DEFAULTS = {"Tokens": 0, "Extensions": [], "MaxFileSize": 0, "PreviewMode": 0}
 FLOW_DEFAULTS = {"enabled": True, "revision": 0, "read_only": False, "default": False}
 SIGNED_SAVE_DEFAULTS = {**FLOW_DEFAULTS, "enabled": False, "Type": 0}
-PART_WIRE_DEFAULTS = {"read_only": False, "x": 0, "y": 0, "Inputs": 0, "Outputs": 0, "Type": 0}
+PART_WIRE_DEFAULTS = {"read_only": False, "x": 0, "y": 0, "inputs": 0, "outputs": 0, "Type": 0}
 FLOW_TEXT_WHITESPACE = (" \t\n\v\f\r\u0085\u00a0\u1680"
                         "\u2000\u2001\u2002\u2003\u2004\u2005\u2006\u2007\u2008\u2009\u200a"
                         "\u2028\u2029\u202f\u205f\u3000")
@@ -155,15 +155,15 @@ def flow_properties(value, *, for_storage=False):
     if value is not None and not isinstance(value, dict):
         raise InvalidFlowModel
     raw = model_fields(value or {}, PROPERTY_FIELDS)
-    outputs, fields, variables = (raw.get(key) for key in ("Outputs", "Fields", "Variables"))
+    outputs, fields, variables = (raw.get(key) for key in ("outputs", "fields", "variables"))
     if (outputs is not None and not isinstance(outputs, list)
             or fields is not None and not isinstance(fields, list)
             or variables is not None and not isinstance(variables, dict)):
         raise InvalidFlowModel
-    result = {"Fields": [flow_field(field, for_storage=for_storage) for field in fields or ()],
-              "Variables": variables or {}}
+    result = {"fields": [flow_field(field, for_storage=for_storage) for field in fields or ()],
+              "variables": variables or {}}
     if outputs is not None:
-        result["Outputs"] = [flow_output(output) for output in outputs]
+        result["outputs"] = [flow_output(output) for output in outputs]
     return result
 
 
@@ -189,10 +189,10 @@ def signed_flow_output(doc):
         pass
     if isinstance(data.get("steps"), list):
         data["steps"] = [signed_flow_part(part) for part in data["steps"]]
-    if isinstance(data.get("Fields"), list):
-        data["Fields"] = [wire_members({"Type": 0, "Data": {}, **model_fields(field, DROP_FIELD_MEMBERS)},
+    if isinstance(data.get("fields"), list):
+        data["fields"] = [wire_members({"Type": 0, "Data": {}, **model_fields(field, DROP_FIELD_MEMBERS)},
                                        DROP_FIELD_MEMBERS) if isinstance(field, dict) else field
-                          for field in data["Fields"]]
+                          for field in data["fields"]]
     if isinstance(data.get("drop_options"), dict):
         data["drop_options"] = wire_members({**DROP_OPTION_DEFAULTS, **data["drop_options"]}, DROP_OPTION_FIELDS)
     return wire_members(data, FLOW_WIRE_FIELDS)
@@ -224,7 +224,7 @@ def flow_single(value):
 
 
 def bind_part_members(part):
-    for name in ("Type", "Inputs", "Outputs"):
+    for name in ("Type", "inputs", "outputs"):
         if name in part:
             part[name] = flow_int32(part[name], accepts_text=name != "Type")
     for name in ("x", "y"):
@@ -232,7 +232,7 @@ def bind_part_members(part):
             part[name] = flow_single(part[name])
     if "read_only" in part and type(part["read_only"]) is not bool:
         raise InvalidFlowModel
-    for name in ("Name", "Color"):
+    for name in ("Name", "color"):
         value = part.get(name)
         if value is not None:
             if not isinstance(value, str):
@@ -249,8 +249,8 @@ def translate_link(link, *, outbound=False, signed=False):
     if not signed:
         return link
     link = {**interchange.CONNECTION_DEFAULTS, **link}
-    link["Input"] = flow_int32(link["Input"])
-    link["Output"] = flow_int32(link["Output"])
+    link["input"] = flow_int32(link["input"])
+    link["output"] = flow_int32(link["output"])
     identifier = link["target"]
     normalized = uid(identifier)
     if normalized != identifier.lower():
