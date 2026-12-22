@@ -1638,11 +1638,8 @@ def missing_retry_logs(con, key):
         return {}
     boundary = native_job_logs.runner_boundary(con, key)
     runner = log_text(con, key, "runner", 0, final_newline=True, after_event=boundary)
-    runner = job_events.project_signed_runner_log(con, key, boundary, runner)
     logs = {"runner": runner, "server": log_text(con, key, "server", 0, final_newline=True)}
     plain = job_events.signed_polling_log(con, key, boundary)
-    if plain is not None:
-        plain = job_events.project_recovered_runner_log(con, key, plain, polling=True)
     if plain is not None and plain != runner:
         logs["runner-plain"] = plain
     if boundary is None:
@@ -1659,15 +1656,6 @@ def signed_job_log(handler, con, data, key, action, query):
         content = job_events.signed_polling_log(con, key, boundary) if plain_request else None
         if content is None:
             content = log_text(con, key, source, 0, final_newline=True, after_event=boundary)
-            if source == "runner":
-                if record[0] == "Running":
-                    pass
-                elif plain_request:
-                    content = job_events.project_recovered_runner_log(con, key, content)
-                else:
-                    content = job_events.project_signed_runner_log(con, key, boundary, content)
-        else:
-            content = job_events.project_recovered_runner_log(con, key, content, polling=True)
     else:
         content = native_job_logs.text(con, key, "retired-runner-plain") if plain_request else None
         if content is None:

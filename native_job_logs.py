@@ -1,15 +1,10 @@
 """Import job logs and thumbnails stored beside SQLite backup."""
 
-import gzip
 from itertools import islice
-import os
 import re
 import time
 import zlib
 
-import library_inputs
-import native_files
-THUMBNAIL_LIMIT = 4 * 1024 * 1024
 LOG_ESCAPE = str.maketrans({"&": "&amp;", "<": "&lt;", ">": "&gt;", "'": "&#39;",
                             **{chr(code): f"&#{code};" for code in range(160, 256)}})
 LOG_TIMESTAMP = r"[0-9]{4}-[0-9]{2}-[0-9]{2} [0-9]{2}:[0-9]{2}:[0-9]{2}\.[0-9]+"
@@ -133,32 +128,6 @@ def html_prefix(content, lines):
     return "".join(line + "\n" for line in logical.split("\n", lines)[:lines])
 
 
-def read_artifact(fd, name, limit, *, compressed=False):
-    before = library_inputs.current_file_stat(fd, name)
-    signature = native_files.signature(before)
-    if before.st_size > limit:
-        raise ValueError("Archived file exceeds its size limit")
-    with library_inputs.open_file(fd, name, signature) as source:
-        if compressed:
-            with gzip.GzipFile(fileobj=source) as decoder:
-                content = decoder.read(limit+1)
-        else:
-            content = source.read(limit+1)
-        if native_files.signature(os.fstat(source.fileno())) != signature:
-            raise ValueError("Archived file changed during import")
-        if len(content) > limit:
-            raise ValueError("Archived file exceeds its size limit")
-        return content, before.st_mtime
-
-
 def plain_log(content):
     text = content.decode("utf-8-sig").replace("\r\n","\n").replace("\r","\n")
     return (text if not text or text.endswith("\n") else text+"\n").encode("utf-8")
-
-
-def thumbnail(fd, uid):
-    image, written_at = read_artifact(fd,uid+".webp",THUMBNAIL_LIMIT)
-    if (len(image) < 20 or image[:4] != b"RIFF" or image[8:12] != b"WEBP"
-            or int.from_bytes(image[4:8],"little") != len(image)-8):
-        raise ValueError("Invalid archived WebP thumbnail")
-    return image, written_at
