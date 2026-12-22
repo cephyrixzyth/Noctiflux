@@ -32,7 +32,7 @@ def starter(name, summary, icon, steps, kind="process", drop=None, fields=None):
                       "inputs": known["inputs"], "outputs": known["outputs"], "custom_color": None,
                       "links": [{"input": 1, "output": outcome, "target": identity[target]}
                                             for outcome, target in sorted(routes.items())] or None,
-                      "error_link": None, "type": known["type"], "settings": model})
+                      "type": known["type"], "settings": model})
     bound = [{**field, "variable": identity[field["variable"][0]] + "." + field["variable"][1],
               "show_if": identity[field["show_if"][0]] + "." + field["show_if"][1]
               if field["show_if"] else ""} for field in fields] if fields is not None else None

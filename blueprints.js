@@ -367,7 +367,7 @@ function inputsPanel(doc, drop) {
     })
     return [el("h2", {textContent: drop ? "Form fields" : "Inputs"}),
         el("p", {style: "color:var(--muted)", textContent: drop ? "What a person fills in when they drop a file on this form." : doc.kind === "module" ? "Values a blueprint sets when it uses this module." : "Values asked for when this blueprint is started by hand."}),
-        ...rows, el("button", {textContent: drop ? "+ Add field" : "+ Add input", onclick: () => { (doc[slot] || (doc[slot] = [])).push(drop ? {name: "", type: 0} : {name: "", kind: "text"}); touch(); drawInspector() }})]
+        ...rows, el("button", {textContent: drop ? "+ Add field" : "+ Add input", onclick: () => { (doc[slot] || (doc[slot] = [])).push(drop ? {name: "", type: "text"} : {name: "", kind: "text"}); touch(); drawInspector() }})]
 }
 function drawInspector() {
     const side = $("inspector"), item = state.selected && step(state.selected)

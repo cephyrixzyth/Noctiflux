@@ -17,12 +17,6 @@ async function editMaintenance() {
     workerEnabled.type = 'checkbox'
     workerEnabled.disabled = true
     workerControl.append(workerEnabled)
-    const originalPackage = make('p', '')
-    const originalControl = make('label','Automatically update Noctiflux agents')
-    const originalEnabled = document.createElement('input')
-    originalEnabled.type = 'checkbox'
-    originalControl.append(originalEnabled)
-    originalControl.hidden = originalPackage.hidden = true
     const installServer = actionButton('Install signed update', requestInstall)
     const serverControl = make('label','Automatically install server updates')
     const serverEnabled = document.createElement('input')
@@ -49,7 +43,6 @@ async function editMaintenance() {
         check.disabled = !data.channelConfigured || data.restartPending
         restart.disabled = data.restartPending
         showWorkerUpdates(data.workerUpdates)
-        showOriginalAgentUpdates(data.originalAgentUpdates)
         showServerUpdates(data.serverUpdates)
     }
 
@@ -69,28 +62,6 @@ async function editMaintenance() {
             status.textContent = error.message
         } finally {
             showWorkerUpdates(current.workerUpdates)
-        }
-    }
-
-    function showOriginalAgentUpdates(setting) {
-        originalControl.hidden = originalPackage.hidden = false
-        originalEnabled.checked = setting.enabled
-        originalEnabled.disabled = current.restartPending
-        originalPackage.textContent = setting.error || (setting.version
-            ? 'Published Noctiflux agent package ' + setting.version
-            : 'No verified Noctiflux agent package available')
-    }
-
-    originalEnabled.onchange = async () => {
-        originalEnabled.disabled = true
-        try {
-            const response = await post('/system-maintenance',{action:'original-agent-updates',enabled:originalEnabled.checked})
-            current.originalAgentUpdates = await response.json()
-            status.textContent = 'Noctiflux agent update setting saved.'
-        } catch (error) {
-            status.textContent = error.message
-        } finally {
-            showOriginalAgentUpdates(current.originalAgentUpdates)
         }
     }
 
@@ -195,7 +166,7 @@ async function editMaintenance() {
 
     check.disabled = restart.disabled = true
     dialog.append(make('h2','Server maintenance'),version,channelControl,release,serverControl,installServer,workerControl,workerPackage,
-        originalControl,originalPackage,status,check,restart,database,close)
+        status,check,restart,database,close)
     dialog.onclose = () => { clearInterval(polling); dialog.remove() }
     document.body.append(dialog)
     dialog.showModal()

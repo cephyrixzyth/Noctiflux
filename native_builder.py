@@ -863,7 +863,7 @@ def profile_audio(plan,variables):
         target = profile.get("NormalizationMode",0)
         if target:
             try:
-                normalize(plan, {"Mode":1,"Target":target if target in (1,2) else 0},
+                normalize(plan, {"mode":1,"target":target if target in (1,2) else 0},
                           tracks=[track], variables=variables, seek=None)
             except (ValueError,OSError,subprocess.TimeoutExpired):
                 pass
@@ -1241,7 +1241,7 @@ def resolve_subtitles(plan, model, log=None):
             previously_forced = plan.get("force_encode",False)
             try:
                 transcribed = reference is not None and generate_subtitles(
-                    plan,{"Language":reference["lang"].strip() or "eng"},reference_audio=reference)
+                    plan,{"language":reference["lang"].strip() or "eng"},reference_audio=reference)
             except InterruptedError:
                 raise
             except (ValueError, OSError, subprocess.SubprocessError) as exc:
@@ -4363,7 +4363,7 @@ def _prepare(kind,model,path,name,variables,*,provenance=None,log=None,cancelled
         if model.get("remove_additional_metadata"):
             plan["remove_metadata"] = plan["dirty"] = True
         for track in list(tracks):
-            if model.get(track["kind"].capitalize()):
+            if model.get(track["kind"]):
                 if model.get("remove_title"):
                     plan["dirty"] |= bool(track["title"])
                     track["new_title"] = track["title"] = ""

@@ -365,7 +365,7 @@ class SeededConversionTests(unittest.TestCase):
         tags=native.read_audio_tags(output,"tagged.wav")
         self.assertEqual((tags["track"],tags["title"],tags["album_artist"]),("7","First Light","Ensemble, The"))
         for field,value in {"title":"First Light","album":"Live","artist":"The Ensemble",
-                            "album_artist":"Ensemble, The","track":7,"Year":2004}.items():
+                            "album_artist":"Ensemble, The","track":7,"year":2004}.items():
             self.assertEqual(variables["audio."+variable_names.snake(field)],value)
 
     def test_inferred_tags_preserve_existing_metadata_and_audio(self):

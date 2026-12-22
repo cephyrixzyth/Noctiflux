@@ -36,7 +36,7 @@ AUDIO_FILE="audio.input"
 ALBUM_ART = "audio.embed_album_art"
 EMBED_ARTWORK = "legacy.audio_embed_artwork"
 TAG_NORMALIZER = "audio.normalize_tags"
-KEEP_TAGS = ("title","artist","album","album_artist","cover_art","track","genres","Year","disc")
+KEEP_TAGS = ("title","artist","album","album_artist","cover_art","track","genres","year","disc")
 AUDIO_TAGGER = "audio.tag"
 AUDIO_TAG_FIELDS = {"title","album","artist","album_artist","track","disc","cover_art","music_brainz_artist_id",
                     "music_brainz_release_group_id","music_brainz_release_id","music_brainz_release_type","music_brainz_track_id"}
@@ -235,6 +235,9 @@ def validate(kind,model):
         return
     if kind == TAG_NORMALIZER:
         keep = model.get("tags_to_keep") if model.get("tags_to_keep") is not None else list(KEEP_TAGS)
+        if isinstance(keep,list):
+            # Blueprints saved before the option was renamed hold "Year".
+            keep = ["year" if k=="Year" else k for k in keep]
         if (set(model)-{"tags_to_keep","use_library_file","use_common"} or not isinstance(keep,list)
                 or any(not isinstance(k,str) or k not in KEEP_TAGS for k in keep)
                 or type(model.get("use_common",False)) is not bool or type(model.get("use_library_file",False)) is not bool):
@@ -667,7 +670,7 @@ class ConvertOperation(str):
             if hasattr(self,"normalized_variables"):
                 for key,value in fields.items():
                     if key not in ("genres","cover_art"):
-                        self.normalized_variables["audio."+variable_names.snake(key)] = int(value) if key in ("Year","track","disc") else value
+                        self.normalized_variables["audio."+variable_names.snake(key)] = int(value) if key in ("year","track","disc") else value
             return name
         if self.kind == AUDIO_NORMALIZE:
             run([model["ffmpeg"],"-v","error","-y",*INPUT_OPTIONS,"-i",str(src),"-c:a",model["encoder"],
@@ -1743,9 +1746,9 @@ def prepare(kind,model,path,name,variables,*,original=None,original_name=None,pr
             values.update(common)
         elif model.get("use_library_file") and original is not None and (original!=path or original_name!=name):
             library = read_audio_tags(original,original_name or name)
-            for key in ("album","artist","album_artist","Year","genres"):
+            for key in ("album","artist","album_artist","year","genres"):
                 value = library[key]
-                if value.strip() and (key!="Year" or value!="0"):
+                if value.strip() and (key!="year" or value!="0"):
                     values[key] = value
         exact_aliases = {"pink": "P!nk", "p j harvey": "PJ Harvey"}
         aliases = {"blink182":"blink-182","rem":"R.E.M.",
@@ -1754,7 +1757,7 @@ def prepare(kind,model,path,name,variables,*,original=None,original_name=None,pr
                    "smashingpumpkins":"The Smashing Pumpkins"}
         fields = {}
         keep = model.get("tags_to_keep")
-        for key in KEEP_TAGS if keep is None else keep:
+        for key in KEEP_TAGS if keep is None else ["year" if k=="Year" else k for k in keep]:
             if key=="cover_art":
                 cover = normalizer_cover(provenance,model.get("use_common"))
                 if cover:
@@ -1776,7 +1779,7 @@ def prepare(kind,model,path,name,variables,*,original=None,original_name=None,pr
                     value = aliases.get(lookup, value)
             if key=="album":
                 value = re.sub(r"\b[ivxlcdm]+\b",lambda m:m[0].upper(),value,flags=re.I)
-            if key in ("Year","track","disc") and not (value.isascii() and value.isdigit() and 0<int(value)<=4294967295):
+            if key in ("year","track","disc") and not (value.isascii() and value.isdigit() and 0<int(value)<=4294967295):
                 continue
             fields[key] = value
         if not fields:
@@ -2089,7 +2092,7 @@ def prepare(kind,model,path,name,variables,*,original=None,original_name=None,pr
                 album = album.replace("("+year[1]+")","").strip()
                 if date_value.year < 1900 and int(year[1]) > 0:
                     date_value = datetime(int(year[1]),1,1)
-                    inferred["Year"] = str(date_value.year)
+                    inferred["year"] = str(date_value.year)
             artist = logical.parent.parent.name
             for field,key,value in (("album","album",album),("artist",artist_tag,artist),("album_artist","album_artist",artist)):
                 if value and not tags.get(key):

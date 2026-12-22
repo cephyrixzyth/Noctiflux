@@ -311,7 +311,7 @@ function formatJobDetails(details) {
     const lines = [details.status, details.stage].filter(Boolean)
     if (details.step_percent > 0) lines.push(stepPercentage(details.step_percent))
     lines.push(...stepInfoText(details.step_info))
-    if (details.blueprint_used?.Name) lines.push('Flow: '+details.blueprint_used.Name)
+    if (details.blueprint_used?.name) lines.push('Blueprint: '+details.blueprint_used.name)
     if (details.library_name) lines.push('Library: '+details.library_name)
     if (details.relative_path) lines.push((details.is_folder?'Folder: ':'File: ')+details.relative_path)
     if (details.worker_name) lines.push('Processing agent: '+details.worker_name)
@@ -542,7 +542,6 @@ function templateInputs(doc,host){
         for(const control of controls.values()){
             const {field,input,type}=control
             if(input.disabled) continue
-            if(![0,1,2,3,4,5,6,31].includes(type)) throw Error('Unsupported template field type for '+field.name)
             const selected=value(control)
             if((field.required&&(selected===''||selected==null))||!input.reportValidity()) throw Error('Check '+field.name)
             const {part,key}=templateBinding(target,field)
