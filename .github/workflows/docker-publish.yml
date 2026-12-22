@@ -5,8 +5,8 @@
 # A tag such as v1.2.3 always publishes.
 #
 # GHCR needs only the built-in GITHUB_TOKEN. Docker Hub is pushed as well when
-# the DOCKERHUB_USERNAME variable and the DOCKERHUB_TOKEN secret of the
-# DOCKERHUB environment exist.
+# DOCKERHUB_USERNAME (a secret or a variable) and the DOCKERHUB_TOKEN secret exist,
+# on the repository or in its DOCKERHUB environment.
 name: Docker publish
 
 on:
@@ -103,7 +103,7 @@ jobs:
       - name: Docker Hub available?
         id: hub
         env:
-          HUB_USER: ${{ vars.DOCKERHUB_USERNAME }}
+          HUB_USER: ${{ (secrets.DOCKERHUB_USERNAME || vars.DOCKERHUB_USERNAME) }}
           HUB_TOKEN: ${{ secrets.DOCKERHUB_TOKEN }}
         run: |
           user_present=false
@@ -118,7 +118,7 @@ jobs:
       - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
         if: steps.hub.outputs.enabled == 'true'
         with:
-          username: ${{ vars.DOCKERHUB_USERNAME }}
+          username: ${{ (secrets.DOCKERHUB_USERNAME || vars.DOCKERHUB_USERNAME) }}
           password: ${{ secrets.DOCKERHUB_TOKEN }}
 
       - name: Tags
@@ -127,7 +127,7 @@ jobs:
         with:
           images: |
             ghcr.io/${{ github.repository_owner }}/${{ env.IMAGE_NAME }}
-            ${{ steps.hub.outputs.enabled == 'true' && format('{0}/{1}', vars.DOCKERHUB_USERNAME, env.IMAGE_NAME) || '' }}
+            ${{ steps.hub.outputs.enabled == 'true' && format('{0}/{1}', (secrets.DOCKERHUB_USERNAME || vars.DOCKERHUB_USERNAME), env.IMAGE_NAME) || '' }}
           tags: |
             type=semver,pattern={{version}}
             type=semver,pattern={{major}}.{{minor}}
