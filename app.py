@@ -289,15 +289,47 @@ def refresh_runners():
     with runner_condition, closing(db()) as con:
         runner_count = con.execute("SELECT runners FROM settings").fetchone()[0]
         while len(runner_threads) < runner_count:
-            worker = threading.Thread(target=process, args=(len(runner_threads),), daemon=True)
+            worker = threading.Thread(target=keep_processing, args=(len(runner_threads),), daemon=True)
             worker.start()
             runner_threads.append(worker)
         runner_condition.notify_all()
 
 
+running_jobs = {}
+
+
 def process(slot):
     with ExitStack() as runs:
         process_jobs(slot, runs)
+
+
+def keep_processing(slot):
+    # A runner that stops for good leaves its slot idle until the server restarts.
+    while True:
+        try:
+            process(slot)
+        except Exception as error:
+            logging.getLogger("server").exception("Local runner %s stopped unexpectedly", slot + 1)
+            release_abandoned_job(slot, error)
+            time.sleep(5)
+
+
+def release_abandoned_job(slot, error):
+    key = running_jobs.pop(slot, None)
+    if key is None:
+        return
+    try:
+        with closing(db()) as con, con:
+            con.execute("BEGIN IMMEDIATE")
+            reason = f"The runner stopped unexpectedly: {error}"[:1000]
+            if con.execute("UPDATE jobs SET status='Failed',stage=? WHERE id=? AND status='Running'",
+                           (reason, key)).rowcount:
+                event(con, key, reason)
+            elif con.execute("UPDATE jobs SET status='Cancelled',stage='' WHERE id=? AND status='Stopping'",
+                             (key,)).rowcount:
+                event(con, key, "Cancelled")
+    except Exception:
+        logging.getLogger("server").exception("Could not release the job of local runner %s", slot + 1)
 
 
 def finish_manual_run(data, job, attempt):
@@ -309,6 +341,7 @@ def finish_manual_run(data, job, attempt):
 def process_jobs(slot, runs):
     while True:
         runs.close()
+        running_jobs.pop(slot, None)
         with runner_condition:
             runner_condition.wait_for(lambda: slot < runner_count)
         wake.clear()
@@ -385,6 +418,7 @@ def process_jobs(slot, runs):
             wake.wait(3)
             continue
         key, name, steps = job
+        running_jobs[slot] = key
         folder = DATA / key
         total_parts, part_number = None, 0
 
@@ -616,8 +650,13 @@ def process_jobs(slot, runs):
                     publication = flux_output.prepare(publishing,con,key,definition,folder / "output",name)
                 except (OSError,ValueError) as error:
                     status,stage = "Failed",str(error)
+            staged_delivery = (has_output and status == "Complete" and not queue_controls.stopped(con,key)
+                               and runner.should_deliver(definition,outcome.library_output)
+                               and libraries.prestage_delivery(con,key,folder / "output",name,outcome.formula_folder))
             con.execute("BEGIN IMMEDIATE")
             if retired(con):
+                if staged_delivery:
+                    libraries.discard_prestaged_delivery(con,key,folder / "output",name,outcome.formula_folder)
                 continue
             expired = flux.storage_expired(con, key)
             if queue_controls.stopped(con,key):
@@ -708,6 +747,10 @@ def process_jobs(slot, runs):
             if missing_manual_source is not None:
                 reporting.record_missing_result(con, key, missing_manual_source, recover_selection=False)
             clean_audio = tagged_source is not None and audio_source.finished(con, DATA, key)
+            unpublished_delivery = staged_delivery and status != "Complete"
+        if unpublished_delivery:
+            with closing(db()) as con:
+                libraries.discard_prestaged_delivery(con,key,folder / "output",outcome.name,outcome.formula_folder)
         if clean_audio:
             audio_source.clear(DATA, key)
         if status == "Failed":
@@ -729,6 +772,8 @@ def manual_file_flow(steps):
 
 class Handler(BaseHTTPRequestHandler):
     filedrop_server = None
+    # A connection that stays silent must not hold a thread for ever.
+    timeout = 120
 
     def parse_request(self):
         self.public_api_response = False
@@ -785,7 +830,14 @@ class Handler(BaseHTTPRequestHandler):
         host = self.headers.get("Host", "")
         with closing(db()) as con:
             agent_request = self.path.startswith("/node/")
-            if not access_rules.permits(con,"agent" if agent_request else "console",self.client_address[0]):
+            caller, direct = self.client_address[0], True
+            if getattr(self, "relayed", False) and not desk_gate.at_the_machine(self):
+                # A proxy on this machine that is not a listed relay: judge the visitor it names.
+                named = desk_gate.plain_address((self.headers.get("X-Forwarded-For") or "").rpartition(",")[2])
+                wire = desk_gate.plain_address(self.client_address[0])
+                if wire is not None and wire.is_loopback:
+                    caller, direct = str(named or wire), False
+            if not access_rules.permits(con,"agent" if agent_request else "console",caller,direct=direct):
                 return False
         origin = self.headers.get("Origin")
         self.desk_origin = desk_gate.origin_used(self, PORT)
@@ -1320,7 +1372,8 @@ class Handler(BaseHTTPRequestHandler):
                         else dict(definitions=[], runs=[], triggers=[], actions=[]),
                     taskScripts=task_scripts.scripts(con) if manages("Scripts") else [],
                     drop=drop.admin_snapshot(con, role=="admin", self.filedrop_server) if permissions is None else None,
-                    reports=reporting.snapshot(con) if visible("Reports") else [],
+                    # The whole history is large: sent only when the Reports page asks for it.
+                    reports=(reporting.snapshot(con) if visible("Reports") else []) if params.get("reports") == "1" else None,
                     watchedStorage=public_statistics.storage(con) if visible("Reports") else [],
                     reportSchedules=report_schedules.snapshot(con) if manages("Reports") else [],
                     nodes=[dict(r) for r in con.execute("SELECT name,seen,uid FROM nodes ORDER BY name")]

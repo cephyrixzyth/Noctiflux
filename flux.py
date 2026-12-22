@@ -528,7 +528,7 @@ def start(database, data):
             try:
                 with closing(database()) as con:
                     prune(con, data)
-            except (OSError, sqlite3.OperationalError) as error:
+            except Exception as error:
                 logging.getLogger(__name__).warning("Could not prune Flux files: %s", error)
             now = datetime.now()
             time.sleep(max(0, next_prune(now).timestamp() - now.timestamp()))

@@ -268,9 +268,13 @@ def register(con, email, name, password, *, base_url=None, send=None, captcha=No
         code=str(uuid.uuid4())
         con.execute("DELETE FROM drop_registrations WHERE expires<=?",(now,))
         con.execute("INSERT INTO drop_registrations VALUES(?,?,?,?,?,?)",(token_hash(code),email,name,salt,hashed,now+7200))
+        # Release the write lock before the mail server is contacted.
+        con.commit()
         url=f"{base_url}/auth/register/{code}"
         html=f'<p>Complete your File Drop registration.</p><p><a href="{escape(url)}">Complete Registration</a></p>'
         if send([email],"FileDrop Registration",f"Complete your registration at {url}",html_body=html)!=1:
+            con.execute("DELETE FROM drop_registrations WHERE digest=?",(token_hash(code),))
+            con.commit()
             raise ValueError("Confirmation email could not be sent")
         return False
     created=con.execute("""INSERT INTO drop_users(id,email,name,salt,digest,enabled,tokens,created,last_grant) VALUES(?,?,?,?,?,1,?,?,?)
@@ -352,13 +356,14 @@ def request_reset(con,email,base_url,send):
     if not row:
         return
     code=str(uuid.uuid4())
+    url=f"{base_url}/auth/reset-password/{code}"
+    html=f'<p>A password reset was requested for your File Drop account.</p><p><a href="{escape(url)}">Reset Password</a></p>'
+    # The mail goes out before any write, so the write lock is never held while the mail server answers.
+    if send([row[1]],"FileDrop Password Reset",f"Reset your File Drop password at {url}",html_body=html)!=1:
+        return
     now=int(time.time())
     con.execute("DELETE FROM drop_resets WHERE expires<=?",(now,))
     con.execute("INSERT INTO drop_resets VALUES(?,?,?)",(token_hash(code),row[0],now+7200))
-    url=f"{base_url}/auth/reset-password/{code}"
-    html=f'<p>A password reset was requested for your File Drop account.</p><p><a href="{escape(url)}">Reset Password</a></p>'
-    if send([row[1]],"FileDrop Password Reset",f"Reset your File Drop password at {url}",html_body=html)!=1:
-        con.execute("DELETE FROM drop_resets WHERE digest=?",(token_hash(code),))
 
 
 def recovery_password(cfg):
@@ -378,10 +383,11 @@ def recovery_password(cfg):
 
 
 def complete_reset(con,code,send,base_url):
-    con.execute("BEGIN IMMEDIATE")
-    row=con.execute("""SELECT u.id,u.email FROM drop_resets r JOIN drop_users u ON u.id=r.user
-                       WHERE r.digest=? AND r.expires>? AND u.enabled<>0 AND u.salt IS NOT NULL""",
-                    (token_hash(code),int(time.time()))).fetchone()
+    def pending():
+        return con.execute("""SELECT u.id,u.email FROM drop_resets r JOIN drop_users u ON u.id=r.user
+                           WHERE r.digest=? AND r.expires>? AND u.enabled<>0 AND u.salt IS NOT NULL""",
+                           (token_hash(code),int(time.time()))).fetchone()
+    row=pending()
     if not row:
         return "This password reset link is invalid or has expired."
     cfg=policy(con)
@@ -392,6 +398,10 @@ def complete_reset(con,code,send,base_url):
           f'<p><a href="{escape(base_url)}/login">Login to FileDrop</a></p>')
     if send([row[1]],"FileDrop New Password",body,html_body=html)!=1:
         return "The new password could not be delivered. Please try again."
+    # The mail was sent without the write lock. The link is checked again before the password changes.
+    con.execute("BEGIN IMMEDIATE")
+    if pending()!=row:
+        return "This password reset link is invalid or has expired."
     con.execute("UPDATE drop_users SET salt=?,digest=? WHERE id=?",(salt,digest,row[0]))
     con.execute('DELETE FROM drop_resets WHERE "user"=?',(row[0],))
     con.execute('DELETE FROM drop_sessions WHERE "user"=?',(row[0],))

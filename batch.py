@@ -319,7 +319,7 @@ def collect(server, jobs, progress=print, client=None, *, on_job=None, initial_s
             if j["status"] == "Complete":
                 delivery = (j.get("extra") or {}).get("flux_output")
                 if destination is None:
-                    label = f"{delivery['FolderName']}/{delivery['RelativePath']}" if delivery else None
+                    label = f"{delivery['folder_name']}/{delivery['relative_path']}" if delivery else None
                     if on_job:
                         on_job(source,"Completed",job_id=key,final_bytes=j.get("final_bytes"),result_label=label)
                 elif j.get("stage") == "No output file" and j.get("final_bytes") is None:

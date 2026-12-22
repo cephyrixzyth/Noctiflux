@@ -1,4 +1,5 @@
 """Validation and traversal of saved Noctiflux flow definitions."""
+import child_process
 import elements
 from contextlib import ExitStack, contextmanager
 from copy import deepcopy
@@ -1603,7 +1604,8 @@ def iterate(steps, get_name, get_path, source_name=None, on_node=None, on_error=
         steps = definitions[steps["root"]]
     else:
         definitions = {}
-    if isinstance(steps, dict) and steps.get("blueprint"):
+    if isinstance(steps, dict) and (steps.get("blueprint") or steps.get("nodes")):
+        # Old-format graphs can call a blueprint that loops, so they need the same guard.
         variables[_FLOW_ELEMENT_BUDGET] = _FlowElementBudget(maximum_flow_elements(variables))
     if isinstance(steps,dict) and steps.get("formulaDocument") and transferred_input and provenance:
         import native_files
@@ -2190,7 +2192,7 @@ def folder_iterator_files(model, variables):
     from native_convert import image_helper
     dotnet, helper = image_helper()
     expression = aliases.get(pattern.lower(), pattern)
-    filtered = subprocess.run([dotnet, str(helper), "folder-filter"], text=True,
+    filtered = child_process.run([dotnet, str(helper), "folder-filter"], text=True,
                               input=json.dumps([expression, *files]), capture_output=True, timeout=30)
     if filtered.returncode:
         raise ValueError(filtered.stderr.strip() or "Folder filter failed")
@@ -2421,8 +2423,13 @@ def file_extension_output(model, name, original_name):
 def failure_match_output(model, variables, reason):
     from native_variables import expand
     pattern = expand(model.get("reason") or "", variables)
-    # The basic set sends every nonblank expanded expression to output 2.
-    return 1 if not pattern.strip() and (reason or "").strip() else 2
+    reason = (reason or "").strip()
+    if not reason:
+        return 2
+    if pattern.strip() in ("", "*"):
+        return 1
+    from file_properties import string_matches
+    return 1 if string_matches(pattern, reason) else 2
 
 
 def random_output(outputs):
@@ -2454,7 +2461,7 @@ def pattern_match(model, variables, original_name, log=None):
         return 1
     from native_convert import image_helper
     dotnet, helper = image_helper()
-    result = subprocess.run([dotnet,str(helper),"pattern-match"],capture_output=True,text=True,
+    result = child_process.run([dotnet,str(helper),"pattern-match"],capture_output=True,text=True,
                             input=json.dumps([pattern,variables["file.path"],original_name]),timeout=30)
     if result.returncode:
         from native_media import NativeMediaFailure
@@ -2553,11 +2560,11 @@ def thumbnail_image(target, working, original, original_name, working_name, log,
         except (OSError, HTTPException, ValueError) as error:
             log("Warning: " + str(error))
             return None
-        result = subprocess.run(command, input=data, capture_output=True, timeout=time_left(60))
+        result = child_process.run(command, input=data, capture_output=True, timeout=time_left(60))
     else:
         source = open_image(target) if open_image else workflow_image(target, working, original, original_name, working_name)
         with source as reader:
-            result = subprocess.run(command, stdin=reader, capture_output=True, timeout=time_left(60))
+            result = child_process.run(command, stdin=reader, capture_output=True, timeout=time_left(60))
     if result.returncode:
         log("Info: Failed creating thumbnail: " + result.stderr.decode(errors="replace").strip())
         return None
@@ -2569,7 +2576,7 @@ def encoded_log_image(reader, *, timeout=60):
     from native_convert import image_helper
 
     dotnet, helper = image_helper()
-    result = subprocess.run([dotnet, str(helper), "log-image"], stdin=reader,
+    result = child_process.run([dotnet, str(helper), "log-image"], stdin=reader,
                             capture_output=True, timeout=timeout)
     if result.returncode:
         return None, result.stderr.decode(errors="replace").rstrip()
@@ -3117,7 +3124,7 @@ def _run_native(node, name, path, original, original_name, source_name, variable
         dotnet,_ = image_helper()
         helper = os.environ.get("NOCTIFLUX_HTML_PARSER") or Path.home()/".local/share/noctiflux/tools/html-parser/HtmlParser.dll"
         base = variables.get("Url")
-        result = subprocess.run([dotnet,str(helper),"images" if kind==HTML_IMAGES else "links",
+        result = child_process.run([dotnet,str(helper),"images" if kind==HTML_IMAGES else "links",
                                  base if isinstance(base,str) else "",expand(model.get("pattern") or "",variables)],
                                 input=html.encode(),capture_output=True,timeout=120)
         if result.returncode:
@@ -3503,7 +3510,7 @@ def _run_native(node, name, path, original, original_name, source_name, variable
         port = 2
         if len(values)>1:
             dotnet,helper = image_helper()
-            result = subprocess.run([dotnet,str(helper),"pattern-replace"],input=json.dumps(values),
+            result = child_process.run([dotnet,str(helper),"pattern-replace"],input=json.dumps(values),
                                     capture_output=True,text=True,timeout=30)
             if result.returncode:
                 raise ValueError("Pattern replacement failed: "+result.stderr[:500])

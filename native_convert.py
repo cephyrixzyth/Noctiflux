@@ -1,4 +1,5 @@
 """Processing elements used by the seven seeded media conversions."""
+import child_process
 import json
 import elements
 import variable_names
@@ -36,7 +37,7 @@ AUDIO_FILE="audio.input"
 ALBUM_ART = "audio.embed_album_art"
 EMBED_ARTWORK = "legacy.audio_embed_artwork"
 TAG_NORMALIZER = "audio.normalize_tags"
-KEEP_TAGS = ("title","artist","album","album_artist","cover_art","track","genres","Year","disc")
+KEEP_TAGS = ("title","artist","album","album_artist","cover_art","track","genres","year","disc")
 AUDIO_TAGGER = "audio.tag"
 AUDIO_TAG_FIELDS = {"title","album","artist","album_artist","track","disc","cover_art","music_brainz_artist_id",
                     "music_brainz_release_group_id","music_brainz_release_id","music_brainz_release_type","music_brainz_track_id"}
@@ -165,7 +166,7 @@ def normalization_target(model):
 
 
 def measured_normalization(ffmpeg,src,target):
-    result = subprocess.run([ffmpeg,"-hide_banner",*INPUT_OPTIONS,"-i",str(src),"-af",
+    result = child_process.run([ffmpeg,"-hide_banner",*INPUT_OPTIONS,"-i",str(src),"-af",
                              f"loudnorm={target}:print_format=json","-f","null","-"],
                             stdin=subprocess.DEVNULL,capture_output=True,timeout=300)
     output = result.stderr.decode(errors="replace").rstrip()
@@ -235,6 +236,9 @@ def validate(kind,model):
         return
     if kind == TAG_NORMALIZER:
         keep = model.get("tags_to_keep") if model.get("tags_to_keep") is not None else list(KEEP_TAGS)
+        if isinstance(keep,list):
+            # Blueprints saved before the option was renamed hold "Year".
+            keep = ["year" if k=="Year" else k for k in keep]
         if (set(model)-{"tags_to_keep","use_library_file","use_common"} or not isinstance(keep,list)
                 or any(not isinstance(k,str) or k not in KEEP_TAGS for k in keep)
                 or type(model.get("use_common",False)) is not bool or type(model.get("use_library_file",False)) is not bool):
@@ -362,7 +366,7 @@ def supports(kind,model):
 
 def run(args, *, processor_affinity=None, affinity_log=None):
     if processor_affinity is None:
-        result=subprocess.run(args,stdin=subprocess.DEVNULL,capture_output=True,timeout=300)
+        result=child_process.run(args,stdin=subprocess.DEVNULL,capture_output=True,timeout=300)
     else:
         result=ffmpeg_with_progress(args,processor_affinity=processor_affinity,affinity_log=affinity_log)
     if result.returncode:
@@ -447,7 +451,7 @@ def heic_header(header):
 def image_info(path):
     dotnet, helper = image_helper()
     if helper.is_file() and Path(dotnet).is_file():
-        result = subprocess.run([dotnet,str(helper),"identify",str(path)],capture_output=True,timeout=60)
+        result = child_process.run([dotnet,str(helper),"identify",str(path)],capture_output=True,timeout=60)
         lines = result.stdout.decode().splitlines()
         if result.returncode == 0 and len(lines) >= 3:
             kind = lines[2].lower()
@@ -508,11 +512,11 @@ def is_image(model,path,variables):
             reader=stack.enter_context(open(path,"rb"))
         dotnet, helper = image_helper()
         if helper.is_file() and Path(dotnet).is_file():
-            result = subprocess.run([dotnet,str(helper),"is-image"],stdin=reader,capture_output=True,timeout=60)
+            result = child_process.run([dotnet,str(helper),"is-image"],stdin=reader,capture_output=True,timeout=60)
             if result.returncode == 0:
                 return True
             reader.seek(0)
-        probe_result=subprocess.run(["ffprobe","-v","error",*INPUT_OPTIONS,"-show_format","-show_streams",
+        probe_result=child_process.run(["ffprobe","-v","error",*INPUT_OPTIONS,"-show_format","-show_streams",
                                      "-of","json","-i","pipe:0"],stdin=reader,capture_output=True,timeout=300)
         if probe_result.returncode:
             return False
@@ -595,7 +599,7 @@ class ConvertOperation(str):
                 raise ValueError("Invalid visualization dimensions")
             color = model.get("color") or ""
             color = color if re.fullmatch(r"#[0-9a-fA-F]{6}", color) else "#ff0090"
-            filters = {1:f"showwaves=s={resolution}:mode=line:s=hd1080:colors={color}",
+            filters = {1:f"showwaves=s={resolution}:mode=line:colors={color}",
                        2:f"avectorscope=s={resolution}",
                        3:f"showspectrum=s={resolution}:mode=separate:color=intensity:slide=1:scale=cbrt"}
             args = [self.ffmpeg,"-nostdin","-v","error",*INPUT_OPTIONS,"-i",str(src),"-y"]
@@ -659,7 +663,7 @@ class ConvertOperation(str):
                             shutil.copyfileobj(reader,output)
                         fields["cover_art"] = str(cover)
                 mode = ["merge"] if self.kind == AUDIO_FILE else []
-                result = subprocess.run([dotnet,str(helper),*mode,str(work)],input=json.dumps(helper_fields(fields)).encode(),
+                result = child_process.run([dotnet,str(helper),*mode,str(work)],input=json.dumps(helper_fields(fields)).encode(),
                                         capture_output=True,timeout=300)
                 if result.returncode:
                     raise ValueError(result.stderr.decode(errors="replace")[-1400:] or "Audio tagging failed")
@@ -667,7 +671,7 @@ class ConvertOperation(str):
             if hasattr(self,"normalized_variables"):
                 for key,value in fields.items():
                     if key not in ("genres","cover_art"):
-                        self.normalized_variables["audio."+variable_names.snake(key)] = int(value) if key in ("Year","track","disc") else value
+                        self.normalized_variables["audio."+variable_names.snake(key)] = int(value) if key in ("year","track","disc") else value
             return name
         if self.kind == AUDIO_NORMALIZE:
             run([model["ffmpeg"],"-v","error","-y",*INPUT_OPTIONS,"-i",str(src),"-c:a",model["encoder"],
@@ -741,7 +745,7 @@ class ConvertOperation(str):
                         args += ["-quality",str(model.get("quality",100))]
                     with tempfile.TemporaryDirectory(dir=Path(dst).parent) as tmp:
                         output = Path(tmp)/("transformed."+ext)
-                        result = subprocess.run([*args,str(output)],capture_output=True)
+                        result = child_process.run([*args,str(output)],capture_output=True)
                         if result.returncode == 0 and output.is_file():
                             os.replace(output,dst)
                             return Path(name).stem+"."+ext
@@ -768,7 +772,7 @@ class ConvertOperation(str):
                     args.extend(["-quality", str(model["quality"])])
                 with tempfile.TemporaryDirectory(dir=Path(dst).parent) as tmp:
                     output = Path(tmp)/("converted."+ext)
-                    result = subprocess.run([*args, str(output)], capture_output=True, timeout=300)
+                    result = child_process.run([*args, str(output)], capture_output=True, timeout=300)
                     if ext == "heic":
                         def encoded():
                             if not output.is_file():
@@ -776,7 +780,7 @@ class ConvertOperation(str):
                             with output.open("rb") as reader:
                                 return heic_header(reader.read(12))
                         if not encoded() and shutil.which("sips"):
-                            result = subprocess.run(["sips","-s","format","heic","-s","formatOptions",
+                            result = child_process.run(["sips","-s","format","heic","-s","formatOptions",
                                                      str(model["quality"]),str(src),"--out",str(output)],
                                                     capture_output=True,timeout=300)
                         if not encoded():
@@ -895,7 +899,7 @@ class ConvertOperation(str):
                     else:
                         raise
             if tag_writer:
-                tagged = subprocess.run([*tag_writer, "merge", str(dst)],
+                tagged = child_process.run([*tag_writer, "merge", str(dst)],
                                         input=json.dumps({"Track": str(track)}).encode(),
                                         capture_output=True, timeout=300)
                 if tagged.returncode:
@@ -1117,7 +1121,7 @@ def prepare_album_art(path,name,source,model,variables):
                 picture = Path(staging.name)/chosen
                 with files.checked_file(folders[-1],chosen,source["siblings"][chosen]) as reader, picture.open("wb") as out:
                     shutil.copyfileobj(reader,out)
-        result = subprocess.run([dotnet,str(helper),"embed-cover",str(work),str(picture)],capture_output=True,timeout=300)
+        result = child_process.run([dotnet,str(helper),"embed-cover",str(work),str(picture)],capture_output=True,timeout=300)
         if result.returncode:
             return 2,None
         if dest is not None and not existing:
@@ -1323,7 +1327,7 @@ def hardware_available(value, variables, log, *, ffmpeg=None, gpu_index=None, pr
         if attempt:
             time.sleep(2)
         try:
-            result = subprocess.run(args,stdout=subprocess.PIPE,stderr=subprocess.STDOUT,timeout=15)
+            result = child_process.run(args,stdout=subprocess.PIPE,stderr=subprocess.STDOUT,timeout=15)
             output = result.stdout or b""
             if result.returncode == 0 and (not output.strip() or b"va_openDriver() returns 0" in output):
                 return True
@@ -1743,9 +1747,9 @@ def prepare(kind,model,path,name,variables,*,original=None,original_name=None,pr
             values.update(common)
         elif model.get("use_library_file") and original is not None and (original!=path or original_name!=name):
             library = read_audio_tags(original,original_name or name)
-            for key in ("album","artist","album_artist","Year","genres"):
+            for key in ("album","artist","album_artist","year","genres"):
                 value = library[key]
-                if value.strip() and (key!="Year" or value!="0"):
+                if value.strip() and (key!="year" or value!="0"):
                     values[key] = value
         exact_aliases = {"pink": "P!nk", "p j harvey": "PJ Harvey"}
         aliases = {"blink182":"blink-182","rem":"R.E.M.",
@@ -1754,7 +1758,7 @@ def prepare(kind,model,path,name,variables,*,original=None,original_name=None,pr
                    "smashingpumpkins":"The Smashing Pumpkins"}
         fields = {}
         keep = model.get("tags_to_keep")
-        for key in KEEP_TAGS if keep is None else keep:
+        for key in KEEP_TAGS if keep is None else ["year" if k=="Year" else k for k in keep]:
             if key=="cover_art":
                 cover = normalizer_cover(provenance,model.get("use_common"))
                 if cover:
@@ -1776,7 +1780,7 @@ def prepare(kind,model,path,name,variables,*,original=None,original_name=None,pr
                     value = aliases.get(lookup, value)
             if key=="album":
                 value = re.sub(r"\b[ivxlcdm]+\b",lambda m:m[0].upper(),value,flags=re.I)
-            if key in ("Year","track","disc") and not (value.isascii() and value.isdigit() and 0<int(value)<=4294967295):
+            if key in ("year","track","disc") and not (value.isascii() and value.isdigit() and 0<int(value)<=4294967295):
                 continue
             fields[key] = value
         if not fields:
@@ -1816,7 +1820,7 @@ def prepare(kind,model,path,name,variables,*,original=None,original_name=None,pr
                     raise ValueError("Invalid cover URL")
                 leaf = Path(parsed.path).name
                 target = Path(staging.name)/(leaf if leaf not in ("",".","..") else "cover")
-                result = subprocess.run(["curl","--fail","--silent","--show-error","--location","--proto","=http,https",
+                result = child_process.run(["curl","--fail","--silent","--show-error","--location","--proto","=http,https",
                                          "--proto-redir","=http,https","--max-time","60","--output",str(target),"--",url],
                                         capture_output=True,timeout=65)
                 if result.returncode or not target.is_file():
@@ -1976,7 +1980,7 @@ def prepare(kind,model,path,name,variables,*,original=None,original_name=None,pr
                 raise ValueError("Photo date is outside the supported range") from exc
         else:
             dotnet,helper = image_helper()
-            parsed = subprocess.run([dotnet,str(helper),"parse-photo-date",str(value or "")],
+            parsed = child_process.run([dotnet,str(helper),"parse-photo-date",str(value or "")],
                                     capture_output=True,timeout=60)
             if parsed.returncode or not parsed.stdout.strip():
                 raise ValueError("The provided date string could not be parsed into a valid DateTime.")
@@ -2002,7 +2006,7 @@ def prepare(kind,model,path,name,variables,*,original=None,original_name=None,pr
         if output.suffix in (".jpg",".jpe",".webp"):
             args.extend(["-quality",str(model.get("quality",0))])
         try:
-            result = subprocess.run([*args,str(output)],capture_output=True,timeout=300)
+            result = child_process.run([*args,str(output)],capture_output=True,timeout=300)
             if result.returncode or not output.is_file():
                 staging.cleanup()
                 return 2,None
@@ -2089,7 +2093,7 @@ def prepare(kind,model,path,name,variables,*,original=None,original_name=None,pr
                 album = album.replace("("+year[1]+")","").strip()
                 if date_value.year < 1900 and int(year[1]) > 0:
                     date_value = datetime(int(year[1]),1,1)
-                    inferred["Year"] = str(date_value.year)
+                    inferred["year"] = str(date_value.year)
             artist = logical.parent.parent.name
             for field,key,value in (("album","album",album),("artist",artist_tag,artist),("album_artist","album_artist",artist)):
                 if value and not tags.get(key):

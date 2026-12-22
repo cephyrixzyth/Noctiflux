@@ -1,4 +1,5 @@
 """Jellyfin tiled seek-preview generation."""
+import child_process
 from contextlib import ExitStack
 import os
 import re
@@ -71,7 +72,7 @@ def execute(model, path, variables, log):
     destination = (Path(folder) if folder.strip() else original.parent) / name.lstrip("/" + chr(92))
     try:
         with preview_directory("trickplay-", log) as work:
-            result = subprocess.run([ffmpeg,"-hide_banner","-i",str(path),
+            result = child_process.run([ffmpeg,"-hide_banner","-i",str(path),
                                      "-an","-sn","-dn","-vf","fps=1/10,scale=320:-2,tile=10x10",
                                      "-q:v","3","-start_number","0",str(work / "%d.jpg")],
                                     stdin=subprocess.DEVNULL,stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)

@@ -259,10 +259,13 @@ let ops=[], flowKey='', deskAccess={}
 function item(title,detail){const node=make('div','');node.className='item';node.append(make('strong',title),make('small',detail));return node}
 async function refresh(){
  const query=queueViews.query()
- const res=await fetch('/api'+query)
+ // The report history is large, so it is fetched only while the Reports page is open, every 30 seconds.
+ const wantReports=location.hash==='#reports'&&Date.now()-(refresh.reportsAt||0)>=30000
+ const res=await fetch('/api'+query+(wantReports?(query?'&':'?')+'reports=1':''))
  if(!res.ok)throw Error((await res.json().catch(()=>null))?.error||'Could not load the processing desk')
  const data=await res.json()
  if(query!==queueViews.query())return
+ if(wantReports)refresh.reportsAt=Date.now()
  const changedAccess=deskAccess.role!==data.role || JSON.stringify(deskAccess.permissions)!==JSON.stringify(data.permissions)
  deskAccess=data
  if(changedAccess)navigate()

@@ -45,7 +45,10 @@ def read_form(source, length, content_type, target, file_limit):
     boundary = options.get(b"boundary", b"")
     if kind.lower() != b"multipart/form-data" or not BOUNDARY.fullmatch(boundary) or boundary.endswith(b" "):
         raise Rejected("Invalid multipart upload.")
-    body_limit = MAX_LENGTH if file_limit is None else min(MAX_LENGTH, file_limit + MAX_METADATA)
+    if file_limit is None:
+        # A form without its own limit still gets the ceiling of the plain upload route.
+        file_limit = RAW_FILE_LIMIT
+    body_limit = min(MAX_LENGTH, file_limit + MAX_METADATA)
     if not 0 < length <= body_limit:
         if file_limit is not None and length > body_limit:
             raise size_error(file_limit)

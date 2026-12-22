@@ -1,4 +1,5 @@
 """PDF text extraction using PdfPig reader."""
+import child_process
 from contextlib import ExitStack
 from pathlib import Path
 import os
@@ -16,7 +17,7 @@ def read(path, expression=None, *, matches=False):
         args.append(expression)
         if matches:
             args.append("matches")
-    return subprocess.run(args, capture_output=True, timeout=120)
+    return child_process.run(args, capture_output=True, timeout=120)
 
 
 class SaveExtractedText:

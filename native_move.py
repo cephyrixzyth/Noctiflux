@@ -132,8 +132,8 @@ def claim(parent, name, holding, expected):
         claimed = entry_info(holding, "claimed")
         if fingerprint(claimed, stable=True) != fingerprint(before, stable=True):
             # Preserve an entry substituted between validation and the rename.
-            os.link("claimed", name, src_dir_fd=holding, dst_dir_fd=parent, follow_symlinks=False)
-            os.unlink("claimed", dir_fd=holding)
+            if fs.link_exclusive(holding, "claimed", parent, name):
+                os.unlink("claimed", dir_fd=holding)
             raise ValueError("Source changed during published move")
         os.fsync(holding)
         os.fsync(parent)
@@ -271,9 +271,10 @@ def move(parent, name, expected, destination, new_name, dates, on_warning):
             # A synchronous failure before publication can restore the verified source.
             if fingerprint(entry_info(destination, new_name)) == before:
                 if entry_info(holding, "claimed") is not None:
-                    os.link("claimed", name, src_dir_fd=holding, dst_dir_fd=parent, follow_symlinks=False)
+                    kept = fs.link_exclusive(holding, "claimed", parent, name)
                     os.fsync(parent)
-                    os.unlink("claimed", dir_fd=holding)
+                    if kept:
+                        os.unlink("claimed", dir_fd=holding)
                     clear_record(holding, destination, record)
                 elif fingerprint(entry_info(parent, name)) == expected:
                     clear_record(holding, destination, record)
@@ -402,8 +403,8 @@ def unpublish_replacement(parent, journal, record):
         fs.rename_exclusive(parent, target, journal, "candidate")
         observed = entry_info(journal, "candidate")
         if not stat.S_ISREG(observed.st_mode) or fingerprint(observed, stable=True) != record["candidate"]:
-            os.link("candidate", target, src_dir_fd=journal, dst_dir_fd=parent, follow_symlinks=False)
-            os.unlink("candidate", dir_fd=journal)
+            if fs.link_exclusive(journal, "candidate", parent, target):
+                os.unlink("candidate", dir_fd=journal)
             raise ValueError("Restored an unrelated file that occupied the replacement destination")
     os.fsync(parent)
     os.fsync(journal)
@@ -428,12 +429,12 @@ def recover_replacement_files(parent, journal, directory, record, on_rollback, o
                 if index not in record["restoring"]:
                     record["restoring"].append(index)
                     save_record(journal, record, stem="replacement")
-                if current is None:
-                    os.link("claimed", name, src_dir_fd=holding, dst_dir_fd=folder, follow_symlinks=False)
+                kept = current is not None or fs.link_exclusive(holding, "claimed", folder, name)
                 if fingerprint(entry_info(folder, name), stable=True) != stable:
                     raise ValueError("Restored replacement entry changed")
                 os.fsync(folder)
-                os.unlink("claimed", dir_fd=holding)
+                if kept:
+                    os.unlink("claimed", dir_fd=holding)
                 os.fsync(holding)
             changes = []
             for folder, _, name, expected in holders:

@@ -40,7 +40,7 @@ class NativeMediaTests(unittest.TestCase):
     def test_interlace_fallback_uses_configured_tool_and_stdout(self):
         tool = "/fixture tools/ffmpeg"
         report = "TFF: 1 BFF: 0 Progressive: 2 Undetermined: 27"
-        result = subprocess.CompletedProcess([], 65, report, "TFF: 100")
+        result = subprocess.CompletedProcess([], 65, "TFF: 100", report)
         logs = []
         with patch("native_optimize.encoder_executable", return_value=tool), \
              patch.object(native.subprocess, "run", return_value=result) as invoke:

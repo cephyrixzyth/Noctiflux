@@ -782,13 +782,14 @@ def claim_verified(parent,name,expected):
                 yield hold,pinned
             finally:
                 try:
-                    os.link("claimed",name,src_dir_fd=hold,dst_dir_fd=parent,follow_symlinks=False)
+                    restored=link_exclusive(hold,"claimed",parent,name)
                 except FileNotFoundError:
                     pass  # The operation committed the claimed entry.
                 except OSError as exc:
                     raise ValueError(f"Source changed; recover the held entry from {holding}") from exc
                 else:
-                    os.unlink("claimed",dir_fd=hold)
+                    if restored:
+                        os.unlink("claimed",dir_fd=hold)
         finally:
             os.close(hold)
             try:
@@ -907,8 +908,8 @@ def publish(source,dest,name,dates=None,on_warning=None,*,overwrite=False):
         if overwrite:
             os.replace(temp,name,src_dir_fd=dest,dst_dir_fd=dest)
         else:
-            os.link(temp,name,src_dir_fd=dest,dst_dir_fd=dest,follow_symlinks=False)
-            os.unlink(temp,dir_fd=dest)
+            if link_exclusive(dest,temp,dest,name):
+                os.unlink(temp,dir_fd=dest)
         return signature(os.fstat(output.fileno()))
 
 
@@ -1391,8 +1392,9 @@ def date_compare(model, variables, working, original_time=None, *, folder=False,
     elif mode in (4,64):
         matched = stamp//100<=limit
     else:
-        # Basic compares now to both calculated bounds in this branch.
-        between = first==second==0
+        now = time.time_ns()//100
+        newest, oldest = now-min(first,second)*600_000_000, now-max(first,second)*600_000_000
+        between = oldest<=stamp//100<=newest
         matched = between if mode==8 else not between
     return 1 if matched else 2
 
@@ -2250,11 +2252,25 @@ def move_folder(model, variables, working, log):
             raise ValueError(f"Could not find a part of the path '{source}'.") from None
         except OSError as error:
             if error.errno == errno.EXDEV:
-                raise ValueError("Cross-device link") from None
+                copy_folder_across(source_root.joinpath(*source_parts), target_root.joinpath(*target_parts), log)
+                return target if source == working else None
             if error.errno == errno.EINVAL:
                 raise ValueError("Invalid argument") from None
             raise
     return target if source == working else None
+
+
+def copy_folder_across(source, target, log):
+    """Move a folder to another file system: copy it, then remove the source."""
+    if os.path.lexists(target):
+        raise ValueError(f"Cannot create '{target}' because a file or directory with the same name already exists.")
+    log("Info: The destination is on another file system, copying the folder")
+    try:
+        shutil.copytree(source, target, symlinks=True)
+    except BaseException:
+        shutil.rmtree(target, ignore_errors=True)
+        raise
+    shutil.rmtree(source)
 
 
 def rename_exclusive(old_fd, old, new_fd, new):
@@ -2282,7 +2298,66 @@ def rename_with_flags(old_fd, old, new_fd, new, *, darwin_flags, linux_flags):
         raise OSError(errno.ENOTSUP, "Atomic rename flags are unavailable")
     if result:
         number = ctypes.get_errno()
+        if number in FLAGS_UNSUPPORTED and sys.platform.startswith("linux"):
+            # Network shares, older FUSE mounts and Docker Desktop folders reject the flags.
+            return (rename_without_replacing if linux_flags == 1 else swap_entries)(old_fd, old, new_fd, new)
         raise OSError(number, os.strerror(number))
+
+
+FLAGS_UNSUPPORTED = {errno.EINVAL, errno.ENOSYS, errno.ENOTSUP, errno.EOPNOTSUPP}
+LINKS_UNSUPPORTED = {errno.EPERM, errno.ENOSYS, errno.ENOTSUP, errno.EOPNOTSUPP, errno.EMLINK}
+
+
+def link_exclusive(old_fd, old, new_fd, new):
+    """Give an entry a second name that must be free. Where the file system has no hard
+    links the entry is moved instead; the answer is whether the first name still exists."""
+    try:
+        os.link(old, new, src_dir_fd=old_fd, dst_dir_fd=new_fd, follow_symlinks=False)
+        return True
+    except OSError as error:
+        if error.errno not in LINKS_UNSUPPORTED:
+            raise
+    rename_exclusive(old_fd, old, new_fd, new)
+    return False
+
+
+def rename_without_replacing(old_fd, old, new_fd, new):
+    try:
+        os.link(old, new, src_dir_fd=old_fd, dst_dir_fd=new_fd, follow_symlinks=False)
+    except OSError as error:
+        if error.errno not in LINKS_UNSUPPORTED:
+            raise
+    else:
+        return os.unlink(old, dir_fd=old_fd)
+    try:
+        os.stat(new, dir_fd=new_fd, follow_symlinks=False)
+    except FileNotFoundError:
+        # Not atomic: another writer could take the name between the check and the rename.
+        return os.rename(old, new, src_dir_fd=old_fd, dst_dir_fd=new_fd)
+    raise FileExistsError(errno.EEXIST, os.strerror(errno.EEXIST), os.fsdecode(new))
+
+
+def swap_entries(old_fd, old, new_fd, new):
+    spare = ".noctiflux-swap-" + uuid.uuid4().hex
+    try:
+        # Keeps the second name present throughout when hard links exist.
+        os.link(new, spare, src_dir_fd=new_fd, dst_dir_fd=new_fd, follow_symlinks=False)
+    except OSError as error:
+        if error.errno not in LINKS_UNSUPPORTED:
+            raise
+        os.rename(new, spare, src_dir_fd=new_fd, dst_dir_fd=new_fd)
+        try:
+            os.rename(old, new, src_dir_fd=old_fd, dst_dir_fd=new_fd)
+        except BaseException:
+            os.rename(spare, new, src_dir_fd=new_fd, dst_dir_fd=new_fd)
+            raise
+    else:
+        try:
+            os.rename(old, new, src_dir_fd=old_fd, dst_dir_fd=new_fd)
+        except BaseException:
+            os.unlink(spare, dir_fd=new_fd)
+            raise
+    os.rename(spare, old, src_dir_fd=new_fd, dst_dir_fd=old_fd)
 
 
 def remove_directory(container,child,folder,expected):

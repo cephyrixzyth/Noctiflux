@@ -816,6 +816,9 @@ class InterchangeTests(unittest.TestCase):
             self.assertEqual(ops, ["Copy file","Copy file"])
             self.assertEqual(caught,[("measure","File not found")])
             route["settings"]["reason"] = "not found"
+            self.assertEqual(list(graph.iterate(ff.from_native(self.doc)["steps"],lambda:"x",lambda:"physical",
+                                                on_error=lambda *event:None)), ["Copy file","Copy file"])
+            route["settings"]["reason"] = "no space"
             with self.assertRaisesRegex(ValueError, "Unexpected file"):
                 list(graph.iterate(ff.from_native(self.doc)["steps"],lambda:"x",lambda:"physical"))
             del size["error_link"]
@@ -836,7 +839,7 @@ class InterchangeTests(unittest.TestCase):
             ("video","video.input",{},[(1,"start")]),
             ("start",builder.START,{},[(1,"mkv")]), ("mkv",builder.MKV,{},[(1,"exec")]),
             ("exec",builder.EXECUTOR,{},[(1,"ok")]), ("ok",ff.COMPLETE,{},[]),
-            ("match",ff.FAIL_MATCH,{"reason":"No space"},[(1,"fail"),(2,"ok")]),
+            ("match",ff.FAIL_MATCH,{"reason":"Disk quota"},[(1,"fail"),(2,"ok")]),
             ("fail",ff.FAIL,{"reason":"Unhandled"},[]),
         ]
         parts=[]

@@ -253,6 +253,9 @@ def serve(handler, con, suffix, body):
         if method in ("POST", "PUT") and suffix in ("", "check"):
             if body is None or len(body) > LIMIT:
                 raise ValueError("Send one blueprint as JSON")
+            # The editor names the revision it opened; a script that sends none is not checked.
+            opened = (handler.headers.get("X-Blueprint-Revision") or "").strip()
+            loaded_revision = int(opened) if opened.isdecimal() else None
             doc = blueprint.decode(json.loads(body))
             if suffix:
                 return handler.reply(readiness(con, doc))
@@ -266,6 +269,10 @@ def serve(handler, con, suffix, body):
                     earlier = workflows.find_saved_flow(catalog, failures, doc["id"])[1] if doc.get("id") else None
                 except workflows.Missing:
                     earlier = None
+                if (earlier and type(loaded_revision) is int and type(earlier.get("revision")) is int
+                        and loaded_revision != earlier["revision"]):
+                    # Another tab or person saved since this copy was opened.
+                    raise flow_lifecycle.Conflict("This blueprint has a newer revision. Reopen it before saving.")
                 guard_drop(handler, doc, earlier)
                 stored = workflows.store_document(con, handler, doc, catalog, failures)
             return handler.reply(blueprint.encode(stored))

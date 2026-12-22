@@ -5,6 +5,7 @@ import contextlib
 import hashlib
 import hmac
 import json
+import logging
 import os
 from queue import SimpleQueue
 import re
@@ -919,9 +920,18 @@ def handle(handler, con, data, claim_query):
                 publication = flux_output.prepare(publishing,con,key,definition,temp,name)
             except (OSError,ValueError) as error:
                 status,stage = "Failed",str(error)
+        # Copy to the library before taking the write lock; under the lock the copy is only published.
+        staged_delivery = bool(
+            status == "Complete" and temp and terminal is None and not flux.storage_expired(con, key)
+            and runner.should_deliver(definition, visited == "1")
+            and not (flux_extras.requested(definition) and queue_controls.stopped(con, key))
+            and libraries.prestage_delivery(con, key, folder / "output", name, relative, source=temp))
+        staged_as = (name, relative) if staged_delivery else None
         con.execute("BEGIN IMMEDIATE")
         if not con.execute("DELETE FROM leases WHERE token=? AND expires>?", (lease,time.time())).rowcount:
             con.rollback()
+            if staged_as:
+                libraries.discard_prestaged_delivery(con, key, folder / "output", *staged_as)
             return handler.send_error(409)
         expired = flux.storage_expired(con, key)
         if expired:
@@ -1110,6 +1120,8 @@ def handle(handler, con, data, claim_query):
             job_events.retain_native_polling_completion(con, key, polling_log_executor(lease))
         clean_audio = audio_source.finished(con, data, key)
         con.commit()
+        if staged_as and status != "Complete":
+            libraries.discard_prestaged_delivery(con, key, folder / "output", *staged_as)
         if clean_audio:
             audio_source.clear(data, key)
         moved_scratch = None
@@ -1568,11 +1580,9 @@ def work(server, node, token, once, shutdown=None, capacity=None):
                             stop.set()
                             return
                         error.close()
-                        if not watching:
-                            return
                     except OSError:
-                        if not watching:
-                            return
+                        # One missed beat must not end renewal: the lease would lapse under a running job.
+                        pass
             beat = threading.Thread(target=heartbeat,daemon=True)
             beat.start()
             script_context = {}
@@ -1850,8 +1860,13 @@ def work(server, node, token, once, shutdown=None, capacity=None):
                         payload = script_archive
                     report_terminal("fail", payload, headers=headers)
                 except urllib.error.HTTPError as response:
-                    if response.code != 409:
+                    if response.code != 409 and (once or response.code < 500):
                         raise
+                except OSError as unreachable:
+                    # The server reclaims the job when its lease lapses. The agent keeps running.
+                    if once:
+                        raise
+                    logging.getLogger("agent").warning("Could not report the outcome of %s: %s", job.get("name"), unreachable)
             finally:
                 if script_archive is not None:
                     script_archive.close()

@@ -1,4 +1,5 @@
 """A deferred FFmpeg stream plan for supported builder elements."""
+import child_process
 import copy
 import compute
 import json
@@ -614,7 +615,7 @@ def start(path,name,*,probe_limits=None,report=None):
         if probe_limits:
             cmd.extend(("-probesize", f"{probe_limits[0]}M", "-analyzeduration", str(probe_limits[1])))
         cmd.extend(("-show_streams","-show_format","-show_chapters","-print_format","json","-i",str(path)))
-        probe=subprocess.run(cmd,stdin=subprocess.DEVNULL,capture_output=True,timeout=30)
+        probe=child_process.run(cmd,stdin=subprocess.DEVNULL,capture_output=True,timeout=30)
         if probe.returncode:
             raise ValueError("FFmpeg Builder could not read the working media")
         info = json.loads(probe.stdout)
@@ -863,7 +864,7 @@ def profile_audio(plan,variables):
         target = profile.get("NormalizationMode",0)
         if target:
             try:
-                normalize(plan, {"Mode":1,"Target":target if target in (1,2) else 0},
+                normalize(plan, {"mode":1,"target":target if target in (1,2) else 0},
                           tracks=[track], variables=variables, seek=None)
             except (ValueError,OSError,subprocess.TimeoutExpired):
                 pass
@@ -1101,7 +1102,7 @@ def subtitle_resolver_settings(model, variables, log):
 
 def convert_resolver_text_track(plan, track, *, preserve_disposition=False):
     source, mapping = subtitle_input(plan, track)
-    converted = subprocess.run(["ffmpeg", "-v", "error", "-nostdin", "-i", source, "-map", mapping,
+    converted = child_process.run(["ffmpeg", "-v", "error", "-nostdin", "-i", source, "-map", mapping,
                                 "-f", "srt", "-"], capture_output=True)
     if converted.returncode or not converted.stdout.strip():
         return False
@@ -1241,7 +1242,7 @@ def resolve_subtitles(plan, model, log=None):
             previously_forced = plan.get("force_encode",False)
             try:
                 transcribed = reference is not None and generate_subtitles(
-                    plan,{"Language":reference["lang"].strip() or "eng"},reference_audio=reference)
+                    plan,{"language":reference["lang"].strip() or "eng"},reference_audio=reference)
             except InterruptedError:
                 raise
             except (ValueError, OSError, subprocess.SubprocessError) as exc:
@@ -1427,7 +1428,7 @@ def sync_ass_cues(args, original, synced):
     timing_output.unlink(missing_ok=True)
     args[args.index("-i")+1] = str(timing_input)
     args[args.index("-o")+1] = str(timing_output)
-    if subprocess.run(args,capture_output=True).returncode or not timing_output.exists():
+    if child_process.run(args,capture_output=True).returncode or not timing_output.exists():
         return False
     timestamp = r"(\d+:\d{2}:\d{2},\d{3})"
     pattern = timestamp + " --> " + timestamp + r"\ncue(\d+)\b"
@@ -1464,7 +1465,7 @@ def sync_subtitle_files(wav,original,synced,options):
     if suffix == "ass":
         if not sync_ass_cues(args,original,synced):
             return ""
-    elif subprocess.run(args,capture_output=True).returncode or not synced.is_file():
+    elif child_process.run(args,capture_output=True).returncode or not synced.is_file():
         return ""
     return synced.read_text(encoding="utf-8-sig")
 
@@ -1505,7 +1506,7 @@ def sync_subtitles(plan, model, log=None):
                     source, mapping = text_source, "0:s:0"
                 else:
                     source, mapping = subtitle_input(plan,sub)
-                extracted = subprocess.run(["ffmpeg","-nostdin","-v","error","-y","-i",source,"-map",mapping,original],capture_output=True)
+                extracted = child_process.run(["ffmpeg","-nostdin","-v","error","-y","-i",source,"-map",mapping,original],capture_output=True)
                 readable = extracted.returncode == 0 and original.read_text(encoding="utf-8-sig").strip()
             except (OSError,ValueError,subprocess.SubprocessError):
                 readable = False
@@ -1523,7 +1524,7 @@ def sync_subtitles(plan, model, log=None):
                 reference = reference or preferred[0]
             wav = Path(folder, f'reference-{reference["index"]}.wav')
             if not wav.exists():
-                extraction = subprocess.run(["ffmpeg","-nostdin","-v","error","-i",plan["path"],"-map",f'0:{reference["index"]}',
+                extraction = child_process.run(["ffmpeg","-nostdin","-v","error","-i",plan["path"],"-map",f'0:{reference["index"]}',
                                 "-ac","1","-ar","16000",wav],capture_output=True)
                 if extraction.returncode:
                     raise ValueError("Failed extracting audio for subtitle sync: "+extraction.stderr.decode(errors="replace").strip())
@@ -2109,7 +2110,7 @@ def comskip_edl(source,run_detector,provenance,variables,*,publish_results=False
         with tempfile.TemporaryDirectory() as folder:
             config = comskip_config(source, provenance, variables, folder, log)
             try:
-                subprocess.run([executable,"--ini="+str(config),"--output",folder,str(source)],
+                child_process.run([executable,"--ini="+str(config),"--output",folder,str(source)],
                                cwd=folder,stdin=subprocess.DEVNULL,capture_output=True)
             except OSError:
                 log("Failed to create EDL file")
@@ -2233,7 +2234,7 @@ def legacy_video_encoder(codec, variables):
         for option, value in settings.items():
             command.extend(["-" + option, value])
         try:
-            probe = subprocess.run([*command, "-f", "null", "-"], capture_output=True, timeout=15)
+            probe = child_process.run([*command, "-f", "null", "-"], capture_output=True, timeout=15)
         except subprocess.TimeoutExpired:
             continue
         if probe.returncode == 0:
@@ -2302,7 +2303,9 @@ def normalize(plan,model,*,tracks=None,variables=None,seek=0):
                     observed=compute.request("loudness",{"index":index,"length":float(sample[1]) if sample else 0,"target":settings},plan["path"])
                 else:
                     ffmpeg = native_optimize.encoder_executable(variables or {})
-                    log=scan_filter(plan["path"],seek,["-map","0:"+str(index),*sample,"-af",target+":print_format=json"],ffmpeg=ffmpeg)
+                    # A whole-track measurement takes as long as the track needs.
+                    log=scan_filter(plan["path"],seek,["-map","0:"+str(index),*sample,"-af",target+":print_format=json"],
+                                    timeout=None,ffmpeg=ffmpeg)
                     start=log.rfind("{")
                     if start==-1:
                         raise ValueError("FFmpeg returned no loudness measurements")
@@ -2373,7 +2376,7 @@ def probe_audio_format_fix(stderr, tracks, executable, log):
     if not is_audio_reset_failure(stderr):
         return None
     try:
-        help_text = subprocess.run([executable, "-hide_banner", "-h", "long"],
+        help_text = child_process.run([executable, "-hide_banner", "-h", "long"],
                                    capture_output=True, timeout=15).stdout
     except (OSError, subprocess.TimeoutExpired):
         help_text = b""
@@ -2389,7 +2392,7 @@ def audio_reset_options(stderr, tracks):
     options = []
     for index in sorted({s["source_audio_index"] for s in decoded if s["codec"] in ("dts","dts-hd") and "source_audio_index" in s}):
         options.extend([f"-core_only:a:{index}", "1"])
-    help_text = subprocess.run(["ffmpeg", "-hide_banner", "-h", "full"], capture_output=True, timeout=15).stdout
+    help_text = child_process.run(["ffmpeg", "-hide_banner", "-h", "full"], capture_output=True, timeout=15).stdout
     supported, per_stream = ffmpeg_drop_support(help_text)
     if per_stream:
         options.extend(["-drop_changed:a", "1"])
@@ -3027,10 +3030,10 @@ def extract_dovi(plan, model):
         try:
             if source.suffix.lower() != ".mkv":
                 hevc = Path(folder, "original.hevc")
-                subprocess.run(["ffmpeg","-nostdin","-v","error","-i",source,"-c:v","copy",hevc],
+                child_process.run(["ffmpeg","-nostdin","-v","error","-i",source,"-c:v","copy",hevc],
                                check=True,capture_output=True)
                 source = hevc
-            subprocess.run([dovi_tool_path(),*options,"extract-rpu","-o",rpu,source],check=True,capture_output=True)
+            child_process.run([dovi_tool_path(),*options,"extract-rpu","-o",rpu,source],check=True,capture_output=True)
             data = rpu.read_bytes()
         except (OSError, subprocess.CalledProcessError):
             return False
@@ -3053,13 +3056,13 @@ def restore_dovi(dst, plan):
         root = Path(folder)
         raw, fixed, rpu, output = (root / name for name in ("converted.hevc","fixed.hevc","original.rpu","restored.mkv"))
         rpu.write_bytes(base64.b64decode(data))
-        subprocess.run(["mkvextract",dst,"tracks",f"0:{raw}"],capture_output=True,check=True)
-        subprocess.run([dovi_tool_path(),*options,"inject-rpu","--rpu-in",rpu,"--input",raw,"--output",fixed],
+        child_process.run(["mkvextract",dst,"tracks",f"0:{raw}"],capture_output=True,check=True)
+        child_process.run([dovi_tool_path(),*options,"inject-rpu","--rpu-in",rpu,"--input",raw,"--output",fixed],
                        capture_output=True,check=True)
         cmd = ["mkvmerge","-o",output]
         if stream.get("source_fps") not in (None,"0/0","0/1"):
             cmd.extend(["--default-duration",f'0:{stream["source_fps"]}fps',"--fix-bitstream-timing-information","0"])
-        subprocess.run([*cmd,fixed,"-D",dst,"--track-order","1:0"],capture_output=True,check=True)
+        child_process.run([*cmd,fixed,"-D",dst,"--track-order","1:0"],capture_output=True,check=True)
         os.replace(output,dst)
 
 
@@ -3174,7 +3177,7 @@ class BuilderOperation(str):
         cmd=[executable,"-nostdin","-hide_banner","-loglevel","error","-y",*INPUT_OPTIONS]
         tone_mapping = any(s.get("tone_map") for s in plan["streams"])
         if subtitle is not None or tone_mapping:
-            available = subprocess.run([executable,"-filters"],capture_output=True).stdout
+            available = child_process.run([executable,"-filters"],capture_output=True).stdout
             if (subtitle is not None and not re.search(rb"\bsubtitles\s+V->V",available)) or (tone_mapping and b" zscale " not in available):
                 from imageio_ffmpeg import get_ffmpeg_exe
                 cmd[0] = get_ffmpeg_exe()
@@ -3534,7 +3537,7 @@ class BuilderOperation(str):
         if ext == "mkv" and self.model.get("refresh_metadata", True) and (mkvmerge := shutil.which("mkvmerge")):
             with tempfile.TemporaryDirectory(prefix="noctiflux-mkv-",dir=Path(dst).parent) as folder:
                 fixed = Path(folder,"fixed.mkv")
-                remux = subprocess.run([mkvmerge,"-q","-o",fixed,dst],capture_output=True)
+                remux = child_process.run([mkvmerge,"-q","-o",fixed,dst],capture_output=True)
                 if remux.returncode == 0 and fixed.is_file():
                     kinds = builder_stream_kinds(fixed, cmd[0])
                     expected = [stream["kind"] for stream in mapped]
@@ -3574,7 +3577,7 @@ class BuilderOperation(str):
 
 def builder_stream_kinds(path, ffmpeg):
     if ffprobe := shutil.which("ffprobe"):
-        streams = subprocess.run([ffprobe, "-v", "error", "-show_entries", "stream=codec_type",
+        streams = child_process.run([ffprobe, "-v", "error", "-show_entries", "stream=codec_type",
                                   "-of", "json", path], capture_output=True, text=True)
         if streams.returncode:
             return None
@@ -4236,7 +4239,7 @@ def _prepare(kind,model,path,name,variables,*,provenance=None,log=None,cancelled
                 elif ext in ("sub", "txt"):
                     if entry.is_symlink() or files.signature(entry.stat()) != signature:
                         raise ValueError("Subtitle sidecar changed after discovery")
-                    probe = subprocess.run(["ffprobe","-v","error","-protocol_whitelist","file,pipe",
+                    probe = child_process.run(["ffprobe","-v","error","-protocol_whitelist","file,pipe",
                         "-format_whitelist",TEXT_SIDECAR_FORMATS,
                         "-select_streams","s:0","-show_entries","stream=codec_name","-of","csv=p=0",filename],
                         capture_output=True,text=True,timeout=30)
@@ -4354,7 +4357,8 @@ def _prepare(kind,model,path,name,variables,*,provenance=None,log=None,cancelled
             plan.setdefault("custom_parameters", []).extend(tokens)
             if malformed:
                 plan["malformed_metadata_quote"] = True
-            plan["force_encode"] = model.get("force_encode", False)
+            # An earlier step such as Trim may already require an encode.
+            plan["force_encode"] = plan.get("force_encode", False) or model.get("force_encode", False)
         return 1, None
     if kind == DISABLE_METADATA:
         plan["disable_metadata"] = model.get("disable", False)
@@ -4363,7 +4367,7 @@ def _prepare(kind,model,path,name,variables,*,provenance=None,log=None,cancelled
         if model.get("remove_additional_metadata"):
             plan["remove_metadata"] = plan["dirty"] = True
         for track in list(tracks):
-            if model.get(track["kind"].capitalize()):
+            if model.get(track["kind"]):
                 if model.get("remove_title"):
                     plan["dirty"] |= bool(track["title"])
                     track["new_title"] = track["title"] = ""
@@ -4449,8 +4453,7 @@ def _prepare(kind,model,path,name,variables,*,provenance=None,log=None,cancelled
             first = next((s for s in tracks if s["kind"]=="video"),None)
             if first is None:
                 raise ValueError("Sequence contains no elements")
-            # The shipped node assigns this literal for every nonempty configured tag.
-            first["tag"] = "tag"
+            first["tag"] = str(model["tag"]).strip()
             plan["dirty"] = True
         return 1,None
     if kind==REMOVE_ATTACHMENTS:
@@ -5108,7 +5111,9 @@ def _prepare(kind,model,path,name,variables,*,provenance=None,log=None,cancelled
                     channels = model.get("channels", 0) or current_channels
                     comparable_channels = 6 if target_codec == "eac3" and channels == 8 else channels
                     if (target_codec == track["codec"] and comparable_channels == current_channels
-                            and (bitrate < 2 or not track["bitrate"] or abs(track["bitrate"] - bitrate) < 0.05)
+                            and (bitrate < 2 or not track["bitrate"]
+                                 # The track reports bits per second, the setting is in kilobits.
+                                 or abs(track["bitrate"] / 1000 - bitrate) <= max(2, bitrate * 0.03))
                             and (rate <= 1 or str(rate) == track["rate"])):
                         continue
                     track["opts"].update(audio_settings(track,model,model.get("bitrate_per_channel",False),variables))

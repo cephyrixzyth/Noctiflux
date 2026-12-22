@@ -1,5 +1,6 @@
 """Route FFmpeg hardware inputs and filters for the opt-in command planner."""
 
+import child_process
 from functools import lru_cache
 import re
 import subprocess
@@ -159,7 +160,7 @@ def can_decode(api, track):
 @lru_cache(maxsize=32)
 def available_filters(executable):
     try:
-        output = subprocess.run([executable,"-hide_banner","-filters"], capture_output=True, timeout=15, check=True)
+        output = child_process.run([executable,"-hide_banner","-filters"], capture_output=True, timeout=15, check=True)
     except (OSError, subprocess.SubprocessError):
         return frozenset()
     return frozenset(re.findall(r"^\s*[.A-Z]{2,3}\s+(\w+)\s+", output.stdout.decode(errors="replace"), re.M))

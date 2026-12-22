@@ -144,7 +144,7 @@ class DeskServer(ThreadingHTTPServer):
                                     b"This desk uses HTTPS. Open it with https:// instead.\n")
                     return self.shutdown_request(request)
                 request = self.identity.context().wrap_socket(request, server_side=True)
-                request.settimeout(None)
+                request.settimeout(120)
             except (OSError, ValueError):
                 return self.shutdown_request(request)
         super().process_request_thread(request, address)

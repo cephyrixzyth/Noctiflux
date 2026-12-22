@@ -116,11 +116,13 @@ def temporary_password():
 def redeem(handler, con, code):
     if CODE.fullmatch(code) is None:
         return page(handler, "Reset password", "<p>This password reset link is invalid or has expired.</p>", status=400)
-    with con:
-        con.execute("BEGIN IMMEDIATE")
-        row = con.execute("""SELECT u.name,r.email FROM forms_password_resets r JOIN users u ON u.name=r.user
+    def pending():
+        return con.execute("""SELECT u.name,r.email FROM forms_password_resets r JOIN users u ON u.name=r.user
             JOIN forms_recovery_emails e ON e.user=u.name AND e.email=r.email
             WHERE r.digest=? AND r.expires>?""", (auth.digest(code), time.time())).fetchone()
+
+    with con:
+        row = pending()
         if row is None:
             return page(handler, "Reset password", "<p>This password reset link is invalid or has expired.</p>", status=400)
         name, address = row
@@ -132,6 +134,10 @@ def redeem(handler, con, code):
         if native_email.send_configured(native_email.settings(con), [address], subject, body, html_body=html) != 1:
             return page(handler, "Reset password", "<p>The temporary password could not be delivered. Try the link again.</p>",
                         status=503)
+        # The mail was sent without the write lock. The link is checked again before the password changes.
+        con.execute("BEGIN IMMEDIATE")
+        if pending() != row:
+            return page(handler, "Reset password", "<p>This password reset link is invalid or has expired.</p>", status=400)
         auth.replace_password(con, name, credentials)
         audit_log.observed(con, "Authentication", name, "Password reset", "Forms recovery",
                            name, "forms", handler.client_address[0])

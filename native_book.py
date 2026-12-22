@@ -1,4 +1,5 @@
 """Book input, comic pages and Calibre conversions used by the shipped seed flows."""
+import child_process
 import ctypes
 import ctypes.util
 import io
@@ -93,12 +94,12 @@ def validate(kind,model):
 
 def checked(args, *, pdf_retry_output=None, **kwargs):
     options = dict(stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
-                   timeout=300, **kwargs)
-    res = subprocess.run(args, **options)
+                   timeout=kwargs.pop("timeout", 86400), **kwargs)
+    res = child_process.run(args, **options)
     if pdf_retry_output is not None and res.returncode == -signal.SIGSEGV:
         # QtWebEngine can crash during offscreen PDF rendering on macOS.
         pdf_retry_output.unlink(missing_ok=True)
-        res = subprocess.run(args, **options)
+        res = child_process.run(args, **options)
     if res.returncode:
         details = [stream.decode(errors="replace").strip()[-1800:]
                    for stream in (res.stdout, res.stderr) if stream]
@@ -356,9 +357,17 @@ def record_comic_statistics(path, name, record):
     record("record-running-total", "COMIC_FORMAT", extension)
 
 
+def unpack_limits():
+    """Largest unpacked size (bytes) and member count one archive may reach."""
+    return (int(os.environ.get("NOCTIFLUX_UNPACK_MAX_GB", "200")) * 2**30,
+            int(os.environ.get("NOCTIFLUX_UNPACK_MAX_FILES", "100000")))
+
+
 def unpack_comic(source,temp,*,archive_files=False, report_incomplete=False):
     assets=[]
     seen=set()
+    most_bytes, most_members = unpack_limits()
+    written = 0
     with archive_reader(source) as (lib,archive):
         entry=ctypes.c_void_p()
         buffer=ctypes.create_string_buffer(65536)
@@ -379,6 +388,8 @@ def unpack_comic(source,temp,*,archive_files=False, report_incomplete=False):
             if name in seen:
                 raise ValueError("Comic has duplicate member names")
             seen.add(name)
+            if len(seen) > most_members:
+                raise ValueError(f"Archive holds more than {most_members} files")
             path=temp/str(len(assets))
             expected = lib.archive_entry_size(entry) if lib.archive_entry_size_is_set(entry) else None
             with path.open("xb") as out:
@@ -388,6 +399,11 @@ def unpack_comic(source,temp,*,archive_files=False, report_incomplete=False):
                         raise ValueError("Cannot decode comic archive member")
                     if not count:
                         break
+                    written += count
+                    if written > most_bytes:
+                        raise ValueError(f"Archive unpacks to more than {most_bytes // 2**30} GB")
+                    if written % (256 * 2**20) < count and shutil.disk_usage(temp).free < 2**30:
+                        raise ValueError("Not enough free space to unpack the archive")
                     out.write(buffer.raw[:count])
                 if expected is not None and out.tell() != expected:
                     if report_incomplete:
@@ -473,7 +489,7 @@ def comic_image_tools(variables):
         if not command:
             return None
         try:
-            version = subprocess.run([command,"--version"],stdin=subprocess.DEVNULL,
+            version = child_process.run([command,"--version"],stdin=subprocess.DEVNULL,
                                      capture_output=True,timeout=4)
         except (OSError,subprocess.TimeoutExpired):
             return None

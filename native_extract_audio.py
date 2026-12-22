@@ -1,4 +1,5 @@
 """Extract a selected audio stream using the native Video Extract Audio settings."""
+import child_process
 import json
 import math
 import re
@@ -33,7 +34,7 @@ def match_tracks(model, streams):
     from native_convert import image_helper
     rows = [[track.get(k) for k in ("title", "lang", "codec")] for track in streams]
     dotnet, helper = image_helper()
-    result = subprocess.run([dotnet, str(helper), "audio-track-match"], capture_output=True,
+    result = child_process.run([dotnet, str(helper), "audio-track-match"], capture_output=True,
                             text=True, input=json.dumps([patterns, *rows]), timeout=30)
     if result.returncode:
         raise ValueError("Audio track matcher failed: " + result.stderr[:500])
@@ -79,7 +80,7 @@ def extract(model, path, original_name, variables, log):
                         "-map", f"0:a:{index}", "-c:a:0", codec]
                 if model.get("output_bitrate"):
                     args.extend(["-b:a:0", f"{model['output_bitrate']}k"])
-                result = subprocess.run([*args, str(output)], capture_output=True)
+                result = child_process.run([*args, str(output)], capture_output=True)
                 if result.returncode:
                     log("Error: FFMPEG process failed to extract audio track")
                     return None

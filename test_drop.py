@@ -596,6 +596,11 @@ class DropHTTPTests(unittest.TestCase):
             self.assertEqual(drop_retention.sweep(db, data, now=now), 4)
             self.assertEqual(download.read(), b"fixture")
         self.assertEqual(drop_retention.sweep(db, data, now=now), 0)
+        # A submission made without an account expires too, once the portal has recorded it.
+        with closing(db()) as con, con:
+            con.execute("INSERT INTO drop_submissions(digest,job) VALUES('anonymous',?)", (anonymous.hex,))
+        self.assertEqual(drop_retention.sweep(db, data, now=now), 1)
+        surviving.remove(data / anonymous.hex / "output")
         self.assertFalse(drop_retention.output_available(data, expired.hex))
         self.assertTrue(drop_retention.output_available(data, second.hex))
         for path in (expired_input, expired_output, expired_copy, expired_upload):

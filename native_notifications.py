@@ -1,4 +1,5 @@
 """Native failure handlers and their provider-specific request payloads."""
+from http.client import HTTPException
 import hashlib
 import json
 import os
@@ -135,7 +136,7 @@ def validate(step):
     if provider=="Pushbullet" and not str(m.get("title") or "").strip():raise ValueError("A Pushbullet title is required")
     if set(m)-({"message"}|extra):raise ValueError("Unsupported native provider setting")
     for k in ("message","title"):
-        val=m.get(k,"")
+        val=m.get(k) if m.get(k) is not None else ""
         if not isinstance(val,str) or len(val)>4096 or (k=="message" and not val):raise ValueError("Invalid notification "+k)
         sample=render(val,{f:"x" for f in FIELDS})
         if "{{" in sample or "}}" in sample:raise ValueError("Unsupported notification template")
@@ -892,4 +893,5 @@ def send(provider,title,body,model):
     except HTTPError as exc:
         exc.close()
         return "Delivery failed"
-    except (URLError,OSError,ValueError):return "Delivery unknown"
+    # A malformed address raises HTTPException, whose text can hold the token.
+    except (URLError,OSError,ValueError,HTTPException):return "Delivery unknown"

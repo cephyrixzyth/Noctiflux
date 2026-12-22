@@ -1,4 +1,5 @@
 """Publish subtitle tracks selected by the native Subtitle Extractor node."""
+import child_process
 import json
 import variable_names
 import re
@@ -35,7 +36,7 @@ def match_tracks(model, tracks, log):
         return [True] * len(tracks)
     rows = [patterns, *([track.get("title"), track.get("lang")] for track in tracks)]
     dotnet, helper = image_helper()
-    result = subprocess.run([dotnet, str(helper), "subtitle-track-match"],
+    result = child_process.run([dotnet, str(helper), "subtitle-track-match"],
                             input=json.dumps(rows), text=True, capture_output=True, timeout=30)
     if result.returncode:
         raise ValueError("Subtitle track matcher failed: " + result.stderr[:500])
@@ -128,7 +129,7 @@ def extract(model, path, original, variables, log):
             with library_inputs.parent_directory(root, parts[:-1]) as parent, TemporaryDirectory(dir=Path(path).parent) as temp:
                 out = Path(temp)/parts[-1]
                 codec = {".sup":"copy", ".srt":"srt", ".ass":"ass"}[out.suffix]
-                result = subprocess.run([ffmpeg, "-nostdin", "-v", "error", *INPUT_OPTIONS, "-i", str(path),
+                result = child_process.run([ffmpeg, "-nostdin", "-v", "error", *INPUT_OPTIONS, "-i", str(path),
                                          "-map", f"0:s:{index}", "-c:s", codec, str(out)], capture_output=True)
                 if result.returncode:
                     raise ValueError(result.stderr.decode(errors="replace").strip())

@@ -38,7 +38,7 @@ def execute(model, source, variables, log):
     season=bool(re.match(r"(?i)^(season|staffel|saison|specials|s\d+)",folder.name))
     query,_=series_lookup_title(path.stem,folder.parent if season else folder,season,use_folder)
     if not query.strip():
-        query=str(folder) if use_folder else path.stem
+        query=folder.name if use_folder else path.stem
         if re.search(r" Episode \d+",query):
             query=query.split(" Episode ",1)[0]
     log("Info: Full File Name: "+str(source))

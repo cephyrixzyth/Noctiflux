@@ -167,7 +167,7 @@ def start_storage_sync(database):
                     sync_storage_if_due(con, now, boundary)
                 if now >= boundary:
                     boundary = next_storage_sync(now)
-            except sqlite3.Error:
+            except Exception:
                 logging.getLogger(__name__).exception("Could not refresh storage savings")
             time.sleep(1)
 

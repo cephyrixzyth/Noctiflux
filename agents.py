@@ -754,7 +754,7 @@ def start_media_probe(db, data, wake):
                 if probe_pending_media(db,data):
                     wake.set()
                     continue
-            except sqlite3.Error:
+            except Exception:
                 logging.exception("Could not record queued file media for agent scheduling")
             time.sleep(.4)
     threading.Thread(target=run,name="agent-media-probe",daemon=True).start()

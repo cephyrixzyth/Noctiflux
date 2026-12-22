@@ -465,8 +465,8 @@ def rename_flow_parts(con, old, name):
         for part in doc["steps"]:
             if str(part.get("element","")).lower()==("Script:"+old).lower():
                 part["element"] = "Script:"+name
-        if type(doc.get("Revision")) is int and doc["Revision"]<2**31-1:
-            doc["Revision"] += 1
+        if type(doc.get("revision")) is int and doc["revision"]<2**31-1:
+            doc["revision"] += 1
         flow_lifecycle.update(con,key,flow_name,json.dumps(interchange.from_native(doc)["steps"]))
 
     import native_notifications
@@ -486,8 +486,8 @@ def rename_flow_parts(con, old, name):
             for part in doc["steps"]:
                 if str(part.get("element","")).lower() == original:
                     part["element"] = updated
-            if type(doc.get("Revision")) is int and doc["Revision"]<2**31-1:
-                doc["Revision"] += 1
+            if type(doc.get("revision")) is int and doc["revision"]<2**31-1:
+                doc["revision"] += 1
             native_notifications.store_working_document(con,handler,json.dumps(doc))
 
 

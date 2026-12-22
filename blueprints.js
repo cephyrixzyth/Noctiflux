@@ -9,9 +9,9 @@ const el = (tag, props = {}, ...kids) => {
 const state = {elements: new Map(), list: [], choices: {workers: [], libraries: []}, doc: null, selected: null, view: "canvas", dirty: false, problems: new Map()}
 const FORMAT = "noctiflux.blueprint"
 
-async function call(method, path, body) {
+async function call(method, path, body, extra = {}) {
     const reply = await fetch(path, {method, credentials: "same-origin",
-        headers: body === undefined ? {} : {"Content-Type": "application/json"},
+        headers: body === undefined ? {} : {"Content-Type": "application/json", ...extra},
         body: body === undefined ? undefined : JSON.stringify(body)})
     if (reply.status === 401) { location.href = "/"; throw new Error("Sign in first") }
     let data = null
@@ -367,7 +367,7 @@ function inputsPanel(doc, drop) {
     })
     return [el("h2", {textContent: drop ? "Form fields" : "Inputs"}),
         el("p", {style: "color:var(--muted)", textContent: drop ? "What a person fills in when they drop a file on this form." : doc.kind === "module" ? "Values a blueprint sets when it uses this module." : "Values asked for when this blueprint is started by hand."}),
-        ...rows, el("button", {textContent: drop ? "+ Add field" : "+ Add input", onclick: () => { (doc[slot] || (doc[slot] = [])).push(drop ? {name: "", type: 0} : {name: "", kind: "text"}); touch(); drawInspector() }})]
+        ...rows, el("button", {textContent: drop ? "+ Add field" : "+ Add input", onclick: () => { (doc[slot] || (doc[slot] = [])).push(drop ? {name: "", type: "text"} : {name: "", kind: "text"}); touch(); drawInspector() }})]
 }
 function drawInspector() {
     const side = $("inspector"), item = state.selected && step(state.selected)
@@ -438,7 +438,8 @@ async function save() {
     if (found.some(item => !item.id)) return status(found.find(item => !item.id).text, "bad")
     status("Saving…")
     try {
-        const selected = state.selected, saved = await call("POST", "/blueprints", state.doc)
+        const selected = state.selected, saved = await call("POST", "/blueprints", state.doc,
+            state.doc.id && Number.isInteger(state.doc.revision) ? {"X-Blueprint-Revision": String(state.doc.revision)} : {})
         show(saved); if (selected && step(selected)) select(selected)
     } catch (error) { status(error.message, "bad") }
 }

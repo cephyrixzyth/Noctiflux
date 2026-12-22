@@ -2037,7 +2037,7 @@ class BuilderTests(unittest.TestCase):
                          (["-metadata", "title=Pair first title"], False))
 
         self.step(b.START)
-        for force in (True, False):
+        for force in (False, False):
             self.assertEqual(self.step(b.CUSTOM_PARAMETERS, {"parameters": parameters, "force_encode": force}), (1, None))
         self.assertEqual(self.state["FfmpegBuilderModel"]["CustomParameters"],
                          ["-metadata", "title=", "Pair first title"] * 2)

@@ -1568,7 +1568,7 @@ def start(db, data):
                         WHERE {DEFERRED_READY} LIMIT 1""",
                         (time.time(),)).fetchone():
                         action_ready.set()
-            except sqlite3.Error:
+            except Exception:
                 logging.exception("Failure handler could not complete")
             handlers_ready.wait(delay)
             handlers_ready.clear()
@@ -1580,7 +1580,7 @@ def start(db, data):
             try:
                 while outgoing.dispatch(db):
                     pass
-            except sqlite3.Error:
+            except Exception:
                 logging.exception("Failure notification dispatch could not complete")
 
     def deferred_actions():
@@ -1591,7 +1591,7 @@ def start(db, data):
                 with closing(db()) as con:
                     while dispatch_deferred_action(con, data, db=db):
                         pass
-            except sqlite3.Error:
+            except Exception:
                 logging.exception("Failure action dispatch could not complete")
 
     threading.Thread(target=deferred_actions,name="failure-actions",daemon=True).start()

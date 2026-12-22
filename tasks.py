@@ -211,7 +211,7 @@ def save(con, obj, *, uid=None, wire_schedule=False):
     sched = {}
     requested = obj.get("schedule")
     if trigger == "Schedule" or (wire_schedule and requested != {"quarters": None}):
-        if not wire_schedule and previous and requested == json.loads(previous[0]):
+        if not wire_schedule and previous and requested and requested == json.loads(previous[0]):
             sched = requested
         else:
             sched = schedule(requested, wire=wire_schedule)
@@ -490,7 +490,7 @@ def start(db,wake,*,data=None):
                         first_tick = False
                     if tick(con,data=data,db=db):
                         wake.set()
-            except sqlite3.Error:
+            except Exception:
                 logging.exception("System task scheduler failed")
             time.sleep(2)
     thread=threading.Thread(target=run,daemon=True,name="system-tasks")

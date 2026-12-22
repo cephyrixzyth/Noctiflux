@@ -1,5 +1,6 @@
 """Short-lived resource histories for processing agents."""
 
+import logging
 from collections import deque
 from contextlib import closing
 from math import isfinite
@@ -92,8 +93,11 @@ def local_samples(db, data, uid, stop):
 
     sampler = Sampler(data)
     while not stop.is_set():
-        if reading := sampler.sample():
-            with closing(db()) as con:
-                if enabled(con):
-                    record(data, uid, reading)
+        try:
+            if reading := sampler.sample():
+                with closing(db()) as con:
+                    if enabled(con):
+                        record(data, uid, reading)
+        except Exception:
+            logging.getLogger(__name__).exception("Could not record local resource use")
         stop.wait(INTERVAL)

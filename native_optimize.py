@@ -1,4 +1,5 @@
 """Measure CPU video encode candidates with FFmpeg and libvmaf."""
+import child_process
 import compute
 import json
 import shlex
@@ -173,9 +174,10 @@ def validate(model, *, encoder_resolved=True, manual=False):
 
 
 def run(args, *, cancelled=None, stdout=subprocess.PIPE, stderr=subprocess.PIPE):
-    timeout = 180
+    # One sample encode or score pass; slow encoders on large frames need far more than minutes.
+    timeout = 3600
     if cancelled is None:
-        proc = subprocess.run(args, stdin=subprocess.DEVNULL, stdout=stdout,
+        proc = child_process.run(args, stdin=subprocess.DEVNULL, stdout=stdout,
                               stderr=stderr, timeout=timeout)
     else:
         check_cancelled(cancelled)
@@ -301,7 +303,7 @@ def qsv_quality_option(ffmpeg, encoder, gpu_index):
             "-loglevel", "verbose", "-y", "-f", "lavfi", "-i", "color=c=black:s=1920x1080:r=30:d=1",
             "-c:v", encoder, "-global_quality:v", "20", "-frames:v", "1", "-f", "null", "-"]
     try:
-        probe = subprocess.run(args, stdin=subprocess.DEVNULL, capture_output=True, timeout=15)
+        probe = child_process.run(args, stdin=subprocess.DEVNULL, capture_output=True, timeout=15)
     except (OSError, subprocess.TimeoutExpired):
         return "q"
     output = (probe.stdout + probe.stderr).lower()
