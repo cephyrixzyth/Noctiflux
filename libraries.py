@@ -1977,11 +1977,12 @@ def _plain_delivery(con, key, output, result_name, formula_folder):
     return root, sub, output.parent / f".delivery-{generation}.json"
 
 
-def prestage_delivery(con, key, output, result_name, formula_folder=""):
+def prestage_delivery(con, key, output, result_name, formula_folder="", *, source=None):
     """Copy the result beside its destination before the caller takes the database write lock.
 
     deliver_copy finds the staged copy through its receipt and only has to publish it, so the
     lock is not held for the length of the copy. Returns whether a copy was staged here.
+    ``source`` is where the result is now, when it has not been moved to ``output`` yet.
     """
     try:
         plan = _plain_delivery(con, key, output, result_name, formula_folder)
@@ -1993,10 +1994,10 @@ def prestage_delivery(con, key, output, result_name, formula_folder=""):
             if record.get("message") or record and (matches_stage(fd, record["stage"], record)
                                                     or matches_stage(fd, record["candidate"], record)):
                 return False
-            stage_delivery(fd, output, result_name, lambda data: save_receipt(receipt, data))
+            stage_delivery(fd, source or output, result_name, lambda data: save_receipt(receipt, data))
             return True
-    except (OSError, ValueError, KeyError):
-        # deliver_copy repeats the attempt and reports the failure against the job.
+    except Exception:
+        # Staging early is only a saving: deliver_copy repeats the attempt and reports a failure against the job.
         return False
 
 
@@ -2012,7 +2013,7 @@ def discard_prestaged_delivery(con, key, output, result_name, formula_folder="")
             if record and not record.get("message") and not matches_stage(fd, record["candidate"], record):
                 remove_delivery_stage(fd, record)
                 receipt.unlink(missing_ok=True)
-    except (OSError, ValueError, KeyError):
+    except Exception:
         logging.getLogger(__name__).warning("Could not remove the staged delivery of job %s", key)
 
 
