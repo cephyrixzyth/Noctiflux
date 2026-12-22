@@ -12,7 +12,7 @@
      const state=await response.json()
      if(!response.ok)throw Error(state.error||'Unable to load the handler graph.')
      if(state.document.read_only)throw Error('This failure blueprint is read-only.')
-     location.href='/blueprints/editor#'+state.document.Uid
+     location.href='/blueprints/editor#'+state.document.id
     }else{
      location.href='/blueprints/editor#new:failure'
     }
@@ -45,7 +45,7 @@
     const select=document.createElement('select'),source=make('pre','')
     select.setAttribute('aria-label','Handler revision')
     for(let i=revisions.length-1;i>=0;i--){
-     const doc=revisions[i],option=make('option',String(doc.Name||flow.name)+' · '+(doc.revision?'Revision '+doc.revision:'Version '+(i+1)))
+     const doc=revisions[i],option=make('option',String(doc.name||flow.name)+' · '+(doc.revision?'Revision '+doc.revision:'Version '+(i+1)))
      option.value=String(i);select.append(option)
     }
     const display=()=>{source.textContent=JSON.stringify(revisions[Number(select.value)],null,2)}

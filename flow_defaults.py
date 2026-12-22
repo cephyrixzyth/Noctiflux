@@ -27,17 +27,17 @@ def starter(name, summary, icon, steps, kind=0, drop=None, fields=None):
     for row, (key, element, title, settings, routes) in enumerate(steps):
         known = table[element]
         model = {**known["model"], **settings} if known["model"] or settings else None
-        parts.append({"Uid": identity[key], "Name": title, "color": None, "read_only": False,
+        parts.append({"id": identity[key], "name": title, "color": None, "read_only": False,
                       "element": element, "x": 96 + 264 * row, "y": 96, "icon": None, "label": None,
                       "inputs": known["inputs"], "outputs": known["outputs"], "custom_color": None,
                       "links": [{"input": 1, "output": outcome, "target": identity[target]}
                                             for outcome, target in sorted(routes.items())] or None,
-                      "error_link": None, "Type": known["type"], "settings": model})
+                      "error_link": None, "type": known["type"], "settings": model})
     bound = [{**field, "Variable": identity[field["Variable"][0]] + "." + field["Variable"][1],
               "ConditionField": identity[field["ConditionField"][0]] + "." + field["ConditionField"][1]
               if field["ConditionField"] else ""} for field in fields] if fields is not None else None
-    return {"Uid": str(uuid5(NAMESPACE, name)), "Name": name, "created": UNSET, "modified": UNSET,
-            "enabled": False, "revision": 1, "Type": kind, "tags": None, "read_only": False, "default": False,
+    return {"id": str(uuid5(NAMESPACE, name)), "name": name, "created": UNSET, "modified": UNSET,
+            "enabled": False, "revision": 1, "type": kind, "tags": None, "read_only": False, "default": False,
             "description": summary, "icon": icon, "properties": {"outputs": None, "fields": [], "variables": {}},
             "fields": bound, "drop_options": drop, "steps": parts}
 
@@ -107,14 +107,14 @@ def definitions():
                 kind=3,
                 drop={"Tokens": 5, "Extensions": ["jpeg", "jpe", "jpg", "png", "tiff", "bmp", "webp", "heic", "tga", "avif"],
                       "MaxFileSize": 10000000, "PreviewMode": 1},
-                fields=[{"Name": "format", "Variable": ("convert", "format"), "description": "",
-                         "ConditionField": None, "ConditionValue": "", "Type": 6,
+                fields=[{"name": "format", "Variable": ("convert", "format"), "description": "",
+                         "ConditionField": None, "ConditionValue": "", "type": 6,
                          "Data": {"Options": [{"Name": "WebP", "Value": "WebP", "Tokens": 0},
                                               {"Name": "JPEG", "Value": "Jpeg", "Tokens": 0},
                                               {"Name": "GIF", "Value": "Gif", "Tokens": 1},
                                               {"Name": "PNG", "Value": "Png", "Tokens": 2}]}},
-                        {"Name": "quality", "Variable": ("convert", "quality"), "description": "",
-                         "ConditionField": ("convert", "format"), "ConditionValue": "/(jpeg|webp)/", "Type": 5,
+                        {"name": "quality", "Variable": ("convert", "quality"), "description": "",
+                         "ConditionField": ("convert", "format"), "ConditionValue": "/(jpeg|webp)/", "type": 5,
                          "Data": {"Minimum": 1, "Maximum": 100, "Default": 70}}]),
     ]
 
@@ -146,34 +146,34 @@ def restore_failure(con, wanted, existing):
     state = native_notifications.handler_state(con,key)
     saved = json.loads(state[2]) if state[2] is not None else {}
     steps = native_notifications.compile_handler(wanted, authored=True)
-    if (existing["name"] == wanted["Name"] and existing["enabled"] == wanted["enabled"]
+    if (existing["name"] == wanted["name"] and existing["enabled"] == wanted["enabled"]
             and existing["default"] == wanted["default"] and same_definition(saved,wanted)
             and json.loads(state[1])==steps):
         return False
     native_notifications.record_revision(con,key,state)
     native_notifications.store_working_document(con, key, json.dumps(wanted))
     con.execute("UPDATE failure_flows SET name=?,steps=?,enabled=?,is_default=? WHERE id=?",
-                (wanted["Name"],json.dumps(steps),wanted["enabled"],wanted["default"],key))
+                (wanted["name"],json.dumps(steps),wanted["enabled"],wanted["default"],key))
     return True
 
 
 def restore(con, replace=False):
     existing = workflows.flow_catalog(con)
-    rows = [{"key":key,"name":name,"uid":existing.get(key,{}).get("Uid")}
+    rows = [{"key":key,"name":name,"uid":existing.get(key,{}).get("id")}
             for key,name in con.execute("SELECT id,name FROM flows ORDER BY id")]
     handlers = active_failure_flows(con)
     changed = 0
     for seed in definitions():
         doc = dict(seed)
-        choices = handlers if doc["Type"]==1 else rows
-        current = find_target(choices,doc["Name"],doc["Uid"])
-        if not current and flow_lifecycle.linked_id(con, doc["Uid"]) is not None:
+        choices = handlers if doc["type"]==1 else rows
+        current = find_target(choices,doc["name"],doc["id"])
+        if not current and flow_lifecycle.linked_id(con, doc["id"]) is not None:
             continue
         if current and not replace:
             continue
         if current and current["uid"]:
-            doc["Uid"] = current["uid"]
-        if doc["Type"]==1:
+            doc["id"] = current["uid"]
+        if doc["type"]==1:
             if restore_failure(con,doc,current):
                 changed += 1
             continue
@@ -183,6 +183,6 @@ def restore(con, replace=False):
             continue
         last = workflows.write_flow(con,key,doc,previous,check_references=False)
         changed += 1
-        if previous and previous["Uid"] != last["Uid"]:
+        if previous and previous["id"] != last["id"]:
             raise flow_lifecycle.Conflict("Restoring a flow cannot change its saved identifier")
     return changed

@@ -1298,7 +1298,7 @@ class LibraryTest(unittest.TestCase):
                 self.assertEqual(libraries.job_library_uid(con,key),uid)
                 import graph, interchange
                 branch = {"start":"source","nodes":[
-                    {"id":"source","native":interchange.LIBRARY,"model":{"library":{"Uid":uid,"Name":"Old name"}},
+                    {"id":"source","native":interchange.LIBRARY,"model":{"library":{"id":uid,"name":"Old name"}},
                      "ports":{"1":"copy","2":None}},
                     {"id":"copy","op":"Copy file","next":None}]}
                 for origin,expected in ((uid,["Copy file"]),(None,[])):

@@ -271,7 +271,7 @@ def project_recovered_completion(content, first, reason, visits, *, tail=None, f
 
 
 def project_recovered_runner_log(con, job, content, *, polling=False):
-    row = con.execute("""SELECT logs.content,report.attempt,json_extract(jobs.steps,'$.blueprint.Name')
+    row = con.execute("""SELECT logs.content,report.attempt,json_extract(jobs.steps,'$.blueprint.name')
         FROM native_job_logs logs
         JOIN report_jobs report ON report.job=logs.job JOIN jobs ON jobs.id=logs.job
         WHERE logs.job=? AND logs.kind=? AND jobs.status='Complete'""",

@@ -206,7 +206,7 @@ def identities(db, group, tables):
             result = results[key]
             if table in ("flows", "deleted_flows"):
                 native = json_object(row["steps"]).get("blueprint") or {}
-                if valid := guid(native.get("Uid")):
+                if valid := guid(native.get("id")):
                     result.add(("native", valid))
                 if table == "deleted_flows" and (valid := guid(row["audit_uid"])):
                     result.add(("audit", valid))
@@ -253,7 +253,7 @@ def flow_identifiers(db, tables):
         for row in rows(db, table):
             key = row["id"]
             native = json_object(row["steps"]).get("blueprint") or {}
-            stored = guid(native.get("Uid")) or guid(links.get(key))
+            stored = guid(native.get("id")) or guid(links.get(key))
             identifiers[key] = (stored or uuid5(namespace, f"flow:{key}").hex, bool(stored))
     return identifiers
 
@@ -356,7 +356,7 @@ class Merge:
             if key in processing_uids:
                 processing[processing_uids[key][0]].append(key)
                 native = json_object(steps).get("blueprint") or {}
-                kinds[key] = native.get("Type", 0)
+                kinds[key] = native.get("type", 0)
         for key, uid in db.execute("""SELECT f.id,COALESCE(i.uid,e.uid) FROM failure_flows f
                 JOIN failure_export_ids e ON e.handler=f.id
                 LEFT JOIN native_failure_imports i ON i.handler=f.id"""):
@@ -425,7 +425,7 @@ class Merge:
         from native_notifications import imported_revisions, local_revisions, transferred_revision
 
         for handler, processing in self.failure_to_processing.items():
-            stored = ((document["Name"], None, json.dumps(document))
+            stored = ((document["name"], None, json.dumps(document))
                         for document in imported_revisions(self.source, handler))
             local = local_revisions(self.source, handler)
             for name, steps, document in chain(stored, local):

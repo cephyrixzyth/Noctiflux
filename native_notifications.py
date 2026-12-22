@@ -206,11 +206,11 @@ def authored_output_links(links, count):
 
 def compile_handler(doc, *, node_order=None, authored=False):
     parts = doc.get("steps")
-    if doc.get("Type") != 1 or not isinstance(parts, list) or not parts:
+    if doc.get("type") != 1 or not isinstance(parts, list) or not parts:
         raise ValueError("Expected a failure input")
     nodes = {}
     for part in parts:
-        uid = part.get("Uid") if isinstance(part, dict) else None
+        uid = part.get("id") if isinstance(part, dict) else None
         if not isinstance(uid, str) or not uid or uid in nodes:
             raise ValueError("Failure flow nodes require unique identifiers")
         nodes[uid] = part
@@ -221,7 +221,7 @@ def compile_handler(doc, *, node_order=None, authored=False):
     from interchange import CONNECTION_DEFAULTS, LOG, native_outputs
     from collections import deque
 
-    start = starts[0]["Uid"]
+    start = starts[0]["id"]
     pending = deque([start] if authored else nodes)
     actions = {}
     edges = {}
@@ -243,7 +243,7 @@ def compile_handler(doc, *, node_order=None, authored=False):
                 values = model or {}
                 model = {key: values[key] for key in ("log_type", "message") if key in values}
             step = {"action":action,"model":model}
-            if isinstance(label := part.get("Name"), str) and label.strip():
+            if isinstance(label := part.get("name"), str) and label.strip():
                 step["display_name"] = label
             if action in ("NativeTerminal","NativeCondition","NativeLog","NativeFunction","NativeWebRequest","NativeCommand"):
                 step["kind"] = kind
@@ -348,7 +348,7 @@ def with_saved_step_names(encoded, source):
     try:
         document = json.loads(source)
         parts = document.get("steps") if isinstance(document, dict) else None
-        if not isinstance(parts, list) or not any(isinstance(part, dict) and part.get("Name") for part in parts):
+        if not isinstance(parts, list) or not any(isinstance(part, dict) and part.get("name") for part in parts):
             return encoded
         wanted = compile_handler(document, authored=True)
         previous = json.loads(encoded)
@@ -385,7 +385,7 @@ def entry_step_label(document):
     if isinstance(parts, list):
         for part in parts:
             if isinstance(part, dict) and part.get("element") == FAILURE_INPUT:
-                label = part.get("Name")
+                label = part.get("name")
                 return (runner_label_text(label) or None) if isinstance(label, str) else None
     return None
 
@@ -452,9 +452,9 @@ def imported_revisions(con, handler):
 def transferred_revision(name, encoded, document):
     revision = {"failureRevision": {"steps": encoded, "document": document}}
     if document:
-        revision["blueprint"] = {**json.loads(document), "Name": name}
+        revision["blueprint"] = {**json.loads(document), "name": name}
     else:
-        revision["Name"] = name
+        revision["name"] = name
         revision["Steps"] = json.loads(encoded)
     return json.dumps(revision)
 
@@ -463,7 +463,7 @@ def transfer_revisions(con, handler, flow, document):
     from flow_lifecycle import record_revision as record_flow_revision
 
     for saved in imported_revisions(con, handler):
-        record_flow_revision(con, flow, saved["Name"], transferred_revision(saved["Name"], None, json.dumps(saved)))
+        record_flow_revision(con, flow, saved["name"], transferred_revision(saved["name"], None, json.dumps(saved)))
     for name, encoded, source in local_revisions(con, handler):
         record_flow_revision(con, flow, name, transferred_revision(name, encoded, source))
     name, steps, _ = handler_state(con, handler)
@@ -485,13 +485,13 @@ def transferred_revisions(con, handler):
         revision = json.loads(encoded)
         if isinstance(revision, dict) and "failureRevision" in revision:
             state = revision["failureRevision"]
-            preview = revision.get("blueprint") or {"Name": name, "Steps": revision["Steps"]}
+            preview = revision.get("blueprint") or {"name": name, "Steps": revision["Steps"]}
             yield preview, (name, state["steps"], state["document"])
         else:
             try:
                 preview = to_native(name, revision, namespace=identity)
             except (KeyError, ValueError):
-                preview = {"Name": name, "Steps": revision}
+                preview = {"name": name, "Steps": revision}
             yield preview, {"flow": flow, "name": name, "steps": encoded}
 
 
@@ -503,9 +503,9 @@ def revision_catalog(con,handler):
         steps = json.loads(encoded)
         doc = json.loads(source) if source else None
         if doc and handler_plans_match(compile_handler(doc, authored=True), steps):
-            preview = {**doc,"Name":name}
+            preview = {**doc,"name":name}
         else:
-            preview = {"Name":name,"Steps":steps}
+            preview = {"name":name,"Steps":steps}
         documents.append(preview)
         states.append((name,encoded,source))
     historical = list(transferred_revisions(con, handler))
@@ -531,9 +531,9 @@ def restore_revision(con,handler,index,expected):
         return target
     if target is None:
         doc = documents[index]
-        name = doc.get("Name")
+        name = doc.get("name")
         uid = con.execute("SELECT uid FROM native_failure_imports WHERE handler=?",(handler,)).fetchone()[0]
-        if doc.get("Uid") != uid or not isinstance(name,str) or not name.strip():
+        if doc.get("id") != uid or not isinstance(name,str) or not name.strip():
             raise ValueError("Invalid failure handler revision")
         target = (name,json.dumps(compile_handler(doc, authored=True)),json.dumps(doc))
     elif target[1] is None:
@@ -558,7 +558,7 @@ def restore_revision(con,handler,index,expected):
 
 def import_handler(con,doc,revisions):
     steps=compile_handler(doc, authored=True)
-    uid=doc["Uid"]
+    uid=doc["id"]
     previous=con.execute("SELECT handler,document,revisions FROM native_failure_imports WHERE uid=?",(uid,)).fetchone()
     if previous:
         handler,saved,history=previous
@@ -569,7 +569,7 @@ def import_handler(con,doc,revisions):
                 return "revision history updated"
             return "unchanged"
         current=handler_state(con,handler)
-        if (json.loads(current[2]) != baseline or current[0] != baseline["Name"] or
+        if (json.loads(current[2]) != baseline or current[0] != baseline["name"] or
                 not handler_plans_match(json.loads(current[1]), compile_handler(baseline, authored=True))):
             return "local edits; default update deferred"
         if revisions is None:
@@ -580,10 +580,10 @@ def import_handler(con,doc,revisions):
                 revisions.append(baseline)
         con.execute("DELETE FROM failure_working_documents WHERE handler=?",(handler,))
         con.execute("UPDATE failure_flows SET name=?,steps=?,enabled=COALESCE(?,enabled) WHERE id=?",
-                    (doc["Name"],json.dumps(steps),doc.get("enabled"),handler))
+                    (doc["name"],json.dumps(steps),doc.get("enabled"),handler))
     else:
         handler,=con.execute("INSERT INTO failure_flows(name,steps,is_default,enabled) VALUES(?,?,0,?) RETURNING id",
-                             (doc["Name"],json.dumps(steps),doc.get("enabled",True))).fetchone()
+                             (doc["name"],json.dumps(steps),doc.get("enabled",True))).fetchone()
     con.execute("""INSERT INTO native_failure_imports(uid,handler,document,revisions) VALUES(?,?,?,?)
         ON CONFLICT(uid) DO UPDATE SET handler=excluded.handler,document=excluded.document,revisions=excluded.revisions""",
         (uid,handler,json.dumps(doc),json.dumps(revisions or [])))
@@ -594,14 +594,14 @@ def import_handler(con,doc,revisions):
 def save_handler(con, handler, doc, *, rename_only=False):
     if handler is None:
         import_handler(con, doc, None)
-        handler, = con.execute("SELECT handler FROM native_failure_imports WHERE uid=?", (doc["Uid"],)).fetchone()
+        handler, = con.execute("SELECT handler FROM native_failure_imports WHERE uid=?", (doc["id"],)).fetchone()
     else:
         current = handler_state(con, handler)
         steps = current[1] if rename_only else json.dumps(compile_handler(doc, authored=True))
         record_revision(con, handler, current)
         store_working_document(con, handler, json.dumps(doc))
         con.execute("UPDATE failure_flows SET name=?,steps=?,enabled=? WHERE id=?",
-                    (doc["Name"], steps, doc["enabled"], handler))
+                    (doc["name"], steps, doc["enabled"], handler))
     con.execute("UPDATE failure_flows SET is_default=? WHERE id=? AND is_default<>?",
                 (doc["default"], handler, doc["default"]))
     return handler
@@ -635,11 +635,11 @@ def duplicate_handler(con,handler):
         # Local actions can include literal braces that native graphs cannot encode.
         con.execute("INSERT INTO failure_flows(name,steps,is_default) VALUES(?,?,0)",(name,json.dumps(actions)))
         return
-    doc.update(Name=name,Uid=str(uuid4()),revision=1)
+    doc.update(name=name,id=str(uuid4()),revision=1)
     doc.pop("default",None)
-    ids = {part["Uid"]:str(uuid4()) for part in doc["steps"]}
+    ids = {part["id"]:str(uuid4()) for part in doc["steps"]}
     for part in doc["steps"]:
-        part["Uid"] = ids[part["Uid"]]
+        part["id"] = ids[part["id"]]
         edges = list(part.get("links") or [])
         error = part.get("error_link")
         if error and error != CONNECTION_DEFAULTS:
@@ -650,16 +650,16 @@ def duplicate_handler(con,handler):
     import_handler(con,doc,[])
     if any("action" in step and not step["action"].startswith("Native") for step in actions):
         con.execute("""UPDATE failure_flows SET steps=? WHERE id=(
-            SELECT handler FROM native_failure_imports WHERE uid=?)""",(json.dumps(actions),doc["Uid"]))
+            SELECT handler FROM native_failure_imports WHERE uid=?)""",(json.dumps(actions),doc["id"]))
 
 
 def empty_document(identifier, name):
     from uuid import UUID, uuid5
 
     identity = UUID(identifier)
-    entry = dict(Uid=str(uuid5(identity,"entry")),element="flow.failure_input",
-                 inputs=0,outputs=1,Type=0,settings={},x=80,y=60)
-    return dict(Uid=str(identity),Name=name,revision=1,Type=1,steps=[entry])
+    entry = dict(id=str(uuid5(identity,"entry")),element="flow.failure_input",
+                 inputs=0,outputs=1,type=0,settings={},x=80,y=60)
+    return dict(id=str(identity),name=name,revision=1,type=1,steps=[entry])
 
 
 def export_handler(con,handler):
@@ -679,7 +679,7 @@ def encode_handler(identifier, name, steps, document=None):
     else:
         doc = empty_document(identifier, name)
         original = []
-    doc["Name"] = name
+    doc["name"] = name
     current = list(steps)
     if handler_plans_match(current, original):
         return doc
@@ -700,7 +700,7 @@ def encode_handler(identifier, name, steps, document=None):
         if "routes" in step:
             action["routes"] = step["routes"]
         current[index] = action
-    parts = {part["Uid"]:part for part in doc["steps"]}
+    parts = {part["id"]:part for part in doc["steps"]}
     from collections import defaultdict,deque
 
     def element(step):
@@ -742,7 +742,7 @@ def encode_handler(identifier, name, steps, document=None):
             matched[i] = remaining[kind].popleft()
         if matched[i] is None:
             saved = native_javascript.name_from_element(kind)
-            uid = step["part"] if saved else str(uuid5(UUID(doc["Uid"]),f"failure-action:{i}:{kind}"))
+            uid = step["part"] if saved else str(uuid5(UUID(doc["id"]),f"failure-action:{i}:{kind}"))
             while uid in parts:
                 uid = str(uuid5(UUID(uid),"added"))
             label,inputs,outputs,typ,icon = TYPES.get(kind,(step.get("provider"),1,2,8,None))
@@ -755,15 +755,15 @@ def encode_handler(identifier, name, steps, document=None):
             elif outputs is None or kind == native_javascript.INLINE:
                 outputs = native_outputs(kind,step["model"])
             bottom += 100
-            parts[uid] = dict(Uid=uid,element=kind,inputs=inputs,outputs=outputs,Type=typ,
+            parts[uid] = dict(id=uid,element=kind,inputs=inputs,outputs=outputs,type=typ,
                               label=label,x=80,y=bottom,settings=step["model"])
             if icon:
                 parts[uid]["icon"] = icon
             doc["steps"].append(parts[uid])
             matched[i] = uid
     start = next(p for p in doc["steps"] if p["element"]=="flow.failure_input")
-    keep = set(matched) | {start["Uid"]}
-    doc["steps"] = [p for p in doc["steps"] if p["Uid"] in keep]
+    keep = set(matched) | {start["id"]}
+    doc["steps"] = [p for p in doc["steps"] if p["id"] in keep]
     if not order or matched[0] != order[0]:
         start["links"] = [{"input":1,"output":1,"target":matched[0]}]
     old_steps = {uid:(i,step) for i,(uid,step) in enumerate(zip(order,original))}
@@ -776,7 +776,7 @@ def encode_handler(identifier, name, steps, document=None):
     for index,(uid,new) in enumerate(zip(matched,current)):
         part = parts[uid]
         if "display_name" in new:
-            part["Name"] = new["display_name"]
+            part["name"] = new["display_name"]
         if part.get("settings",{}) != new["model"]:
             part["settings"] = new["model"]
             kind = part["element"]

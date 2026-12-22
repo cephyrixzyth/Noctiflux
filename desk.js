@@ -20,7 +20,7 @@ function updateManualQueue(data, choices) {
     const selected = picker.value || saved?.flow || el('pick').value
     const allowed = choices.filter(flow => {
         const document = flow.steps?.blueprint
-        return flow.manual ?? (!document || (document.Type === 0 && document.enabled !== false))
+        return flow.manual ?? (!document || (document.type === 0 && document.enabled !== false))
     })
     picker.replaceChildren(...allowed.map(flow => new Option(flow.name, flow.id)))
     if (allowed.some(flow => String(flow.id) === selected)) picker.value = selected
@@ -455,13 +455,13 @@ function showText(title, value) {
     modal.showModal()
 }
 function templateBinding(doc,field){
-    const path=field.FlowElementField||field.Name
+    const path=field.FlowElementField||field.name
     const dot=path.indexOf('.')
     const id=path.slice(0,dot)
-    const part=dot>0 && (doc.steps.find(candidate=>candidate.Uid===id)||doc.steps.find(candidate=>candidate.Name===id))
+    const part=dot>0 && (doc.steps.find(candidate=>candidate.id===id)||doc.steps.find(candidate=>candidate.name===id))
     if(part) return {part,key:path.slice(dot+1)}
     if(field.FlowElementField) throw Error('Unknown template target '+path)
-    return {part:null,key:field.Name}
+    return {part:null,key:field.name}
 }
 function fieldOption(option){
     const split=option.indexOf('|')
@@ -478,9 +478,9 @@ function matchesFieldCondition(field,value){
 function templateInputs(doc,host){
     const controls=new Map()
     for(const field of doc.properties.fields){
-        if(typeof field?.Name!=='string'||!field.Name) continue
-        const type=field.Type??0
-        const label=make('label',field.Name)
+        if(typeof field?.name!=='string'||!field.name) continue
+        const type=field.type??0
+        const label=make('label',field.name)
         const input=make(type===4?'select':'input','')
         const percent=type===31?make('select',''):null
         if(type===4){
@@ -505,7 +505,7 @@ function templateInputs(doc,host){
             percent.add(new Option(field.Suffix||'Amount','amount'))
             percent.add(new Option('Percent','percent'))
             percent.value=initial?.Percentage?'percent':'amount'
-            percent.setAttribute('aria-label',field.Name+' unit')
+            percent.setAttribute('aria-label',field.name+' unit')
         }else if(initial!=null) input.value=String(initial)
         label.append(input)
         if(type===6){
@@ -519,7 +519,7 @@ function templateInputs(doc,host){
         if(field.description) label.append(make('small',field.description))
         host.append(label)
         if(percent) host.append(percent)
-        controls.set(field.Name,{field,input,label,type,percent})
+        controls.set(field.name,{field,input,label,type,percent})
     }
     function value(control){
         if(control.percent) return control.input.value===''?null:
@@ -543,9 +543,9 @@ function templateInputs(doc,host){
         for(const control of controls.values()){
             const {field,input,type}=control
             if(input.disabled) continue
-            if(![0,1,2,3,4,5,6,31].includes(type)) throw Error('Unsupported template field type for '+field.Name)
+            if(![0,1,2,3,4,5,6,31].includes(type)) throw Error('Unsupported template field type for '+field.name)
             const selected=value(control)
-            if((field.Required&&(selected===''||selected==null))||!input.reportValidity()) throw Error('Check '+field.Name)
+            if((field.Required&&(selected===''||selected==null))||!input.reportValidity()) throw Error('Check '+field.name)
             const {part,key}=templateBinding(target,field)
             const destination=part?(part.settings??={}):(target.properties.variables??={})
             Object.defineProperty(destination,key,{value:selected,enumerable:true,writable:true,configurable:true})
@@ -571,8 +571,8 @@ function createFromTemplate(flow){
             let payload={name:title,steps:flow.steps}
             if(flow.steps.blueprint){
                 const doc=structuredClone(flow.steps.blueprint)
-                doc.Uid=crypto.randomUUID()
-                doc.Name=title
+                doc.id=crypto.randomUUID()
+                doc.name=title
                 doc.revision=1
                 if(apply) apply(doc)
                 payload={blueprint:doc}
@@ -603,9 +603,9 @@ const inputGroups=new Map([
 function flowGroup(flow){
     const doc=flow.steps.blueprint
     if(!doc)return 'File'
-    if(doc.Type===2)return 'Subflows'
-    if(doc.Type===3)return 'FileDrop'
-    const input=doc.steps.find(p=>p.Type===0 || inputGroups.has(p.element))
+    if(doc.type===2)return 'Subflows'
+    if(doc.type===3)return 'FileDrop'
+    const input=doc.steps.find(p=>p.type===0 || inputGroups.has(p.element))
     return inputGroups.get(input?.element)||'Other'
 }
 async function readFormula(formula){
@@ -779,14 +779,14 @@ function flowItem(flow,canEdit,canPublish) {
     }
     if(canEdit)row.append(actionButton('Duplicate',()=>duplicate(false)))
     if(flow.steps.blueprint?.properties?.fields?.length) row.append(actionButton("Use template",()=>createFromTemplate(flow)))
-    if(flow.steps.blueprint) row.append(actionButton('Open in editor',()=>{location.href='/blueprints/editor#'+flow.steps.blueprint.Uid}))
+    if(flow.steps.blueprint) row.append(actionButton('Open in editor',()=>{location.href='/blueprints/editor#'+flow.steps.blueprint.id}))
     const doc = flow.steps.blueprint
-    if(canPublish && (!doc || doc.Type===0))
+    if(canPublish && (!doc || doc.type===0))
         row.append(actionButton('Duplicate as drop form',()=>duplicate(true)))
-    if(canEdit && doc && doc.Type!==3 && !doc.read_only){
+    if(canEdit && doc && doc.type!==3 && !doc.read_only){
         const enabled = doc.enabled!==false
         row.append(actionButton(enabled?'Disable blueprint':'Enable blueprint',
-            ()=>post('/flows',{action:'flow-state',uid:doc.Uid,enabled:!enabled})))
+            ()=>post('/flows',{action:'flow-state',uid:doc.id,enabled:!enabled})))
     }
     if(flow.steps.nativeDraft&&!flow.originalAgent) row.append(actionButton('Compatibility details',()=>showText(flow.name,flow.steps.diagnostics.join('\n'))))
     if(flow.compatibilityError) row.append(actionButton('Compatibility details',()=>showText(flow.name,flow.compatibilityError)))
@@ -806,7 +806,7 @@ function flowItem(flow,canEdit,canPublish) {
         area.rows = 14
         area.style.width = '100%'
         area.value = JSON.stringify(flow.steps.blueprint || flow.steps, null, 2)
-        if(flow.steps.blueprint) name.read_only=true
+        if(flow.steps.blueprint) name.readOnly=true
         const message = make('p', '')
         modal.append(make('h2','Edit blueprint'), make('label','Name'), name, make('label',flow.steps.blueprint?'Noctiflux definition (JSON)':'Steps (JSON)'), area, message,
             actionButton('Cancel', () => modal.close()), actionButton('Save revision', async () => {
@@ -1369,7 +1369,7 @@ async function showSignInIdentity() {
     dialog.append(make('h2','Sign-in identity'))
     for (const [key,title] of Object.entries({issuer:'OpenID Connect issuer',subject:'OpenID Connect subject'})) {
         const field = document.createElement('input')
-        field.read_only = true
+        field.readOnly = true
         field.value = identity[key]
         field.onfocus = () => field.select()
         const label = make('label',title)
@@ -1831,7 +1831,7 @@ async function editApiSettings() {
     const feedback = make('p','')
     feedback.setAttribute('role','status')
     const generated = document.createElement('input')
-    generated.read_only = true
+    generated.readOnly = true
     generated.hidden = true
     generated.setAttribute('aria-label', 'Generated API token')
 
@@ -2025,7 +2025,7 @@ function editLocalAccount(account, state, update, first = false) {
             if (result.accounts) update(result.accounts)
             if (result.initialPassword) {
                 const credential = document.createElement('input')
-                credential.read_only = true
+                credential.readOnly = true
                 credential.value = result.initialPassword
                 credential.onfocus = () => credential.select()
                 const next = actionButton(signInRequired ? 'Sign in' : 'Done',()=>dialog.close())

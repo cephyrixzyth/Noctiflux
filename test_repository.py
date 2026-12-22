@@ -63,7 +63,7 @@ class RepositoryTests(unittest.TestCase):
         placeholder = {"start":"end","nodes":[{"id":"end","native":interchange.OUTPUT_PATH,
                                                 "model":{},"ports":{}}]}
         doc = interchange.to_native("Example",placeholder)
-        doc["properties"]["fields"] = [{"Name":"output","Type":5,"Options":["video"]}]
+        doc["properties"]["fields"] = [{"name":"output","type":5,"Options":["video"]}]
         mapping = json.dumps({"/first":"/tmp/first","/second":"/tmp/second"})
         with patch.dict("os.environ",NOCTIFLUX_NATIVE_PATH_MAP=mapping):
             first = repository.resolve_output_path(interchange.from_native(doc)["steps"],
@@ -77,11 +77,11 @@ class RepositoryTests(unittest.TestCase):
         original = first["blueprint"]
         updated = second["blueprint"]
         self.assertEqual(updated["properties"]["fields"],original["properties"]["fields"])
-        self.assertEqual([p["Uid"] for p in updated["steps"]],[p["Uid"] for p in original["steps"]])
+        self.assertEqual([p["id"] for p in updated["steps"]],[p["id"] for p in original["steps"]])
         uid = next(f["FlowElementField"].split(".")[0] for f in updated["properties"]["fields"]
-                   if f["Name"]=="Destination_Folder")
+                   if f["name"]=="Destination_Folder")
         for document,folder in ((original,"/first"),(updated,"/second")):
-            move = next(p for p in document["steps"] if p["Uid"]==uid)
+            move = next(p for p in document["steps"] if p["id"]==uid)
             self.assertEqual(move["settings"]["destination_path"],folder)
 
     def test_goto_targets_remain_private_to_each_template_install(self):
@@ -89,12 +89,12 @@ class RepositoryTests(unittest.TestCase):
         from uuid import uuid4
         child_uid = str(uuid4())
         child = ff.to_native("Child",["Copy file"])
-        child["Uid"] = child_uid
+        child["id"] = child_uid
         parent = ff.to_native("Parent",{"start":"goto","nodes":[dict(id="goto",native=ff.GOTO_FLOW,
-                            model={"blueprint":{"Uid":child_uid,"Name":"Child"}},ports={})]})
-        parent["Uid"] = str(uuid4())
+                            model={"blueprint":{"id":child_uid,"name":"Child"}},ports={})]})
+        parent["id"] = str(uuid4())
         for i,doc in enumerate((child,parent),1):
-            self.db.execute("INSERT INTO flows VALUES(?,?,?)",(i,doc["Name"],json.dumps(ff.from_native(doc)["steps"])))
+            self.db.execute("INSERT INTO flows VALUES(?,?,?)",(i,doc["name"],json.dumps(ff.from_native(doc)["steps"])))
         key = repository.save(self.db,dict(action="publish",kind="template",name="Branch",flow=2,expected=0))
         digest = repository.snapshot(self.db)[0]["versions"][0]["digest"]
         options = dict(action="instantiate",id=key,version=1,digest=digest)
@@ -106,12 +106,12 @@ class RepositoryTests(unittest.TestCase):
             snap = json.loads(encoded)
             target, = set(snap["definitions"]) - {str(root)}
             children.append(target)
-            child_copy = snap["definitions"][target]["blueprint"]["Uid"]
+            child_copy = snap["definitions"][target]["blueprint"]["id"]
             self.assertNotEqual(child_copy,child_uid)
-            self.assertEqual(snap["definitions"][str(root)]["nodes"][-1]["model"]["blueprint"]["Uid"],child_copy)
+            self.assertEqual(snap["definitions"][str(root)]["nodes"][-1]["model"]["blueprint"]["id"],child_copy)
             visited = []
             list(graph.iterate(snap,lambda:"x",lambda:None,on_node=lambda key,label:visited.append(key)))
-            self.assertIn(child["steps"][-1]["Uid"],visited)
+            self.assertIn(child["steps"][-1]["id"],visited)
         self.assertNotEqual(*children)
 
     def test_dependency_snapshot_after_removal(self):

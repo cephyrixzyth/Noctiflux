@@ -189,8 +189,8 @@ class FileNodes(unittest.TestCase):
              "ports": {"1": "complete"}},
             {"id": "complete", "op": "Copy file", "next": None},
         ], "blueprint": {"steps": [
-            {"Uid": "select", "element": interchange.SET_WORKING_FILE},
-            {"Uid": "complete", "element": interchange.COMPLETE},
+            {"id": "select", "element": interchange.SET_WORKING_FILE},
+            {"id": "complete", "element": interchange.COMPLETE},
         ]}}
         result = runner.run_with_outcome(steps, self.source.name, work, str(self.source), lambda *_: None)
         self.assertEqual(result.published_path, str(self.sidecar))
@@ -526,8 +526,8 @@ return 1;
             {"id": "script", "native": "Script:" + key, "model": {}, "ports": {"1": "complete"}},
             {"id": "complete", "op": "Copy file", "next": None},
         ], "blueprint": {"steps": [
-            {"Uid": "script", "Name": "Switch working file", "element": "Script:" + key},
-            {"Uid": "complete", "element": interchange.COMPLETE},
+            {"id": "script", "name": "Switch working file", "element": "Script:" + key},
+            {"id": "complete", "element": interchange.COMPLETE},
         ]}, "scriptBundle": {"documents": {key: script}}}
         work = self.job / "script-selected"
         work.mkdir()

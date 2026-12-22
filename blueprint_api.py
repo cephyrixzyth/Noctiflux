@@ -43,9 +43,9 @@ def saved_elements(con):
 
     rows = []
     for doc in workflows.flow_catalog(con).values():
-        if doc.get("Type") == 2:
+        if doc.get("type") == 2:
             row = flow_editor_catalog.subflow_element(doc)
-            rows.append(row | {"uid": "module:" + doc["Uid"], "group": "Modules", "icon": None})
+            rows.append(row | {"uid": "module:" + doc["id"], "group": "Modules", "icon": None})
     for script in task_scripts.scripts(con, 0):
         row = flow_editor_catalog.script_element(script)
         rows.append(row | {"uid": "script:" + script["uid"], "group": "Saved scripts", "icon": None})
@@ -114,7 +114,7 @@ def readiness(con, doc):
     import graph
     import interchange
 
-    if doc.get("Type") == 1:
+    if doc.get("type") == 1:
         steps = failure_flows.native.compile_handler(doc, authored=True)
         bundle = failure_flows.named_script_bundle(con, steps)
         problems = [bundle["error"]] if bundle and bundle.get("error") else []
@@ -162,11 +162,11 @@ def summary(doc, used=()):
 def listing(con):
     catalog, failures = documents(con)
     linked = workflows.linked_failures(con, failures)
-    linked_keys = {doc["Uid"]: key for key, doc in linked.items()}
-    failure_keys = {doc["Uid"]: linked_keys.get(doc["Uid"], (1, key)) for key, doc in failures.items()}
-    uses = workflows.flow_uses(con, catalog | {failure_keys[doc["Uid"]]: doc for doc in failures.values()})
+    linked_keys = {doc["id"]: key for key, doc in linked.items()}
+    failure_keys = {doc["id"]: linked_keys.get(doc["id"], (1, key)) for key, doc in failures.items()}
+    uses = workflows.flow_uses(con, catalog | {failure_keys[doc["id"]]: doc for doc in failures.values()})
     rows = [summary(doc, uses[key]) | {"run": key} for key, doc in catalog.items()]
-    rows += [summary(doc, uses[failure_keys[doc["Uid"]]]) for doc in failures.values()]
+    rows += [summary(doc, uses[failure_keys[doc["id"]]]) for doc in failures.values()]
     return sorted(rows, key=lambda item: item["name"].casefold())
 
 
@@ -177,7 +177,7 @@ class Forbidden(Exception):
 def guard_drop(handler, *documents, as_drop=False):
     """Only an administrator may create or change a drop form from the console."""
     actor = getattr(handler, "audit_actor", None)
-    if actor is not None and actor[1] != "admin" and (as_drop or any(doc and doc.get("Type") == 3 for doc in documents)):
+    if actor is not None and actor[1] != "admin" and (as_drop or any(doc and doc.get("type") == 3 for doc in documents)):
         raise Forbidden
 
 
@@ -194,7 +194,7 @@ def change(con, handler, identifier, action, fields):
         if type(as_drop) is not bool:
             raise ValueError("as_drop_form must be true or false")
         workflows.signed_audit(con, handler, route, "duplicate")
-        if previous["Type"] == 3:
+        if previous["type"] == 3:
             key = workflows.duplicate_flow(con, key, document=previous, as_drop=as_drop)
             name, encoded = con.execute("SELECT name,steps FROM flows WHERE id=?", (key,)).fetchone()
             return workflows.flow_record(name, encoded, key, workflows.flow_namespace(con))
@@ -213,8 +213,8 @@ def change(con, handler, identifier, action, fields):
     workflows.signed_audit(con, handler, route, "save")
     doc = dict(previous)
     if action == "rename":
-        doc["Name"] = workflows.valid_name(fields.get("name"))
-        if doc["Name"] != previous["Name"]:
+        doc["name"] = workflows.valid_name(fields.get("name"))
+        if doc["name"] != previous["name"]:
             if failure:
                 native_notifications.save_handler(con, key, workflows.flow_revision(doc, previous), rename_only=True)
             else:
@@ -233,7 +233,7 @@ def export(handler, con, identifiers):
     wanted = {str(UUID(value)) for value in identifiers}
     catalog, failures = documents(con)
     rows = [*catalog.values(), *failures.values()]
-    selected = [doc for doc in rows if doc["Uid"] in wanted]
+    selected = [doc for doc in rows if doc["id"] in wanted]
     if len(selected) != len(wanted):
         raise workflows.Missing("No such blueprint")
     return flow_packages.reply_export(handler, selected, rows)
@@ -276,14 +276,14 @@ def serve(handler, con, suffix, body):
             doc = blueprint.decode(json.loads(body))
             if suffix:
                 return handler.reply(readiness(con, doc))
-            if sum(part["Type"] in (0, 7) for part in doc["steps"]) != 1:
+            if sum(part["type"] in (0, 7) for part in doc["steps"]) != 1:
                 raise blueprint.BlueprintError("A blueprint needs exactly one source step")
             doc["properties"] = workflows.flow_properties(doc["properties"], for_storage=True)
             with con:
                 con.execute("BEGIN IMMEDIATE")
                 catalog, failures = documents(con)
                 try:
-                    earlier = workflows.find_saved_flow(catalog, failures, doc["Uid"])[1] if doc.get("Uid") else None
+                    earlier = workflows.find_saved_flow(catalog, failures, doc["id"])[1] if doc.get("id") else None
                 except workflows.Missing:
                     earlier = None
                 guard_drop(handler, doc, earlier)
@@ -313,7 +313,7 @@ def serve(handler, con, suffix, body):
             if isinstance(incoming, dict) and "enabled" not in incoming:
                 doc["enabled"] = True
             guard_drop(handler, doc, as_drop=as_drop)
-            workflows.signed_audit(con, handler, "/failures" if doc["Type"] == 1 else "/flows", "import")
+            workflows.signed_audit(con, handler, "/failures" if doc["type"] == 1 else "/flows", "import")
             with con:
                 con.execute("BEGIN IMMEDIATE")
                 stored = flow_packages.import_flow(con, doc, as_drop=as_drop)
@@ -354,7 +354,7 @@ def serve(handler, con, suffix, body):
                     else:
                         version = con.execute("SELECT count(*) FROM revisions WHERE flow=?", (key,)).fetchone()[0]
                         flow_lifecycle.remove(con, key, version, allow_native_subflow_references=True)
-                    removed.append(doc["Uid"])
+                    removed.append(doc["id"])
             return handler.reply({"deleted": removed} if several else {"deleted": removed[0]})
     except Forbidden:
         return handler.reply({"error": "Only an administrator can change drop forms"}, code=403)

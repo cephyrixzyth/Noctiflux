@@ -221,7 +221,7 @@ def filter_options(con):
     catalog = {
         "agents": [dict(name=name, uid=uid) for uid,name in agents.items()],
         "libraries": [dict(name=name, uid=uid) for uid,name in libraries.items()],
-        "flows": [dict(name=doc["Name"],uid=doc["Uid"]) for doc in flow_catalog(con).values()],
+        "flows": [dict(name=doc["name"],uid=doc["id"]) for doc in flow_catalog(con).values()],
         "tags": [dict(name=doc["name"],uid=doc["uid"]) for doc in objects(con,"tag")],
         "resolutions": [dict(name=label,uid=code) for code,label in REPORT_RESOLUTIONS.items()],
     }

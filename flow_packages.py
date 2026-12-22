@@ -24,7 +24,7 @@ def failure_catalog(con):
             continue
         doc = {**workflows.FLOW_DEFAULTS, "created":workflows.MIN_DATE,
                "modified":workflows.MIN_DATE, **doc, "enabled":bool(enabled), "default":bool(default)}
-        doc["Uid"] = workflows.uid(doc["Uid"])
+        doc["id"] = workflows.uid(doc["id"])
         items[key] = doc
     return items
 
@@ -51,7 +51,7 @@ def portable(doc, subflows):
     saved = blueprint.encode(doc)
     for key in ("enabled", "default", "locked", "created", "modified"):
         saved.pop(key, None)
-    if doc["Type"] != 2:
+    if doc["type"] != 2:
         saved.pop("id", None)
     saved["revision"] = max(doc.get("revision", 0), 1)
     dependencies = flow_dependencies(doc, subflows)
@@ -83,18 +83,18 @@ def export_selection(handler, con, ids):
 
 
 def reply_export(handler, selected, rows):
-    subflows = {doc["Uid"]: doc for doc in rows if doc["Type"]==2}
+    subflows = {doc["id"]: doc for doc in rows if doc["type"]==2}
     if len(selected) == 1:
         content = portable(selected[0], subflows)
-        name = filename(selected[0]["Name"])
+        name = filename(selected[0]["name"])
     else:
         target = BytesIO()
         with ZipFile(target, "w", compression=ZIP_DEFLATED) as archive:
             used = set()
             for doc in selected:
-                candidate = filename(doc["Name"])
+                candidate = filename(doc["name"])
                 if candidate.casefold() in used:
-                    candidate = filename(doc["Name"]+" "+doc["Uid"])
+                    candidate = filename(doc["name"]+" "+doc["id"])
                 used.add(candidate.casefold())
                 archive.writestr(candidate, portable(doc, subflows))
         content, name = target.getvalue(), "Blueprints.zip"
@@ -120,7 +120,7 @@ def import_flow(con, incoming, as_drop=False):
     parts = doc.get("steps")
     if not isinstance(parts, list) or not parts:
         raise ValueError("steps")
-    old_ids = [workflows.uid(part.get("Uid")) for part in parts]
+    old_ids = [workflows.uid(part.get("id")) for part in parts]
     if len(set(old_ids)) != len(old_ids):
         raise ValueError("Flow part identifiers must be unique")
     replacements = {value:str(uuid4()) for value in old_ids}
@@ -128,22 +128,22 @@ def import_flow(con, incoming, as_drop=False):
     doc = {**workflows.FLOW_DEFAULTS, **doc}
     doc = interchange.clear_part_editor_fields(doc)
     doc.pop("modules", None)
-    identifier = workflows.uid(doc.get("Uid", EMPTY_UID))
-    taken = {flow["Uid"] for flow in workflows.flow_catalog(con).values()}
-    taken.update(flow["Uid"] for flow in failure_catalog(con).values())
+    identifier = workflows.uid(doc.get("id", EMPTY_UID))
+    taken = {flow["id"] for flow in workflows.flow_catalog(con).values()}
+    taken.update(flow["id"] for flow in failure_catalog(con).values())
     taken.update(str(UUID(value)) for value, in con.execute("SELECT uid FROM native_failure_imports"))
     taken.update(value for value, in con.execute("SELECT uid FROM flow_type_links"))
     if identifier == EMPTY_UID or identifier in taken:
         identifier = str(uuid4())
-    kind = doc.get("Type", 0)
+    kind = doc.get("type", 0)
     if type(kind) is not int or kind not in (0, 1, 2, 3):
         raise ValueError("Invalid flow type")
     if type(doc["enabled"]) is not bool:
         raise ValueError("Expected boolean flow settings")
     if as_drop and kind == 0:
         kind = 3
-    doc.update(Uid=identifier, Name=unique_name(con, workflows.valid_name(doc.get("Name"))),
-               Type=kind, read_only=False, default=False)
+    doc.update(id=identifier, name=unique_name(con, workflows.valid_name(doc.get("name"))),
+               type=kind, read_only=False, default=False)
     if kind == 1:
         now = workflows.utc_now()
         doc.update(created=now, modified=now)
@@ -155,9 +155,9 @@ def import_flow(con, incoming, as_drop=False):
 
 def set_default(con, identifier, enabled):
     identifier = workflows.uid(identifier)
-    key = next((key for key, doc in failure_catalog(con).items() if doc["Uid"] == identifier), None)
+    key = next((key for key, doc in failure_catalog(con).items() if doc["id"] == identifier), None)
     if key is None:
-        if any(doc["Uid"]==identifier for doc in workflows.flow_catalog(con).values()):
+        if any(doc["id"]==identifier for doc in workflows.flow_catalog(con).values()):
             raise ValueError("Flow not a failure flow.")
         raise workflows.Missing("Flow not found.")
     if enabled:

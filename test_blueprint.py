@@ -8,7 +8,7 @@ import interchange
 
 
 def compiled(doc):
-    if doc["Type"] == 1:
+    if doc["type"] == 1:
         import native_notifications
         return {"handler": native_notifications.compile_handler(doc, authored=True)}
     steps = interchange.from_native(doc)["steps"]
@@ -18,7 +18,7 @@ def compiled(doc):
 class BlueprintTests(unittest.TestCase):
     def test_starters_survive_a_round_trip_and_compile_the_same(self):
         for doc in flow_defaults.definitions():
-            with self.subTest(name=doc["Name"]):
+            with self.subTest(name=doc["name"]):
                 saved = blueprint.encode(doc)
                 self.assertEqual(json.loads(json.dumps(saved)), saved)
                 back = blueprint.decode(saved)
@@ -27,7 +27,7 @@ class BlueprintTests(unittest.TestCase):
                 self.assertEqual(blueprint.encode(back), saved)
 
     def test_routes_use_outcome_names(self):
-        doc = next(item for item in flow_defaults.definitions() if item["Name"] == "Video to HEVC")
+        doc = next(item for item in flow_defaults.definitions() if item["name"] == "Video to HEVC")
         saved = blueprint.encode(doc)
         check = next(step for step in saved["steps"] if step["element"] == "video.is_hevc")
         self.assertEqual(list(check["routes"]), ["No"])
@@ -38,13 +38,13 @@ class BlueprintTests(unittest.TestCase):
 
     def test_references_and_dynamic_outcomes(self):
         module = "0d5b4d2e-7d43-4a53-8a5f-0e1c2e9a7b11"
-        doc = {"Uid": "5f0c7a0e-1111-4222-8333-444455556666", "Name": "Calls a module", "Type": 0, "steps": [
-            {"Uid": "a", "element": "file.input", "outputs": 1, "x": 1, "y": 2,
+        doc = {"id": "5f0c7a0e-1111-4222-8333-444455556666", "name": "Calls a module", "type": 0, "steps": [
+            {"id": "a", "element": "file.input", "outputs": 1, "x": 1, "y": 2,
              "links": [{"input": 1, "output": 1, "target": "b"}]},
-            {"Uid": "b", "element": "SubFlow:" + module, "outputs": 3, "settings": {"output": 1},
+            {"id": "b", "element": "SubFlow:" + module, "outputs": 3, "settings": {"output": 1},
              "links": [{"input": 1, "output": 3, "target": "c"}],
              "error_link": {"input": 1, "output": -1, "target": "c"}},
-            {"Uid": "c", "element": "flow.fail", "outputs": 0, "settings": {"reason": "stop"}}]}
+            {"id": "c", "element": "flow.fail", "outputs": 0, "settings": {"reason": "stop"}}]}
         saved = blueprint.encode(doc)
         call = saved["steps"][1]
         self.assertEqual((call["element"], call["outcomes"], call["routes"], call["on_error"]),
@@ -77,15 +77,15 @@ class BlueprintTests(unittest.TestCase):
         for doc in flow_defaults.definitions():
             saved = blueprint.encode(doc)
             for step in saved["steps"]:
-                self.assertFalse([key for key in step.get("settings") or {} if key[:1].isupper()], doc["Name"])
+                self.assertFalse([key for key in step.get("settings") or {} if key[:1].isupper()], doc["name"])
             for before, after in zip(doc["steps"], blueprint.decode(saved)["steps"]):
-                self.assertEqual(before.get("settings") or None, after.get("settings") or None, doc["Name"])
+                self.assertEqual(before.get("settings") or None, after.get("settings") or None, doc["name"])
 
     def test_inputs_use_plain_names_and_survive_a_round_trip(self):
-        stored = [{"Name": "Quality", "Type": 6, "description": "Lower is smaller", "DefaultValue": 60,
+        stored = [{"name": "Quality", "type": 6, "description": "Lower is smaller", "DefaultValue": 60,
                    "IntMinimum": 1, "IntMaximum": 100, "Required": False},
-                  {"Name": "Keep", "Type": 2, "DefaultValue": False}, {"Name": "Mode", "Type": 4, "Options": ["Fast|f", "Slow|s"]}]
-        doc = copy.deepcopy(next(d for d in flow_defaults.definitions() if d["Type"] == 0))
+                  {"name": "Keep", "type": 2, "DefaultValue": False}, {"name": "Mode", "type": 4, "Options": ["Fast|f", "Slow|s"]}]
+        doc = copy.deepcopy(next(d for d in flow_defaults.definitions() if d["type"] == 0))
         doc.setdefault("properties", {})["fields"] = stored
         published = blueprint.encode(doc)["inputs"]
         self.assertEqual(published[0], {"name": "Quality", "help": "Lower is smaller", "default": 60, "min": 1, "max": 100,
@@ -93,13 +93,13 @@ class BlueprintTests(unittest.TestCase):
         self.assertEqual(published[1:], [{"name": "Keep", "default": False, "kind": "flag"},
                                          {"name": "Mode", "options": ["Fast|f", "Slow|s"], "kind": "choice"}])
         back = blueprint.decode(blueprint.encode(doc))["properties"]["fields"]
-        self.assertEqual([(f["Name"], f["Type"], f.get("DefaultValue")) for f in back],
+        self.assertEqual([(f["name"], f["type"], f.get("DefaultValue")) for f in back],
                          [("Quality", 6, 60), ("Keep", 2, False), ("Mode", 4, None)])
         with self.assertRaisesRegex(blueprint.BlueprintError, "give it a name"):
             blueprint.decode({**blueprint.encode(doc), "inputs": [{"kind": "text"}]})
 
     def test_templates_keep_variable_names(self):
-        doc = next(d for d in flow_defaults.definitions() if d["Type"] == 0)
+        doc = next(d for d in flow_defaults.definitions() if d["type"] == 0)
         doc = copy.deepcopy(doc)
         doc["steps"][-1]["element"] = "file.copy"
         doc["steps"][-1]["settings"] = {"destination_path": "{library.path}/{file.stem}", "additional_files": ["{file.size}"]}

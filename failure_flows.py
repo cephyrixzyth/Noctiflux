@@ -253,9 +253,9 @@ def save_graph(con, obj):
     import public_workflows as workflows
 
     doc = obj.get("document")
-    if not isinstance(doc,dict) or type(doc.get("Type")) is not int or doc["Type"] != 1:
+    if not isinstance(doc,dict) or type(doc.get("type")) is not int or doc["type"] != 1:
         raise ValueError("Choose a Failure Flow graph.")
-    identifier = workflows.uid(doc.get("Uid"))
+    identifier = workflows.uid(doc.get("id"))
     if identifier == EMPTY_UID:
         raise ValueError("Choose a failure flow identifier.")
     handler = obj.get("id")
@@ -265,23 +265,23 @@ def save_graph(con, obj):
     if handler is None:
         imported = con.execute("SELECT 1 FROM native_failure_imports WHERE uid=?", (identifier,)).fetchone()
         if imported or linked_id(con,identifier) is not None or any(
-            existing["Uid"] == identifier for existing in (
+            existing["id"] == identifier for existing in (
                 *failure_catalog(con).values(), *workflows.flow_catalog(con).values()
             )
         ):
             raise Conflict("A workflow already uses this identifier.")
         previous = None
-        change = {**workflows.FLOW_DEFAULTS,"Type":1,"Uid":identifier}
+        change = {**workflows.FLOW_DEFAULTS,"type":1,"id":identifier}
     else:
         state = editor_state(con,handler)
         previous = state["document"]
-        if obj.get("stamp") != state["stamp"] or identifier != previous["Uid"]:
+        if obj.get("stamp") != state["stamp"] or identifier != previous["id"]:
             raise Conflict("This handler changed. Reopen the graph to make your edits.")
         if previous["read_only"]:
             raise ValueError("This flow is read-only.")
         change = dict(previous)
 
-    for key in ("Name","description","tags","properties","steps","enabled","default"):
+    for key in ("name","description","tags","properties","steps","enabled","default"):
         if key in doc:
             change[key] = doc[key]
     if any(type(change[key]) is not bool for key in ("enabled","default")):
@@ -295,7 +295,7 @@ def save_graph(con, obj):
     properties = change.get("properties")
     if properties is not None and not isinstance(properties,dict):
         raise ValueError("Enter valid flow properties.")
-    change["Name"] = workflows.save_flow_name(con,workflows.valid_name(change.get("Name")),
+    change["name"] = workflows.save_flow_name(con,workflows.valid_name(change.get("name")),
                                              handler,True,unique=False)
     change = workflows.flow_revision(normalize_part_names(change, authored=True),
                                      previous, bump_revision=True)
@@ -307,17 +307,17 @@ def configure(con,obj):
         return save_graph(con,obj)
     if obj.get("action")=="import":
         doc=obj.get("document")
-        if not isinstance(doc,dict) or not isinstance(doc.get("Name"),str) or not 1<=len(doc["Name"].strip())<=200:
+        if not isinstance(doc,dict) or not isinstance(doc.get("name"),str) or not 1<=len(doc["name"].strip())<=200:
             raise ValueError("A named native failure flow is required")
         import uuid
         try:
-            uuid.UUID(doc.get("Uid",""))
+            uuid.UUID(doc.get("id",""))
         except (ValueError,AttributeError,TypeError):
             raise ValueError("Native failure handler requires a valid Uid") from None
         con.execute("BEGIN IMMEDIATE")
         from flow_lifecycle import linked_id
 
-        if linked_id(con, str(uuid.UUID(doc["Uid"]))) is not None:
+        if linked_id(con, str(uuid.UUID(doc["id"]))) is not None:
             return "local edits; default update deferred"
         return native.import_handler(con,doc,None)
     if obj.get("action")=="recover":
@@ -434,7 +434,7 @@ def library_plan(con, flow):
         return None
     uid, handler, name, steps = row
     actions = json.loads(steps)
-    definition = {"assignedFailure":actions,"blueprint":{"Uid":uid,"Type":1,"Name":name}}
+    definition = {"assignedFailure":actions,"blueprint":{"id":uid,"type":1,"name":name}}
     if bundle := named_script_bundle(con,actions):
         definition["failureScriptBundle"] = bundle
     try:
@@ -444,7 +444,7 @@ def library_plan(con, flow):
     else:
         from agent_flow_plans import pin_failure_assignment
 
-        definition = pin_failure_assignment(definition,{**document,"Uid":uid,"Name":name})
+        definition = pin_failure_assignment(definition,{**document,"id":uid,"name":name})
     return name, json.dumps(definition)
 
 
@@ -468,7 +468,7 @@ def upgrade_assignment_plans(con):
         definition = json.loads(encoded)
         root = definition["blueprint"]
         try:
-            document = native.encode_handler(root["Uid"],root["Name"],definition["assignedFailure"])
+            document = native.encode_handler(root["id"],root["name"],definition["assignedFailure"])
         except ValueError:
             continue
         bundle = definition.get("failureScriptBundle")

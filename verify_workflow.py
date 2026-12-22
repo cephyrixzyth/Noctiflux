@@ -43,7 +43,7 @@ with tempfile.TemporaryDirectory() as t:
     {"id":"missing","native":interchange.LOG_CONTAINS,"model":{"text":"never emitted"},"ports":{"1":None,"2":"log"}},
     {"id":"log","native":interchange.LOG,"model":{"message":"Testing "+"log "*100,"log_type":1},"ports":{"1":"contains"}},
     {"id":"contains","native":interchange.LOG_CONTAINS,"model":{"text":"TESTING LOG"},"ports":{"1":"agent","2":None}},
-    {"id":"agent","native":interchange.AGENT,"model":{"worker":{"Uid":remote_uid,"Name":"Renamed agent"}},"ports":{"1":"agent-marker","2":"local-marker"}},
+    {"id":"agent","native":interchange.AGENT,"model":{"worker":{"id":remote_uid,"name":"Renamed agent"}},"ports":{"1":"agent-marker","2":"local-marker"}},
     {"id":"local-marker","native":file_properties.SET,"model":{"property":"execution","value":"local"},"ports":{"1":"exists"}},
     {"id":"agent-marker","native":file_properties.SET,"model":{"property":"execution","value":"remote"},"ports":{"1":"exists"}},
     {"id":"exists","native":file_properties.EXISTS,"model":{"property":"marker"},"ports":{"1":"match","2":"first"}},

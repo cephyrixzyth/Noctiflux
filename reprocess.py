@@ -18,7 +18,7 @@ def settings(model):
     node = model.get("worker") or {}
     if not isinstance(node, dict):
         raise ValueError("Invalid reprocess agent")
-    uid = node.get("Uid") or node.get("uid")
+    uid = node.get("id") or node.get("uid")
     target = uuid.UUID(str(uid)) if uid else None
     return max(0, minutes or 0), str(target) if target and target.int else None
 

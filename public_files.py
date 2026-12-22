@@ -80,7 +80,7 @@ WITH facts AS (
            COALESCE(json_extract(historical.document,'$.name'),s.path,j.name) AS source,
            COALESCE(json_extract(historical.document,'$.relativePath'),s.relative,d.relative,j.name) AS relative,
            COALESCE(rl.uid,?) AS library_uid, COALESCE(rl.name,'Manually Added') AS library_name,
-           COALESCE(f.uid,json_extract(j.steps,'$.blueprint.Uid'), {child_flow},
+           COALESCE(f.uid,json_extract(j.steps,'$.blueprint.id'), {child_flow},
                     json_extract(j.steps,'$.formulaDocument.Uid')) AS flow_uid,
            CASE WHEN historical.document IS NULL THEN {agent_identity}
                 ELSE json_extract(historical.document,'$.agentUid') END AS agent_uid, v.config AS custom_variables,
@@ -200,7 +200,7 @@ FILE_ROWS = FILE_ROWS_TEMPLATE.format(
     queue_override="c.status_override",
     folder_original_size=reporting.FOLDER_ORIGINAL_SIZE_SQL,
     snapshot_size="snapshot_bytes(j.id)",
-    child_flow="""json_extract(j.steps,'$.definitions."'||json_extract(j.steps,'$.root')||'".blueprint.Uid')""",
+    child_flow="""json_extract(j.steps,'$.definitions."'||json_extract(j.steps,'$.root')||'".blueprint.id')""",
     agent_identity="COALESCE(a.uid,agent_guid(r.agent))",
     source_creation_ticks=f"CAST({SOURCE_CREATION_NS} AS INTEGER) / 100",
     inactive="NOT library_active(l.options)",
@@ -222,7 +222,7 @@ POSTGRES_FILE_ROWS = FILE_ROWS_TEMPLATE.format(
     queue_override=PERSISTED_QUEUE_OVERRIDE,
     folder_original_size=reporting.FOLDER_ORIGINAL_SIZE_SQL,
     snapshot_size="(?::jsonb ->> j.id)::bigint",
-    child_flow="(j.steps::json #>> ARRAY['definitions',j.steps::json ->> 'root','blueprint','Uid'])",
+    child_flow="(j.steps::json #>> ARRAY['definitions',j.steps::json ->> 'root','blueprint','id'])",
     agent_identity="COALESCE(a.uid, ?::jsonb ->> r.agent)",
     source_creation_ticks=f"CAST({SOURCE_CREATION_NS} AS bigint) / 100",
     inactive="""(l.options::json ->> 'schedule') IS NOT NULL AND NOT EXISTS (
@@ -246,7 +246,7 @@ def mysql_file_rows(collation):
         return f"CONCAT('{prefix}',JSON_QUOTE({key}) COLLATE {collation},'{suffix}')"
 
     child_uid = lookup("j.steps", path("$.definitions.", "JSON_UNQUOTE(JSON_EXTRACT(j.steps,'$.root'))",
-                                       ".blueprint.Uid"))
+                                       ".blueprint.id"))
     snapshot_size = lookup("?", path("$.", "j.id"))
     agent_uid = lookup("?", path("$.", "r.agent"))
     return FILE_ROWS_TEMPLATE.format(
@@ -1778,7 +1778,7 @@ def update_options(con, key, state, action, model, replacement, target, *, keep_
             replacement = current_library_flow(con, key)
     if replacement:
         plan = json.loads(replacement[1])
-        if isinstance(plan, dict) and plan.get("blueprint", {}).get("Type") == 0:
+        if isinstance(plan, dict) and plan.get("blueprint", {}).get("type") == 0:
             plan["libraryFlowExplicit"] = model.get("flow") is not None
             replacement = replacement[0], json.dumps(plan)
         con.execute("UPDATE jobs SET flow=?,steps=? WHERE id=?", (*replacement,key))

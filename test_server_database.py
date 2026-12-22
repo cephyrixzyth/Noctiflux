@@ -385,7 +385,7 @@ class ServerDatabaseTests(unittest.TestCase):
             ("GET", route + "?status=done&worker=" + public_files.agent_guid("Local"), None),
             ("GET", route + "?status=done&worker=" + public_files.agent_guid("Retired worker"), None),
             ("GET", route + "?status=out_of_schedule&library=" + library_uid, None),
-            ("GET", route + "?status=done&tag=" + tag + "&blueprint=" + flow["uid"], None),
+            ("GET", route + "?status=done&tag=" + tag + "&blueprint=" + flow["id"], None),
             ("POST", route + "/search", {"path": ".txt", "status": "done", "from": "2025-02-03T04:01:00Z",
                                         "finished_to": "2025-02-03T04:04:00Z", "order": "savings"}),
         )

@@ -10,7 +10,7 @@
     const dialog=element('dialog'),form=element('form'),error=element('p')
     dialog.append(form);document.body.append(dialog)
     form.append(element('h2',item?'Publish new version':'Publish '+kind))
-    const name=field(form,'Repository name','input');name.required=true;name.maxLength=200;name.value=item?.name||'';name.read_only=Boolean(item)
+    const name=field(form,'Repository name','input');name.required=true;name.maxLength=200;name.value=item?.name||'';name.readOnly=Boolean(item)
     const input=kind==='resource'?field(form,'File · up to 1 MiB','input'):field(form,'Source blueprint','select')
     input.required=true
     if(kind==='resource')input.type='file'
@@ -82,8 +82,8 @@
           const placeholder='path.template'
           const needsOutput=Object.values(bundle.flows).some(({steps})=>
             steps.nodes?.some(n=>n.native===placeholder) || steps.blueprint?.steps?.some(p=>p.element===placeholder) ||
-            steps.blueprint?.properties?.fields?.some(f=>f.Type===4&&f.Name==='Output_File'&&JSON.stringify(f.Options)===JSON.stringify(['Replace Original','Save to Folder'])))
-          const choice=needsOutput?await chooseOutput(Object.values(bundle.flows).some(({steps})=>steps.blueprint?.properties?.fields?.some(f=>(f.Type===5&&f.Options?.length)||(f.Type===2&&f.Name==='Delete_Directory_If_Empty')))):{}
+            steps.blueprint?.properties?.fields?.some(f=>f.type===4&&f.name==='Output_File'&&JSON.stringify(f.Options)===JSON.stringify(['Replace Original','Save to Folder'])))
+          const choice=needsOutput?await chooseOutput(Object.values(bundle.flows).some(({steps})=>steps.blueprint?.properties?.fields?.some(f=>(f.type===5&&f.Options?.length)||(f.type===2&&f.name==='Delete_Directory_If_Empty')))):{}
           if(!choice)return
           await post('/repository',{action:'instantiate',id:item.id,version:v.version,digest:v.digest,name:item.name,...choice})
           result.textContent='Created '+item.name+' in the blueprint library.'

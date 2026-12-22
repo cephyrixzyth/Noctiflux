@@ -145,7 +145,7 @@ def bind(plan, values):
     models = {}
     for part in doc["steps"]:
         try:
-            identifier = str(UUID(part["Uid"]))
+            identifier = str(UUID(part["id"]))
         except ValueError:
             continue
         models[identifier] = part

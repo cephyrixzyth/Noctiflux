@@ -228,7 +228,7 @@ def cleanup_patterns(fields):
     }
     patterns = []
     for field in fields or []:
-        if field.get("Type") == 5:
+        if field.get("type") == 5:
             patterns = list(field.get("Options") or [])
     for index in reversed(range(len(patterns))):
         group = groups.get(patterns[index])
@@ -241,21 +241,21 @@ def cleanup_patterns(fields):
 def output_fields(fields, move_id):
     result = []
     for field in fields:
-        if field.get("Type") != 5:
+        if field.get("type") != 5:
             result.append(field)
             continue
         common = {"Required":False, "IfNot":False}
         save = dict(common, IfName="Output_File", IfValue="Save to Folder")
         result.extend([
-            dict(common, Name="Output_File", Type=4, description="Where the newly converted file should be saved to",
+            dict(common, name="Output_File", type=4, description="Where the newly converted file should be saved to",
                  Options=["Replace Original","Save to Folder"], IfName="", IfValue=""),
-            dict(save, Name="Destination_Folder", Type=3, description="The folder where the converted file will be saved to",
+            dict(save, name="Destination_Folder", type=3, description="The folder where the converted file will be saved to",
                  FlowElementField=move_id + ".destination_path"),
-            dict(save, Name="Delete_Original", Type=2, description="If the original file should be deleted or not",
+            dict(save, name="Delete_Original", type=2, description="If the original file should be deleted or not",
                  FlowElementField=move_id + ".delete_original"),
         ])
         if field.get("Options"):
-            result.append(dict(common, Name="Delete_Directory_If_Empty", Type=2,
+            result.append(dict(common, name="Delete_Directory_If_Empty", type=2,
                                description="If the source directory should be deleted if it is now empty",
                                IfName="Delete_Original", IfValue="true"))
     return result
@@ -269,7 +269,7 @@ def resolve_output_path(steps, options):
     parts = [part for part in (document or {}).get("steps", [])
              if part.get("element") == interchange.OUTPUT_PATH]
     fields = ((document or {}).get("properties") or {}).get("fields") or []
-    configured = any(f.get("Name") == "Output_File" and f.get("Type") == 4 and
+    configured = any(f.get("name") == "Output_File" and f.get("type") == 4 and
                      f.get("Options") == ["Replace Original","Save to Folder"] for f in fields)
     if not nodes and not parts and not (configured and "outputMode" in options):
         return steps
@@ -299,15 +299,15 @@ def resolve_output_path(steps, options):
             raise ValueError("Delete Original must be a boolean")
         patterns = cleanup_patterns(props.get("fields"))
         cleanup = options.get("deleteDirectoryIfEmpty",False)
-        has_cleanup = bool(patterns) or any(f.get("Name")=="Delete_Directory_If_Empty" and f.get("Type")==2 for f in fields)
+        has_cleanup = bool(patterns) or any(f.get("name")=="Delete_Directory_If_Empty" and f.get("type")==2 for f in fields)
         if type(cleanup) is not bool or (cleanup and not (delete and has_cleanup and mode=="Save to Folder")):
             raise ValueError("Directory cleanup requires source deletion and template file patterns")
         if has_cleanup:
             variables["Delete_Directory_If_Empty"] = cleanup
         if configured and not parts:
-            by_id = {p["Uid"]:p for p in document["steps"]}
+            by_id = {p["id"]:p for p in document["steps"]}
             for field in fields:
-                key = {"Destination_Folder":"destination_path","Delete_Original":"delete_original"}.get(field.get("Name"))
+                key = {"Destination_Folder":"destination_path","Delete_Original":"delete_original"}.get(field.get("name"))
                 if not key:
                     continue
                 uid,_,attribute = (field.get("FlowElementField") or "").rpartition(".")
@@ -315,7 +315,7 @@ def resolve_output_path(steps, options):
                 if attribute != key or not move or move["element"] != native_files.MOVE:
                     raise ValueError("Template output field has an invalid Move File binding")
                 move["settings"][key] = (folder if mode=="Save to Folder" else "{Destination_Folder}") if key=="destination_path" else delete
-        occupied = {part["Uid"] for part in document["steps"]}
+        occupied = {part["id"] for part in document["steps"]}
         for part in parts:
             branches = []
             for uid, target_kind, target_model in (
@@ -328,13 +328,13 @@ def resolve_output_path(steps, options):
                     uid = str(uuid.uuid4())
                 occupied.add(uid)
                 _, ins, outs, typ, image = interchange.TYPES[target_kind]
-                branches.append(dict(Uid=uid, Name="", label="", element=target_kind,
+                branches.append(dict(id=uid, name="", label="", element=target_kind,
                                      x=part.get("x",0), y=part.get("y",0),
-                                     inputs=ins, outputs=outs, Type=typ, icon=image, settings=target_model))
-            part.update(Name="Output_File", label="", element="logic.if_text",
-                        inputs=1, outputs=2, Type=3, icon="fas fa-question",
+                                     inputs=ins, outputs=outs, type=typ, icon=image, settings=target_model))
+            part.update(name="Output_File", label="", element="logic.if_text",
+                        inputs=1, outputs=2, type=3, icon="fas fa-question",
                         settings={"outputs":2,"options":["Replace Original","Save to Folder"],"variable":"Output_File"},
-                        links=[{"input":1,"output":n,"target":branch["Uid"]}
+                        links=[{"input":1,"output":n,"target":branch["id"]}
                                            for n,branch in enumerate(branches,1)])
             if patterns:
                 test_id = "00e14acb-e0e2-4fc2-9167-724648c48352"
@@ -347,12 +347,12 @@ def resolve_output_path(steps, options):
                         (test_id,"Delete Directory If Empty","logic.if_true",{"variable":"Delete_Directory_If_Empty"}),
                         (delete_id,"Delete Source Folder If Empty",native_files.DELETE,{"if_empty":True,"include_patterns":patterns})):
                     _,ins,outs,typ,image = interchange.TYPES[target_kind]
-                    branches.append(dict(Uid=uid,Name=title,label="",element=target_kind,settings=model,
+                    branches.append(dict(id=uid,name=title,label="",element=target_kind,settings=model,
                                          x=part.get("x",0),y=part.get("y",0)+220,
-                                         inputs=ins,outputs=outs,Type=typ,icon=image))
+                                         inputs=ins,outputs=outs,type=typ,icon=image))
                 branches[-2]["links"] = [{"input":1,"output":1,"target":delete_id}]
             if part is parts[0] and props.get("fields"):
-                props["fields"] = output_fields(props["fields"], branches[1]["Uid"])
+                props["fields"] = output_fields(props["fields"], branches[1]["id"])
             index = document["steps"].index(part) + 1
             document["steps"][index:index] = branches
         compiled = interchange.from_native(document)["steps"]
@@ -391,8 +391,8 @@ def instantiate(con,obj):
     for definition in definitions.values():
         steps = definition["steps"]
         document = steps.get("blueprint") if isinstance(steps,dict) else None
-        if document and document.get("Uid"):
-            original = document["Uid"].lower()
+        if document and document.get("id"):
+            original = document["id"].lower()
             if original in native_ids:
                 raise ValueError("Template contains duplicate native flow identifiers")
             native_ids[original] = str(uuid.uuid4())
@@ -401,8 +401,8 @@ def instantiate(con,obj):
         steps = definition["steps"]
         if isinstance(steps,dict):
             document = steps.get("blueprint")
-            if document and document.get("Uid"):
-                document["Uid"] = native_ids[document["Uid"].lower()]
+            if document and document.get("id"):
+                document["id"] = native_ids[document["id"].lower()]
             parts = document["steps"] if document else steps["nodes"]
             for part in parts:
                 kind_key = "element" if document else "native"

@@ -145,7 +145,7 @@ folder_input.remove_source(facts)
                      "message":"{library.name}|{library.path}|{libraryFile.Name}|{libraryFile.Uid}|{libraryFile.RelativePath}|{NodeName}|{common}|{folder.original.name}|{folder.original.path}"},
                      "ports":{"1":None}}]}
                 prefix="処理"*150
-                steps["blueprint"]={"steps":[{"Uid":"folder","Name":prefix+" input"},{"Uid":"folderinfo","Name":"Folder info"},{"Uid":"book","Name":prefix+" output"},{"Uid":"metadata","Name":"Library metadata"}]}
+                steps["blueprint"]={"steps":[{"id":"folder","name":prefix+" input"},{"id":"folderinfo","name":"Folder info"},{"id":"book","name":prefix+" output"},{"id":"metadata","name":"Library metadata"}]}
                 with closing(app.db()) as con, con:
                     flow = con.execute("INSERT INTO flows(name,steps) VALUES(?,?)",("Audio book",json.dumps(steps))).lastrowid
                     libraries.create(con,dict(name="Albums",path=str(library),flow=flow,input_type="folder",

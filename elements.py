@@ -95,8 +95,8 @@ def publish_settings(uid, settings):
     result = {names.get(key, key): value for key, value in settings.items()}
     for stored in reference_settings(uid):
         target = settings.get(stored)
-        if isinstance(target, dict) and isinstance(target.get("Uid"), str):
-            result[names[stored]] = target["Uid"]
+        if isinstance(target, dict) and isinstance(target.get("id"), str):
+            result[names[stored]] = target["id"]
     return result
 
 
@@ -105,5 +105,5 @@ def stored_settings(uid, settings):
     result = {names.get(key, key): value for key, value in settings.items()}
     for stored in reference_settings(uid):
         if isinstance(result.get(stored), str):
-            result[stored] = {"Uid": result[stored]}
+            result[stored] = {"id": result[stored]}
     return result

@@ -549,7 +549,7 @@ def handle(handler, con, data, claim_query):
         return publish_library_output(handler, con, data, key, folder, lease)
     if handler.path == "/node/reprocess":
         minutes, target = reprocess.settings({"hold_minutes": int(handler.headers.get("X-Hold", "0")),
-                                             "worker": {"Uid": handler.headers.get("X-Target")}})
+                                             "worker": {"id": handler.headers.get("X-Target")}})
         con.execute("BEGIN IMMEDIATE")
         if not minutes and not target:
             ready = con.execute("SELECT 1 FROM replacement_rechecks WHERE job=?", (key,)).fetchone()
@@ -1254,7 +1254,7 @@ def remember_mapped_script_selection(con, job, lease, report):
     plan = json.loads(plan)
     for document in queued_native_documents(plan):
         for node in document.get("steps", ()):
-            if node.get("Uid") != part:
+            if node.get("id") != part:
                 continue
             kind = node.get("element")
             if rename:

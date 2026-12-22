@@ -159,13 +159,13 @@ def duplicate(con,key):
     steps=json.loads(encoded)
     doc=steps.get("blueprint") if isinstance(steps,dict) else None
     if doc:
-        doc.update(Name=name,Uid=str(uuid4()))
+        doc.update(name=name,id=str(uuid4()))
         parts=doc.get("steps") or []
-        ids={part["Uid"]:str(uuid4()) for part in parts if isinstance(part,dict) and isinstance(part.get("Uid"),str)}
+        ids={part["id"]:str(uuid4()) for part in parts if isinstance(part,dict) and isinstance(part.get("id"),str)}
         for part in parts:
-            if not isinstance(part,dict) or not isinstance(part.get("Uid"),str):
+            if not isinstance(part,dict) or not isinstance(part.get("id"),str):
                 continue
-            part["Uid"]=ids[part["Uid"]]
+            part["id"]=ids[part["id"]]
             outputs=part.get("links")
             links=list(outputs) if isinstance(outputs,list) else []
             if part.get("error_link"):
@@ -210,7 +210,7 @@ def used_ids(con,flows,*,include_native_subflows=True):
                 referenced_uids.add(uid.lower())
     for flow in flows:
         steps=flow["steps"]
-        if isinstance(steps,dict) and str((steps.get("blueprint") or {}).get("Uid","")).lower() in referenced_uids:
+        if isinstance(steps,dict) and str((steps.get("blueprint") or {}).get("id","")).lower() in referenced_uids:
             used.add(flow["id"])
     return used
 
@@ -244,8 +244,8 @@ def recover(con,key):
     if con.execute("SELECT 1 FROM flows WHERE id=?",(key,)).fetchone():
         raise Conflict("Another flow is using this identifier.")
     definition=json.loads(steps)
-    uid=definition.get("blueprint",{}).get("Uid") if isinstance(definition,dict) else None
-    if uid and con.execute("""SELECT 1 FROM flows WHERE lower(json_extract(steps,'$.blueprint.Uid'))=lower(?)""",(uid,)).fetchone():
+    uid=definition.get("blueprint",{}).get("id") if isinstance(definition,dict) else None
+    if uid and con.execute("""SELECT 1 FROM flows WHERE lower(json_extract(steps,'$.blueprint.id'))=lower(?)""",(uid,)).fetchone():
         raise Conflict("Another flow is using this Noctiflux identifier.")
     if audit_uid:
         con.execute("INSERT OR IGNORE INTO audit_objects VALUES('Flow',?,?)",(str(key),audit_uid))

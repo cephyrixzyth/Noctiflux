@@ -724,7 +724,7 @@ def manual_file_flow(steps):
     if isinstance(steps, dict) and "definitions" in steps:
         steps = steps["definitions"][steps["root"]]
     document = agent_flow_plans.native_document(steps)
-    return document is None or (document.get("Type") == 0 and document.get("enabled") is not False)
+    return document is None or (document.get("type") == 0 and document.get("enabled") is not False)
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -1144,7 +1144,7 @@ class Handler(BaseHTTPRequestHandler):
                 try:
                     if self.path.endswith("/file"):
                         handler_doc = failure_flows.native.export_handler(con,self.path.split("/")[-2])
-                        return self.reply(json.loads(flow_packages.portable({"Type": 1, **handler_doc}, {})))
+                        return self.reply(json.loads(flow_packages.portable({"type": 1, **handler_doc}, {})))
                     return self.reply(failure_flows.native.export_handler(con,self.path.split("/")[-1]))
                 except ValueError as exc:
                     return self.reply({"error":str(exc)},code=400)
@@ -1154,7 +1154,7 @@ class Handler(BaseHTTPRequestHandler):
                     return self.send_error(404)
                 try:
                     return self.reply(json.loads(flow_packages.portable(
-                        {"Type": 0, **interchange.to_native(row[0],json.loads(row[1]))}, {})))
+                        {"type": 0, **interchange.to_native(row[0],json.loads(row[1]))}, {})))
                 except ValueError as exc:
                     return self.reply({"error":str(exc)},code=400)
             if self.path == "/audit" or self.path.startswith("/audit/"):
@@ -1272,7 +1272,7 @@ class Handler(BaseHTTPRequestHandler):
                 queue_flows = None
                 if permissions is not None and (visible("Files") or visible("Libraries")) and not visible("Flows"):
                     queue_flows = [dict(id=flow["id"], name=flow["name"],
-                        fileDrop=isinstance(flow["steps"],dict) and flow["steps"].get("blueprint",{}).get("Type")==3,
+                        fileDrop=isinstance(flow["steps"],dict) and flow["steps"].get("blueprint",{}).get("type")==3,
                         manual=manual_file_flow(flow["steps"]),
                         url=bool(
                         isinstance(flow["steps"], dict) and any(part.get("element") == "web.input_url"
@@ -1294,7 +1294,7 @@ class Handler(BaseHTTPRequestHandler):
                 library_failure_flows = []
                 if visible("Libraries") and failure_documents:
                     linked = dict(con.execute("SELECT uid, flow FROM flow_type_links"))
-                    library_failure_flows = [dict(id=linked.get(doc["Uid"], "failure:"+doc["Uid"]), name=doc["Name"])
+                    library_failure_flows = [dict(id=linked.get(doc["id"], "failure:"+doc["id"]), name=doc["name"])
                                              for doc in failure_documents.values()]
                 return self.reply(dict(
                     user=self.actor[0], role=role if permissions is None else "custom", permissions=permissions,
@@ -1303,7 +1303,7 @@ class Handler(BaseHTTPRequestHandler):
                     ops=OPS if visible("Flows") else [], flows=flows if visible("Flows") else [], queueFlows=queue_flows,
                     manualAgents=public_agents.queue_targets(con) if visible("Files") and role != "viewer" else [],
                     queueView=queue_view,
-                    failureTargets=[dict(uid=doc["Uid"], name=doc["Name"])
+                    failureTargets=[dict(uid=doc["id"], name=doc["name"])
                                     for doc in failure_documents.values()] if visible("Flows") else [],
                     libraryFailureFlows=library_failure_flows,
                     libraryFormulas=library_formulas, taskLibraries=task_libraries, taskScriptChoices=task_scripts_choices,
@@ -2030,7 +2030,7 @@ class Handler(BaseHTTPRequestHandler):
                     audit_log.watch(con, self.path, self.actor, self.client_address[0], "save")
                     con.execute("BEGIN IMMEDIATE")
                     key, previous = public_workflows.find_flow(public_workflows.flow_catalog(con),obj.get("uid"))
-                    if previous["Type"] == 3 and self.actor[1] != "admin":
+                    if previous["type"] == 3 and self.actor[1] != "admin":
                         return self.send_error(403)
                     if previous["read_only"]:
                         raise ValueError("Flow is read-only")
@@ -2041,7 +2041,7 @@ class Handler(BaseHTTPRequestHandler):
                 document = blueprint.decode(obj.get("document"))
                 if "enabled" not in obj["document"]:
                     document["enabled"] = True
-                route = "/failures" if document.get("Type") == 1 else "/flows"
+                route = "/failures" if document.get("type") == 1 else "/flows"
                 with closing(db()) as con, con:
                     audit_log.watch(con, route, self.actor, self.client_address[0], "import")
                     con.execute("BEGIN IMMEDIATE")

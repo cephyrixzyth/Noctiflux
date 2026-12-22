@@ -75,7 +75,7 @@ def subflow_element(doc):
     fields = []
     model = {"output":1}
     for field in props.get("fields") or []:
-        name = field.get("Name") if isinstance(field, dict) else None
+        name = field.get("name") if isinstance(field, dict) else None
         if not isinstance(name, str) or not name:
             continue
         options = []
@@ -86,7 +86,7 @@ def subflow_element(doc):
             if not separator or not label:
                 label = value = option
             options.append({"Label": label, "Value": value})
-        style = field.get("Type", 0)
+        style = field.get("type", 0)
         kind = SUBFLOW_FIELDS.get(style, 13)
         item = form_field(name, 0, kind, field.get("description"))
         if options:
@@ -100,7 +100,7 @@ def subflow_element(doc):
             item["parameters"] = {"Inverse":bool(field.get("Inverse", False))}
         fields.append(item)
         model[name] = field.get("DefaultValue")
-    return element("SubFlow:"+doc["Uid"], doc["Name"],
+    return element("SubFlow:"+doc["id"], doc["name"],
                    description=description_fields(doc).get("description"),
                    inputs=1, outputs=len(labels), outputLabels=labels, noEditorOnAdd=not fields,
                    icon="fas fa-subway", group="Sub Flows", type=10, fields=fields, model=model)

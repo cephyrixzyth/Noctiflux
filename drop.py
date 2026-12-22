@@ -375,8 +375,8 @@ def publish(con, obj):
         encoded = con.execute("SELECT steps FROM flows WHERE id=?", (key,)).fetchone()[0]
         parsed = json.loads(encoded)
         doc = parsed.get("blueprint") if isinstance(parsed,dict) else None
-        if doc and doc.get("Type")==3:
-            publish_native(con,key,doc["Uid"],doc.get("drop_options"))
+        if doc and doc.get("type")==3:
+            publish_native(con,key,doc["id"],doc.get("drop_options"))
         else:
             con.execute("INSERT OR IGNORE INTO drop_flows(flow,uid) VALUES(?,?)", (key,str(uuid.uuid4())))
     else:
@@ -1001,7 +1001,7 @@ def handler(db, data, wake):
                         relative = str(Path("file-drop-users") / str(uuid.UUID(owner[0])) / "unprocessed" /
                                        str(uuid.UUID(key)) / (str(uuid.uuid4()) + Path(name).suffix))
                         native = agent_flow_plans.native_document(json.loads(plan))
-                        if native and native.get("Type") == 3:
+                        if native and native.get("type") == 3:
                             upload = drop_retention.OwnedUpload.create(data, key, owner[0], relative)
                     con.execute("INSERT INTO drop_submissions(digest,job,relative,flow_uid) VALUES(?,?,?,?)",
                                 (digest, key, relative, publication[0]))

@@ -284,12 +284,12 @@ class DropHTTPTests(unittest.TestCase):
 
         entry, finish = str(uuid4()), str(uuid4())
         document = {
-            "Name":"Fixture", "Uid":str(uuid4()), "Type":3,
-            "fields":[{"Name":"Scale","Variable":"scale","Type":3,"Data":{"Minimum":2,"Maximum":5}}],
+            "name":"Fixture", "id":str(uuid4()), "type":3,
+            "fields":[{"name":"Scale","Variable":"scale","type":3,"Data":{"Minimum":2,"Maximum":5}}],
             "steps":[
-                {"Uid":entry,"element":"file.input","Type":0,"settings":{},
+                {"id":entry,"element":"file.input","type":0,"settings":{},
                  "inputs":0,"outputs":1,"links":[{"input":1,"output":1,"target":finish}]},
-                {"Uid":finish,"element":"flow.complete","Type":3,"settings":{},
+                {"id":finish,"element":"flow.complete","type":3,"settings":{},
                  "inputs":1,"outputs":0,"links":[]},
             ],
         }
@@ -848,7 +848,7 @@ class DropHTTPTests(unittest.TestCase):
         import flow_defaults
         import interchange
 
-        doc = next(item for item in flow_defaults.definitions() if item["Name"]=="Drop: Convert Picture")
+        doc = next(item for item in flow_defaults.definitions() if item["name"]=="Drop: Convert Picture")
         compiled = interchange.from_native(doc)["steps"]
         self.assertFalse(compiled.get("nativeDraft"))
         encoded = json.dumps(compiled)
@@ -888,7 +888,7 @@ class DropHTTPTests(unittest.TestCase):
 
         import drop_fields
 
-        fields = drop_fields.schema({"fields": [{"Name": "Overlay", "Variable": "overlay", "Type": 7}]})
+        fields = drop_fields.schema({"fields": [{"name": "Overlay", "Variable": "overlay", "type": 7}]})
         for media_type in ("image/bmp", "image/svg+xml", "image/AVIF", "image/vnd.noctiflux.fixture"):
             with self.subTest(media_type=media_type):
                 values = {"overlay": f"data:{media_type};base64,AQID"}

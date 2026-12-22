@@ -905,7 +905,7 @@ def native_file_flow(encoded):
     from agent_flow_plans import native_document
 
     doc = native_document(json.loads(encoded))
-    return doc if doc and doc.get("Type") == 0 else None
+    return doc if doc and doc.get("type") == 0 else None
 
 
 def library_graph_snapshot(con, flow, encoded):
@@ -1187,7 +1187,7 @@ def enqueue(con, data, wake, library, revision, relative, fd, filename, st, *,
                 saved_flow = processing_plan(con,flow[0],options)
                 policy=options.get("output_mode","existing")!="existing"
                 plan=json.loads(saved_flow[1])
-                if isinstance(plan, dict) and plan.get("blueprint", {}).get("Type") == 0:
+                if isinstance(plan, dict) and plan.get("blueprint", {}).get("type") == 0:
                     plan["libraryFlowExplicit"] = False
                     saved_flow = saved_flow[0], json.dumps(plan)
                 native_operations=native_files.needs_provenance(plan,include_optional=True)
@@ -1880,7 +1880,7 @@ def executed_path_selection(con, key, attempt, plan, location):
         properties = document.get("properties")
         for part in document.get("steps", ()):
             kind = part.get("element")
-            ports = results.get(((part.get("Uid") or "").casefold(), "ScriptNode" if name_from_element(kind) else kind), ())
+            ports = results.get(((part.get("id") or "").casefold(), "ScriptNode" if name_from_element(kind) else kind), ())
             if not ports:
                 continue
             model = part.get("settings") or {}

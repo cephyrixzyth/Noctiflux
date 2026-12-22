@@ -293,9 +293,9 @@ exit 0
         code = 'Log.Info("Imported body"); return 1;'
         model = {"code": code, "outputs": 1}
         start["links"][0]["target"] = uid
-        flow["steps"].insert(1, {"Uid": uid, "Type": 2, "element": interchange.CSHARP,
+        flow["steps"].insert(1, {"id": uid, "type": 2, "element": interchange.CSHARP,
                                 "inputs": 1, "outputs": 1, "settings": model,
-                                "links": [dict(input=1, output=1, target=finish["Uid"])]})
+                                "links": [dict(input=1, output=1, target=finish["id"])]})
         with tempfile.TemporaryDirectory() as folder, patch.dict(
                 os.environ, NOCTIFLUX_DOTNET_SDK="/fixture-compiler", NOCTIFLUX_TRUSTED_SHELL_DIR=folder):
             trusted = Path(folder) / (shell.digest(code) + ".cs")
@@ -303,15 +303,15 @@ exit 0
             for kind in (2, 3):
                 with self.subTest(kind=kind):
                     authored = deepcopy(flow)
-                    authored["steps"][1]["Type"] = kind
+                    authored["steps"][1]["type"] = kind
                     steps = interchange.from_native(authored)["steps"]
                     self.assertFalse(steps.get("nativeDraft"), steps.get("diagnostics"))
-                    self.assertEqual(steps["blueprint"]["steps"][1]["Type"], kind)
+                    self.assertEqual(steps["blueprint"]["steps"][1]["type"], kind)
                     node, = (node for node in steps["nodes"] if node["id"] == uid)
                     self.assertEqual((node["native"], node["model"]), (interchange.CSHARP, model))
-            authored["steps"][1]["Type"] = 4
+            authored["steps"][1]["type"] = 4
             self.assertTrue(interchange.from_native(authored)["steps"]["nativeDraft"])
-            authored["steps"][1]["Type"] = 3
+            authored["steps"][1]["type"] = 3
             trusted.unlink()
             self.assertTrue(interchange.from_native(authored)["steps"]["nativeDraft"])
 
@@ -1113,7 +1113,7 @@ exit 0
         plan = {"start":"rename", "nodes":[
             {"id":"rename", "set":"AgentName", "value":"changed", "next":"function"},
             {"id":"function", "native":interchange.CSHARP, "model":{"code":code, "outputs":1}, "ports":{"1":"library"}},
-            {"id":"library","native":interchange.LIBRARY,"model":{"library":{"Uid":agent}},
+            {"id":"library","native":interchange.LIBRARY,"model":{"library":{"id":agent}},
              "ports":{"1":"read","2":"fail"}},
             {"id":"read","native":interchange.CSHARP,"model":{"code":read_back,"outputs":1},"ports":{"1":None}},
             {"id":"fail","fail":"library reference was lost"}]}

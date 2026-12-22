@@ -229,7 +229,7 @@ def target_setting(kind):
 
 def flow_uid_key(reference):
     if isinstance(reference,dict):
-        return next((key for key in reversed(reference) if key.lower()=="uid"), None)
+        return "id" if "id" in reference else None
     return None
 
 
@@ -269,7 +269,7 @@ def native_outputs(kind, model, declared=None):
         if not isinstance(reference, dict):
             return None
         try:
-            uuid.UUID(reference["Uid"])
+            uuid.UUID(reference["id"])
         except (KeyError, ValueError, AttributeError, TypeError):
             return None
         return 2
@@ -473,38 +473,38 @@ def native_outputs(kind, model, declared=None):
 
 
 def compile_native(doc, extension_elements=None):
-    if not isinstance(doc, dict) or doc.get("Type") not in (0, 1, 2, 3) or not isinstance(doc.get("steps"), list):
+    if not isinstance(doc, dict) or doc.get("type") not in (0, 1, 2, 3) or not isinstance(doc.get("steps"), list):
         raise ValueError("Expected a Noctiflux blueprint with steps")
-    envelope = {"Name", "Uid", "Type", "revision", "description", "icon", "properties", "steps", "modules", "tags",
+    envelope = {"name", "id", "type", "revision", "description", "icon", "properties", "steps", "modules", "tags",
                 "enabled", "read_only", "default", "created", "modified"}
     unknown = set(doc) - envelope - {"fields", "drop_options"}
-    unsupported = unknown | ({"fields"} if doc.get("fields") and doc["Type"] != 3 else set())
-    if doc.get("drop_options") and doc["Type"] != 3:
+    unsupported = unknown | ({"fields"} if doc.get("fields") and doc["type"] != 3 else set())
+    if doc.get("drop_options") and doc["type"] != 3:
         unsupported.add("drop_options")
     if unsupported:
         raise ValueError("Unsupported Noctiflux settings: " + ", ".join(sorted(unsupported)))
-    if doc["Type"] == 3:
+    if doc["type"] == 3:
         from drop_fields import schema
         schema(doc)
-    if not isinstance(doc.get("Name"), str) or not doc["Name"].strip():
+    if not isinstance(doc.get("name"), str) or not doc["name"].strip():
         raise ValueError("Expected a Noctiflux flow name")
     tags = doc.get("tags")
     if tags is not None and (not isinstance(tags,list) or not all(isinstance(tag,str) for tag in tags)):
         raise ValueError("Flow tags must be a list of strings")
     props = doc.get("properties", {})
     supported_properties = {"description", "author", "variables", "fields"}
-    if doc["Type"] == 2:
+    if doc["type"] == 2:
         supported_properties.add("outputs")
     if not isinstance(props, dict) or any(v for k, v in props.items() if k not in supported_properties) or doc.get("modules"):
         raise ValueError("Flow parameters, bundled subflows or other execution properties require a native implementation")
-    output_labels = props.get("outputs") if doc["Type"] == 2 else None
+    output_labels = props.get("outputs") if doc["type"] == 2 else None
     if output_labels is not None and (not isinstance(output_labels, list) or not all(
             isinstance(item, dict) and type(item.get("Key", 0)) is int
             and (item.get("Value") is None or isinstance(item["Value"], str)) for item in output_labels)):
         raise ValueError("Subflow outputs must be a list of numbered labels")
     fields = props.get("fields")
     if fields is not None and (not isinstance(fields,list) or not all(
-            isinstance(field,dict) and isinstance(field.get("Name"),str) and field["Name"].strip()
+            isinstance(field,dict) and isinstance(field.get("name"),str) and field["name"].strip()
             for field in fields)):
         raise ValueError("Template fields must be a list of named fields")
     initial = props.get("variables")
@@ -514,15 +514,15 @@ def compile_native(doc, extension_elements=None):
     extensions = extension_elements or {}
     if not parts:
         raise ValueError("Expected at least one Noctiflux part")
-    part_ids = {part["Uid"] for part in parts if isinstance(part, dict) and isinstance(part.get("Uid"), str)}
+    part_ids = {part["id"] for part in parts if isinstance(part, dict) and isinstance(part.get("id"), str)}
     nodes, errors, starts = [], [], []
     for i, part in enumerate(parts):
         if not isinstance(part, dict):
             raise ValueError(f"Invalid part at position {i + 1}")
-        key, kind = part.get("Uid"), part.get("element")
-        label = f"{part.get('Name') or part.get('label') or kind} ({key})"
+        key, kind = part.get("id"), part.get("element")
+        label = f"{part.get('name') or part.get('label') or kind} ({key})"
         try:
-            if isinstance(kind, str) and doc["Type"] == 2:
+            if isinstance(kind, str) and doc["type"] == 2:
                 if kind.endswith(SUBFLOW_INPUT):
                     kind = SUBFLOW_INPUT
                 elif kind.endswith(SUBFLOW_OUTPUT) or kind.startswith(SUBFLOW_OUTPUT):
@@ -532,9 +532,9 @@ def compile_native(doc, extension_elements=None):
             reference = subflow_reference(kind)
             script = native_javascript.name_from_element(kind)
             extension = extensions.get(kind) if isinstance(kind, str) else None
-            if kind == FAILURE_INPUT and doc["Type"] == 1:
+            if kind == FAILURE_INPUT and doc["type"] == 1:
                 inputs, outputs = 0, 1
-                node_type = 7 if part.get("Type") == 7 else 0
+                node_type = 7 if part.get("type") == 7 else 0
             elif reference or script:
                 inputs, outputs, node_type = 1, part.get("outputs"), 9 if script else 10
             elif isinstance(kind, str) and kind in TYPES:
@@ -583,9 +583,9 @@ def compile_native(doc, extension_elements=None):
                     raise ValueError("unsupported native media model settings")
             if (kind in ("audio.to_video", "video.remove_ads",
                          native_extract_subtitles.KIND, native_extract_audio.KIND)
-                    and part.get("Type") == 3):
+                    and part.get("type") == 3):
                 node_type = 3
-            if kind in (SHELL, CSHARP) and part.get("Type") == 3:
+            if kind in (SHELL, CSHARP) and part.get("type") == 3:
                 node_type = 3
             declared_outputs = part.get("outputs")
             if declared_outputs == 0 and kind in (
@@ -595,15 +595,15 @@ def compile_native(doc, extension_elements=None):
             if kind == ADJUST_VOLUME and declared_outputs == 1:
                 # The palette declares one port, and the worker can return port two for no change.
                 declared_outputs = outputs
-            if doc["Type"] == 1:
+            if doc["type"] == 1:
                 # Failure editor documents can omit port metadata. Their actions define the ports.
-                actual = (part.get("inputs", inputs), part.get("outputs", outputs), part.get("Type", node_type))
+                actual = (part.get("inputs", inputs), part.get("outputs", outputs), part.get("type", node_type))
             else:
-                actual = (part.get("inputs"), declared_outputs, part.get("Type"))
+                actual = (part.get("inputs"), declared_outputs, part.get("type"))
             if actual != (inputs, outputs, node_type):
                 raise ValueError("unsupported port or element type")
-            supported = {"Uid", "Name", "element", "x", "y", "icon", "label", "inputs",
-                         "outputs", "links", "Type", "settings", "read_only", "color", "custom_color"}
+            supported = {"id", "name", "element", "x", "y", "icon", "label", "inputs",
+                         "outputs", "links", "type", "settings", "read_only", "color", "custom_color"}
             error_target = None
             if reference or script or kind in NATIVE_TYPES or kind == FAIL or extension:
                 supported.add("error_link")
@@ -663,7 +663,7 @@ def compile_native(doc, extension_elements=None):
     reachable = graph.validate(steps, ["Copy file"], allow_disconnected=True,
                                extension_elements=extensions, allow_cycles=True)
     steps["nodes"] = [node for node in nodes if node["id"] in reachable]
-    return {"name": doc.get("Name"), "steps": steps}
+    return {"name": doc.get("name"), "steps": steps}
 
 
 _GUID_DASHED = r"[0-9A-Fa-f]{8}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{12}"
@@ -701,17 +701,17 @@ def normalize_part_names(doc, *, authored=False):
         return doc
     changed = []
     for part in parts:
-        if isinstance(part, dict) and isinstance(name := part.get("Name"), str) and name:
+        if isinstance(part, dict) and isinstance(name := part.get("name"), str) and name:
             identifier = part.get("element")
             if authored:
                 if is_part_guid(name):
-                    changed.append({**part, "Name": ""})
+                    changed.append({**part, "name": ""})
                     continue
                 name = native_collation.invariant_lower(name.replace(" ", ""))
                 if isinstance(identifier, str):
                     identifier = native_collation.invariant_lower(identifier)
             if isinstance(identifier, str) and part_name_is_suffix(identifier, name):
-                part = {**part, "Name": ""}
+                part = {**part, "name": ""}
         changed.append(part)
     return {**doc, "steps": changed}
 
@@ -732,16 +732,16 @@ def clear_part_editor_fields(doc):
 
 def from_native(doc):
     """Keep the native source authoritative. Compile only supported semantics."""
-    if not isinstance(doc, dict) or type(doc.get("Type")) is not int or not isinstance(doc.get("steps"), list):
+    if not isinstance(doc, dict) or type(doc.get("type")) is not int or not isinstance(doc.get("steps"), list):
         raise ValueError("Expected a Noctiflux definition with integer Type and a steps array")
-    if not isinstance(doc.get("Name"), str) or not doc["Name"].strip():
+    if not isinstance(doc.get("name"), str) or not doc["name"].strip():
         raise ValueError("Expected a Noctiflux flow name")
     if not all(isinstance(part, dict) for part in doc["steps"]):
         raise ValueError("Every Noctiflux part must be an object")
     try:
         compiled = compile_native(doc)
     except ValueError as exc:
-        compiled = {"name": doc["Name"], "steps": {"nodes": [], "nativeDraft": True, "diagnostics": [str(exc)]}}
+        compiled = {"name": doc["name"], "steps": {"nodes": [], "nativeDraft": True, "diagnostics": [str(exc)]}}
     compiled["steps"]["blueprint"] = deepcopy(doc)
     return compiled
 
@@ -762,8 +762,8 @@ def to_native(name, steps, *, namespace=None):
     if isinstance(steps, dict) and "blueprint" in steps:
         doc = deepcopy(steps["blueprint"])
         # The application trims the display name when storing a flow.
-        if name != doc["Name"].strip() and name != doc["Name"]:
-            doc["Name"] = name
+        if name != doc["name"].strip() and name != doc["name"]:
+            doc["name"] = name
         return doc
     if isinstance(steps, list):
         if steps != ["Copy file"]:
@@ -781,8 +781,8 @@ def to_native(name, steps, *, namespace=None):
             outputs=len(links)
         elif outputs is None:
             outputs = native_outputs(kind,model)
-        parts.append(dict(Uid=key, Name="", label=label, element=kind,
-                          inputs=inputs, outputs=outputs, Type=node_type, icon=icon,
+        parts.append(dict(id=key, name="", label=label, element=kind,
+                          inputs=inputs, outputs=outputs, type=node_type, icon=icon,
                           x=80, y=60 + 90 * len(parts), settings=model,
                           links=[{"input": 1, "output": n, "target": uid[target]}
                                              for n, target in links if target is not None]))
@@ -810,5 +810,5 @@ def to_native(name, steps, *, namespace=None):
             raise ValueError(f"Node {key} has no supported Noctiflux equivalent")
         if node.get("error"):
             parts[-1]["error_link"] = {"input":1, "output":-1, "target":uid[node["error"]]}
-    return dict(Name=name, Type=0, revision=1, description="", icon="fas fa-file",
+    return dict(name=name, type=0, revision=1, description="", icon="fas fa-file",
                 properties={"fields": [], "variables": {}}, steps=parts)

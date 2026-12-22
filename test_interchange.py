@@ -9,7 +9,7 @@ import interchange as ff
 
 class InterchangeTests(unittest.TestCase):
     def setUp(self):
-        self.doc = {"Name": "Validate filename", "Type": 0, "properties": {"fields": [], "variables": {}}, "steps": []}
+        self.doc = {"name": "Validate filename", "type": 0, "properties": {"fields": [], "variables": {}}, "steps": []}
         for key, kind, model, links in [
             ("input", ff.INPUT, {}, [(1, "match")]),
             ("match", ff.MATCH, {"value": "*.txt"}, [(1, "ok"), (2, "fail")]),
@@ -17,7 +17,7 @@ class InterchangeTests(unittest.TestCase):
             ("fail", ff.FAIL, {"reason": "Unexpected file"}, []),
         ]:
             label, inputs, outputs, typ, icon = ff.TYPES[kind]
-            self.doc["steps"].append(dict(Uid=key, Name=label, element=kind, Type=typ, inputs=inputs,
+            self.doc["steps"].append(dict(id=key, name=label, element=kind, type=typ, inputs=inputs,
                                           outputs=outputs, settings=model, icon=icon,
                                           links=[dict(input=1, output=n, target=dst) for n, dst in links]))
 
@@ -25,7 +25,7 @@ class InterchangeTests(unittest.TestCase):
         for kind, code in ((ff.CSHARP, "return 2;"), (ff.POWERSHELL, "exit 2"), (ff.BATCH, "@exit /b 2")):
             with self.subTest(kind=kind):
                 part = self.doc["steps"][1]
-                part.update(element=kind, Type=2, settings={"code":code, "outputs":2})
+                part.update(element=kind, type=2, settings={"code":code, "outputs":2})
                 part["links"][0]["target"] = "fail"
                 part["links"][1]["target"] = "ok"
                 flow = ff.from_native(self.doc)
@@ -54,7 +54,7 @@ class InterchangeTests(unittest.TestCase):
             self.assertEqual(ff.TYPES[kind][3], declaration["type"])
             for node_type in (declaration["type"], 3):
                 with self.subTest(kind=kind, node_type=node_type):
-                    extract.update(element=kind, settings=declaration["model"], Type=node_type)
+                    extract.update(element=kind, settings=declaration["model"], type=node_type)
                     flow = ff.from_native(self.doc)
                     self.assertFalse(graph.is_native_draft(flow["steps"]))
                     self.assertEqual(ff.to_native(flow["name"], flow["steps"]), self.doc)
@@ -76,7 +76,7 @@ class InterchangeTests(unittest.TestCase):
                 for kind, code, suffix in examples:
                     with self.subTest(kind=kind):
                         part = self.doc["steps"][1]
-                        part.update(element=kind, Type=2, outputs=0, settings={"code": code, "outputs": 2})
+                        part.update(element=kind, type=2, outputs=0, settings={"code": code, "outputs": 2})
                         self.assertTrue(graph.is_native_draft(ff.from_native(self.doc)["steps"]))
                         (Path(directory) / (native_shell.digest(code) + suffix)).write_text(code)
                         accepted = ff.from_native(self.doc)
@@ -92,32 +92,32 @@ class InterchangeTests(unittest.TestCase):
         entry, element = self.doc["steps"][:2]
         entry.update(element="video.input", settings={})
         entry["links"][0]["target"] = "builder"
-        self.doc["steps"].insert(1, dict(Uid="builder", element=START, Type=4, inputs=1,
+        self.doc["steps"].insert(1, dict(id="builder", element=START, type=4, inputs=1,
                                        outputs=1, settings={}, links=[dict(input=1, output=1, target="match")]))
         for outputs in (1, 2, 3):
             with self.subTest(outputs=outputs):
-                element.update(element=ADJUST_VOLUME, Type=6, outputs=outputs, settings={"volume_percent": 100})
+                element.update(element=ADJUST_VOLUME, type=6, outputs=outputs, settings={"volume_percent": 100})
                 flow = ff.from_native(self.doc)
                 self.assertEqual(graph.is_native_draft(flow["steps"]), outputs == 3)
                 self.assertEqual(ff.to_native(flow["name"], flow["steps"]), self.doc)
 
     def test_failure_input_accepts_the_published_type_and_preserves_legacy_documents(self):
-        self.doc["Type"] = 1
+        self.doc["type"] = 1
         part = self.doc["steps"][0]
         part["element"] = ff.FAILURE_INPUT
         for declared_type in (None, 0, 7, 3):
             with self.subTest(declared_type=declared_type):
                 if declared_type is None:
-                    part.pop("Type")
+                    part.pop("type")
                 else:
-                    part["Type"] = declared_type
+                    part["type"] = declared_type
                 flow = ff.from_native(self.doc)
                 self.assertEqual(graph.is_native_draft(flow["steps"]), declared_type == 3)
                 self.assertEqual(ff.to_native(flow["name"], flow["steps"]), self.doc)
                 if declared_type != 3:
-                    self.assertEqual(flow["steps"]["start"], part["Uid"])
-        self.doc["Type"] = 0
-        part["Type"] = 7
+                    self.assertEqual(flow["steps"]["start"], part["id"])
+        self.doc["type"] = 0
+        part["type"] = 7
         self.assertTrue(graph.is_native_draft(ff.from_native(self.doc)["steps"]))
 
     def test_unset_file_transfer_destinations_are_worker_errors(self):
@@ -136,7 +136,7 @@ class InterchangeTests(unittest.TestCase):
             _, _, outputs, node_type, _ = ff.TYPES[kind]
             for model in ({}, {"destination_path": None}, {"destination_path": ""}, {"destination_path": "  "}):
                 with self.subTest(kind=kind, model=model), TemporaryDirectory() as directory:
-                    part.update(element=kind, outputs=outputs, Type=node_type, settings=model)
+                    part.update(element=kind, outputs=outputs, type=node_type, settings=model)
                     part["links"] = [dict(input=1, output=1, target="ok")]
                     part.pop("error_link", None)
                     source = Path(directory) / "input"
@@ -169,7 +169,7 @@ class InterchangeTests(unittest.TestCase):
         for kind, model, reason in cases:
             with self.subTest(kind=kind):
                 _, _, outputs, node_type, _ = ff.TYPES[kind]
-                part.update(element=kind, outputs=outputs, Type=node_type, settings=model)
+                part.update(element=kind, outputs=outputs, type=node_type, settings=model)
                 part["links"] = [dict(input=1, output=1, target="ok")]
                 flow = ff.from_native(self.doc)
                 self.assertFalse(graph.is_native_draft(flow["steps"]))
@@ -188,7 +188,7 @@ class InterchangeTests(unittest.TestCase):
         part = self.doc["steps"][1]
         for kind, model in ((INLINE, {"code": "return 2;", "outputs": 2}), (ff.RANDOM, {"outputs": 2})):
             with self.subTest(kind=kind):
-                part.update(element=kind, outputs=0, Type=ff.TYPES[kind][3], settings=model)
+                part.update(element=kind, outputs=0, type=ff.TYPES[kind][3], settings=model)
                 flow = ff.from_native(self.doc)
                 self.assertFalse(graph.is_native_draft(flow["steps"]))
                 self.assertEqual(ff.to_native(flow["name"], flow["steps"]), self.doc)
@@ -205,7 +205,7 @@ class InterchangeTests(unittest.TestCase):
 
         model = {"file_name":"inspect", "arguments":'one "two words"', "success_code":7,
                  "output_variable":"out", "output_error_variable":"err"}
-        self.doc["steps"][1].update(element=native_executor.KIND, Type=2, settings=model)
+        self.doc["steps"][1].update(element=native_executor.KIND, type=2, settings=model)
         flow = ff.from_native(self.doc)
         self.assertFalse(graph.is_native_draft(flow["steps"]))
         self.assertEqual(ff.to_native(flow["name"], flow["steps"]), self.doc)
@@ -231,7 +231,7 @@ class InterchangeTests(unittest.TestCase):
         import native_executor
 
         part = self.doc["steps"][1]
-        part.update(element=native_executor.KIND, Type=2,
+        part.update(element=native_executor.KIND, type=2,
                     settings={"file_name":"slow", "timeout":1, "output_variable":"captured"},
                     error_link={"input":1, "output":-1, "target":"ok"})
         part["links"][0]["target"] = "fail"
@@ -262,7 +262,7 @@ class InterchangeTests(unittest.TestCase):
         import runner
 
         part = self.doc["steps"][1]
-        part.update(element=native_docker.KIND, Type=2, settings={
+        part.update(element=native_docker.KIND, type=2, settings={
             "image": "example", "command": ('inspect "{temp}/a b" "{AgentName}" "{NodeName}" "{libraryFile.RelativePath}" '
                                             '"{library.name}" "{libraryFile.Uid}" "{file.path}" "{folder.path}" "{file.original.path}"'),
             "additional_outputs": ["branch-two"],
@@ -310,9 +310,9 @@ class InterchangeTests(unittest.TestCase):
         import runner
 
         music=self.doc["steps"][1]
-        music.update(element=native_music.KIND,Type=2,outputs=1,icon="fas fa-music",settings={},
+        music.update(element=native_music.KIND,type=2,outputs=1,icon="fas fa-music",settings={},
                      links=[dict(input=1,output=1,target="ok")])
-        self.doc["steps"][2].update(element=ff.LOG,Type=3,outputs=1,settings={"log_type":2,
+        self.doc["steps"][2].update(element=ff.LOG,type=3,outputs=1,settings={"log_type":2,
             "message":"{music.artist}|{music.album}|{music.year}|{music.track.number}|{music.track.name}"})
         self.doc["steps"].pop()
         flow=ff.from_native(self.doc)
@@ -368,7 +368,7 @@ class InterchangeTests(unittest.TestCase):
 
         if not shutil.which("ffmpeg"):
             self.skipTest("Requires FFmpeg")
-        self.doc["steps"][1].update(element=native_trickplay.KIND,Type=2,icon="svg:jellyfin",
+        self.doc["steps"][1].update(element=native_trickplay.KIND,type=2,icon="svg:jellyfin",
                                     settings={"destination_path":"/archive/previews","destination_name":"seek"})
         flow=ff.from_native(self.doc)
         self.assertFalse(graph.is_native_draft(flow["steps"]))
@@ -424,7 +424,7 @@ class InterchangeTests(unittest.TestCase):
         if not shutil.which("ffmpeg"):
             self.skipTest("Requires FFmpeg")
         part=self.doc["steps"][1]
-        part.update(element=native_bif.KIND,Type=2,icon="svg:emby",
+        part.update(element=native_bif.KIND,type=2,icon="svg:emby",
                     settings={"destination_path":"/archive/previews","destination_file":"seek"})
         flow=ff.from_native(self.doc)
         steps=flow["steps"]
@@ -478,7 +478,7 @@ class InterchangeTests(unittest.TestCase):
         from unittest.mock import patch
         import native_bif
         part=self.doc["steps"][1]
-        part.update(element=native_bif.KIND,Type=2,settings={},
+        part.update(element=native_bif.KIND,type=2,settings={},
                     error_link=dict(input=1,output=-1,target="ok"))
         steps=ff.from_native(self.doc)["steps"]
         errors=[]
@@ -536,9 +536,9 @@ class InterchangeTests(unittest.TestCase):
         uid = str(uuid4())
         target = ff.to_native("Target", {"start":"log","nodes":[dict(id="log",native=ff.LOG,
                             model={"message":"Received {marker} on {file.name}","log_type":2},ports={"1":None})]})
-        target.update(Uid=uid,enabled=False)
+        target.update(id=uid,enabled=False)
         source = {"start":"set","nodes":[{"id":"set","set":"marker","value":"value","next":"goto"},
-                  dict(id="goto",native=ff.GOTO_FLOW,model={"blueprint":{"Uid":uid,"Name":"Old target name"}},ports={})]}
+                  dict(id="goto",native=ff.GOTO_FLOW,model={"blueprint":{"id":uid,"name":"Old target name"}},ports={})]}
         outer = {"start":"child","nodes":[{"id":"child","subflow":2,"next":"unexpected"},
                                            {"id":"unexpected","fail":"Caller resumed","next":None}]}
         with closing(sqlite3.connect(":memory:")) as con:
@@ -630,7 +630,7 @@ class InterchangeTests(unittest.TestCase):
             ff.to_native("Archive", ["Gzip compress"])
 
     def test_template_metadata_round_trips_with_executable_flow(self):
-        self.doc["properties"]["fields"]=[{"Name":"extension","Type":4,"options":["txt","jpg"],
+        self.doc["properties"]["fields"]=[{"name":"extension","type":4,"options":["txt","jpg"],
                                             "Required":True,"DefaultValue":"jpg"}]
         self.doc["properties"]["variables"]={"extension":"txt"}
         self.doc["steps"][1]["settings"]["value"]="*.{extension}"
@@ -670,7 +670,7 @@ class InterchangeTests(unittest.TestCase):
         self.doc["steps"][0]["x"] = 235
         self.doc["steps"][0]["color"] = ""
         del self.doc["steps"][0]["settings"]
-        self.doc["Uid"] = "unchanged"
+        self.doc["id"] = "unchanged"
         flow = ff.from_native(self.doc)
         self.assertFalse(graph.is_native_draft(flow["steps"]))
         graph.validate(flow["steps"], ["Copy file"])
@@ -678,18 +678,18 @@ class InterchangeTests(unittest.TestCase):
 
     def test_execution_identity_survives_custom_part_name(self):
         part = self.doc["steps"][0]
-        part["Name"] = "Operator label"
+        part["name"] = "Operator label"
         self.doc["steps"][1]["settings"]["value"] = "*list*"
         steps = ff.from_native(self.doc)["steps"]
         results = []
         list(graph.iterate(steps, lambda:"playlist", lambda:None,
                            source_name="/library/PLAYLISTS/song", on_result=lambda *row:results.append(row)))
-        self.assertEqual(results[0][0], part["Uid"])
+        self.assertEqual(results[0][0], part["id"])
         self.assertEqual(results[0][4:], (part["element"], "Operator label"))
 
     def test_native_back_edge_is_retained_as_a_runnable_graph(self):
         entry, choice, complete = self.doc["steps"][:3]
-        choice["links"][1]["target"] = choice["Uid"]
+        choice["links"][1]["target"] = choice["id"]
         self.doc["steps"] = [entry, choice, complete]
         flow = ff.from_native(self.doc)
         self.assertFalse(graph.is_native_draft(flow["steps"]))
@@ -716,10 +716,10 @@ class InterchangeTests(unittest.TestCase):
         import native_files
         import runner
 
-        self.doc["steps"][1].update(element=native_files.DELETE_PATH, Type=2, outputs=1, settings={},
+        self.doc["steps"][1].update(element=native_files.DELETE_PATH, type=2, outputs=1, settings={},
                                     links=[{"input":1,"output":1,"target":"restore"}])
-        self.doc["steps"].insert(2, dict(Uid="restore", Name="Original File", element=graph.ORIGINAL_FILE,
-                                          Type=3, inputs=1, outputs=1, settings={},
+        self.doc["steps"].insert(2, dict(id="restore", name="Original File", element=graph.ORIGINAL_FILE,
+                                          type=3, inputs=1, outputs=1, settings={},
                                           links=[{"input":1,"output":1,"target":"ok"}]))
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory).resolve()
@@ -801,7 +801,7 @@ class InterchangeTests(unittest.TestCase):
         import native_media as media
         input_, route, complete, fail = self.doc["steps"]
         size = deepcopy(route)
-        size.update(Uid="measure",element=media.COMPARE_SIZE, settings={}, outputs=3,
+        size.update(id="measure",element=media.COMPARE_SIZE, settings={}, outputs=3,
                     links=[{"input":1,"output":2,"target":"ok"}],
                     error_link={"input":1,"output":-1,"target":"match"})
         input_["links"][0]["target"] = "measure"
@@ -842,10 +842,10 @@ class InterchangeTests(unittest.TestCase):
         parts=[]
         for key,kind,model,links in sequence:
             label,inputs,outputs,typ,icon=ff.TYPES[kind]
-            parts.append({"Uid":key,"element":kind,"label":label,"inputs":inputs,"outputs":outputs,
-                          "Type":typ,"settings":model,"links":[{"input":1,"output":port,"target":dst} for port,dst in links]})
+            parts.append({"id":key,"element":kind,"label":label,"inputs":inputs,"outputs":outputs,
+                          "type":typ,"settings":model,"links":[{"input":1,"output":port,"target":dst} for port,dst in links]})
         parts[3]["error_link"]={"input":1,"output":-1,"target":"match"}
-        flow = ff.from_native({"Name":"Native MKV","Type":0,"steps":parts})["steps"]
+        flow = ff.from_native({"name":"Native MKV","type":0,"steps":parts})["steps"]
         self.assertFalse(graph.is_native_draft(flow))
         with TemporaryDirectory() as temp:
             source = Path(temp) / "movie.mp4"

@@ -19,7 +19,7 @@
         input.disabled=true
         try{
           const doc=f.steps.blueprint
-          if(doc?.Type===3) await post('/flows',{action:'flow-state',uid:doc.Uid,enabled:input.checked})
+          if(doc?.type===3) await post('/flows',{action:'flow-state',uid:doc.id,enabled:input.checked})
           else await post('/drop-settings',{flow:f.id,published:input.checked})
         }catch(error){input.checked=published;byId('error').textContent=error.message}
         finally{input.disabled=false}

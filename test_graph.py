@@ -27,7 +27,7 @@ class GraphTests(unittest.TestCase):
 
     def test_native_runner_depth_and_failure_output(self):
         plan = chain({"fail":"example"})
-        plan["blueprint"] = {"steps":[{"Uid":"0","element":"flow.startup"}]}
+        plan["blueprint"] = {"steps":[{"id":"0","element":"flow.startup"}]}
         results = []
         with self.assertRaisesRegex(ValueError, "example"):
             list(graph.iterate(plan, lambda:"input.txt", lambda:None,
@@ -76,8 +76,8 @@ class GraphTests(unittest.TestCase):
                       "model": {"file": reference, "dont_delete_previous": True}, "ports": {"1": "1"}},
                      {"fail": ""})
         flow["blueprint"] = {"steps": [
-            {"Uid": "0", "element": SET_WORKING_FILE},
-            {"Uid": "1", "element": FAIL},
+            {"id": "0", "element": SET_WORKING_FILE},
+            {"id": "1", "element": FAIL},
         ]}
         for size, expected in [(0, 0), (1, 0), (2, 2), (832, 832)]:
             with self.subTest(size=size), TemporaryDirectory() as directory:
@@ -101,7 +101,7 @@ class GraphTests(unittest.TestCase):
         from runner import run_with_outcome
 
         flow = chain({"fail": "Retained file failure"})
-        flow["blueprint"] = {"steps": [{"Uid": "0", "element": FAIL}]}
+        flow["blueprint"] = {"steps": [{"id": "0", "element": FAIL}]}
         for size in (0, 1, 32):
             with self.subTest(size=size), TemporaryDirectory() as directory:
                 input_path = Path(directory) / "input"
@@ -128,7 +128,7 @@ class GraphTests(unittest.TestCase):
             (PATTERN_MATCH, {"pattern": "["}, ""),
         ):
             definition = chain({"native": kind, "model": model, "ports": {"1": None, "2": None}})
-            definition["blueprint"] = {"steps": [{"Uid": "0", "element": kind}]}
+            definition["blueprint"] = {"steps": [{"id": "0", "element": kind}]}
             messages = []
             with (self.subTest(kind=kind), TemporaryDirectory() as directory,
                   patch("native_convert.image_helper", return_value=("dotnet", "fixture")),
@@ -156,8 +156,8 @@ class GraphTests(unittest.TestCase):
         flow = chain({"native": SET_WORKING_FILE, "model": {"file": reference}, "ports": {"1": "1"}},
                      {"op": "Copy file"})
         flow["blueprint"] = {"steps": [
-            {"Uid": "0", "element": SET_WORKING_FILE},
-            {"Uid": "1", "element": COMPLETE},
+            {"id": "0", "element": SET_WORKING_FILE},
+            {"id": "1", "element": COMPLETE},
         ]}
         for size, expected in ((0, 0), (1, 0), (2, 2), (832, 832)):
             with self.subTest(size=size), TemporaryDirectory() as directory:
@@ -178,8 +178,8 @@ class GraphTests(unittest.TestCase):
 
         flow = chain({"op": "Copy file"}, {"op": "Copy file"})
         flow["blueprint"] = {"steps": [
-            {"Uid": "0", "element": INPUT},
-            {"Uid": "1", "element": COMPLETE},
+            {"id": "0", "element": INPUT},
+            {"id": "1", "element": COMPLETE},
         ]}
         with TemporaryDirectory() as directory:
             root = Path(directory)
@@ -298,15 +298,15 @@ class GraphTests(unittest.TestCase):
         child_uid = str(uuid4())
         def part(key, kind, metadata, *, output=None, model=None):
             inputs, outputs, category = metadata
-            return {"Uid": key, "element": kind, "inputs": inputs, "outputs": outputs,
-                    "Type": category, "settings": model or {}, "links": [
+            return {"id": key, "element": kind, "inputs": inputs, "outputs": outputs,
+                    "type": category, "settings": model or {}, "links": [
                         {"input": 1, "output": 1, "target": output}] if output else []}
 
-        child = {"Type": 2, "Uid": child_uid, "Name": "Disabled child", "enabled": False, "steps": [
+        child = {"type": 2, "id": child_uid, "name": "Disabled child", "enabled": False, "steps": [
             part("start", interchange.SUBFLOW_INPUT, (0,1,0), output="end"),
             part("end", interchange.SUBFLOW_OUTPUT, (1,0,1), model={"output": 1}),
         ]}
-        parent = {"Type": 0, "Name": "Caller", "steps": [
+        parent = {"type": 0, "name": "Caller", "steps": [
             part("start", interchange.INPUT, (0,1,0), output="call"),
             part("call", "SubFlow:"+child_uid, (1,1,10), output="done"),
             part("done", interchange.COMPLETE, (1,0,3)),
@@ -331,18 +331,18 @@ class GraphTests(unittest.TestCase):
         from uuid import uuid4
 
         def part(key, kind, inputs, outputs, category, model=None, *, port=1, next_part=None):
-            return {"Uid": key, "element": kind, "inputs": inputs, "outputs": outputs,
-                    "Type": category, "settings": model or {}, "links": [
+            return {"id": key, "element": kind, "inputs": inputs, "outputs": outputs,
+                    "type": category, "settings": model or {}, "links": [
                         {"input": 1, "output": port, "target": next_part}] if next_part else []}
 
         child_uid = str(uuid4())
-        child = {"Uid": child_uid, "Name": "Returning child", "Type": 2, "steps": [
+        child = {"id": child_uid, "name": "Returning child", "type": 2, "steps": [
             part("child", interchange.SUBFLOW_INPUT, 0, 1, 0, next_part="out"),
             part("out", interchange.SUBFLOW_OUTPUT, 1, 0, 1, {"output": 2}),
         ]}
-        caller = {"Uid": str(uuid4()), "Name": "Caller", "Type": 0, "steps": [
+        caller = {"id": str(uuid4()), "name": "Caller", "type": 0, "steps": [
             part("start", interchange.INPUT, 0, 1, 0, next_part="goto"),
-            part("goto", interchange.GOTO_FLOW, 1, 0, 3, {"blueprint":{"Uid":child_uid}},
+            part("goto", interchange.GOTO_FLOW, 1, 0, 3, {"blueprint":{"id":child_uid}},
                  port=2, next_part="after"),
             part("after", interchange.LOG, 1, 1, 3, {"message":"returned","log_type":2}),
         ]}
@@ -358,13 +358,13 @@ class GraphTests(unittest.TestCase):
         import interchange
         from uuid import uuid4
 
-        flow = {"Uid": str(uuid4()), "Name": "Unresolved Goto", "Type": 0, "steps": [
-            {"Uid":"input", "element":interchange.INPUT, "inputs":0, "outputs":1, "Type":0,
+        flow = {"id": str(uuid4()), "name": "Unresolved Goto", "type": 0, "steps": [
+            {"id":"input", "element":interchange.INPUT, "inputs":0, "outputs":1, "type":0,
              "settings":{}, "links":[{"input":1, "output":1, "target":"transfer"}]},
-            {"Uid":"transfer", "element":interchange.GOTO_FLOW, "inputs":1, "outputs":0, "Type":3,
-             "settings":{"blueprint":{"Uid":str(uuid4())}, "update_blueprint_used":True},
+            {"id":"transfer", "element":interchange.GOTO_FLOW, "inputs":1, "outputs":0, "type":3,
+             "settings":{"blueprint":{"id":str(uuid4())}, "update_blueprint_used":True},
              "error_link":{"input":1, "output":-1, "target":"recovery"}},
-            {"Uid":"recovery", "element":interchange.LOG, "inputs":1, "outputs":1, "Type":3,
+            {"id":"recovery", "element":interchange.LOG, "inputs":1, "outputs":1, "type":3,
              "settings":{"message":"recovered", "log_type":2}},
         ]}
         self.save(1, interchange.from_native(flow)["steps"])
@@ -406,8 +406,8 @@ class GraphTests(unittest.TestCase):
                     {"native": LOG, "model": {"log_type": 2, "message": str(step)},
                      "ports": {"1": str(step + 1) if step + 1 < authored else None}}
                     for step in range(1, authored)))
-                plan["blueprint"] = {"Type": 0, "steps": [
-                    {"Uid": str(step), "element": LOG if step else INPUT}
+                plan["blueprint"] = {"type": 0, "steps": [
+                    {"id": str(step), "element": LOG if step else INPUT}
                     for step in range(authored)]}
                 seen = []
                 workflow = graph.iterate(
@@ -435,16 +435,16 @@ class GraphTests(unittest.TestCase):
         )):
             for configured in (False, True):
                 with self.subTest(kind=kind, configured=configured):
-                    reference = {"Uid": str(uuid4())} if configured else None
+                    reference = {"id": str(uuid4())} if configured else None
                     _, inputs, outputs, native_type, _ = interchange.TYPES[kind]
-                    definition = {"Uid": str(uuid4()), "Name": "Unresolved child", "Type": 0, "steps": [
-                        {"Uid": "input", "element": interchange.INPUT, "inputs": 0, "outputs": 1,
-                         "Type": 0, "settings": {}, "links": [{"input": 1, "output": 1, "target": "caller"}]},
-                        {"Uid": "caller", "element": kind, "inputs": inputs, "outputs": outputs,
-                         "Type": native_type, "settings": {interchange.target_setting(kind): reference},
+                    definition = {"id": str(uuid4()), "name": "Unresolved child", "type": 0, "steps": [
+                        {"id": "input", "element": interchange.INPUT, "inputs": 0, "outputs": 1,
+                         "type": 0, "settings": {}, "links": [{"input": 1, "output": 1, "target": "caller"}]},
+                        {"id": "caller", "element": kind, "inputs": inputs, "outputs": outputs,
+                         "type": native_type, "settings": {interchange.target_setting(kind): reference},
                          "error_link": {"input": 1, "output": -1, "target": "recovery"}},
-                        {"Uid": "recovery", "element": interchange.LOG, "inputs": 1, "outputs": 1,
-                         "Type": 3, "settings": {"log_type": 2, "message": "unexpected recovery"}},
+                        {"id": "recovery", "element": interchange.LOG, "inputs": 1, "outputs": 1,
+                         "type": 3, "settings": {"log_type": 2, "message": "unexpected recovery"}},
                     ]}
                     job_id = 2 * index + int(configured) + 1
                     compiled = interchange.from_native(definition)["steps"]

@@ -43,13 +43,13 @@ class FailureFlows(unittest.TestCase):
             task_scripts.setup(db)
             f.setup(db)
             document = {
-                "Uid":"d0df53c5-ba2a-492f-b5e9-1acfdd9d0d21","Name":"Metadata fixture","Type":1,
+                "id":"d0df53c5-ba2a-492f-b5e9-1acfdd9d0d21","name":"Metadata fixture","type":1,
                 "steps":[
-                    {"Uid":"start","element":FAILURE_INPUT,
+                    {"id":"start","element":FAILURE_INPUT,
                      "links":[{"input":1,"output":1,"target":"delay"}]},
-                    {"Uid":"delay","element":SLEEP,"settings":{"milliseconds":1},
+                    {"id":"delay","element":SLEEP,"settings":{"milliseconds":1},
                      "links":[{"input":1,"output":1,"target":"function"}]},
-                    {"Uid":"function","element":INLINE,"Type":2,"inputs":1,"outputs":1,"settings":{
+                    {"id":"function","element":INLINE,"type":2,"inputs":1,"outputs":1,"settings":{
                         "outputs":1,"code":"""
 if (job.original_metadata !== job.metadata) throw Error('Metadata alias lost');
 if (job.metadata.Accuracy !== 1.23456789012345) throw Error('Metadata precision lost');
@@ -188,11 +188,11 @@ return 1;
         self.addCleanup(receiver.server_close)
         self.addCleanup(receiver.shutdown)
         doc = {
-            "Type":1,"Name":"On failure","Uid":"d0df53c5-ba2a-492f-b5e9-1acfdd9d0d21",
+            "type":1,"name":"On failure","id":"d0df53c5-ba2a-492f-b5e9-1acfdd9d0d21",
             "steps":[
-                {"Uid":"start","element":"flow.failure_input",
+                {"id":"start","element":"flow.failure_input",
                  "links":[{"input":1,"output":1,"target":"request"}]},
-                {"Uid":"request","element":KIND,"Type":8,"inputs":1,"outputs":2,
+                {"id":"request","element":KIND,"type":8,"inputs":1,"outputs":2,
                  "settings":{"url":f"http://127.0.0.1:{receiver.server_port}/{{file.stem}}",
                           "method":"POST","content_type":"text/plain","response_variable":"received",
                           "body":"{FlowName}|{FailureReason}",
@@ -200,12 +200,12 @@ return 1;
                  "links":[{"input":1,"output":1,"target":"delay"},
                                       {"input":1,"output":2,"target":"rejected"}],
                  "error_link":{"input":1,"output":-1,"target":"error"}},
-                {"Uid":"delay","element":SLEEP,"settings":{"milliseconds":1},
+                {"id":"delay","element":SLEEP,"settings":{"milliseconds":1},
                  "links":[{"input":1,"output":1,"target":"sent"}]},
-                {"Uid":"sent","element":LOG,"settings":{"log_type":2,
+                {"id":"sent","element":LOG,"settings":{"log_type":2,
                  "message":"Sent {web.status_code} {received.number} {received.list}"}},
-                {"Uid":"rejected","element":LOG,"settings":{"log_type":2,"message":"Rejected {web.status_code}"}},
-                {"Uid":"error","element":LOG,"settings":{"log_type":2,"message":"Offline {web.status_code}"}},
+                {"id":"rejected","element":LOG,"settings":{"log_type":2,"message":"Rejected {web.status_code}"}},
+                {"id":"error","element":LOG,"settings":{"log_type":2,"message":"Offline {web.status_code}"}},
             ],
         }
         with sqlite3.connect(":memory:") as db:
@@ -264,8 +264,8 @@ return 1;
             task_scripts.setup(db)
             f.setup(db)
             parts = [
-                {"Uid":"start","element":"flow.failure_input"},
-                {"Uid":"function","element":native_javascript.INLINE,"Type":2,"settings":{
+                {"id":"start","element":"flow.failure_input"},
+                {"id":"function","element":native_javascript.INLINE,"type":2,"settings":{
                     "outputs":2,"code":"""
 vars.set("result.score", 1.2345678901234);
 vars.set("result.samples", [1, 2]);
@@ -274,15 +274,15 @@ if (vars.get("file.name") === 'error.txt') throw new Error('broken fixture');
 if (vars.get("file.name") === 'zero.txt') return 0;
 return 2.9;
 """}},
-                {"Uid":"delay","element":SLEEP,"settings":{"milliseconds":1}},
-                {"Uid":"log","element":LOG,"settings":{"log_type":2,
+                {"id":"delay","element":SLEEP,"settings":{"milliseconds":1}},
+                {"id":"log","element":LOG,"settings":{"log_type":2,
                  "message":"{result.file} {result.score} {result.samples} {file.original.size}"}},
             ]
             entries = ((0, 1, "function"),(1, 2, "delay"),(2, 1, "log"))
             for part, port, target in entries:
                 parts[part].setdefault("links",[]).append({"input":1,"output":port,"target":target})
             parts[1]["error_link"] = {"input":1,"output":-1,"target":"log"}
-            document = {"Uid":"d0df53c5-ba2a-492f-b5e9-1acfdd9d0d21","Name":"Function fixture","Type":1,"steps":parts}
+            document = {"id":"d0df53c5-ba2a-492f-b5e9-1acfdd9d0d21","name":"Function fixture","type":1,"steps":parts}
             f.configure(db,{"action":"import","document":document})
             db.commit()
             handler = f.snapshot(db)["flows"][0]
@@ -334,15 +334,15 @@ return 2.9;
             script = task_scripts.save(db,model)
             identifier = "d0df53c5-ba2a-492f-b5e9-1acfdd9d0d21"
             part_id = "a2f5c7d9-9ff9-49fb-ac5a-7d1dff2edc98"
-            document = {"Uid":identifier,"Name":"Script failure","Type":1,"steps":[
-                {"Uid":"start","element":"flow.failure_input",
+            document = {"id":identifier,"name":"Script failure","type":1,"steps":[
+                {"id":"start","element":"flow.failure_input",
                  "links":[{"input":1,"output":1,"target":"delay"}]},
-                {"Uid":"delay","element":SLEEP,"settings":{"milliseconds":60000},
+                {"id":"delay","element":SLEEP,"settings":{"milliseconds":60000},
                  "links":[{"input":1,"output":1,"target":part_id}]},
-                {"Uid":part_id,"element":"Script:Branch scorer","Type":9,"outputs":2,
+                {"id":part_id,"element":"Script:Branch scorer","type":9,"outputs":2,
                  "settings":{"Suffix":"{FailedElement}"},
                  "links":[{"input":1,"output":2,"target":"log"}]},
-                {"Uid":"log","element":LOG,"settings":{"log_type":2,"message":"script value {result}"}},
+                {"id":"log","element":LOG,"settings":{"log_type":2,"message":"script value {result}"}},
             ]}
             f.configure(db,{"action":"import","document":document})
             db.commit()
@@ -362,7 +362,7 @@ return 2.9;
             self.assertEqual(updated["usedBy"],[{"uid":identifier,"name":"Script failure",
                                                 "type":"Noctiflux.Shared.Models.Flow"}])
             saved = f.native.export_handler(db,handler)
-            self.assertEqual((saved["steps"][2]["Uid"], saved["steps"][2]["element"]),
+            self.assertEqual((saved["steps"][2]["id"], saved["steps"][2]["element"]),
                              (part_id,"Script:Renamed scorer"))
             db.execute("INSERT INTO jobs VALUES('two','Second','Fixture','two.txt','Running')")
             db.execute("UPDATE jobs SET status='Failed',stage='failure' WHERE id='two'")
@@ -404,10 +404,10 @@ return 2.9;
             self.addCleanup(db.close)
             db.executescript("CREATE TABLE jobs(id,stage,flow,name,status);CREATE TABLE events(job,message);")
             f.setup(db)
-            doc = {"Uid":"83501700-ade9-45f9-a561-38d75d91f687","Name":"Dispatch","Type":1,
-                   "steps":[{"Uid":"in","element":"flow.failure_input",
+            doc = {"id":"83501700-ade9-45f9-a561-38d75d91f687","name":"Dispatch","type":1,
+                   "steps":[{"id":"in","element":"flow.failure_input",
                              "links":[{"input":1,"output":1,"target":"log"}]},
-                            {"Uid":"log","element":LOG,"settings":{"message":"failed","log_type":2}}]}
+                            {"id":"log","element":LOG,"settings":{"message":"failed","log_type":2}}]}
             f.configure(db,{"action":"import","document":doc})
             db.commit()
             handler = f.snapshot(db)["flows"][0]["id"]
@@ -429,13 +429,13 @@ return 2.9;
             self.addCleanup(db.close)
             db.executescript("CREATE TABLE jobs(id,stage,flow,name,status);CREATE TABLE events(job,message);")
             f.setup(db)
-            parts = [{"Uid":"entry","element":"flow.failure_input"}]
+            parts = [{"id":"entry","element":"flow.failure_input"}]
             for number in range(40):
                 uid = str(number)
                 parts[-1]["links"] = [{"input":1,"output":1,"target":uid}]
-                parts.append({"Uid":uid,"element":LOG,"settings":{"log_type":2,"message":uid}})
-            f.configure(db,{"action":"import","document":{"Type":1,"Name":"Long handler",
-                        "Uid":"d0df53c5-ba2a-492f-b5e9-1acfdd9d0d21","steps":parts}})
+                parts.append({"id":uid,"element":LOG,"settings":{"log_type":2,"message":uid}})
+            f.configure(db,{"action":"import","document":{"type":1,"name":"Long handler",
+                        "id":"d0df53c5-ba2a-492f-b5e9-1acfdd9d0d21","steps":parts}})
             db.commit()
             handler = f.snapshot(db)["flows"][0]
             f.configure(db,dict(handler,default=True))
@@ -452,13 +452,13 @@ return 2.9;
             self.addCleanup(db.close)
             db.executescript("CREATE TABLE jobs(id,stage,flow,name,status);CREATE TABLE events(job,message);")
             f.setup(db)
-            parts = [{"Uid":"entry","element":"flow.failure_input"},
-                     {"Uid":"check","element":EXTENSION,"settings":{"extensions":[".mkv"]}},
-                     {"Uid":"match","element":LOG,"settings":{"log_type":2,"message":"matched"}},
-                     {"Uid":"other","element":LOG,"settings":{"log_type":2,"message":"other"}}]
+            parts = [{"id":"entry","element":"flow.failure_input"},
+                     {"id":"check","element":EXTENSION,"settings":{"extensions":[".mkv"]}},
+                     {"id":"match","element":LOG,"settings":{"log_type":2,"message":"matched"}},
+                     {"id":"other","element":LOG,"settings":{"log_type":2,"message":"other"}}]
             for index,port,target in [(0,1,"check"),(1,1,"match"),(1,2,"other")]:
                 parts[index].setdefault("links",[]).append({"input":1,"output":port,"target":target})
-            steps = f.native.compile_handler({"Type":1,"steps":parts})
+            steps = f.native.compile_handler({"type":1,"steps":parts})
             f.configure(db,{"name":"Extensions","steps":steps,"default":True})
             for filename in ("video.MKV","audio.flac"):
                 db.execute("INSERT INTO jobs VALUES(?, 'step','flow',?,'Running')",(filename,filename))
@@ -474,13 +474,13 @@ return 2.9;
             self.addCleanup(db.close)
             db.executescript("CREATE TABLE jobs(id,stage,flow,name,status);CREATE TABLE events(job,message);")
             f.setup(db)
-            parts = [{"Uid":"start","element":"flow.failure_input"},
-                     {"Uid":"branch","element":EXTENSION,"settings":{"extensions":[".txt"]}},
-                     {"Uid":"end","element":COMPLETE},
-                     {"Uid":"fail","element":FAIL,"settings":{"reason":"handler stopped on {file.name}"}}]
+            parts = [{"id":"start","element":"flow.failure_input"},
+                     {"id":"branch","element":EXTENSION,"settings":{"extensions":[".txt"]}},
+                     {"id":"end","element":COMPLETE},
+                     {"id":"fail","element":FAIL,"settings":{"reason":"handler stopped on {file.name}"}}]
             for index,port,target in [(0,1,"branch"),(1,1,"end"),(1,2,"fail")]:
                 parts[index].setdefault("links",[]).append({"input":1,"output":port,"target":target})
-            steps = f.native.compile_handler({"Type":1,"steps":parts})
+            steps = f.native.compile_handler({"type":1,"steps":parts})
             f.configure(db,{"name":"Recovery","steps":steps,"default":True})
             for name in ("one.txt","two.wav"):
                 db.execute("INSERT INTO jobs VALUES(?, 'node','flow',?,'Running')",(name,name))
@@ -501,13 +501,13 @@ return 2.9;
             self.addCleanup(db.close)
             db.executescript("CREATE TABLE jobs(id,stage,flow,name,status);CREATE TABLE events(job,message);")
             f.setup(db)
-            parts = [{"Uid":"entry","element":"flow.failure_input"},
-                     {"Uid":"check","element":EXTENSION,"settings":{"extensions":[".txt"]}},
-                     {"Uid":"a","element":LOG,"settings":{"log_type":2,"message":"A"}},
-                     {"Uid":"b","element":LOG,"settings":{"log_type":2,"message":"B"}}]
+            parts = [{"id":"entry","element":"flow.failure_input"},
+                     {"id":"check","element":EXTENSION,"settings":{"extensions":[".txt"]}},
+                     {"id":"a","element":LOG,"settings":{"log_type":2,"message":"A"}},
+                     {"id":"b","element":LOG,"settings":{"log_type":2,"message":"B"}}]
             for index,port,target in [(0,1,"check"),(1,1,"a"),(1,2,"b")]:
                 parts[index].setdefault("links",[]).append({"input":1,"output":port,"target":target})
-            doc = {"Name":"Branch test","Uid":"d0df53c5-ba2a-492f-b5e9-1acfdd9d0d21","Type":1,"steps":parts}
+            doc = {"name":"Branch test","id":"d0df53c5-ba2a-492f-b5e9-1acfdd9d0d21","type":1,"steps":parts}
             f.configure(db,{"action":"import","document":doc})
             db.commit()
             handler = f.snapshot(db)["flows"][0]

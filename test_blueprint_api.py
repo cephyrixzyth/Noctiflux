@@ -38,7 +38,7 @@ class BlueprintApiTests(SignedRequests, unittest.TestCase):
     def test_save_read_list_update_and_delete(self):
         import blueprint
         import flow_defaults
-        starter = blueprint.encode(next(d for d in flow_defaults.definitions() if d["Name"] == "Picture to WebP"))
+        starter = blueprint.encode(next(d for d in flow_defaults.definitions() if d["name"] == "Picture to WebP"))
         self.assertEqual(self.send("GET", "/api/blueprints"), (200, []))
         code, saved = self.send("POST", "/api/blueprints", starter)
         self.assertEqual(code, 200, saved)
@@ -70,7 +70,7 @@ class BlueprintApiTests(SignedRequests, unittest.TestCase):
         rows = {row["id"]: row for row in self.send("GET", "/api/blueprints/elements")[1]}
         entry = rows["module:" + saved_module["id"]]
         self.assertEqual((entry["label"], entry["group"], entry["saved"]), ("Shared steps", "Modules", True))
-        base = blueprint.encode(next(d for d in flow_defaults.definitions() if d["Type"] == 0))
+        base = blueprint.encode(next(d for d in flow_defaults.definitions() if d["type"] == 0))
         base.pop("id", None)
         code, target = self.send("POST", "/api/blueprints", {**base, "name": "Target"})
         self.assertEqual(code, 200, target)
@@ -96,7 +96,7 @@ class BlueprintApiTests(SignedRequests, unittest.TestCase):
     def test_enable_rename_copy_export_import_and_starters(self):
         import blueprint
         import flow_defaults
-        starter = blueprint.encode(next(d for d in flow_defaults.definitions() if d["Name"] == "Picture to WebP"))
+        starter = blueprint.encode(next(d for d in flow_defaults.definitions() if d["name"] == "Picture to WebP"))
         saved = self.send("POST", "/api/blueprints", starter)[1]
         root = "/api/blueprints/" + saved["id"]
         code, on = self.send("POST", root + "/enable")
@@ -141,7 +141,7 @@ class BlueprintApiTests(SignedRequests, unittest.TestCase):
     def test_check_reports_whether_a_blueprint_can_run(self):
         import blueprint
         import flow_defaults
-        starter = blueprint.encode(next(d for d in flow_defaults.definitions() if d["Type"] == 0))
+        starter = blueprint.encode(next(d for d in flow_defaults.definitions() if d["type"] == 0))
         code, reply = self.send("POST", "/api/blueprints/check", starter)
         self.assertEqual((code, reply["runnable"], reply["problems"]), (200, True, []), reply)
         self.assertEqual(self.send("GET", "/api/blueprints"), (200, []))
@@ -153,7 +153,7 @@ class BlueprintApiTests(SignedRequests, unittest.TestCase):
     def test_failure_blueprints_and_plain_errors(self):
         import blueprint
         import flow_defaults
-        alert = blueprint.encode(next(d for d in flow_defaults.definitions() if d["Name"] == "Failure to Gotify"))
+        alert = blueprint.encode(next(d for d in flow_defaults.definitions() if d["name"] == "Failure to Gotify"))
         code, saved = self.send("POST", "/api/blueprints", alert)
         self.assertEqual((code, saved["kind"]), (200, "failure"))
         self.assertEqual(self.con.execute("SELECT COUNT(*) FROM failure_flows").fetchone()[0], 1)
@@ -179,7 +179,7 @@ class BlueprintConsoleTests(unittest.TestCase):
         import flow_defaults
 
         password = "blueprint fixture password"
-        starter = blueprint.encode(next(d for d in flow_defaults.definitions() if d["Name"] == "Music to MP3"))
+        starter = blueprint.encode(next(d for d in flow_defaults.definitions() if d["name"] == "Music to MP3"))
         with tempfile.TemporaryDirectory() as temp, patch.object(app, "DATA", Path(temp)):
             app.setup()
             with closing(app.db()) as con, con:

@@ -247,7 +247,7 @@ class NextcloudTests(TestCase):
             _, inputs, outputs, type_, _ = interchange.TYPES[kind]
             if outputs is None:
                 outputs = model["outputs"]
-            return dict(Uid=uid, element=kind, Type=type_, inputs=inputs, outputs=outputs, settings=model,
+            return dict(id=uid, element=kind, type=type_, inputs=inputs, outputs=outputs, settings=model,
                         links=[dict(input=1, output=1, target=link)] if link else [])
 
         script = '''if(job.working_file !== "nc:Archive/remote.txt" ||
@@ -255,7 +255,7 @@ class NextcloudTests(TestCase):
                        vars.get('file.name') !== "local.txt" || vars.get('file.size') !== 22)
                            return job.fail("Wrong virtual file metadata");
                      return 1;'''
-        doc = dict(Name="Virtual Nextcloud output", Type=0, steps=[
+        doc = dict(name="Virtual Nextcloud output", type=0, steps=[
             part("input", interchange.INPUT, {}, "upload"),
             part("upload", native_nextcloud.UPLOAD, {"destination_path": "/Archive/remote.txt", "set_working_file": True}, "script"),
             part("script", native_javascript.INLINE, {"code":script,"outputs":1}, "complete"),

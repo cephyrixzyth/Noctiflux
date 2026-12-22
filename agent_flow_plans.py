@@ -30,7 +30,7 @@ def native_document(steps):
 
 def possible(document, *, allow_subflow=False):
     types = (0, 2) if allow_subflow else (0,)
-    if not document or document.get("Type") not in types or not document.get("Uid"):
+    if not document or document.get("type") not in types or not document.get("id"):
         return False
     return any(isinstance(part.get("element"), str) and
                (part["element"] in (*MODEL_FLOW_REFERENCES, *INLINE_SCRIPT_TYPES)
@@ -190,8 +190,8 @@ def pin_failure_assignment(steps, document):
     else:
         payload = document
     digest = sha256(json.dumps(payload,sort_keys=True).encode()).hexdigest()
-    alias = str(uuid5(UUID(document["Uid"]), "noctiflux:assigned-failure:"+digest))
-    return {**plan, MARKER:alias, DOCUMENTS:[{**published,"Uid":alias}]}
+    alias = str(uuid5(UUID(document["id"]), "noctiflux:assigned-failure:"+digest))
+    return {**plan, MARKER:alias, DOCUMENTS:[{**published,"id":alias}]}
 
 
 def configured_bundle(con):
@@ -202,9 +202,9 @@ def configured_bundle(con):
                                   AND {identity} IS NOT NULL GROUP BY {identity}"""):
         plan = json.loads(encoded)
         for document in plan[DOCUMENTS]:
-            documents[document["Uid"]] = document
-        if plan.get("blueprint", {}).get("Type") == 0:
-            filedrop_transfers.update(doc["Uid"] for doc in plan[DOCUMENTS] if doc.get("Type") == 3)
+            documents[document["id"]] = document
+        if plan.get("blueprint", {}).get("type") == 0:
+            filedrop_transfers.update(doc["id"] for doc in plan[DOCUMENTS] if doc.get("type") == 3)
         for script in plan.get(SCRIPT_SNAPSHOTS, ()):
             scripts[script["uid"]] = script
     return documents, scripts.values(), filedrop_transfers
@@ -223,14 +223,14 @@ def queued_native_documents(steps):
 
 def missing_goto_parts(steps):
     documents = queued_native_documents(steps)
-    targets = {flow_id(doc.get("Uid")) for doc in documents}
-    return {part["Uid"].casefold(): part for doc in documents for part in doc.get("steps", ())
+    targets = {flow_id(doc.get("id")) for doc in documents}
+    return {part["id"].casefold(): part for doc in documents for part in doc.get("steps", ())
             if part.get("element") == interchange.GOTO_FLOW
             and (reference := flow_target(part)) and reference not in targets}
 
 
 def goto_transfer_parts(steps, target_type):
     documents = queued_native_documents(steps)
-    targets = {flow_id(doc.get("Uid")) for doc in documents if doc.get("Type") == target_type}
-    return {part["Uid"].casefold() for doc in documents for part in doc.get("steps", ())
+    targets = {flow_id(doc.get("id")) for doc in documents if doc.get("type") == target_type}
+    return {part["id"].casefold() for doc in documents for part in doc.get("steps", ())
             if part.get("element") == interchange.GOTO_FLOW and flow_target(part) in targets}

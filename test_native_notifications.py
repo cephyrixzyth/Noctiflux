@@ -41,7 +41,7 @@ class NotificationTests(unittest.TestCase):
             self.assertEqual(default,0)
             self.assertEqual(native.export_handler(con,recovered),exported)
             docs,_,stamp=native.revision_catalog(con,recovered)
-            self.assertEqual(docs,[{"Name":"Original","Steps":old_steps}])
+            self.assertEqual(docs,[{"name":"Original","Steps":old_steps}])
             change(action="restore",id=recovered,index=0,stamp=stamp)
             self.assertEqual(json.loads(native.handler_state(con,recovered)[1]),old_steps)
             with self.assertRaises(native.RevisionConflict):
@@ -57,7 +57,7 @@ class NotificationTests(unittest.TestCase):
                 failure_flows.configure(con,dict(name="Source",steps=[dict(action="Notify",message="Current message")],default=False))
             doc=native.export_handler(con,1)
             earlier=json.loads(json.dumps(doc))
-            earlier["Name"]="Earlier handler"
+            earlier["name"]="Earlier handler"
             action=next(part for part in earlier["steps"] if "message" in part["settings"])
             action["settings"]["message"]="Earlier message"
             with con:
@@ -103,14 +103,14 @@ class NotificationTests(unittest.TestCase):
     def test_pushbullet_routes_after_durable_delivery(self):
         def edge(port,target):
             return {"input":1,"output":port,"target":target}
-        parts = [{"Uid":"entry","element":"flow.failure_input","links":[edge(1,"push")]},
-                 {"Uid":"push","element":"notify.pushbullet",
+        parts = [{"id":"entry","element":"flow.failure_input","links":[edge(1,"push")]},
+                 {"id":"push","element":"notify.pushbullet",
                   "settings":{"title":"Failed","message":"{Filename}"},
                   "links":[edge(1,"sent"),edge(2,"failed")]}]
         for label in ("sent","failed"):
-            parts.append({"Uid":label,"element":"log.write",
+            parts.append({"id":label,"element":"log.write",
                           "settings":{"message":label,"log_type":2}})
-        steps = native.compile_handler({"Type":1,"steps":parts})
+        steps = native.compile_handler({"type":1,"steps":parts})
         with tempfile.TemporaryDirectory() as directory:
             def db():
                 return sqlite3.connect(Path(directory)/"queue")
@@ -152,20 +152,20 @@ class NotificationTests(unittest.TestCase):
             con.execute("UPDATE failure_flows SET name='Renamed'")
             failure_flows.setup(con)
             edited = native.export_handler(con,handler)
-            self.assertEqual(edited["Uid"],doc["Uid"])
-            self.assertEqual([p["Uid"] for p in edited["steps"]],[p["Uid"] for p in doc["steps"]])
+            self.assertEqual(edited["id"],doc["id"])
+            self.assertEqual([p["id"] for p in edited["steps"]],[p["id"] for p in doc["steps"]])
             con.execute("DELETE FROM failure_flows")
-            self.assertNotEqual(native.export_handler(con,create())["Uid"],doc["Uid"])
+            self.assertNotEqual(native.export_handler(con,create())["id"],doc["id"])
 
     def test_chained_actions_follow_connections(self):
         def link(target):
             return [{"input":1,"output":1,"target":target}]
-        start={"Uid":"start","element":"flow.failure_input","links":link("first")}
-        first={"Uid":"first","element":"notify.desk",
+        start={"id":"start","element":"flow.failure_input","links":link("first")}
+        first={"id":"first","element":"notify.desk",
                "settings":{"title":"Local"},"links":link("second")}
-        second={"Uid":"second","element":"notify.discord",
+        second={"id":"second","element":"notify.discord",
                 "settings":{"message":"{FailureReason}"}}
-        doc={"Type":1,"steps":[second,start,first]}
+        doc={"type":1,"steps":[second,start,first]}
         self.assertEqual([s["provider"] for s in native.compile_handler(doc)],["Local","Discord"])
         second["links"]=link("first")
         with self.assertRaisesRegex(ValueError,"cycle"):
@@ -178,12 +178,12 @@ class NotificationTests(unittest.TestCase):
         from native_variables import SET
         def link(target,port=1):
             return {"input":1,"output":port,"target":target}
-        parts=[{"Uid":"in","element":"flow.failure_input","links":[link("set")]},
-               {"Uid":"set","element":SET,"settings":{"variable":"{Filename}","value":"ok"},
+        parts=[{"id":"in","element":"flow.failure_input","links":[link("set")]},
+               {"id":"set","element":SET,"settings":{"variable":"{Filename}","value":"ok"},
                 "links":[link("normal")],"error_link":link("recover",-1)}]
         for name in ("normal","recover"):
-            parts.append({"Uid":name,"element":"notify.desk","settings":{"title":name}})
-        steps=native.compile_handler({"Type":1,"steps":parts})
+            parts.append({"id":name,"element":"notify.desk","settings":{"title":name}})
+        steps=native.compile_handler({"type":1,"steps":parts})
         failure_flows.validate(steps)
         with closing(sqlite3.connect(":memory:")) as con:
             con.executescript("CREATE TABLE jobs(id,name,flow,status,stage); CREATE TABLE events(job,message)")

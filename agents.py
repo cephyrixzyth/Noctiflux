@@ -586,7 +586,7 @@ def claim(con, sql, data, uid, slot, now, *, local=False, only=None, candidate_f
     @cache
     def explicit_document(flow_uid):
         return con.execute("""SELECT id,steps FROM flows
-                             WHERE lower(json_extract(steps,'$.blueprint.Uid'))=lower(?)
+                             WHERE lower(json_extract(steps,'$.blueprint.id'))=lower(?)
                              ORDER BY id LIMIT 1""", (flow_uid,)).fetchone()
 
     @cache
@@ -607,17 +607,17 @@ def claim(con, sql, data, uid, slot, now, *, local=False, only=None, candidate_f
         doc = native_document(stored)
         if doc is None and isinstance(stored, dict) and "definitions" in stored:
             doc = native_document(stored["definitions"][stored["root"]])
-        if not doc or doc.get("Type") != 0:
+        if not doc or doc.get("type") != 0:
             return candidate, stored
         assigned = library_document(candidate.library_id)
         explicit = stored.get("libraryFlowExplicit")
         if explicit is None and assigned:
             library_flow = libraries.native_file_flow(assigned[1])
-            explicit = bool(library_flow and doc.get("Uid") != library_flow.get("Uid") and con.execute(
+            explicit = bool(library_flow and doc.get("id") != library_flow.get("id") and con.execute(
                 """SELECT 1 FROM audit_events WHERE kind='Library file' AND object_key=?
                    AND action='set-process-options' LIMIT 1""", (candidate.job,)
             ).fetchone())
-        selected = explicit_document(doc.get("Uid")) if explicit else assigned
+        selected = explicit_document(doc.get("id")) if explicit else assigned
         if selected is None:
             return candidate, stored
         flow_id, encoded = selected

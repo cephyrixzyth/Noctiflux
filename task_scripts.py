@@ -439,9 +439,9 @@ def used_failure_flows(con, name, uid=None):
 
 def usage(con, doc):
     if doc["type"]==0:
-        references = [dict(uid=item["Uid"],name=name,type="Noctiflux.Shared.Models.Flow")
+        references = [dict(uid=item["id"],name=name,type="Noctiflux.Shared.Models.Flow")
                       for _,name,steps in used_flows(con,doc["name"],doc["uid"])
-                      if (item:=json.loads(steps).get("blueprint",{})).get("Uid")]
+                      if (item:=json.loads(steps).get("blueprint",{})).get("id")]
         references.extend(dict(uid=str(UUID(uid)),name=name,type="Noctiflux.Shared.Models.Flow")
                           for _,name,uid in used_failure_flows(con,doc["name"],doc["uid"]))
     elif doc["type"]==1:

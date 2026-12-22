@@ -125,17 +125,17 @@ class VariableFlowTests(unittest.TestCase):
             label,inputs,outputs,typ,icon = interchange.TYPES[kind]
             if outputs is None:
                 outputs = models[i]["outputs"]
-            parts.append(dict(Uid=ids[i],Name=label,element=kind,settings=models[i],inputs=inputs,
-                              outputs=outputs,Type=typ,links=[
+            parts.append(dict(id=ids[i],name=label,element=kind,settings=models[i],inputs=inputs,
+                              outputs=outputs,type=typ,links=[
                                   dict(output=port,input=1,target=ids[target]) for port,target in links[i]]))
-        doc=dict(Type=0,Uid=str(uuid4()),Name="Variable branching",steps=parts)
+        doc=dict(type=0,id=str(uuid4()),name="Variable branching",steps=parts)
         saved=interchange.from_native(doc)["steps"]
         self.assertFalse(graph.is_native_draft(saved),saved.get("diagnostics"))
         graph.validate(saved,["Copy file"])
         con=sqlite3.connect(":memory:")
         self.addCleanup(con.close)
         con.execute("CREATE TABLE flows(id,name,steps)")
-        con.execute("INSERT INTO flows VALUES(1,?,?)",(doc["Name"],json.dumps(saved)))
+        con.execute("INSERT INTO flows VALUES(1,?,?)",(doc["name"],json.dumps(saved)))
         _,encoded=graph.snapshot(con,1)
         with tempfile.TemporaryDirectory() as folder:
             (Path(folder)/"input").write_bytes(b"fixture")

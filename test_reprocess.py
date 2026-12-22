@@ -13,11 +13,11 @@ import runner
 class ReprocessTests(unittest.TestCase):
     def test_agent_and_hold_survive_queue_transition(self):
         target = str(reprocess.agent_uid("other"))
-        doc = {"Name":"Transfer", "Type":0, "steps":[]}
+        doc = {"name":"Transfer", "type":0, "steps":[]}
         for key, kind, model in [("in",interchange.INPUT,{}), ("again",reprocess.KIND,{"worker":{"uid":target},"hold_minutes":2})]:
             label, inputs, outputs, typ, icon = interchange.TYPES[kind]
-            doc["steps"].append(dict(Uid=key, element=kind, settings=model, inputs=inputs, outputs=outputs,
-                                     Type=typ, links=[dict(input=1,output=1,target="again")] if outputs else []))
+            doc["steps"].append(dict(id=key, element=kind, settings=model, inputs=inputs, outputs=outputs,
+                                     type=typ, links=[dict(input=1,output=1,target="again")] if outputs else []))
         steps = interchange.from_native(doc)["steps"]
         with TemporaryDirectory() as tmp, patch.object(app,"DATA",Path(tmp)):
             app.setup()
@@ -36,4 +36,4 @@ class ReprocessTests(unittest.TestCase):
     def test_rejects_immediate_loop(self):
         uid = reprocess.agent_uid("other")
         with self.assertRaisesRegex(ValueError,"same agent"):
-            reprocess.execute({"worker":{"Uid":str(uid)}},uid)
+            reprocess.execute({"worker":{"id":str(uid)}},uid)
