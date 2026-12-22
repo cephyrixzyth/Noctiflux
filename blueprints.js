@@ -339,8 +339,8 @@ function drawFields(item) {
     if (!known) host.append(el("label", {className: "field"}, el("span", {textContent: "Settings"}), control(item, {name: "", kind: "any"})))
     if (active) { const again = host.querySelector(`[data-field="${CSS.escape(active)}"]`); if (again) again.focus() }
 }
-const INPUT_KINDS = [["text", "Text"], ["integer", "Whole number"], ["flag", "Yes or no"], ["folder", "Folder"], ["choice", "Choice"], ["slider", "Slider"]]
-const DROP_TYPES = [[0, "Text"], [1, "Text (type 1)"], [2, "Yes or no"], [3, "Number"], [4, "Choice"], [5, "Number (type 5)"], [6, "Choice (type 6)"], [7, "Picture"]]
+const INPUT_KINDS = [["text", "Text"], ["integer", "Whole number"], ["flag", "Yes or no"], ["folder", "Folder"], ["choice", "Choice"], ["output", "Output location"], ["slider", "Slider"], ["amount", "Amount or percent"]]
+const DROP_TYPES = [["text", "Text"], ["long_text", "Long text"], ["flag", "Yes or no"], ["number", "Number"], ["choice", "Choice list"], ["slider", "Slider"], ["radio", "Choice buttons"], ["image", "Picture"]]
 function inputsPanel(doc, drop) {
     const slot = drop ? "form" : "inputs", list = doc[slot] || []
     const change = (entry, key, value) => { if (value === "" || value === undefined) delete entry[key]; else entry[key] = value; touch() }

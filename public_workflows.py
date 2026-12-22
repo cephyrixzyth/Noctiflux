@@ -1,6 +1,5 @@
 """Signed flow and library operations backed by the processing desk's data."""
 import json
-import math
 import re
 from datetime import datetime, timezone
 from uuid import UUID, uuid4, uuid5
@@ -13,31 +12,22 @@ import libraries
 import library_lifecycle
 import library_media
 import job_lifecycle
-from native_variables import Single
 from operations import OPS
 
 
-FLOW_FIELDS = ("id", "name", "enabled", "revision", "type", "tags", "read_only", "steps",
+KINDS = ("process", "failure", "module", "drop")
+FLOW_FIELDS = ("id", "name", "enabled", "revision", "kind", "tags", "read_only", "steps",
                "default", "description", "icon", "properties", "fields", "drop_options",
                "created", "modified", "modules")
-FLOW_WIRE_FIELDS = tuple(key for key in FLOW_FIELDS if key != "modules")
-PART_FIELDS = ("id", "name", "color", "read_only", "element", "x", "y", "icon",
-               "label", "inputs", "outputs", "custom_color", "links", "error_link",
-               "type", "settings")
-LINK_FIELDS = ("input", "output", "target")
-SINGLE_LITERAL = re.compile(r"[+-]?(?:[0-9]+(?:\.[0-9]*)?|\.[0-9]+)(?:[eE][+-]?[0-9]+)?")
 PROPERTY_FIELDS = ("description", "author", "outputs", "fields", "variables")
 FLOW_FIELD_TEXT = ("name", "description", "fills", "suffix", "show_if", "show_value")
 FLOW_FIELD_TEXT_DEFAULTS = {"name": "", "show_if": "", "show_value": ""}
-FLOW_FIELD_INTEGERS = ("type", "min", "max")
+FLOW_FIELD_TYPES = ("text", "integer", "flag", "folder", "choice", "output", "slider", "amount")
+FLOW_FIELD_INTEGERS = ("min", "max")
 FLOW_FIELD_FLAGS = ("required", "inverse", "show_unless")
-FLOW_FIELD_KEYS = (*FLOW_FIELD_TEXT, *FLOW_FIELD_INTEGERS, *FLOW_FIELD_FLAGS, "options", "default")
-DROP_OPTION_FIELDS = ("tokens", "extensions", "max_file_size", "preview_mode")
-DROP_FIELD_MEMBERS = ("name", "variable", "description", "show_if", "show_value", "type", "data")
-DROP_OPTION_DEFAULTS = {"tokens": 0, "extensions": [], "max_file_size": 0, "preview_mode": 0}
+FLOW_FIELD_KEYS = (*FLOW_FIELD_TEXT, "type", *FLOW_FIELD_INTEGERS, *FLOW_FIELD_FLAGS, "options", "default")
 FLOW_DEFAULTS = {"enabled": True, "revision": 0, "read_only": False, "default": False}
-SIGNED_SAVE_DEFAULTS = {**FLOW_DEFAULTS, "enabled": False, "type": 0}
-PART_WIRE_DEFAULTS = {"read_only": False, "x": 0, "y": 0, "inputs": 0, "outputs": 0, "type": 0}
+SIGNED_SAVE_DEFAULTS = {**FLOW_DEFAULTS, "enabled": False, "kind": "process"}
 FLOW_TEXT_WHITESPACE = (" \t\n\v\f\r\u0085\u00a0\u1680"
                         "\u2000\u2001\u2002\u2003\u2004\u2005\u2006\u2007\u2008\u2009\u200a"
                         "\u2028\u2029\u202f\u205f\u3000")
@@ -115,8 +105,11 @@ def flow_field(value, *, for_storage=False):
         raise InvalidFlowModel
     raw = model_fields(value, FLOW_FIELD_KEYS)
     field = FLOW_FIELD_TEXT_DEFAULTS | raw
+    field["type"] = raw.get("type", "text")
+    if field["type"] not in FLOW_FIELD_TYPES:
+        raise InvalidFlowModel
     for key in FLOW_FIELD_INTEGERS:
-        field[key] = flow_int32(raw.get(key, 0), accepts_text=key != "type")
+        field[key] = flow_int32(raw.get(key, 0))
     for key in FLOW_FIELD_FLAGS:
         flag = raw.get(key, False)
         if type(flag) is not bool:
@@ -171,33 +164,6 @@ def wire_members(doc, keys):
     return {key: doc[key] for key in keys if doc.get(key) is not None}
 
 
-def signed_flow_part(part):
-    data = {**PART_WIRE_DEFAULTS, **wire_members(part, PART_FIELDS)}
-    if isinstance(data.get("links"), list):
-        data["links"] = [wire_members(link, LINK_FIELDS) if isinstance(link, dict) else link
-                                     for link in data["links"]]
-    if isinstance(data.get("error_link"), dict):
-        data["error_link"] = wire_members(data["error_link"], LINK_FIELDS)
-    return data
-
-
-def signed_flow_output(doc):
-    data = description_fields(translate_flow(doc))
-    try:
-        data["properties"] = flow_properties(data.get("properties"))
-    except InvalidFlowModel:
-        pass
-    if isinstance(data.get("steps"), list):
-        data["steps"] = [signed_flow_part(part) for part in data["steps"]]
-    if isinstance(data.get("fields"), list):
-        data["fields"] = [wire_members({"type": 0, "data": {}, **model_fields(field, DROP_FIELD_MEMBERS)},
-                                       DROP_FIELD_MEMBERS) if isinstance(field, dict) else field
-                          for field in data["fields"]]
-    if isinstance(data.get("drop_options"), dict):
-        data["drop_options"] = wire_members({**DROP_OPTION_DEFAULTS, **data["drop_options"]}, DROP_OPTION_FIELDS)
-    return wire_members(data, FLOW_WIRE_FIELDS)
-
-
 def description_fields(doc):
     result = dict(doc)
     value = doc.get("description")
@@ -209,92 +175,6 @@ def description_fields(doc):
     if isinstance(properties, dict) and "description" in properties:
         result["properties"] = {key: value for key, value in properties.items() if key != "description"}
     return result
-
-
-def flow_single(value):
-    if type(value) not in (int, float) and not (isinstance(value, str) and SINGLE_LITERAL.fullmatch(value)):
-        raise InvalidFlowModel
-    try:
-        number = Single(value)
-    except OverflowError as error:
-        raise InvalidFlowModel from error
-    if not math.isfinite(number):
-        raise InvalidFlowModel
-    return json.loads(str(number))
-
-
-def bind_part_members(part):
-    for name in ("type", "inputs", "outputs"):
-        if name in part:
-            part[name] = flow_int32(part[name], accepts_text=name != "type")
-    for name in ("x", "y"):
-        if name in part:
-            part[name] = flow_single(part[name])
-    if "read_only" in part and type(part["read_only"]) is not bool:
-        raise InvalidFlowModel
-    for name in ("name", "color"):
-        value = part.get(name)
-        if value is not None:
-            if not isinstance(value, str):
-                raise InvalidFlowModel
-            part[name] = value.strip(FLOW_TEXT_WHITESPACE)
-    if part.get("settings") is not None and not isinstance(part["settings"], dict):
-        raise InvalidFlowModel
-
-
-def translate_link(link, *, outbound=False, signed=False):
-    if link is None:
-        return None
-    link = model_fields(link, LINK_FIELDS, outbound=outbound)
-    if not signed:
-        return link
-    link = {**interchange.CONNECTION_DEFAULTS, **link}
-    link["input"] = flow_int32(link["input"])
-    link["output"] = flow_int32(link["output"])
-    identifier = link["target"]
-    normalized = uid(identifier)
-    if normalized != identifier.lower():
-        raise InvalidFlowModel
-    link["target"] = normalized
-    return wire_members(link, LINK_FIELDS)
-
-
-def translate_flow(doc, *, outbound=False, signed=False):
-    if outbound:
-        doc = description_fields(doc)
-    data = model_fields(doc, FLOW_FIELDS, outbound=outbound)
-    def key(name):
-        return camel(name) if outbound else name
-    if isinstance(data.get(key("properties")), dict):
-        data[key("properties")] = model_fields(data[key("properties")], PROPERTY_FIELDS, outbound=outbound)
-    if isinstance(data.get(key("drop_options")), dict):
-        data[key("drop_options")] = model_fields(data[key("drop_options")], DROP_OPTION_FIELDS, outbound=outbound)
-    submitted_parts = data.get(key("steps"))
-    if signed and submitted_parts is not None and not isinstance(submitted_parts, list):
-        raise InvalidFlowModel
-    if isinstance(submitted_parts, list):
-        parts = []
-        for part in submitted_parts:
-            if signed and part is None:
-                parts.append(None)
-                continue
-            part = model_fields(part, PART_FIELDS, outbound=outbound)
-            if signed:
-                bind_part_members(part)
-            connections = part.get(key("links"))
-            if isinstance(connections, list):
-                part[key("links")] = [translate_link(link, outbound=outbound, signed=signed)
-                                                  for link in connections]
-            elif signed and connections is not None:
-                raise InvalidFlowModel
-            error = part.get(key("error_link"))
-            if isinstance(error, dict):
-                part[key("error_link")] = translate_link(error, outbound=outbound, signed=signed)
-            elif signed and error is not None:
-                raise InvalidFlowModel
-            parts.append(part)
-        data[key("steps")] = parts
-    return data
 
 
 def flow_record(name, encoded, key, namespace, reserved=None):
@@ -349,7 +229,7 @@ def flow_ref(doc):
 
 def summary(doc, used):
     doc = description_fields(doc)
-    fields = ("id", "name", "type", "tags", "default", "read_only", "description", "icon")
+    fields = ("id", "name", "kind", "tags", "default", "read_only", "description", "icon")
     result = {**wire_members(doc, fields), "FolderFlow": False}
     if used:
         ordered = sorted(used, key=lambda reference: reference["type"] != "Noctiflux.Shared.Models.Flow")
@@ -413,12 +293,12 @@ def write_flow(con, key, doc, previous=None, *, bump_revision=False, check_refer
         key = flow_lifecycle.create(con, name, encoded, reserved=reserved)
     else:
         flow_lifecycle.update(con, key, name, encoded)
-    if graph.is_native_draft(steps) or previous and previous["type"] == 3 and doc["type"] != 3:
+    if graph.is_native_draft(steps) or previous and previous["kind"] == "drop" and doc["kind"] != "drop":
         con.execute("DELETE FROM drop_flows WHERE flow=?", (key,))
     if not graph.is_native_draft(steps):
         if check_references:
             graph.snapshot(con, key, allow_disabled=True)
-        if doc["type"]==3 and doc.get("enabled", True):
+        if doc["kind"] == "drop" and doc.get("enabled", True):
             import drop
             drop.publish_native(con,key,doc["id"],doc.get("drop_options"))
     return doc
@@ -461,7 +341,7 @@ def restore_processing_revision(con, handler, target):
         raise ValueError("Flow is read-only")
     name = save_flow_name(con, target["name"], handler, True, unique=False)
     steps, flow = target["steps"], target["flow"]
-    doc = flow_record(name, steps, flow, flow_namespace(con)) or {"name": name, "type": 0}
+    doc = flow_record(name, steps, flow, flow_namespace(con)) or {"name": name, "kind": "process"}
     doc["id"] = previous["id"]
     convert_flow(con, handler, previous, doc, was_failure=True, saved_steps=steps)
 
@@ -488,7 +368,7 @@ def restore_failure_revision(con, key, version, revision):
     state = saved["failureRevision"]
     doc = saved.get("blueprint") or native_notifications.empty_document(previous["id"], name)
     name = save_flow_name(con, name, key, False, unique=False)
-    doc = {**FLOW_DEFAULTS, **doc, "id": previous["id"], "name": name, "type": 1}
+    doc = {**FLOW_DEFAULTS, **doc, "id": previous["id"], "name": name, "kind": "failure"}
     convert_flow(con, key, previous, doc, was_failure=False, saved_steps=state["steps"])
 
 
@@ -516,12 +396,12 @@ def duplicate_flow(con, key, *, as_drop=False, document=None):
         name, encoded = row
         steps = json.loads(encoded)
         stored = steps.get("blueprint") if isinstance(steps, dict) else None
-        if as_drop or (stored and stored.get("type") == 3):
+        if as_drop or (stored and stored.get("kind") == "drop"):
             reserved = con.execute("SELECT uid FROM flow_type_links WHERE flow=?", (key,)).fetchone()
             document = flow_record(name, encoded, key, flow_namespace(con), reserved[0] if reserved else None)
-    if document and (as_drop or document["type"] == 3):
+    if document and (as_drop or document["kind"] == "drop"):
         saved = None
-        if document["type"] == 3:
+        if document["kind"] == "drop":
             saved = con.execute("""SELECT p.extensions,p.max_bytes,p.preview_mode,COALESCE(q.cost,0)
                 FROM drop_flows p LEFT JOIN drop_prices q ON q.flow=p.flow WHERE p.flow=?""", (key,)).fetchone()
             if saved:
@@ -565,10 +445,10 @@ def store_document(con, handler, doc, catalog, failures, *, unique=False):
         raise ValueError("Flow is read-only")
     doc = description_fields({**SIGNED_SAVE_DEFAULTS, **doc})
     doc["id"] = str(uuid4()) if implicit_uid else identifier
-    kind = doc.get("type")
-    if type(kind) is not int or kind not in (0, 1, 2, 3):
-        raise ValueError("Invalid flow type")
-    failure = kind == 1
+    kind = doc.get("kind")
+    if kind not in KINDS:
+        raise ValueError("Invalid blueprint kind")
+    failure = kind == "failure"
     if not previous and flow_lifecycle.linked_id(con, doc["id"]) is not None:
         raise flow_lifecycle.Conflict("Recover the deleted workflow before saving it.")
     doc["name"] = save_flow_name(con, valid_name(doc.get("name")), key, was_failure, unique=unique)

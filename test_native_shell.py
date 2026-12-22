@@ -293,14 +293,14 @@ exit 0
         code = 'Log.Info("Imported body"); return 1;'
         model = {"code": code, "outputs": 1}
         start["links"][0]["target"] = uid
-        flow["steps"].insert(1, {"id": uid, "type": 2, "element": interchange.CSHARP,
+        flow["steps"].insert(1, {"id": uid, "type": "process", "element": interchange.CSHARP,
                                 "inputs": 1, "outputs": 1, "settings": model,
                                 "links": [dict(input=1, output=1, target=finish["id"])]})
         with tempfile.TemporaryDirectory() as folder, patch.dict(
                 os.environ, NOCTIFLUX_DOTNET_SDK="/fixture-compiler", NOCTIFLUX_TRUSTED_SHELL_DIR=folder):
             trusted = Path(folder) / (shell.digest(code) + ".cs")
             trusted.write_text(code)
-            for kind in (2, 3):
+            for kind in ("process", "logic"):
                 with self.subTest(kind=kind):
                     authored = deepcopy(flow)
                     authored["steps"][1]["type"] = kind
@@ -309,9 +309,9 @@ exit 0
                     self.assertEqual(steps["blueprint"]["steps"][1]["type"], kind)
                     node, = (node for node in steps["nodes"] if node["id"] == uid)
                     self.assertEqual((node["native"], node["model"]), (interchange.CSHARP, model))
-            authored["steps"][1]["type"] = 4
+            authored["steps"][1]["type"] = "build_start"
             self.assertTrue(interchange.from_native(authored)["steps"]["nativeDraft"])
-            authored["steps"][1]["type"] = 3
+            authored["steps"][1]["type"] = "logic"
             trusted.unlink()
             self.assertTrue(interchange.from_native(authored)["steps"]["nativeDraft"])
 

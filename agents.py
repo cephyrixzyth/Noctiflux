@@ -607,7 +607,7 @@ def claim(con, sql, data, uid, slot, now, *, local=False, only=None, candidate_f
         doc = native_document(stored)
         if doc is None and isinstance(stored, dict) and "definitions" in stored:
             doc = native_document(stored["definitions"][stored["root"]])
-        if not doc or doc.get("type") != 0:
+        if not doc or doc.get("kind") != "process":
             return candidate, stored
         assigned = library_document(candidate.library_id)
         explicit = stored.get("libraryFlowExplicit")

@@ -500,7 +500,7 @@ class ServerDatabaseTests(unittest.TestCase):
             self.assertEqual(status["status"], "Complete", status)
             output = call(endpoint, "/output/" + key)
             self.assertEqual(gzip.decompress(output), sample)
-            self.assertEqual((status["OriginalSize"], status["FinalSize"]), (len(sample), len(output)))
+            self.assertEqual((status["original_bytes"], status["final_bytes"]), (len(sample), len(output)))
             return key
 
         def finish_restore(endpoint, data, requested):

@@ -758,9 +758,9 @@ try {
   Object.freeze(GuidType.prototype);
   Object.freeze(GuidType);
   const System=Object.freeze(Object.assign(function System(){throw managedBindingError()},{Guid:GuidType}));
-  if(payload.mode==="SystemTask" && payload.flow.TaskFileEvent){
-    const file=variableStore.LibraryFile;
-    const library=variableStore.Library;
+  if(payload.mode==="SystemTask" && payload.flow.task_file_event){
+    const file=variableStore.file;
+    const library=variableStore.library;
     function restoreGuids(record,fields){
       for(const field of fields){
         const value=record?.[field];
@@ -774,14 +774,12 @@ try {
         if(typeof value==="string")record[field]=new Date(value);
       }
     }
-    restoreGuids(file,["Uid","LibraryUid","FlowUid","AgentUid","WorkerUid","ProcessOnAgentUid"]);
-    restoreGuids(library,["Uid"]);
-    restoreGuids(file?.Agent,["Uid"]);
-    restoreGuids(file?.Flow,["Uid"]);
-    restoreGuids(file?.Library,["Uid"]);
-    restoreDates(file,["ProcessingStarted","ProcessingEnded","DateCreated","DateModified",
-                       "HoldUntil","CreationTime","LastWriteTime"]);
-    restoreDates(library,["DateCreated","DateModified","LastScanned"]);
+    restoreGuids(file,["id","run_on"]);
+    restoreGuids(library,["id"]);
+    for(const name of ["worker","blueprint","library"])restoreGuids(file?.[name],["id"]);
+    restoreDates(file,["started","finished","created","modified","hold_until","source_created","source_modified"]);
+    restoreDates(library,["created","modified"]);
+    restoreDates(library?.scan,["last"]);
   }
   function setTagsByUid(args){
     if(args.length!==2)throw managedBindingError();

@@ -93,7 +93,7 @@ def publish(doc):
         "started": _date(doc["processingStarted"]), "finished": _date(doc["processingEnded"]),
         "seconds": _seconds(doc["processingTime"]), "hold_until": _date(doc["holdUntil"]),
         "source_created": _date(doc["creationTime"]), "source_modified": _date(doc["lastWriteTime"]),
-        "steps": doc["executedNodes"], "variables": doc["customVariables"] or {}, "tags": doc["tags"] or [],
+        "steps": doc["steps"], "variables": doc["customVariables"] or {}, "tags": doc["tags"] or [],
         "media": doc["additional"], "metadata": {"original": doc["originalMetadata"] or {}, "final": doc["finalMetadata"] or {}},
         "created": _date(doc["dateCreated"]), "modified": _date(doc["dateModified"]),
     }

@@ -1221,13 +1221,13 @@ class LibraryTest(unittest.TestCase):
                     for state in ("Queued", "Running", "Stopping"):
                         with con:
                             con.execute("UPDATE jobs SET status=? WHERE id=?", (state, job))
-                        self.assertEqual(job_records.details(con, data, job)["OriginalSize"], 0)
+                        self.assertEqual(job_records.details(con, data, job)["original_bytes"], 0)
                         self.assertEqual(public_files.file_row(con, job)["original_size"], 0)
                     with con:
                         con.execute("UPDATE jobs SET status='Failed' WHERE id=?", (job,))
                         reporting.record_sizes(con, job, data / job)
                         queue_controls.apply(con, job, "retry")
-                    self.assertEqual(job_records.details(con, data, job)["OriginalSize"], len(payload))
+                    self.assertEqual(job_records.details(con, data, job)["original_bytes"], len(payload))
                     self.assertEqual(public_files.file_row(con, job)["original_size"], len(payload))
                     with con:
                         con.execute("DELETE FROM jobs WHERE id=?", (job,))

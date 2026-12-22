@@ -621,10 +621,10 @@ def restored_original_report(con, data, key, part, last_size=None):
     restored = False
     removes_source = (COMIC_INFO, fs.MOVE, fs.DELETE_PATH, fs.DELETE_ORIGINAL, fs.DELETE)
     for node in node_results(con, key):
-        kind = LEGACY_COMIC_TYPES.get(node["nodeUid"], node["nodeUid"])
+        kind = LEGACY_COMIC_TYPES.get(node["element"], node["element"])
         if node["output"] != 1 and not (kind == fs.DELETE and node["output"] == 2):
             continue
-        if node["part"] == part and kind in removes_source:
+        if node["step"] == part and kind in removes_source:
             removal = kind
         elif removal and kind == ORIGINAL_FILE:
             restored = True

@@ -112,7 +112,7 @@ def run_with_outcome(steps, initial_name, folder, source_name, trace, provenance
     working_reference = None
     missing_original = None
     missing_logical = None
-    if (drop_context and isinstance(steps, dict) and steps.get("blueprint", {}).get("type") == 3
+    if (drop_context and isinstance(steps, dict) and steps.get("blueprint", {}).get("kind") == "drop"
             and (output := drop_context.get("FileDropUserOutputDir"))):
         from drop import storage_relative
 

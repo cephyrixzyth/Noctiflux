@@ -905,7 +905,7 @@ def native_file_flow(encoded):
     from agent_flow_plans import native_document
 
     doc = native_document(json.loads(encoded))
-    return doc if doc and doc.get("type") == 0 else None
+    return doc if doc and doc.get("kind") == "process" else None
 
 
 def library_graph_snapshot(con, flow, encoded):
@@ -1187,7 +1187,7 @@ def enqueue(con, data, wake, library, revision, relative, fd, filename, st, *,
                 saved_flow = processing_plan(con,flow[0],options)
                 policy=options.get("output_mode","existing")!="existing"
                 plan=json.loads(saved_flow[1])
-                if isinstance(plan, dict) and plan.get("blueprint", {}).get("type") == 0:
+                if isinstance(plan, dict) and plan.get("blueprint", {}).get("kind") == "process":
                     plan["libraryFlowExplicit"] = False
                     saved_flow = saved_flow[0], json.dumps(plan)
                 native_operations=native_files.needs_provenance(plan,include_optional=True)
@@ -1871,8 +1871,8 @@ def executed_path_selection(con, key, attempt, plan, location):
         return False
     results = {}
     for node in node_results(con, key, attempt=attempt):
-        if isinstance(node["part"], str) and type(node["output"]) is int and node["output"] > 0:
-            results.setdefault((node["part"].casefold(), node["nodeUid"]), set()).add(node["output"])
+        if isinstance(node["step"], str) and type(node["output"]) is int and node["output"] > 0:
+            results.setdefault((node["step"].casefold(), node["element"]), set()).add(node["output"])
     bundle = plan.get("scriptBundle") or {}
     pinned = {("Script:" + item["uid"]).casefold(): item for item in plan.get(SCRIPT_SNAPSHOTS, ())}
     original = queued_original_variables(con, key)
@@ -2107,13 +2107,13 @@ def drop_run_context(con,key,data):
     if not details:
         return {}
     context={}
-    owner=details["FileDropUserUid"]
+    owner=details["drop_user_id"]
     if owner:
         output=Path(data).resolve()/"file-drop-users"/owner/"processed"/str(uuid.UUID(key))
         context.update(FileDropUserUid=owner,fdUserUid=owner,FileDropUserOutputDir=str(output),fdOutput=str(output))
-        if (details["ShortName"] or "").strip():
-            context["ShortName"]=details["ShortName"]
-    flow=details["FileDropFlowUid"]
+        if (details["short_name"] or "").strip():
+            context["ShortName"]=details["short_name"]
+    flow=details["drop_blueprint_id"]
     if flow and uuid.UUID(flow).int:
         context["FileDropFlowUid"]=str(uuid.UUID(flow))
     return context

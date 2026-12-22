@@ -302,14 +302,14 @@ class GraphTests(unittest.TestCase):
                     "type": category, "settings": model or {}, "links": [
                         {"input": 1, "output": 1, "target": output}] if output else []}
 
-        child = {"type": 2, "id": child_uid, "name": "Disabled child", "enabled": False, "steps": [
-            part("start", interchange.SUBFLOW_INPUT, (0,1,0), output="end"),
-            part("end", interchange.SUBFLOW_OUTPUT, (1,0,1), model={"output": 1}),
+        child = {"kind": "module", "id": child_uid, "name": "Disabled child", "enabled": False, "steps": [
+            part("start", interchange.SUBFLOW_INPUT, (0,1,"source"), output="end"),
+            part("end", interchange.SUBFLOW_OUTPUT, (1,0,"output"), model={"output": 1}),
         ]}
-        parent = {"type": 0, "name": "Caller", "steps": [
-            part("start", interchange.INPUT, (0,1,0), output="call"),
-            part("call", "SubFlow:"+child_uid, (1,1,10), output="done"),
-            part("done", interchange.COMPLETE, (1,0,3)),
+        parent = {"kind": "process", "name": "Caller", "steps": [
+            part("start", interchange.INPUT, (0,1,"source"), output="call"),
+            part("call", "SubFlow:"+child_uid, (1,1,"module"), output="done"),
+            part("done", interchange.COMPLETE, (1,0,"logic")),
         ]}
         self.save(1, interchange.from_native(child)["steps"])
         self.save(2, interchange.from_native(parent)["steps"])
@@ -336,15 +336,15 @@ class GraphTests(unittest.TestCase):
                         {"input": 1, "output": port, "target": next_part}] if next_part else []}
 
         child_uid = str(uuid4())
-        child = {"id": child_uid, "name": "Returning child", "type": 2, "steps": [
-            part("child", interchange.SUBFLOW_INPUT, 0, 1, 0, next_part="out"),
-            part("out", interchange.SUBFLOW_OUTPUT, 1, 0, 1, {"output": 2}),
+        child = {"id": child_uid, "name": "Returning child", "kind": "module", "steps": [
+            part("child", interchange.SUBFLOW_INPUT, 0, 1, "source", next_part="out"),
+            part("out", interchange.SUBFLOW_OUTPUT, 1, 0, "output", {"output": 2}),
         ]}
-        caller = {"id": str(uuid4()), "name": "Caller", "type": 0, "steps": [
-            part("start", interchange.INPUT, 0, 1, 0, next_part="goto"),
-            part("goto", interchange.GOTO_FLOW, 1, 0, 3, {"blueprint":{"id":child_uid}},
+        caller = {"id": str(uuid4()), "name": "Caller", "kind": "process", "steps": [
+            part("start", interchange.INPUT, 0, 1, "source", next_part="goto"),
+            part("goto", interchange.GOTO_FLOW, 1, 0, "logic", {"blueprint":{"id":child_uid}},
                  port=2, next_part="after"),
-            part("after", interchange.LOG, 1, 1, 3, {"message":"returned","log_type":2}),
+            part("after", interchange.LOG, 1, 1, "logic", {"message":"returned","log_type":2}),
         ]}
         self.save(1, interchange.from_native(child)["steps"])
         self.save(2, interchange.from_native(caller)["steps"])
@@ -358,13 +358,13 @@ class GraphTests(unittest.TestCase):
         import interchange
         from uuid import uuid4
 
-        flow = {"id": str(uuid4()), "name": "Unresolved Goto", "type": 0, "steps": [
-            {"id":"input", "element":interchange.INPUT, "inputs":0, "outputs":1, "type":0,
+        flow = {"id": str(uuid4()), "name": "Unresolved Goto", "kind": "process", "steps": [
+            {"id":"input", "element":interchange.INPUT, "inputs":0, "outputs":1, "type":"source",
              "settings":{}, "links":[{"input":1, "output":1, "target":"transfer"}]},
-            {"id":"transfer", "element":interchange.GOTO_FLOW, "inputs":1, "outputs":0, "type":3,
+            {"id":"transfer", "element":interchange.GOTO_FLOW, "inputs":1, "outputs":0, "type":"logic",
              "settings":{"blueprint":{"id":str(uuid4())}, "update_blueprint_used":True},
              "error_link":{"input":1, "output":-1, "target":"recovery"}},
-            {"id":"recovery", "element":interchange.LOG, "inputs":1, "outputs":1, "type":3,
+            {"id":"recovery", "element":interchange.LOG, "inputs":1, "outputs":1, "type":"logic",
              "settings":{"message":"recovered", "log_type":2}},
         ]}
         self.save(1, interchange.from_native(flow)["steps"])
@@ -406,7 +406,7 @@ class GraphTests(unittest.TestCase):
                     {"native": LOG, "model": {"log_type": 2, "message": str(step)},
                      "ports": {"1": str(step + 1) if step + 1 < authored else None}}
                     for step in range(1, authored)))
-                plan["blueprint"] = {"type": 0, "steps": [
+                plan["blueprint"] = {"kind": "process", "steps": [
                     {"id": str(step), "element": LOG if step else INPUT}
                     for step in range(authored)]}
                 seen = []
@@ -437,14 +437,14 @@ class GraphTests(unittest.TestCase):
                 with self.subTest(kind=kind, configured=configured):
                     reference = {"id": str(uuid4())} if configured else None
                     _, inputs, outputs, native_type, _ = interchange.TYPES[kind]
-                    definition = {"id": str(uuid4()), "name": "Unresolved child", "type": 0, "steps": [
+                    definition = {"id": str(uuid4()), "name": "Unresolved child", "kind": "process", "steps": [
                         {"id": "input", "element": interchange.INPUT, "inputs": 0, "outputs": 1,
-                         "type": 0, "settings": {}, "links": [{"input": 1, "output": 1, "target": "caller"}]},
+                         "type": "source", "settings": {}, "links": [{"input": 1, "output": 1, "target": "caller"}]},
                         {"id": "caller", "element": kind, "inputs": inputs, "outputs": outputs,
                          "type": native_type, "settings": {interchange.target_setting(kind): reference},
                          "error_link": {"input": 1, "output": -1, "target": "recovery"}},
                         {"id": "recovery", "element": interchange.LOG, "inputs": 1, "outputs": 1,
-                         "type": 3, "settings": {"log_type": 2, "message": "unexpected recovery"}},
+                         "type": "logic", "settings": {"log_type": 2, "message": "unexpected recovery"}},
                     ]}
                     job_id = 2 * index + int(configured) + 1
                     compiled = interchange.from_native(definition)["steps"]

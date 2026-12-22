@@ -724,7 +724,7 @@ def manual_file_flow(steps):
     if isinstance(steps, dict) and "definitions" in steps:
         steps = steps["definitions"][steps["root"]]
     document = agent_flow_plans.native_document(steps)
-    return document is None or (document.get("type") == 0 and document.get("enabled") is not False)
+    return document is None or (document.get("kind") == "process" and document.get("enabled") is not False)
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -1144,7 +1144,7 @@ class Handler(BaseHTTPRequestHandler):
                 try:
                     if self.path.endswith("/file"):
                         handler_doc = failure_flows.native.export_handler(con,self.path.split("/")[-2])
-                        return self.reply(json.loads(flow_packages.portable({"type": 1, **handler_doc}, {})))
+                        return self.reply(json.loads(flow_packages.portable({"kind": "failure", **handler_doc}, {})))
                     return self.reply(failure_flows.native.export_handler(con,self.path.split("/")[-1]))
                 except ValueError as exc:
                     return self.reply({"error":str(exc)},code=400)
@@ -1154,7 +1154,7 @@ class Handler(BaseHTTPRequestHandler):
                     return self.send_error(404)
                 try:
                     return self.reply(json.loads(flow_packages.portable(
-                        {"type": 0, **interchange.to_native(row[0],json.loads(row[1]))}, {})))
+                        {"kind": "process", **interchange.to_native(row[0],json.loads(row[1]))}, {})))
                 except ValueError as exc:
                     return self.reply({"error":str(exc)},code=400)
             if self.path == "/audit" or self.path.startswith("/audit/"):
@@ -1264,15 +1264,15 @@ class Handler(BaseHTTPRequestHandler):
                 for job in jobs:
                     if job["status"] == "Running":
                         percent, info, overall = reporting.step_details(job["id"], job["status"], job["stage"])
-                        job["stepPercent"] = percent
+                        job["step_percent"] = percent
                         if visible("Files") and info:
-                            job["stepInfo"] = info
+                            job["step_info"] = info
                         if overall is not None:
-                            job["overallPercent"] = overall
+                            job["overall_percent"] = overall
                 queue_flows = None
                 if permissions is not None and (visible("Files") or visible("Libraries")) and not visible("Flows"):
                     queue_flows = [dict(id=flow["id"], name=flow["name"],
-                        fileDrop=isinstance(flow["steps"],dict) and flow["steps"].get("blueprint",{}).get("type")==3,
+                        fileDrop=isinstance(flow["steps"],dict) and flow["steps"].get("blueprint",{}).get("kind") == "drop",
                         manual=manual_file_flow(flow["steps"]),
                         url=bool(
                         isinstance(flow["steps"], dict) and any(part.get("element") == "web.input_url"
@@ -2030,7 +2030,7 @@ class Handler(BaseHTTPRequestHandler):
                     audit_log.watch(con, self.path, self.actor, self.client_address[0], "save")
                     con.execute("BEGIN IMMEDIATE")
                     key, previous = public_workflows.find_flow(public_workflows.flow_catalog(con),obj.get("uid"))
-                    if previous["type"] == 3 and self.actor[1] != "admin":
+                    if previous["kind"] == "drop" and self.actor[1] != "admin":
                         return self.send_error(403)
                     if previous["read_only"]:
                         raise ValueError("Flow is read-only")
@@ -2041,7 +2041,7 @@ class Handler(BaseHTTPRequestHandler):
                 document = blueprint.decode(obj.get("document"))
                 if "enabled" not in obj["document"]:
                     document["enabled"] = True
-                route = "/failures" if document.get("type") == 1 else "/flows"
+                route = "/failures" if document.get("kind") == "failure" else "/flows"
                 with closing(db()) as con, con:
                     audit_log.watch(con, route, self.actor, self.client_address[0], "import")
                     con.execute("BEGIN IMMEDIATE")

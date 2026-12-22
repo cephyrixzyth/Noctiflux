@@ -206,7 +206,7 @@ def authored_output_links(links, count):
 
 def compile_handler(doc, *, node_order=None, authored=False):
     parts = doc.get("steps")
-    if doc.get("type") != 1 or not isinstance(parts, list) or not parts:
+    if doc.get("kind") != "failure" or not isinstance(parts, list) or not parts:
         raise ValueError("Expected a failure input")
     nodes = {}
     for part in parts:
@@ -658,8 +658,8 @@ def empty_document(identifier, name):
 
     identity = UUID(identifier)
     entry = dict(id=str(uuid5(identity,"entry")),element="flow.failure_input",
-                 inputs=0,outputs=1,type=0,settings={},x=80,y=60)
-    return dict(id=str(identity),name=name,revision=1,type=1,steps=[entry])
+                 inputs=0,outputs=1,type="source",settings={},x=80,y=60)
+    return dict(id=str(identity),name=name,revision=1,kind="failure",steps=[entry])
 
 
 def export_handler(con,handler):

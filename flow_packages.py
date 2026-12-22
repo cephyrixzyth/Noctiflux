@@ -51,7 +51,7 @@ def portable(doc, subflows):
     saved = blueprint.encode(doc)
     for key in ("enabled", "default", "locked", "created", "modified"):
         saved.pop(key, None)
-    if doc["type"] != 2:
+    if doc["kind"] != "module":
         saved.pop("id", None)
     saved["revision"] = max(doc.get("revision", 0), 1)
     dependencies = flow_dependencies(doc, subflows)
@@ -83,7 +83,7 @@ def export_selection(handler, con, ids):
 
 
 def reply_export(handler, selected, rows):
-    subflows = {doc["id"]: doc for doc in rows if doc["type"]==2}
+    subflows = {doc["id"]: doc for doc in rows if doc["kind"] == "module"}
     if len(selected) == 1:
         content = portable(selected[0], subflows)
         name = filename(selected[0]["name"])
@@ -135,16 +135,16 @@ def import_flow(con, incoming, as_drop=False):
     taken.update(value for value, in con.execute("SELECT uid FROM flow_type_links"))
     if identifier == EMPTY_UID or identifier in taken:
         identifier = str(uuid4())
-    kind = doc.get("type", 0)
-    if type(kind) is not int or kind not in (0, 1, 2, 3):
-        raise ValueError("Invalid flow type")
+    kind = doc.get("kind", "process")
+    if kind not in workflows.KINDS:
+        raise ValueError("Invalid blueprint kind")
     if type(doc["enabled"]) is not bool:
         raise ValueError("Expected boolean flow settings")
-    if as_drop and kind == 0:
-        kind = 3
+    if as_drop and kind == "process":
+        kind = "drop"
     doc.update(id=identifier, name=unique_name(con, workflows.valid_name(doc.get("name"))),
-               type=kind, read_only=False, default=False)
-    if kind == 1:
+               kind=kind, read_only=False, default=False)
+    if kind == "failure":
         now = workflows.utc_now()
         doc.update(created=now, modified=now)
         native_notifications.import_handler(con, doc, None)

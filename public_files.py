@@ -620,17 +620,17 @@ def reference(identifier, name, kind):
 
 
 def projected_final_metadata(detail):
-    if detail.get("workflowMetadata") is not None:
-        return detail["workflowMetadata"]
-    metadata = detail.get("mediaMetadata")
-    additional = detail.get("Additional")
-    if not detail.get("archived") and isinstance(metadata, dict) and additional and "MetaId" in additional:
+    if detail.get("workflow_metadata") is not None:
+        return detail["workflow_metadata"]
+    metadata = detail.get("media_metadata")
+    additional = detail.get("extra")
+    if not detail.get("archived") and isinstance(metadata, dict) and additional and "meta_id" in additional:
         return public_metadata.project(metadata)
     return metadata
 
 
 def workflow_metadata(detail, row, *, signed):
-    current = {"originalMetadata": detail.get("originalMetadata"), "finalMetadata": projected_final_metadata(detail)}
+    current = {"originalMetadata": detail.get("original_metadata"), "finalMetadata": projected_final_metadata(detail)}
     if signed and row["signed_workflow_metadata"]:
         for field, value in json.loads(row["signed_workflow_metadata"]).items():
             if not current[field]:
@@ -644,7 +644,7 @@ def full(con, row, data, *, signed=False, library_name=None, cached_detail=False
     detail = job_records.details(con, data, key)
     dates = libraries.source_times(con, key, data / key / "input") or {}
     name = agent_name(row)
-    additional = detail.get("Additional")
+    additional = detail.get("extra")
     queued_reprocess = row["status"] == 0 and bool(row["signed_reprocess_worker_clock"])
     clock = signed_worker_clock(row, persisted=queued_reprocess) if signed else WorkerClock()
     previous_clock = signed_worker_clock(row, previous=True, persisted=True) if signed else WorkerClock()
@@ -687,7 +687,7 @@ def full(con, row, data, *, signed=False, library_name=None, cached_detail=False
         flow=reference(row["flow_uid"], row["flow_name"], "Flow"), flowUid=row["flow_uid"], flowName=row["flow_name"],
         library=reference(row["library_uid"], library_name, "Library"),
         libraryUid=row["library_uid"], libraryName=library_name,
-        originalSize=detail["OriginalSize"] or 0, finalSize=detail["FinalSize"] or 0,
+        originalSize=detail["original_bytes"] or 0, finalSize=detail["final_bytes"] or 0,
         agent=reference(row["agent_uid"], name, "Agent"), agentUid=row["agent_uid"], agentName=name,
         workerUid=None, processOnAgentUid=row["target"],
         processingStarted=processing_start, processingEnded=processing_end,
@@ -697,15 +697,12 @@ def full(con, row, data, *, signed=False, library_name=None, cached_detail=False
                                        and not row["reported_missing_path"]
                                        and Path(row["source"]).is_absolute()
                                        and not Path(row["source"]).exists()),
-        isDirectory=detail["IsDirectory"], flags=int(bool(row["forced"])),
+        isDirectory=detail["is_folder"], flags=int(bool(row["forced"])),
         processingTime=duration,
         holdUntil=hold_until, creationTime=ticks_date(dates.get("created_ns")),
-        lastWriteTime=ticks_date(dates.get("modified_ns")), executedNodes=detail["ExecutedNodes"],
+        lastWriteTime=ticks_date(dates.get("modified_ns")), steps=detail["steps"],
         customVariables=json.loads(row["custom_variables"]) if row["custom_variables"] else None,
-        additional={
-            (key if signed and key == "MediaFileInfo" else key[:1].lower() + key[1:]): value
-            for key, value in additional.items()
-        } if additional else None,
+        additional=additional or None,
         tags=detail["tags"],
         dateCreated=database_date(clock_precision(row["detected"], date_storage), without_zone=date_storage == "sqlite"),
         dateModified=database_date(row["finished"] or row["started"] or row["queued"]),
@@ -1778,7 +1775,7 @@ def update_options(con, key, state, action, model, replacement, target, *, keep_
             replacement = current_library_flow(con, key)
     if replacement:
         plan = json.loads(replacement[1])
-        if isinstance(plan, dict) and plan.get("blueprint", {}).get("type") == 0:
+        if isinstance(plan, dict) and plan.get("blueprint", {}).get("kind") == "process":
             plan["libraryFlowExplicit"] = model.get("flow") is not None
             replacement = replacement[0], json.dumps(plan)
         con.execute("UPDATE jobs SET flow=?,steps=? WHERE id=?", (*replacement,key))

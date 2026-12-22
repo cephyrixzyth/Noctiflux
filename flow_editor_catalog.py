@@ -1,11 +1,11 @@
 """Registry rows for saved modules and saved scripts, so the editor can place them like any element."""
 
 SCRIPT_KINDS = {0: "text", 1: "integer", 2: "flag", 3: "text", 4: "list"}
-MODULE_KINDS = {0: "text", 1: "integer", 2: "flag", 3: "text", 4: "text", 6: "integer"}
+MODULE_KINDS = {"integer": "integer", "flag": "flag", "slider": "integer"}
 
 
 def element(identifier, label, **values):
-    row = {"id": identifier, "label": label, "group": None, "icon": None, "type": 0, "inputs": 0, "outputs": 0,
+    row = {"id": identifier, "label": label, "group": None, "icon": None, "type": "source", "inputs": 0, "outputs": 0,
            "outcomes": [], "settings": [], "tabs": [], "defaults": {}}
     return row | values
 
@@ -27,7 +27,7 @@ def script_element(doc):
         defaults[param["name"]] = {"flag": False, "integer": 0, "list": []}.get(kind, "")
     group, sep, _ = doc["name"].partition(" - ")
     return element("Script:" + doc["uid"], doc["name"], description=doc.get("description") or "",
-                   icon="fas fa-scroll", group=group if sep else "Scripts", inputs=1, type=9,
+                   icon="fas fa-scroll", group=group if sep else "Scripts", inputs=1, type="script",
                    outputs=len(doc["outputs"]), outcome_labels=[output["value"] for output in doc["outputs"]],
                    settings=settings, defaults=defaults)
 
@@ -57,20 +57,20 @@ def subflow_element(doc):
             if not separator or not label:
                 label = value = option
             options.append((label, value))
-        style = field.get("type", 0)
+        style = field.get("type", "text")
         item = setting(name, MODULE_KINDS.get(style, "text"), field.get("description"), options)
         item["label"] = name.replace("_", " ")
-        if style in (1, 6):
+        if style in ("integer", "slider"):
             minimum, maximum = field.get("min", 0), field.get("max", 0)
             if type(minimum) is int and type(maximum) is int and maximum > minimum:
                 item["checks"] = [{"type": "range", "min": minimum, "max": maximum}]
-        if style == 6:
+        if style == "slider":
             item["inverse"] = bool(field.get("inverse", False))
         settings.append(item)
         defaults[name] = field.get("default")
     row = element("SubFlow:" + doc["id"], doc["name"], description=description_fields(doc).get("description"),
                   inputs=1, outputs=len(labels), outcome_labels=labels, icon="fas fa-subway", group="Modules",
-                  type=10, settings=settings, defaults=defaults)
+                  type="module", settings=settings, defaults=defaults)
     if not settings:
         row["skip_editor"] = True
     return row

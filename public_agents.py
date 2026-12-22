@@ -258,7 +258,7 @@ def agent_settings(con, model, uid, existing):
         script_uid = parse_uid(raw) if raw is not None else None
         if script_uid and UUID(script_uid).int:
             document = task_scripts.get(con,script_uid)
-            if not document or document["type"]!=1:
+            if not document or document["type"] != 1:
                 raise ValueError("Choose an existing System script")
             result["preExecuteScript"] = script_uid
         else:

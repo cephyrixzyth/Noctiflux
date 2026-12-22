@@ -8,7 +8,7 @@ import interchange
 
 
 def compiled(doc):
-    if doc["type"] == 1:
+    if doc["kind"] == "failure":
         import native_notifications
         return {"handler": native_notifications.compile_handler(doc, authored=True)}
     steps = interchange.from_native(doc)["steps"]
@@ -38,7 +38,7 @@ class BlueprintTests(unittest.TestCase):
 
     def test_references_and_dynamic_outcomes(self):
         module = "0d5b4d2e-7d43-4a53-8a5f-0e1c2e9a7b11"
-        doc = {"id": "5f0c7a0e-1111-4222-8333-444455556666", "name": "Calls a module", "type": 0, "steps": [
+        doc = {"id": "5f0c7a0e-1111-4222-8333-444455556666", "name": "Calls a module", "kind": "process", "steps": [
             {"id": "a", "element": "file.input", "outputs": 1, "x": 1, "y": 2,
              "links": [{"input": 1, "output": 1, "target": "b"}]},
             {"id": "b", "element": "SubFlow:" + module, "outputs": 3, "settings": {"output": 1},
@@ -82,10 +82,10 @@ class BlueprintTests(unittest.TestCase):
                 self.assertEqual(before.get("settings") or None, after.get("settings") or None, doc["name"])
 
     def test_inputs_use_plain_names_and_survive_a_round_trip(self):
-        stored = [{"name": "Quality", "type": 6, "description": "Lower is smaller", "default": 60,
+        stored = [{"name": "Quality", "type": "slider", "description": "Lower is smaller", "default": 60,
                    "min": 1, "max": 100, "required": False},
-                  {"name": "Keep", "type": 2, "default": False}, {"name": "Mode", "type": 4, "options": ["Fast|f", "Slow|s"]}]
-        doc = copy.deepcopy(next(d for d in flow_defaults.definitions() if d["type"] == 0))
+                  {"name": "Keep", "type": "flag", "default": False}, {"name": "Mode", "type": "choice", "options": ["Fast|f", "Slow|s"]}]
+        doc = copy.deepcopy(next(d for d in flow_defaults.definitions() if d["kind"] == "process"))
         doc.setdefault("properties", {})["fields"] = stored
         published = blueprint.encode(doc)["inputs"]
         self.assertEqual(published[0], {"name": "Quality", "help": "Lower is smaller", "default": 60, "min": 1, "max": 100,
@@ -94,12 +94,12 @@ class BlueprintTests(unittest.TestCase):
                                          {"name": "Mode", "options": ["Fast|f", "Slow|s"], "kind": "choice"}])
         back = blueprint.decode(blueprint.encode(doc))["properties"]["fields"]
         self.assertEqual([(f["name"], f["type"], f.get("default")) for f in back],
-                         [("Quality", 6, 60), ("Keep", 2, False), ("Mode", 4, None)])
+                         [("Quality", "slider", 60), ("Keep", "flag", False), ("Mode", "choice", None)])
         with self.assertRaisesRegex(blueprint.BlueprintError, "give it a name"):
             blueprint.decode({**blueprint.encode(doc), "inputs": [{"kind": "text"}]})
 
     def test_templates_keep_variable_names(self):
-        doc = next(d for d in flow_defaults.definitions() if d["type"] == 0)
+        doc = next(d for d in flow_defaults.definitions() if d["kind"] == "process")
         doc = copy.deepcopy(doc)
         doc["steps"][-1]["element"] = "file.copy"
         doc["steps"][-1]["settings"] = {"destination_path": "{library.path}/{file.stem}", "additional_files": ["{file.size}"]}

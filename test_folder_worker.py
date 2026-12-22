@@ -107,7 +107,7 @@ folder_input.remove_source(facts)
                     remote.work(base, "Delete worker", "fixture", True)
                     with urlopen(f"{base}/job-status/{key}") as response:
                         details = json.load(response)
-                    self.assertEqual((details["status"], details["stage"], details["FinalSize"]),
+                    self.assertEqual((details["status"], details["stage"], details["final_bytes"]),
                                      ("Complete", "No output file", None))
                     with self.assertRaises(HTTPError) as failure:
                         urlopen(f"{base}/output/{key}").close()
@@ -163,13 +163,13 @@ folder_input.remove_source(facts)
                             con.execute("UPDATE libraries SET name='Renamed Albums' WHERE name='Albums'")
                         with urlopen(f"http://127.0.0.1:{server.server_port}/job-status/{job}") as response:
                             details = json.load(response)
-                        self.assertEqual((details["LibraryName"],details["RelativePath"],details["IsDirectory"]),("Albums","Album",True))
-                        self.assertTrue(details["LibraryUid"])
+                        self.assertEqual((details["library_name"],details["relative_path"],details["is_folder"]),("Albums","Album",True))
+                        self.assertTrue(details["library_id"])
                         self.assertTrue(started and ended)
-                        self.assertEqual((details["ProcessingStarted"], details["ProcessingEnded"]), (started, ended))
-                        self.assertEqual((details["AgentName"],agent), ("Test worker","Test worker"))
-                        self.assertEqual(details["OriginalSize"], sum(f.stat().st_size for f in album.iterdir()))
-                        self.assertEqual(details["FinalSize"], (data/job/"output").stat().st_size)
+                        self.assertEqual((details["started"], details["finished"]), (started, ended))
+                        self.assertEqual((details["worker_name"],agent), ("Test worker","Test worker"))
+                        self.assertEqual(details["original_bytes"], sum(f.stat().st_size for f in album.iterdir()))
+                        self.assertEqual(details["final_bytes"], (data/job/"output").stat().st_size)
 
                     finally:
                         server.shutdown()

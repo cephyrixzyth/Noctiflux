@@ -212,9 +212,12 @@ TYPES.update(NATIVE_TYPES)
 import element_plugins
 for _row in element_plugins.rows():
     NATIVE_TYPES[_row["id"]] = (_row["label"], 1, _row["outputs"], _row["type"], _row["icon"])
+STEP_TYPES = ("source", "output", "process", "logic", "build_start", "build_end", "build_step", "failure",
+              "notify", "script", "module")
 for _types in (TYPES, NATIVE_TYPES):
     for _kind, _entry in list(_types.items()):
-        _types[_kind] = (elements.label(_kind) or _entry[0], *_entry[1:])
+        _types[_kind] = (elements.label(_kind) or _entry[0], _entry[1], _entry[2],
+                         _entry[3] if isinstance(_entry[3], str) else STEP_TYPES[_entry[3]], _entry[4])
 SUFFIX = re.compile(r"[a-zA-Z0-9._ -]{1,128}")
 
 
@@ -473,17 +476,17 @@ def native_outputs(kind, model, declared=None):
 
 
 def compile_native(doc, extension_elements=None):
-    if not isinstance(doc, dict) or doc.get("type") not in (0, 1, 2, 3) or not isinstance(doc.get("steps"), list):
+    if not isinstance(doc, dict) or doc.get("kind") not in ("process", "failure", "module", "drop") or not isinstance(doc.get("steps"), list):
         raise ValueError("Expected a Noctiflux blueprint with steps")
-    envelope = {"name", "id", "type", "revision", "description", "icon", "properties", "steps", "modules", "tags",
+    envelope = {"name", "id", "kind", "revision", "description", "icon", "properties", "steps", "modules", "tags",
                 "enabled", "read_only", "default", "created", "modified"}
     unknown = set(doc) - envelope - {"fields", "drop_options"}
-    unsupported = unknown | ({"fields"} if doc.get("fields") and doc["type"] != 3 else set())
-    if doc.get("drop_options") and doc["type"] != 3:
+    unsupported = unknown | ({"fields"} if doc.get("fields") and doc["kind"] != "drop" else set())
+    if doc.get("drop_options") and doc["kind"] != "drop":
         unsupported.add("drop_options")
     if unsupported:
         raise ValueError("Unsupported Noctiflux settings: " + ", ".join(sorted(unsupported)))
-    if doc["type"] == 3:
+    if doc["kind"] == "drop":
         from drop_fields import schema
         schema(doc)
     if not isinstance(doc.get("name"), str) or not doc["name"].strip():
@@ -493,11 +496,11 @@ def compile_native(doc, extension_elements=None):
         raise ValueError("Flow tags must be a list of strings")
     props = doc.get("properties", {})
     supported_properties = {"description", "author", "variables", "fields"}
-    if doc["type"] == 2:
+    if doc["kind"] == "module":
         supported_properties.add("outputs")
     if not isinstance(props, dict) or any(v for k, v in props.items() if k not in supported_properties) or doc.get("modules"):
         raise ValueError("Flow parameters, bundled subflows or other execution properties require a native implementation")
-    output_labels = props.get("outputs") if doc["type"] == 2 else None
+    output_labels = props.get("outputs") if doc["kind"] == "module" else None
     if output_labels is not None and (not isinstance(output_labels, list) or not all(
             isinstance(item, dict) and type(item.get("Key", 0)) is int
             and (item.get("Value") is None or isinstance(item["Value"], str)) for item in output_labels)):
@@ -522,7 +525,7 @@ def compile_native(doc, extension_elements=None):
         key, kind = part.get("id"), part.get("element")
         label = f"{part.get('name') or part.get('label') or kind} ({key})"
         try:
-            if isinstance(kind, str) and doc["type"] == 2:
+            if isinstance(kind, str) and doc["kind"] == "module":
                 if kind.endswith(SUBFLOW_INPUT):
                     kind = SUBFLOW_INPUT
                 elif kind.endswith(SUBFLOW_OUTPUT) or kind.startswith(SUBFLOW_OUTPUT):
@@ -532,11 +535,11 @@ def compile_native(doc, extension_elements=None):
             reference = subflow_reference(kind)
             script = native_javascript.name_from_element(kind)
             extension = extensions.get(kind) if isinstance(kind, str) else None
-            if kind == FAILURE_INPUT and doc["type"] == 1:
+            if kind == FAILURE_INPUT and doc["kind"] == "failure":
                 inputs, outputs = 0, 1
-                node_type = 7 if part.get("type") == 7 else 0
+                node_type = "failure" if part.get("type") == "failure" else "source"
             elif reference or script:
-                inputs, outputs, node_type = 1, part.get("outputs"), 9 if script else 10
+                inputs, outputs, node_type = 1, part.get("outputs"), "script" if script else "module"
             elif isinstance(kind, str) and kind in TYPES:
                 _, inputs, outputs, node_type, _ = TYPES[kind]
             elif extension:
@@ -583,10 +586,10 @@ def compile_native(doc, extension_elements=None):
                     raise ValueError("unsupported native media model settings")
             if (kind in ("audio.to_video", "video.remove_ads",
                          native_extract_subtitles.KIND, native_extract_audio.KIND)
-                    and part.get("type") == 3):
-                node_type = 3
-            if kind in (SHELL, CSHARP) and part.get("type") == 3:
-                node_type = 3
+                    and part.get("type") == "logic"):
+                node_type = "logic"
+            if kind in (SHELL, CSHARP) and part.get("type") == "logic":
+                node_type = "logic"
             declared_outputs = part.get("outputs")
             if declared_outputs == 0 and kind in (
                     "logic.matches", native_javascript.INLINE, RANDOM,
@@ -595,7 +598,7 @@ def compile_native(doc, extension_elements=None):
             if kind == ADJUST_VOLUME and declared_outputs == 1:
                 # The palette declares one port, and the worker can return port two for no change.
                 declared_outputs = outputs
-            if doc["type"] == 1:
+            if doc["kind"] == "failure":
                 # Failure editor documents can omit port metadata. Their actions define the ports.
                 actual = (part.get("inputs", inputs), part.get("outputs", outputs), part.get("type", node_type))
             else:
@@ -732,7 +735,7 @@ def clear_part_editor_fields(doc):
 
 def from_native(doc):
     """Keep the native source authoritative. Compile only supported semantics."""
-    if not isinstance(doc, dict) or type(doc.get("type")) is not int or not isinstance(doc.get("steps"), list):
+    if not isinstance(doc, dict) or doc.get("kind") not in ("process", "failure", "module", "drop") or not isinstance(doc.get("steps"), list):
         raise ValueError("Expected a Noctiflux definition with integer Type and a steps array")
     if not isinstance(doc.get("name"), str) or not doc["name"].strip():
         raise ValueError("Expected a Noctiflux flow name")
@@ -810,5 +813,5 @@ def to_native(name, steps, *, namespace=None):
             raise ValueError(f"Node {key} has no supported Noctiflux equivalent")
         if node.get("error"):
             parts[-1]["error_link"] = {"input":1, "output":-1, "target":uid[node["error"]]}
-    return dict(name=name, type=0, revision=1, description="", icon="fas fa-file",
+    return dict(name=name, kind="process", revision=1, description="", icon="fas fa-file",
                 properties={"fields": [], "variables": {}}, steps=parts)

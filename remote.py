@@ -1278,7 +1278,7 @@ def completed_mapped_script_selection(con, job, result, settings):
     if not result or not selection or result[0] != selection["path"]:
         return False
     rows = reporting.node_results(con, job)
-    executed = next((row["output"] for row in reversed(rows) if row["part"] == selection["part"]), None)
+    executed = next((row["output"] for row in reversed(rows) if row["step"] == selection["part"]), None)
     return type(executed) is int and (executed == 1 if selection.get("rename") else executed >= 0)
 
 

@@ -254,7 +254,9 @@ def finish(con,key,outcome):
 
 
 def script_variables(con,job,cause,data,job_status):
-    from public_files import MIN_DATE, file_row, full, prepare_queries
+    import file_api
+    import library_api
+    from public_files import file_row, full, prepare_queries
     from public_workflows import library_doc, library_flows
     from libraries import MANUAL_LIBRARY_UID, snapshot as library_snapshot
 
@@ -276,48 +278,41 @@ def script_variables(con,job,cause,data,job_status):
     library_uid = watched or library_uid or MANUAL_LIBRARY_UID
     if library_uid == MANUAL_LIBRARY_UID:
         library_name = "Manually Added"
-        library = dict(Uid=library_uid, Name=library_name, Path=None, Enabled=False, Folders=False,
-                       Flow=None, ScanInterval=0, DateCreated=MIN_DATE)
+        library = dict(id=library_uid, name=library_name, path=None, enabled=False)
     else:
-        library = dict(Uid=library_uid, Name=library_name, Type="Noctiflux.Shared.Models.Library")
-    status = {"Queued":0,"Running":2,"Complete":1,"Failed":4,"Cancelled":4}.get(job_status or current_status,0)
+        library = dict(id=library_uid, name=library_name)
+    status = {"Queued":"queued","Running":"processing","Complete":"done","Failed":"failed",
+              "Cancelled":"failed"}.get(job_status or current_status,"queued")
     try:
         file_uid = str(UUID(job))
     except ValueError:
         file_uid = None
-    file = dict(Uid=file_uid, Name=filename, RelativePath=relative,
-                LibraryUid=library_uid, Status=status, OutputPath=None)
+    file = dict(id=file_uid, path=filename, relative_path=relative,
+                library=dict(id=library_uid, name=library_name), status=status, output_path=None)
     record = None
     if data is not None and file_uid:
         prepare_queries(con, data, named_rows=False)
         record = file_row(con, job, data=data)
     if record is not None:
-        document = full(con, record, data)
-        for name in ("agent", "flow", "library"):
-            if isinstance(document[name], dict):
-                document[name] = {key[:1].upper()+key[1:]: value for key,value in document[name].items()}
-        file = {key[:1].upper()+key[1:]: value for key,value in document.items()}
-        file["Status"] = status
-        if status in (0, 2):
+        file = file_api.publish(full(con, record, data))
+        file["status"] = status
+        if status in ("queued", "processing"):
             # The receipt can be dispatched after the workflow has already completed.
-            file.update(OutputPath=None, FinalSize=0, ProcessingEnded=MIN_DATE, ProcessingTime="00:00:00",
-                        FailureReason=None, NoLongerExistsAfterProcessing=False, ExecutedNodes=[],
-                        OriginalMetadata=None, FinalMetadata=None)
-            if status == 0:
-                file.update(ProcessingStarted=MIN_DATE, Agent=None, AgentUid=None, AgentName=None, WorkerUid=None,
-                            DateModified=file["DateCreated"])
+            file.update(output_path=None, final_bytes=0, finished=None, seconds=0, failure=None,
+                        source_missing=False, steps=[], metadata={"original": {}, "final": {}})
+            if status == "queued":
+                file.update(started=None, worker=None, modified=file["created"])
             else:
-                file["DateModified"] = file["ProcessingStarted"]
+                file["modified"] = file["started"]
         if watched:
             saved = next((item for item in library_snapshot(con) if item["library_uid"] == watched), None)
             if saved:
-                library = {key[:1].upper()+key[1:]: value
-                           for key,value in library_doc(con, saved, library_flows(con)).items()}
+                library = library_api.publish(library_doc(con, saved, library_flows(con)))
     if job_status == "Cancelled" and agent == "Local":
-        file.update(FailureReason=queue_controls.CANCELLATION_REASON, OutputPath=file["Name"])
-    variables.update(FileName=filename, Library=library, LibraryFile=file)
-    if cause in ("File processed", "File process success") and file["OutputPath"]:
-        variables["OutputPath"] = file["OutputPath"]
+        file.update(failure=queue_controls.CANCELLATION_REASON, output_path=file["path"])
+    variables.update(file_name=filename, library=library, file=file)
+    if cause in ("File processed", "File process success") and file["output_path"]:
+        variables["output_path"] = file["output_path"]
     return variables
 
 
@@ -394,7 +389,7 @@ def dispatch(con,run_id=None,*,data=None,db=None):
                 modules = shared_modules(con) if system_script_modules(code) else {}
             except ValueError:
                 modules = {}
-            ready = (code, variables, modules, bool(job and "LibraryFile" in variables))
+            ready = (code, variables, modules, bool(job and "file" in variables))
         else:
             outcome = result(stamp,False,"System script is unavailable")
             finish(con,key,outcome)
@@ -407,7 +402,7 @@ def dispatch(con,run_id=None,*,data=None,db=None):
     from public_api import status
     code, variables, modules, file_event = ready
     try:
-        flow = {"TaskFileEvent": True} if file_event else None
+        flow = {"task_file_event": True} if file_event else None
         notify = partial(record_script_notification,db) if db is not None else None
         result_doc = run_engine(code,variables,status(con),modules=modules,flow=flow,
                                 notification_access=notify)

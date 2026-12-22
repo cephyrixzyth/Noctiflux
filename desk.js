@@ -20,7 +20,7 @@ function updateManualQueue(data, choices) {
     const selected = picker.value || saved?.flow || el('pick').value
     const allowed = choices.filter(flow => {
         const document = flow.steps?.blueprint
-        return flow.manual ?? (!document || (document.type === 0 && document.enabled !== false))
+        return flow.manual ?? (!document || (document.kind==="process" && document.enabled !== false))
     })
     picker.replaceChildren(...allowed.map(flow => new Option(flow.name, flow.id)))
     if (allowed.some(flow => String(flow.id) === selected)) picker.value = selected
@@ -309,30 +309,29 @@ const manualQueue = (() => {
 
 function formatJobDetails(details) {
     const lines = [details.status, details.stage].filter(Boolean)
-    if (details.stepPercent > 0) lines.push(stepPercentage(details.stepPercent))
-    lines.push(...stepInfoText(details.stepInfo))
-    if (details.archived) lines.push('Imported history')
-    if (details.flowUsed?.Name) lines.push('Flow: '+details.flowUsed.Name)
-    if (details.LibraryName) lines.push('Library: '+details.LibraryName)
-    if (details.RelativePath) lines.push((details.IsDirectory?'Folder: ':'File: ')+details.RelativePath)
-    if (details.AgentName) lines.push('Processing agent: '+details.AgentName)
-    if (details.ProcessingStarted) lines.push('Started: '+details.ProcessingStarted+' UTC')
-    if (details.ProcessingEnded) lines.push('Finished: '+details.ProcessingEnded+' UTC')
-    if (details.Additional?.MimeType) lines.push('Media type: '+details.Additional.MimeType)
-    if (details.OriginalSize != null) lines.push('Original size: '+details.OriginalSize.toLocaleString()+' bytes')
-    if (details.FinalSize != null) lines.push('Final size: '+details.FinalSize.toLocaleString()+' bytes')
+    if (details.step_percent > 0) lines.push(stepPercentage(details.step_percent))
+    lines.push(...stepInfoText(details.step_info))
+    if (details.blueprint_used?.Name) lines.push('Flow: '+details.blueprint_used.Name)
+    if (details.library_name) lines.push('Library: '+details.library_name)
+    if (details.relative_path) lines.push((details.is_folder?'Folder: ':'File: ')+details.relative_path)
+    if (details.worker_name) lines.push('Processing agent: '+details.worker_name)
+    if (details.started) lines.push('Started: '+details.started+' UTC')
+    if (details.finished) lines.push('Finished: '+details.finished+' UTC')
+    if (details.extra?.mime_type) lines.push('Media type: '+details.extra.mime_type)
+    if (details.original_bytes != null) lines.push('Original size: '+details.original_bytes.toLocaleString()+' bytes')
+    if (details.final_bytes != null) lines.push('Final size: '+details.final_bytes.toLocaleString()+' bytes')
     if (details.tags.length) lines.push('', 'Tags', ...details.tags)
-    if (details.executedParts?.length) {
+    if (details.executed_parts?.length) {
         lines.push('', 'Steps that ran')
-        for (const part of details.executedParts) {
+        for (const part of details.executed_parts) {
             lines.push(part.name+' · '+part.visits+' visit'+(part.visits===1?'':'s')+(part.part?' · '+part.part:''))
         }
     }
-    if (details.nodeResults?.length) {
+    if (details.steps?.length) {
         lines.push('', 'Node execution history')
-        for (const result of details.nodeResults) {
+        for (const result of details.steps) {
             const output = result.output == null ? 'No output' : 'Output '+result.output
-            lines.push([result.nodeName,result.nodeUid,result.part].filter(Boolean).join(' · ')+' · '+output+' · depth '+result.depth+' · '+(result.durationNs/1e6).toFixed(2)+' ms')
+            lines.push([result.name,result.element,result.step].filter(Boolean).join(' · ')+' · '+output+' · depth '+result.depth+' · '+(result.duration_ns/1e6).toFixed(2)+' ms')
         }
     }
     const properties = Object.entries(details.properties)
@@ -479,17 +478,17 @@ function templateInputs(doc,host){
     const controls=new Map()
     for(const field of doc.properties.fields){
         if(typeof field?.name!=='string'||!field.name) continue
-        const type=field.type??0
+        const type=field.type??'text'
         const label=make('label',field.name)
-        const input=make(type===4?'select':'input','')
-        const percent=type===31?make('select',''):null
-        if(type===4){
+        const input=make(type==='choice'?'select':'input','')
+        const percent=type==='amount'?make('select',''):null
+        if(type==='choice'){
             input.add(new Option('',''))
             for(const option of field.options||[]) if(typeof option==='string') input.add(fieldOption(option))
-        }else if(type===2) input.type='checkbox'
-        else if(type===1||type===6||type===31){
-            input.type=type===6?'range':'number'
-            if(type===6 || field.max>field.min){
+        }else if(type==='flag') input.type='checkbox'
+        else if(type==='integer'||type==='slider'||type==='amount'){
+            input.type=type==='slider'?'range':'number'
+            if(type==='slider' || field.max>field.min){
                 input.min=field.min??0
                 input.max=field.max??100
             }
@@ -497,7 +496,7 @@ function templateInputs(doc,host){
         const binding=templateBinding(doc,field)
         const current=binding.part?binding.part.settings?.[binding.key]:doc.properties.variables?.[binding.key]
         const initial=field.default??current
-        if(type===2) input.checked=initial===true||initial==='true'
+        if(type==='flag') input.checked=initial===true||initial==='true'
         else if(percent){
             input.min=field.max>field.min?field.min:-2147483648
             input.max=field.max>field.min?field.max:2147483647
@@ -508,7 +507,7 @@ function templateInputs(doc,host){
             percent.setAttribute('aria-label',field.name+' unit')
         }else if(initial!=null) input.value=String(initial)
         label.append(input)
-        if(type===6){
+        if(type==='slider'){
             if(field.inverse) input.style.direction='rtl'
             const display=make('output','')
             const showValue=()=>{display.value=input.value+(field.suffix||'')}
@@ -524,7 +523,7 @@ function templateInputs(doc,host){
     function value(control){
         if(control.percent) return control.input.value===''?null:
             {Value:control.input.valueAsNumber,Percentage:control.percent.value==='percent'}
-        if(control.type===2) return control.input.checked
+        if(control.type==='flag') return control.input.checked
         if(control.input.type==='number'||control.input.type==='range') return control.input.value===''?null:control.input.valueAsNumber
         return control.input.value
     }
@@ -603,9 +602,9 @@ const inputGroups=new Map([
 function flowGroup(flow){
     const doc=flow.steps.blueprint
     if(!doc)return 'File'
-    if(doc.type===2)return 'Subflows'
-    if(doc.type===3)return 'FileDrop'
-    const input=doc.steps.find(p=>p.type===0 || inputGroups.has(p.element))
+    if(doc.kind==="module")return 'Subflows'
+    if(doc.kind==="drop")return 'FileDrop'
+    const input=doc.steps.find(p=>p.type==='source' || inputGroups.has(p.element))
     return inputGroups.get(input?.element)||'Other'
 }
 async function readFormula(formula){
@@ -781,9 +780,9 @@ function flowItem(flow,canEdit,canPublish) {
     if(flow.steps.blueprint?.properties?.fields?.length) row.append(actionButton("Use template",()=>createFromTemplate(flow)))
     if(flow.steps.blueprint) row.append(actionButton('Open in editor',()=>{location.href='/blueprints/editor#'+flow.steps.blueprint.id}))
     const doc = flow.steps.blueprint
-    if(canPublish && (!doc || doc.type===0))
+    if(canPublish && (!doc || doc.kind==="process"))
         row.append(actionButton('Duplicate as drop form',()=>duplicate(true)))
-    if(canEdit && doc && doc.type!==3 && !doc.read_only){
+    if(canEdit && doc && doc.kind!=="drop" && !doc.read_only){
         const enabled = doc.enabled!==false
         row.append(actionButton(enabled?'Disable blueprint':'Enable blueprint',
             ()=>post('/flows',{action:'flow-state',uid:doc.id,enabled:!enabled})))
@@ -896,17 +895,17 @@ function jobItem(job) {
         row.append(forced)
     }
     if (choice) row.append(choice)
-    if (job.stepPercent > 0) {
+    if (job.step_percent > 0) {
         const progress = make('progress','')
         progress.max = 100
-        progress.value = job.stepPercent
+        progress.value = job.step_percent
         progress.setAttribute('aria-label',(job.stage || 'Current step')+' progress')
         const meter = make('div','')
         meter.className = 'step-progress'
-        meter.append(progress,stepPercentage(job.stepPercent))
+        meter.append(progress,stepPercentage(job.step_percent))
         row.append(meter)
     }
-    for (const line of stepInfoText(job.stepInfo)) {
+    for (const line of stepInfoText(job.step_info)) {
         const detail = make('small',line)
         detail.className = 'step-info'
         row.append(detail)

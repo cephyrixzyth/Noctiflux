@@ -13,7 +13,7 @@ import runner
 class ReprocessTests(unittest.TestCase):
     def test_agent_and_hold_survive_queue_transition(self):
         target = str(reprocess.agent_uid("other"))
-        doc = {"name":"Transfer", "type":0, "steps":[]}
+        doc = {"name":"Transfer", "kind": "process", "steps":[]}
         for key, kind, model in [("in",interchange.INPUT,{}), ("again",reprocess.KIND,{"worker":{"uid":target},"hold_minutes":2})]:
             label, inputs, outputs, typ, icon = interchange.TYPES[kind]
             doc["steps"].append(dict(id=key, element=kind, settings=model, inputs=inputs, outputs=outputs,

@@ -19,7 +19,7 @@
         input.disabled=true
         try{
           const doc=f.steps.blueprint
-          if(doc?.type===3) await post('/flows',{action:'flow-state',uid:doc.id,enabled:input.checked})
+          if(doc?.kind==="drop") await post('/flows',{action:'flow-state',uid:doc.id,enabled:input.checked})
           else await post('/drop-settings',{flow:f.id,published:input.checked})
         }catch(error){input.checked=published;byId('error').textContent=error.message}
         finally{input.disabled=false}
@@ -136,16 +136,16 @@
   const picker=byId('upload'), flowSelect=byId('published')
   let publications=[]
   const controls=new Map(), fieldsHost=byId('uploadFields')
-  const requiredKinds=new Set([0,1,3,7])
+  const requiredKinds=new Set(['text','long_text','number','image'])
   const imagePreviews=new Set()
   fieldsHost.addEventListener('input',updateFields)
   function selectedPublication(){
     return publications.find(flow=>String(flow.id)===flowSelect.value)
   }
   function controlValue(field, control){
-    if(field.type===2) return control.checked
-    if(field.type===7) return control.files[0]
-    if(field.type===3||field.type===5) return control.valueAsNumber
+    if(field.type==='flag') return control.checked
+    if(field.type==='image') return control.files[0]
+    if(field.type==='number'||field.type==='slider') return control.valueAsNumber
     return control.value
   }
   function matchesUploadCondition(expression, value){
@@ -177,7 +177,7 @@
       const choice=field.options?.find(item=>item.value===values[key])
       tokens+=choice?.tokens??0
       const controller=controls.get(field.conditionField)
-      if(controller && controller.field.type!==7)
+      if(controller && controller.field.type!=='image')
         wrapper.hidden=!matchesUploadCondition(field.conditionValue,controller.control.value)
       if(requiredKinds.has(field.type)) control.required=!wrapper.hidden
     }
@@ -231,7 +231,7 @@
     controls.clear()
     for(const field of selectedPublication()?.fields??[]){
       const name='field_'+field.variable
-      const radio=field.type===6
+      const radio=field.type==='radio'
       const wrapper=document.createElement(radio?'fieldset':'label')
       let control
       if(radio){
@@ -248,18 +248,18 @@
         }
       }else{
         wrapper.textContent=field.name
-        control=document.createElement(field.options?'select':field.type===1?'textarea':'input')
+        control=document.createElement(field.options?'select':field.type==='long_text'?'textarea':'input')
         control.name=name
         if(field.options){
           for(const choice of field.options) control.add(new Option(choiceLabel(choice),choice.value))
-        }else if(field.type===2){
+        }else if(field.type==='flag'){
           control.type='checkbox'
-        }else if(field.type===3 || field.type===5){
-          control.type=field.type===5?'range':'number'
+        }else if(field.type==='number' || field.type==='slider'){
+          control.type=field.type==='slider'?'range':'number'
           if(field.minimum!==null) control.min=String(field.minimum)
           if(field.maximum!==null) control.max=String(field.maximum)
           if(field.default != null) control.value=String(field.default)
-        }else if(field.type===7){
+        }else if(field.type==='image'){
           control.type='file'
           control.name='image:'+name
           control.accept='image/*'
@@ -267,7 +267,7 @@
           control.autocomplete='off'
         }
         wrapper.append(control)
-        if(field.type===7) wrapper.append(...imageField(control))
+        if(field.type==='image') wrapper.append(...imageField(control))
       }
       if(field.description){
         const help=document.createElement('small')

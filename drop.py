@@ -109,8 +109,8 @@ def submission_details(con, job):
                          LEFT JOIN drop_owners o ON o.job=s.job WHERE s.job=?""",(job,)).fetchone()
     if row:
         owner, flow, name, cost, mime = row
-        return dict(FileDropUserUid=str(uuid.UUID(owner)) if owner else None,
-                    FileDropFlowUid=flow, ShortName=name, TokenCost=cost, MimeType=mime)
+        return dict(drop_user_id=str(uuid.UUID(owner)) if owner else None,
+                    drop_blueprint_id=flow, short_name=name, token_cost=cost, mime_type=mime)
 
 
 def published(con, *, with_uid=False):
@@ -375,7 +375,7 @@ def publish(con, obj):
         encoded = con.execute("SELECT steps FROM flows WHERE id=?", (key,)).fetchone()[0]
         parsed = json.loads(encoded)
         doc = parsed.get("blueprint") if isinstance(parsed,dict) else None
-        if doc and doc.get("type")==3:
+        if doc and doc.get("kind") == "drop":
             publish_native(con,key,doc["id"],doc.get("drop_options"))
         else:
             con.execute("INSERT OR IGNORE INTO drop_flows(flow,uid) VALUES(?,?)", (key,str(uuid.uuid4())))
@@ -978,7 +978,7 @@ def handler(db, data, wake):
                             raise drop_multipart.Rejected("Unknown FileDrop field.", 401)
                         # Native forms omit unchecked checkboxes and send "on" for checked boxes.
                         for field in fields:
-                            if field["type"] == 2:
+                            if field["type"] == "flag":
                                 variable = field["variable"]
                                 if values.setdefault(variable, False) == "on":
                                     values[variable] = True
@@ -1001,7 +1001,7 @@ def handler(db, data, wake):
                         relative = str(Path("file-drop-users") / str(uuid.UUID(owner[0])) / "unprocessed" /
                                        str(uuid.UUID(key)) / (str(uuid.uuid4()) + Path(name).suffix))
                         native = agent_flow_plans.native_document(json.loads(plan))
-                        if native and native.get("type") == 3:
+                        if native and native.get("kind") == "drop":
                             upload = drop_retention.OwnedUpload.create(data, key, owner[0], relative)
                     con.execute("INSERT INTO drop_submissions(digest,job,relative,flow_uid) VALUES(?,?,?,?)",
                                 (digest, key, relative, publication[0]))

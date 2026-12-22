@@ -300,29 +300,29 @@ def collect(server, jobs, progress=print, client=None, *, on_job=None, initial_s
                 if on_job and reported_states[key] != state_name:
                     on_job(source, state_name, job_id=key)
                 reported_states[key] = state_name
-                percent = j.get("stepPercent")
+                percent = j.get("step_percent")
                 if on_progress and j["status"] == "Running" and type(percent) in (int, float) and 0 <= percent <= 100:
                     details = {"job_id": key, "label": j.get("stage")}
                     if report_fps:
-                        info = j.get("stepInfo")
+                        info = j.get("step_info")
                         value = info.get("FPS") if isinstance(info, dict) else None
                         try:
                             details["fps"] = float(value) if type(value) in (str, int, float) else None
                         except (ValueError, OverflowError):
                             details["fps"] = None
                     if report_overall:
-                        overall = j.get("overallPercent")
+                        overall = j.get("overall_percent")
                         if type(overall) in (int, float) and 0 <= overall <= 100:
                             details["overall"] = overall
                     on_progress(source, "Processing", percent, **details)
                 continue
             if j["status"] == "Complete":
-                delivery = (j.get("Additional") or {}).get("FluxOutput")
+                delivery = (j.get("extra") or {}).get("flux_output")
                 if destination is None:
                     label = f"{delivery['FolderName']}/{delivery['RelativePath']}" if delivery else None
                     if on_job:
-                        on_job(source,"Completed",job_id=key,final_bytes=j.get("FinalSize"),result_label=label)
-                elif j.get("stage") == "No output file" and j.get("FinalSize") is None:
+                        on_job(source,"Completed",job_id=key,final_bytes=j.get("final_bytes"),result_label=label)
+                elif j.get("stage") == "No output file" and j.get("final_bytes") is None:
                     progress(f"{j['name']} completed without an output file")
                     if on_job:
                         on_job(source, "Completed", job_id=key)
@@ -332,9 +332,9 @@ def collect(server, jobs, progress=print, client=None, *, on_job=None, initial_s
                     try:
                         notify = (lambda percent: on_progress(source, "Downloading", percent, job_id=key)) if on_progress else None
                         should_stop = None if cancelled is None else lambda: cancelled(source, key)
-                        target = download_result(open_request, base, key, destination, j.get("FinalSize"),
+                        target = download_result(open_request, base, key, destination, j.get("final_bytes"),
                                                  should_stop, on_progress=notify)
-                        if j.get("hasExtras") is True:
+                        if j.get("has_extras") is True:
                             try:
                                 download_extras(open_request, base, key, target, should_stop)
                             except TransferCancelled:

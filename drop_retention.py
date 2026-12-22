@@ -256,12 +256,12 @@ def check_queued_upload(con, data, job, steps, agent_name):
             definition = native_document(json.loads(steps))
         else:
             definition = None
-        if definition and definition.get("type") == 3:
+        if definition and definition.get("kind") == "drop":
             row = con.execute("""SELECT o.user,s.relative FROM drop_submissions s
                 JOIN drop_owners o ON o.job=s.job JOIN jobs j ON j.id=s.job
                 JOIN report_jobs r ON r.job=j.id
                 WHERE j.id=? AND r.attempt=0 AND s.relative IS NOT NULL
-                  AND json_extract(j.steps,'$.blueprint.type')=3
+                  AND json_extract(j.steps,'$.blueprint.kind')='drop'
                   AND NOT EXISTS(SELECT 1 FROM report_previous_job_times WHERE job=j.id)""", (job,)).fetchone()
             if row:
                 upload = OwnedUpload.create(data, job, *row)

@@ -116,7 +116,7 @@ def flow_identity(con, job):
                 plan = plan["definitions"].get(str(plan.get("root")))
             if isinstance(plan, dict):
                 uid = plan.get("blueprint", {}).get("id")
-    return {"Uid":uid, "Name":name}
+    return {"id":uid, "name":name}
 
 
 def tag_ids(value):

@@ -1011,8 +1011,8 @@ def failed_native_element(con, job, reason, *, saved_script=False, script_part=N
         if failure_targets is None:
             encoded, = con.execute("SELECT steps FROM jobs WHERE id=?", (job,)).fetchone()
             plan = json.loads(encoded)
-            failure_targets = goto_transfer_parts(plan, 1)
-            subflow_targets = goto_transfer_parts(plan, 2)
+            failure_targets = goto_transfer_parts(plan, "failure")
+            subflow_targets = goto_transfer_parts(plan, "module")
         part = part.casefold()
         if part in failure_targets:
             return (name or elements.short(GOTO_FLOW)) if script_part is None else None
@@ -1036,19 +1036,4 @@ def node_results(con, job, *, attempt=None):
     rows = con.execute("""SELECT part,output,depth,duration_ns,node_uid,node_name FROM node_results
                           WHERE job=? AND attempt=COALESCE(?,(SELECT attempt FROM report_jobs WHERE job=?),0)
                           ORDER BY rowid""", (job,attempt,job))
-    return [dict(part=part, output=output, depth=depth, durationNs=duration,nodeUid=uid,nodeName=name) for part,output,depth,duration,uid,name in rows]
-
-
-def executed_nodes(results):
-    """Serialize job history with ExecutedNode field names and 100 ns ticks."""
-    return [
-        {
-            "NodeName": row["nodeName"],
-            "NodeUid": row["nodeUid"],
-            "FlowPartUid": row["part"],
-            "ProcessingTime": row["durationNs"] // 100,
-            "Output": row["output"],
-            "Depth": row["depth"],
-        }
-        for row in results
-    ]
+    return [dict(step=part, element=uid, name=name, output=output, depth=depth, duration_ns=duration) for part,output,depth,duration,uid,name in rows]

@@ -40,7 +40,7 @@ def saved_elements(con):
 
     rows = []
     for doc in workflows.flow_catalog(con).values():
-        if doc.get("type") == 2:
+        if doc.get("kind") == "module":
             row = flow_editor_catalog.subflow_element(doc)
             rows.append(row | {"id": "module:" + doc["id"], "group": "Modules", "icon": None})
     for script in task_scripts.scripts(con, 0):
@@ -65,7 +65,7 @@ def palette(con=None):
             entry["saved"] = True
             if row.get("outcome_labels"):
                 entry["outcome_labels"] = row["outcome_labels"]
-        if row.get("type") in (0, 7):
+        if row.get("type") in ("source", "failure"):
             entry["source"] = True
         for key in ("tabs", "retired", "failure", "plugin"):
             if row.get(key):
@@ -94,7 +94,7 @@ def readiness(con, doc):
     import graph
     import interchange
 
-    if doc.get("type") == 1:
+    if doc.get("kind") == "failure":
         steps = failure_flows.native.compile_handler(doc, authored=True)
         bundle = failure_flows.named_script_bundle(con, steps)
         problems = [bundle["error"]] if bundle and bundle.get("error") else []
@@ -157,7 +157,7 @@ class Forbidden(Exception):
 def guard_drop(handler, *documents, as_drop=False):
     """Only an administrator may create or change a drop form from the console."""
     actor = getattr(handler, "audit_actor", None)
-    if actor is not None and actor[1] != "admin" and (as_drop or any(doc and doc.get("type") == 3 for doc in documents)):
+    if actor is not None and actor[1] != "admin" and (as_drop or any(doc and doc.get("kind") == "drop" for doc in documents)):
         raise Forbidden
 
 
@@ -174,7 +174,7 @@ def change(con, handler, identifier, action, fields):
         if type(as_drop) is not bool:
             raise ValueError("as_drop_form must be true or false")
         workflows.signed_audit(con, handler, route, "duplicate")
-        if previous["type"] == 3:
+        if previous["kind"] == "drop":
             key = workflows.duplicate_flow(con, key, document=previous, as_drop=as_drop)
             name, encoded = con.execute("SELECT name,steps FROM flows WHERE id=?", (key,)).fetchone()
             return workflows.flow_record(name, encoded, key, workflows.flow_namespace(con))
@@ -256,7 +256,7 @@ def serve(handler, con, suffix, body):
             doc = blueprint.decode(json.loads(body))
             if suffix:
                 return handler.reply(readiness(con, doc))
-            if sum(part["type"] in (0, 7) for part in doc["steps"]) != 1:
+            if sum(part["type"] in ("source", "failure") for part in doc["steps"]) != 1:
                 raise blueprint.BlueprintError("A blueprint needs exactly one source step")
             doc["properties"] = workflows.flow_properties(doc["properties"], for_storage=True)
             with con:
@@ -293,7 +293,7 @@ def serve(handler, con, suffix, body):
             if isinstance(incoming, dict) and "enabled" not in incoming:
                 doc["enabled"] = True
             guard_drop(handler, doc, as_drop=as_drop)
-            workflows.signed_audit(con, handler, "/failures" if doc["type"] == 1 else "/flows", "import")
+            workflows.signed_audit(con, handler, "/failures" if doc["kind"] == "failure" else "/flows", "import")
             with con:
                 con.execute("BEGIN IMMEDIATE")
                 stored = flow_packages.import_flow(con, doc, as_drop=as_drop)

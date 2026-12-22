@@ -40,7 +40,7 @@ def _element_in(uid):
     return uid
 
 
-INPUT_KINDS = {0: "text", 1: "integer", 2: "flag", 3: "folder", 4: "choice", 6: "slider"}
+INPUT_KINDS = ("text", "integer", "flag", "folder", "choice", "output", "slider", "amount")
 INPUT_KEYS = {"name": "name", "description": "help", "default": "default", "options": "options",
               "min": "min", "max": "max", "required": "required", "inverse": "inverse",
               "show_if": "show_if", "show_value": "show_value", "show_unless": "show_unless",
@@ -59,7 +59,7 @@ def _inputs_out(fields, drop):
         entry = {keys[key]: value for key, value in field.items() if key in keys and value is not None and value != ""
                  and (value is not False or key == "default")}
         if not drop:
-            entry["kind"] = INPUT_KINDS.get(field.get("type", 0), field.get("type", 0))
+            entry["kind"] = field.get("type", "text")
         result.append(entry | {key: value for key, value in field.items() if key not in keys and key != "type"})
     return result
 
@@ -70,15 +70,14 @@ def _inputs_in(fields, drop):
     if not isinstance(fields, list) or not all(isinstance(field, dict) for field in fields):
         raise BlueprintError("inputs must be a list of objects")
     keys = {published: stored for stored, published in (DROP_INPUT_KEYS if drop else INPUT_KEYS).items()}
-    kinds = {name: number for number, name in INPUT_KINDS.items()}
     result = []
     for position, field in enumerate(fields, 1):
         entry = {keys.get(key, key): value for key, value in field.items() if key != "kind"}
         if not drop and "kind" in field:
             kind = field["kind"]
-            if kind not in kinds and type(kind) is not int:
-                raise BlueprintError(f"Input {position}: kind must be one of " + ", ".join(kinds))
-            entry["type"] = kinds.get(kind, kind)
+            if kind not in INPUT_KINDS:
+                raise BlueprintError(f"Input {position}: kind must be one of " + ", ".join(INPUT_KINDS))
+            entry["type"] = kind
         if not isinstance(entry.get("name"), str) or not entry["name"].strip():
             raise BlueprintError(f"Input {position}: give it a name")
         result.append(entry)
@@ -87,7 +86,7 @@ def _inputs_in(fields, drop):
 
 def _saved_type(element):
     """Saved modules and saved scripts are ordinary steps, never the source of a blueprint."""
-    return 10 if element.startswith("SubFlow:") else 9 if element.startswith("Script:") else 0
+    return "module" if element.startswith("SubFlow:") else "script" if element.startswith("Script:") else "source"
 
 
 def _route_key(element, number):
@@ -107,11 +106,11 @@ def _route_number(element, key, where):
 def encode(doc):
     """Describe an engine document as a blueprint."""
     properties = doc.get("properties") or {}
-    result = {"format": FORMAT, "id": doc.get("id"), "name": doc.get("name"), "kind": KINDS[doc.get("type", 0)]}
+    result = {"format": FORMAT, "id": doc.get("id"), "name": doc.get("name"), "kind": doc.get("kind", "process")}
     optional = (("summary", doc.get("description") or properties.get("description")), ("author", properties.get("author")),
                 ("icon", doc.get("icon")), ("tags", doc.get("tags")), ("variables", properties.get("variables")),
                 ("inputs", _inputs_out(properties.get("fields"), False)),
-                ("form", _inputs_out(doc.get("fields"), True) if doc.get("type") == 3 else None),
+                ("form", _inputs_out(doc.get("fields"), True) if doc.get("kind") == "drop" else None),
                 ("outcomes", properties.get("outputs")), ("drop", doc.get("drop_options")))
     result.update({key: value for key, value in optional if value})
     result["enabled"] = bool(doc.get("enabled", False))
@@ -167,7 +166,7 @@ def decode(blueprint):
         raise BlueprintError("A blueprint needs a name")
     if blueprint.get("kind", "process") not in KINDS:
         raise BlueprintError("Blueprint kind must be one of: " + ", ".join(KINDS))
-    kind = KINDS.index(blueprint.get("kind", "process"))
+    kind = blueprint.get("kind", "process")
     steps = blueprint.get("steps")
     if not isinstance(steps, list) or not all(isinstance(step, dict) for step in steps):
         raise BlueprintError("A blueprint needs a list of steps")
@@ -224,17 +223,17 @@ def decode(blueprint):
             identifier = str(UUID(identifier))
         except (ValueError, TypeError, AttributeError):
             raise BlueprintError("Blueprint id must be a UUID") from None
-    properties = {"outputs": blueprint.get("outcomes") if kind == 2 else None,
+    properties = {"outputs": blueprint.get("outcomes") if kind == "module" else None,
                   "fields": _inputs_in(blueprint.get("inputs"), False) or [],
                   "variables": blueprint.get("variables") or {}}
     if blueprint.get("author"):
         properties["author"] = blueprint["author"]
     doc = {"name": name, "created": blueprint.get("created") or UNSET, "modified": blueprint.get("modified") or UNSET,
-           "enabled": bool(blueprint.get("enabled", False)), "revision": blueprint.get("revision", 1), "type": kind,
+           "enabled": bool(blueprint.get("enabled", False)), "revision": blueprint.get("revision", 0), "kind": kind,
            "tags": blueprint.get("tags"), "read_only": bool(blueprint.get("locked", False)),
            "default": bool(blueprint.get("default", False)), "description": blueprint.get("summary") or "",
            "icon": blueprint.get("icon"), "properties": properties,
-           "fields": _inputs_in(blueprint.get("form"), True) if kind == 3 else None, "drop_options": blueprint.get("drop"),
+           "fields": _inputs_in(blueprint.get("form"), True) if kind == "drop" else None, "drop_options": blueprint.get("drop"),
            "steps": parts}
     if identifier is not None:
         doc = {"id": identifier, **doc}

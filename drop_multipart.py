@@ -181,30 +181,30 @@ def upload_form(uid, proof, declarations):
             price = option["tokens"]
             return f"{title} (+{price} tokens)" if price else title
 
-        if kind == 6:
+        if kind == "radio":
             options = "".join(
                 f'<label><input type="radio" name="{name}" value="{escape(option["value"])}"'
                 f'{(" checked" if index == 0 else "")}>{option_label(option)}</label>'
                 for index, option in enumerate(field["options"]))
             return f'<fieldset class="field"{condition}><legend>{label}</legend>{options}{description}</fieldset>'
-        if kind == 4:
+        if kind == "choice":
             options = "".join(
                 f'<option value="{escape(option["value"])}">{option_label(option)}</option>'
                 for option in field["options"])
             control = f'<select name="{name}">{options}</select>'
-        elif kind == 2:
+        elif kind == "flag":
             control = f'<input type="checkbox" name="{name}">'
-        elif kind == 1:
+        elif kind == "long_text":
             control = f'<textarea name="{name}" autocomplete="off" required></textarea>'
-        elif kind == 7:
+        elif kind == "image":
             control = f'<input type="file" name="image:{name}" accept="image/*" required>'
-        elif kind in (3, 5):
-            input_type = "number" if kind == 3 else "range"
+        elif kind in ("number", "slider"):
+            input_type = "number" if kind == "number" else "range"
             bounds = "".join(f' {attr}="{field[key]}"' for attr,key in (("min","minimum"),("max","maximum"))
                              if field.get(key) is not None)
             default = field["default"]
             current = f' value="{escape(str(default))}"' if default is not None else ""
-            required = " required" if kind == 3 else ""
+            required = " required" if kind == "number" else ""
             control = f'<input type="{input_type}" name="{name}"{current}{bounds}{required}>'
         else:
             control = f'<input type="text" name="{name}" autocomplete="off" required>'

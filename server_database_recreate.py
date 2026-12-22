@@ -356,7 +356,7 @@ class Merge:
             if key in processing_uids:
                 processing[processing_uids[key][0]].append(key)
                 native = json_object(steps).get("blueprint") or {}
-                kinds[key] = native.get("type", 0)
+                kinds[key] = native.get("kind", "process")
         for key, uid in db.execute("""SELECT f.id,COALESCE(i.uid,e.uid) FROM failure_flows f
                 JOIN failure_export_ids e ON e.handler=f.id
                 LEFT JOIN native_failure_imports i ON i.handler=f.id"""):

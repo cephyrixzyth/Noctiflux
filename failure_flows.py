@@ -253,7 +253,7 @@ def save_graph(con, obj):
     import public_workflows as workflows
 
     doc = obj.get("document")
-    if not isinstance(doc,dict) or type(doc.get("type")) is not int or doc["type"] != 1:
+    if not isinstance(doc,dict) or doc.get("kind") != "failure":
         raise ValueError("Choose a Failure Flow graph.")
     identifier = workflows.uid(doc.get("id"))
     if identifier == EMPTY_UID:
@@ -271,7 +271,7 @@ def save_graph(con, obj):
         ):
             raise Conflict("A workflow already uses this identifier.")
         previous = None
-        change = {**workflows.FLOW_DEFAULTS,"type":1,"id":identifier}
+        change = {**workflows.FLOW_DEFAULTS,"kind": "failure","id":identifier}
     else:
         state = editor_state(con,handler)
         previous = state["document"]
@@ -434,7 +434,7 @@ def library_plan(con, flow):
         return None
     uid, handler, name, steps = row
     actions = json.loads(steps)
-    definition = {"assignedFailure":actions,"blueprint":{"id":uid,"type":1,"name":name}}
+    definition = {"assignedFailure":actions,"blueprint":{"id":uid,"kind": "failure","name":name}}
     if bundle := named_script_bundle(con,actions):
         definition["failureScriptBundle"] = bundle
     try:

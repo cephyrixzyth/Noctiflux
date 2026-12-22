@@ -120,12 +120,6 @@ class ReportingTests(unittest.TestCase):
             reporting.begin_step(job, "retry", "third", "Third")
             self.assertEqual(reporting.step_info(job, "Running", "Third"), {})
 
-    def test_executed_node_serialization(self):
-        result = dict(part="part", output=0, depth=-1, durationNs=195099, nodeUid="element", nodeName="Complete")
-        self.assertEqual(reporting.executed_nodes([result]), [
-            dict(NodeName="Complete", NodeUid="element", FlowPartUid="part", ProcessingTime=1950, Output=0, Depth=-1)
-        ])
-
     def test_old_element_counts_and_duplicate_labels(self):
         with tempfile.TemporaryDirectory() as tmp:
             con = sqlite3.connect(':memory:')
@@ -161,7 +155,7 @@ class ReportingTests(unittest.TestCase):
             self.assertTrue(all(live[k] for k in ('queued','started','finished')))
             reporting.record_element(con,'test','Copy','part')
             reporting.record_result(con,'test','old',1,0,500)
-            self.assertEqual(reporting.node_results(con,'test')[0]['part'],'old')
+            self.assertEqual(reporting.node_results(con,'test')[0]['step'],'old')
             con.execute("UPDATE jobs SET status='Queued' WHERE id='test'")
             self.assertEqual(reporting.node_results(con,'test'), [])
             self.assertEqual(reporting.job_elements(con,'test'), [])
@@ -170,7 +164,7 @@ class ReportingTests(unittest.TestCase):
             self.assertEqual(reporting.element_counts(con,0,2**62),[{'element':'Copy','count':2}])
             con.execute("UPDATE jobs SET status='Running' WHERE id='test'")
             reporting.record_result(con,'test','new',1,0,300)
-            self.assertEqual([r['part'] for r in reporting.node_results(con,'test')], ['new'])
+            self.assertEqual([r['step'] for r in reporting.node_results(con,'test')], ['new'])
             con.execute("UPDATE jobs SET status='Queued' WHERE id='test'")
             reporting.setup(con,folder)
             live = reporting.snapshot(con)[0]

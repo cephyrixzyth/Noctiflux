@@ -15,7 +15,7 @@ NAMESPACE = UUID("6b1f0c52-8d1e-4f0a-9a57-48656c6c6669")
 UNSET = "0001-01-01T00:00:00"
 
 
-def starter(name, summary, icon, steps, kind=0, drop=None, fields=None):
+def starter(name, summary, icon, steps, kind="process", drop=None, fields=None):
     """Build one starter document.
 
     Each step is ``(key, element, title, settings, routes)``; ``routes`` maps an outcome number to
@@ -37,7 +37,7 @@ def starter(name, summary, icon, steps, kind=0, drop=None, fields=None):
               "show_if": identity[field["show_if"][0]] + "." + field["show_if"][1]
               if field["show_if"] else ""} for field in fields] if fields is not None else None
     return {"id": str(uuid5(NAMESPACE, name)), "name": name, "created": UNSET, "modified": UNSET,
-            "enabled": False, "revision": 1, "type": kind, "tags": None, "read_only": False, "default": False,
+            "enabled": False, "revision": 1, "kind": kind, "tags": None, "read_only": False, "default": False,
             "description": summary, "icon": icon, "properties": {"outputs": None, "fields": [], "variables": {}},
             "fields": bound, "drop_options": drop, "steps": parts}
 
@@ -77,7 +77,7 @@ def _reading(name, summary, extension, element, settings):
 def _alert(name, summary, element, settings):
     return starter(name, summary, "fas fa-bell:#FF8A65", [
         ("source", "flow.failure_input", None, {}, {1: "send"}),
-        ("send", element, None, {"message": "{file.path}", **settings}, {})], kind=1)
+        ("send", element, None, {"message": "{file.path}", **settings}, {})], kind="failure")
 
 
 @lru_cache(maxsize=1)
@@ -104,17 +104,17 @@ def definitions():
                     ("source", "image.input", None, {}, {1: "convert"}),
                     ("convert", "image.convert", None, {"format": "Jpeg", "quality": 70}, {1: "hand"}),
                     ("hand", "drop.move_to_user_folder", None, {}, {})],
-                kind=3,
+                kind="drop",
                 drop={"tokens": 5, "extensions": ["jpeg", "jpe", "jpg", "png", "tiff", "bmp", "webp", "heic", "tga", "avif"],
                       "max_file_size": 10000000, "preview_mode": 1},
                 fields=[{"name": "format", "variable": ("convert", "format"), "description": "",
-                         "show_if": None, "show_value": "", "type": 6,
+                         "show_if": None, "show_value": "", "type": "radio",
                          "data": {"options": [{"name": "WebP", "value": "WebP", "tokens": 0},
                                               {"name": "JPEG", "value": "Jpeg", "tokens": 0},
                                               {"name": "GIF", "value": "Gif", "tokens": 1},
                                               {"name": "PNG", "value": "Png", "tokens": 2}]}},
                         {"name": "quality", "variable": ("convert", "quality"), "description": "",
-                         "show_if": ("convert", "format"), "show_value": "/(jpeg|webp)/", "type": 5,
+                         "show_if": ("convert", "format"), "show_value": "/(jpeg|webp)/", "type": "slider",
                          "data": {"min": 1, "max": 100, "default": 70}}]),
     ]
 
@@ -165,7 +165,7 @@ def restore(con, replace=False):
     changed = 0
     for seed in definitions():
         doc = dict(seed)
-        choices = handlers if doc["type"]==1 else rows
+        choices = handlers if doc["kind"] == "failure" else rows
         current = find_target(choices,doc["name"],doc["id"])
         if not current and flow_lifecycle.linked_id(con, doc["id"]) is not None:
             continue
@@ -173,7 +173,7 @@ def restore(con, replace=False):
             continue
         if current and current["uid"]:
             doc["id"] = current["uid"]
-        if doc["type"]==1:
+        if doc["kind"] == "failure":
             if restore_failure(con,doc,current):
                 changed += 1
             continue

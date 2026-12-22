@@ -40,7 +40,7 @@ class SystemTaskTests(unittest.TestCase):
 
             def file_for(phase):
                 cause, status = phase
-                return tasks.script_variables(con, job, cause, app.DATA, status)["LibraryFile"]
+                return tasks.script_variables(con, job, cause, app.DATA, status)["file"]
 
             with closing(app.db()) as con, con:
                 con.execute("INSERT INTO jobs(id,name,status) VALUES(?,'sample.txt','Queued')", (job,))
@@ -54,27 +54,26 @@ class SystemTaskTests(unittest.TestCase):
                 file_properties.store_workflow_metadata(con, job, {"Video Codec":"h264"}, {"Video Codec":"hevc"})
                 reporting.record_result(con, job, "part", 1, 0, 100000, "Fixture.Step", "Fixture Step")
 
-                phase_fields = ("Status","OriginalSize","FinalSize","ProcessingStarted","ProcessingEnded","ProcessingTime",
-                                "FailureReason","AgentName","OutputPath","ExecutedNodes","OriginalMetadata","FinalMetadata",
-                                "NoLongerExistsAfterProcessing","DateModified")
+                phase_fields = ("status","original_bytes","final_bytes","started","finished","seconds",
+                                "failure","worker","output_path","steps","metadata","source_missing","modified")
                 for state, phase in ((admitted,added),(started,processing)):
                     delayed = file_for(phase)
                     self.assertEqual({field:delayed[field] for field in phase_fields},
                                      {field:state[field] for field in phase_fields})
                 completed = file_for(("File processed","Complete"))
-                self.assertEqual(completed["FinalSize"],8)
-                self.assertEqual(completed["FinalMetadata"],{"Video Codec":"hevc"})
-                self.assertEqual(completed["ExecutedNodes"][0]["NodeName"],"Fixture Step")
+                self.assertEqual(completed["final_bytes"],8)
+                self.assertEqual(completed["metadata"]["final"],{"Video Codec":"hevc"})
+                self.assertEqual(completed["steps"][0]["name"],"Fixture Step")
                 con.execute("UPDATE report_jobs SET agent='Local' WHERE job=?", (job,))
                 processed = tasks.script_variables(con, job, "File processed", app.DATA, "Cancelled")
                 failure = tasks.script_variables(con, job, "File process failure", app.DATA, "Cancelled")
-                self.assertEqual(processed["LibraryFile"], failure["LibraryFile"])
-                cancelled = failure["LibraryFile"]
-                self.assertEqual(cancelled["Status"], 4)
-                self.assertEqual(cancelled["FailureReason"], "Aborted by user")
-                self.assertEqual(cancelled["OutputPath"], cancelled["Name"])
-                self.assertEqual(processed["OutputPath"], cancelled["Name"])
-                self.assertNotIn("OutputPath", failure)
+                self.assertEqual(processed["file"], failure["file"])
+                cancelled = failure["file"]
+                self.assertEqual(cancelled["status"], "failed")
+                self.assertEqual(cancelled["failure"], "Aborted by user")
+                self.assertEqual(cancelled["output_path"], cancelled["path"])
+                self.assertEqual(processed["output_path"], cancelled["path"])
+                self.assertNotIn("output_path", failure)
 
     def save(self,trigger,action,**extra):
         with self.db:

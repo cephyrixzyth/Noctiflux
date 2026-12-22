@@ -136,7 +136,7 @@ def rows():
             fields.append(row)
         outputs = len(element["outcomes"])
         row = {"id": element["uid"], "label": element["label"], "group": element["group"],
-               "icon": element["icon"], "type": 3 if outputs > 1 else 2, "inputs": 1, "outputs": outputs,
+               "icon": element["icon"], "type": "logic" if outputs > 1 else "process", "inputs": 1, "outputs": outputs,
                "outcomes": list(element["outcomes"]), "settings": fields, "tabs": [],
                "defaults": {field["name"]: field["default"] for field in element["fields"]},
                "plugin": element["plugin"]}

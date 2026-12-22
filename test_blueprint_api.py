@@ -70,7 +70,7 @@ class BlueprintApiTests(SignedRequests, unittest.TestCase):
         rows = {row["id"]: row for row in self.send("GET", "/api/blueprints/elements")[1]}
         entry = rows["module:" + saved_module["id"]]
         self.assertEqual((entry["label"], entry["group"], entry["saved"]), ("Shared steps", "Modules", True))
-        base = blueprint.encode(next(d for d in flow_defaults.definitions() if d["type"] == 0))
+        base = blueprint.encode(next(d for d in flow_defaults.definitions() if d["kind"] == "process"))
         base.pop("id", None)
         code, target = self.send("POST", "/api/blueprints", {**base, "name": "Target"})
         self.assertEqual(code, 200, target)
@@ -141,7 +141,7 @@ class BlueprintApiTests(SignedRequests, unittest.TestCase):
     def test_check_reports_whether_a_blueprint_can_run(self):
         import blueprint
         import flow_defaults
-        starter = blueprint.encode(next(d for d in flow_defaults.definitions() if d["type"] == 0))
+        starter = blueprint.encode(next(d for d in flow_defaults.definitions() if d["kind"] == "process"))
         code, reply = self.send("POST", "/api/blueprints/check", starter)
         self.assertEqual((code, reply["runnable"], reply["problems"]), (200, True, []), reply)
         self.assertEqual(self.send("GET", "/api/blueprints"), (200, []))

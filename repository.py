@@ -228,7 +228,7 @@ def cleanup_patterns(fields):
     }
     patterns = []
     for field in fields or []:
-        if field.get("type") == 5:
+        if field.get("type") == "output":
             patterns = list(field.get("options") or [])
     for index in reversed(range(len(patterns))):
         group = groups.get(patterns[index])
@@ -241,21 +241,21 @@ def cleanup_patterns(fields):
 def output_fields(fields, move_id):
     result = []
     for field in fields:
-        if field.get("type") != 5:
+        if field.get("type") != "output":
             result.append(field)
             continue
         common = {"required":False, "show_unless":False}
         save = dict(common, show_if="Output_File", show_value="Save to Folder")
         result.extend([
-            dict(common, name="Output_File", type=4, description="Where the newly converted file should be saved to",
+            dict(common, name="Output_File", type="choice", description="Where the newly converted file should be saved to",
                  options=["Replace Original","Save to Folder"], show_if="", show_value=""),
-            dict(save, name="Destination_Folder", type=3, description="The folder where the converted file will be saved to",
+            dict(save, name="Destination_Folder", type="folder", description="The folder where the converted file will be saved to",
                  fills=move_id + ".destination_path"),
-            dict(save, name="Delete_Original", type=2, description="If the original file should be deleted or not",
+            dict(save, name="Delete_Original", type="flag", description="If the original file should be deleted or not",
                  fills=move_id + ".delete_original"),
         ])
         if field.get("options"):
-            result.append(dict(common, name="Delete_Directory_If_Empty", type=2,
+            result.append(dict(common, name="Delete_Directory_If_Empty", type="flag",
                                description="If the source directory should be deleted if it is now empty",
                                show_if="Delete_Original", show_value="true"))
     return result
@@ -269,7 +269,7 @@ def resolve_output_path(steps, options):
     parts = [part for part in (document or {}).get("steps", [])
              if part.get("element") == interchange.OUTPUT_PATH]
     fields = ((document or {}).get("properties") or {}).get("fields") or []
-    configured = any(f.get("name") == "Output_File" and f.get("type") == 4 and
+    configured = any(f.get("name") == "Output_File" and f.get("type") == "choice" and
                      f.get("options") == ["Replace Original","Save to Folder"] for f in fields)
     if not nodes and not parts and not (configured and "outputMode" in options):
         return steps
@@ -299,7 +299,7 @@ def resolve_output_path(steps, options):
             raise ValueError("Delete Original must be a boolean")
         patterns = cleanup_patterns(props.get("fields"))
         cleanup = options.get("deleteDirectoryIfEmpty",False)
-        has_cleanup = bool(patterns) or any(f.get("name")=="Delete_Directory_If_Empty" and f.get("type")==2 for f in fields)
+        has_cleanup = bool(patterns) or any(f.get("name")=="Delete_Directory_If_Empty" and f.get("type")=="flag" for f in fields)
         if type(cleanup) is not bool or (cleanup and not (delete and has_cleanup and mode=="Save to Folder")):
             raise ValueError("Directory cleanup requires source deletion and template file patterns")
         if has_cleanup:
@@ -332,7 +332,7 @@ def resolve_output_path(steps, options):
                                      x=part.get("x",0), y=part.get("y",0),
                                      inputs=ins, outputs=outs, type=typ, icon=image, settings=target_model))
             part.update(name="Output_File", label="", element="logic.if_text",
-                        inputs=1, outputs=2, type=3, icon="fas fa-question",
+                        inputs=1, outputs=2, type="logic", icon="fas fa-question",
                         settings={"outputs":2,"options":["Replace Original","Save to Folder"],"variable":"Output_File"},
                         links=[{"input":1,"output":n,"target":branch["id"]}
                                            for n,branch in enumerate(branches,1)])

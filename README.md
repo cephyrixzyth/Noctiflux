@@ -292,7 +292,7 @@ its `add_Output` and `add_Error` callbacks to handle lines while the
 process runs. The worker uses its existing operator approval directory
 for the exact script and its pinned Shared modules.
 
-Use **Tasks** to create a System script in JavaScript, attach it to a scheduled or file-event task, and check its run history. 
+Use **Tasks** to create a System script in JavaScript, attach it to a scheduled or file-event task, and check its run history. A script attached to a file event can read `vars.get("file")`, the same record `GET /api/files/{id}` answers (`id`, `path`, `status`, `blueprint`, `library`, `worker`, `original_bytes`, `final_bytes`, `steps`, `metadata` and the rest), plus `vars.get("library")`, `vars.get("file_name")` and, once a file is done, `vars.get("output_path")`.
 
 Saved scripts live at `/api/scripts`:
 

@@ -284,12 +284,12 @@ class DropHTTPTests(unittest.TestCase):
 
         entry, finish = str(uuid4()), str(uuid4())
         document = {
-            "name":"Fixture", "id":str(uuid4()), "type":3,
-            "fields":[{"name":"Scale","variable":"scale","type":3,"data":{"min":2,"max":5}}],
+            "name":"Fixture", "id":str(uuid4()), "kind": "drop",
+            "fields":[{"name":"Scale","variable":"scale","type":"number","data":{"min":2,"max":5}}],
             "steps":[
-                {"id":entry,"element":"file.input","type":0,"settings":{},
+                {"id":entry,"element":"file.input","type":"source","settings":{},
                  "inputs":0,"outputs":1,"links":[{"input":1,"output":1,"target":finish}]},
-                {"id":finish,"element":"flow.complete","type":3,"settings":{},
+                {"id":finish,"element":"flow.complete","type":"logic","settings":{},
                  "inputs":1,"outputs":0,"links":[]},
             ],
         }
@@ -876,11 +876,11 @@ class DropHTTPTests(unittest.TestCase):
         for key in ("FFmpeg", "FFmpegVMAF"):
             with self.subTest(executable_field=key):
                 selection = {key: "/tools/ffmpeg"}
-                text_field = {"name": key, "variable": key, "type": 0}
+                text_field = {"name": key, "variable": key, "type": "text"}
                 with self.assertRaisesRegex(ValueError, "Executable paths require configured choices"):
                     drop_fields.validate([text_field], selection)
                 option = {"name": "Installed tool", "value": "/tools/ffmpeg", "tokens": 0}
-                choice_field = {**text_field, "type": 4, "options": [option]}
+                choice_field = {**text_field, "type": "choice", "options": [option]}
                 self.assertEqual(drop_fields.validate([choice_field], selection), (selection, 0))
 
     def test_image_fields_keep_image_media_type_and_validate_base64(self):
@@ -888,7 +888,7 @@ class DropHTTPTests(unittest.TestCase):
 
         import drop_fields
 
-        fields = drop_fields.schema({"fields": [{"name": "Overlay", "variable": "overlay", "type": 7}]})
+        fields = drop_fields.schema({"fields": [{"name": "Overlay", "variable": "overlay", "type": "image"}]})
         for media_type in ("image/bmp", "image/svg+xml", "image/AVIF", "image/vnd.noctiflux.fixture"):
             with self.subTest(media_type=media_type):
                 values = {"overlay": f"data:{media_type};base64,AQID"}
@@ -1050,9 +1050,9 @@ class DropHTTPTests(unittest.TestCase):
                     with closing(db()) as con, con:
                         key,name=con.execute("SELECT id,name FROM jobs").fetchone()
                         submission=drop.submission_details(con,key)
-                        self.assertEqual(submission["ShortName"],"hello.txt")
-                        self.assertEqual(submission["TokenCost"],0)
-                        self.assertEqual(submission["FileDropFlowUid"],con.execute("SELECT uid FROM drop_flows").fetchone()[0])
+                        self.assertEqual(submission["short_name"],"hello.txt")
+                        self.assertEqual(submission["token_cost"],0)
+                        self.assertEqual(submission["drop_blueprint_id"],con.execute("SELECT uid FROM drop_flows").fetchone()[0])
                         folder=data/key
                         result=apply('Gzip compress',folder/'input',folder/'output',name)
                         con.execute("UPDATE jobs SET status='Complete',result=? WHERE id=?",(result,key))

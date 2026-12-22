@@ -5,6 +5,8 @@ import json
 import re
 from uuid import UUID
 
+TYPES = ("text", "long_text", "flag", "number", "choice", "slider", "radio", "image")
+
 INTEGER = re.compile(r"[+-]?[0-9]{1,10}\Z")
 IMAGE_MEDIA_TYPE = r"(?ai:image/[a-z0-9][a-z0-9!#$&^_.+-]{0,126})"
 IMAGE_MIME = re.compile(IMAGE_MEDIA_TYPE)
@@ -27,7 +29,7 @@ def schema(doc):
         kind = row.get("type")
         data = row.get("data") or {}
         if (not isinstance(name, str) or not name.strip() or not isinstance(key, str) or not key.strip()
-                or len(key) > 200 or key in seen or type(kind) is not int or kind not in range(8)
+                or len(key) > 200 or key in seen or kind not in TYPES
                 or not isinstance(data, dict)):
             raise ValueError("Invalid or duplicate FileDrop field")
         seen.add(key)
@@ -37,7 +39,7 @@ def schema(doc):
                 "conditionValue":row.get("show_value") or ""}
         if not all(isinstance(item[label], str) for label in ("description", "conditionField", "conditionValue")):
             raise ValueError("Invalid FileDrop field description or condition")
-        if kind in (3, 5):
+        if kind in ("number", "slider"):
             for field, stored in (("minimum", "min"), ("maximum", "max")):
                 bound = data.get(stored)
                 if bound is not None and type(bound) is not int:
@@ -45,7 +47,7 @@ def schema(doc):
                 item[field] = bound
             if item["minimum"] is not None and item["maximum"] is not None and item["minimum"] > item["maximum"]:
                 raise ValueError("Invalid FileDrop field bounds")
-        if kind in (4, 6):
+        if kind in ("choice", "radio"):
             allowed = data.get("options")
             if not isinstance(allowed, list) or not allowed:
                 raise ValueError("FileDrop selections require at least one option")
@@ -100,19 +102,19 @@ def validate(fields, values):
             raise FieldValidationError("Missing field: " + field["name"])
         value = values[key]
         try:
-            if key.casefold() in ("ffmpeg", "ffmpegvmaf") and kind not in (4, 6):
+            if key.casefold() in ("ffmpeg", "ffmpegvmaf") and kind not in ("choice", "radio"):
                 raise ValueError("Executable paths require configured choices")
-            if kind in (0, 1):
+            if kind in ("text", "long_text"):
                 if not isinstance(value, str):
                     raise ValueError("Expected text")
-            elif kind == 2:
+            elif kind == "flag":
                 value = flag(value)
-            elif kind in (3, 5):
+            elif kind in ("number", "slider"):
                 value = integer(value)
                 lo, hi = field.get("minimum"), field.get("maximum")
                 if not -(2**31) <= value < 2**31 or lo is not None and value < lo or hi is not None and value > hi:
                     raise ValueError("Value is outside the allowed range")
-            elif kind in (4, 6):
+            elif kind in ("choice", "radio"):
                 option = next((option for option in field["options"] if option["value"] == value), None)
                 if option is None:
                     raise ValueError("Choose an allowed option")

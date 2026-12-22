@@ -1136,7 +1136,7 @@ def snapshot(con, flow_id, *, allow_disabled=False, portable=False):
         elif key in rows:
             steps = definitions.get(key) or json.loads(rows[key][1])
             doc = steps.get("blueprint", {}) if isinstance(steps, dict) else {}
-            linked = key != root and (doc.get("type") == 2 or linked_native and doc.get("type") in (0, 3))
+            linked = key != root and (doc.get("kind") == "module" or linked_native and doc.get("kind") in ("process", "drop"))
             if not allow_disabled and not linked and doc.get("enabled") is False:
                 raise ValueError(f"Flow is disabled: {rows[key][0]}")
         else:
@@ -1165,7 +1165,7 @@ def snapshot(con, flow_id, *, allow_disabled=False, portable=False):
                     if child is None:
                         continue
                     cost += yield FlowCall(visit(child, linked_native=bool(reference) or node.get("native") == GOTO_FLOW))
-                    if node.get("native") in (FOLDER_ITERATOR, LIST_ITERATOR) and definitions[child].get("blueprint", {}).get("type") != 2:
+                    if node.get("native") in (FOLDER_ITERATOR, LIST_ITERATOR) and definitions[child].get("blueprint", {}).get("kind") != "module":
                         raise ValueError("Iterator requires a subflow")
                     if cost > 8192:
                         raise ValueError("Expanded flow exceeds 8192 nodes")
@@ -1739,12 +1739,12 @@ def _iterate(steps, get_name, get_path, variables, definitions, original_name, o
     parts = document.get("steps", [])
     explicit_startup = parts and parts[0].get("element") == "flow.startup"
     budget = variables.get(_FLOW_ELEMENT_BUDGET)
-    flow_visits = int(depth is None and document.get("type") in (0, 3) and not explicit_startup)
+    flow_visits = int(depth is None and document.get("kind") in ("process", "drop") and not explicit_startup)
     if explicit_startup:
         depth = -1
     elif depth is None:
         depth = 0
-    elif document.get("type") == 1:
+    elif document.get("kind") == "failure":
         depth = 1
     native_parts = {part["id"]:part for part in parts}
     labels = {part["id"]: part.get("name") or part.get("label") or part.get("element")
@@ -1828,13 +1828,13 @@ def _iterate(steps, get_name, get_path, variables, definitions, original_name, o
                 uid = "FlowEnd"
             elif uid == "flow.failure_input":
                 level -= 1
-            elif part.get("type") == 9:
+            elif part.get("type") == "script":
                 uid = "ScriptNode"
                 name = "Script: " + (name or "")
             from native_variables import ExecutedNode
             variables[_EXECUTED_ELEMENTS].append(ExecutedNode(
-                NodeName=name or None, NodeUid=uid or None, FlowPartUid=key,
-                ProcessingTime=duration // 100, Output=output, Depth=level))
+                step=key, element=uid or None, name=name or None, output=output, depth=level,
+                duration_ns=duration))
             if observer:
                 observer(key, output, level, duration, uid or None, name or None)
         if on_node:
@@ -1902,11 +1902,11 @@ def _iterate(steps, get_name, get_path, variables, definitions, original_name, o
                 if store:
                     name_used = variables.get(_FLOW_NAMES, {}).get(target_key) or target["blueprint"]["name"]
                     store("set-flow-used", reference, name_used)
-            target_type = target["blueprint"].get("type")
-            continues = caller_continues or (target_type == 2 and any(node["ports"].values()))
+            target_type = target["blueprint"].get("kind")
+            continues = caller_continues or (target_type == "module" and any(node["ports"].values()))
             execute = _iterate(target, get_name, get_path, variables, definitions, original_name, original_path,
                                source_name, on_node, on_error, provenance, on_name, on_output, depth+1, continues)
-            if target_type not in (1, 2):
+            if target_type not in ("failure", "module"):
                 yield FlowCall(execute)
                 completed(0)
                 raise _CompleteFlow()
@@ -1919,7 +1919,7 @@ def _iterate(steps, get_name, get_path, variables, definitions, original_name, o
                 raise
             except (OSError, ValueError, subprocess.SubprocessError) as exc:
                 failure = exc
-            if target_type == 2 and failure is None:
+            if target_type == "module" and failure is None:
                 port = port or 0
                 completed(port)
                 key = node["ports"].get(str(port))
@@ -2083,12 +2083,12 @@ def _iterate(steps, get_name, get_path, variables, definitions, original_name, o
                                and working[1] == original_path)
             direct_audio = (_TAG_WATCHED_AUDIO_SOURCE in variables and variables[_ORIGINAL_WORKING]
                             and working[1] == original_path)
-            if native_kind == FAILURE_INPUT or file_input and (document.get("type") == 3 or access_deferred or direct_audio):
+            if native_kind == FAILURE_INPUT or file_input and (document.get("kind") == "drop" or access_deferred or direct_audio):
                 completed(1)
                 key = node["next"]
                 continue
             completing = native_kind == "flow.complete"
-            if completing and document.get("type") == 1:
+            if completing and document.get("kind") == "failure":
                 completed(0)
                 return
             if completing:

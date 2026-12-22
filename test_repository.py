@@ -63,7 +63,7 @@ class RepositoryTests(unittest.TestCase):
         placeholder = {"start":"end","nodes":[{"id":"end","native":interchange.OUTPUT_PATH,
                                                 "model":{},"ports":{}}]}
         doc = interchange.to_native("Example",placeholder)
-        doc["properties"]["fields"] = [{"name":"output","type":5,"options":["video"]}]
+        doc["properties"]["fields"] = [{"name":"output","type":"output","options":["video"]}]
         mapping = json.dumps({"/first":"/tmp/first","/second":"/tmp/second"})
         with patch.dict("os.environ",NOCTIFLUX_NATIVE_PATH_MAP=mapping):
             first = repository.resolve_output_path(interchange.from_native(doc)["steps"],

@@ -128,7 +128,7 @@
         byId('lib-heading').textContent = library.id ? 'Edit library' : 'New library';
         const fields = form.elements;
         const choices = flowChoices(latest).filter(f =>
-            f.id === library.flow || !(f.fileDrop || f.steps?.blueprint?.type === 3));
+            f.id === library.flow || !(f.fileDrop || f.steps?.blueprint?.kind==="drop"));
         fields.flow.replaceChildren(...choices.map(f => new Option(f.name, f.id)));
         fields.formula.replaceChildren(...(latest.libraryFormulas || latest.formulas).filter(f=>f.serverReady).map(f=>new Option(f.name,f.uid)));
         fields.processor.value=library.formula?'formula':'flow';

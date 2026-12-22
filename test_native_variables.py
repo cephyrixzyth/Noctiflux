@@ -128,7 +128,7 @@ class VariableFlowTests(unittest.TestCase):
             parts.append(dict(id=ids[i],name=label,element=kind,settings=models[i],inputs=inputs,
                               outputs=outputs,type=typ,links=[
                                   dict(output=port,input=1,target=ids[target]) for port,target in links[i]]))
-        doc=dict(type=0,id=str(uuid4()),name="Variable branching",steps=parts)
+        doc=dict(kind="process",id=str(uuid4()),name="Variable branching",steps=parts)
         saved=interchange.from_native(doc)["steps"]
         self.assertFalse(graph.is_native_draft(saved),saved.get("diagnostics"))
         graph.validate(saved,["Copy file"])

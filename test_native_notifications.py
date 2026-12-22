@@ -110,7 +110,7 @@ class NotificationTests(unittest.TestCase):
         for label in ("sent","failed"):
             parts.append({"id":label,"element":"log.write",
                           "settings":{"message":label,"log_type":2}})
-        steps = native.compile_handler({"type":1,"steps":parts})
+        steps = native.compile_handler({"kind": "failure","steps":parts})
         with tempfile.TemporaryDirectory() as directory:
             def db():
                 return sqlite3.connect(Path(directory)/"queue")
@@ -165,7 +165,7 @@ class NotificationTests(unittest.TestCase):
                "settings":{"title":"Local"},"links":link("second")}
         second={"id":"second","element":"notify.discord",
                 "settings":{"message":"{FailureReason}"}}
-        doc={"type":1,"steps":[second,start,first]}
+        doc={"kind": "failure","steps":[second,start,first]}
         self.assertEqual([s["provider"] for s in native.compile_handler(doc)],["Local","Discord"])
         second["links"]=link("first")
         with self.assertRaisesRegex(ValueError,"cycle"):
@@ -183,7 +183,7 @@ class NotificationTests(unittest.TestCase):
                 "links":[link("normal")],"error_link":link("recover",-1)}]
         for name in ("normal","recover"):
             parts.append({"id":name,"element":"notify.desk","settings":{"title":name}})
-        steps=native.compile_handler({"type":1,"steps":parts})
+        steps=native.compile_handler({"kind":"failure","steps":parts})
         failure_flows.validate(steps)
         with closing(sqlite3.connect(":memory:")) as con:
             con.executescript("CREATE TABLE jobs(id,name,flow,status,stage); CREATE TABLE events(job,message)")

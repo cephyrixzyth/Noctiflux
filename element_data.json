@@ -5,7 +5,7 @@
    "label": "Notify: Apprise",
    "group": "Notify",
    "icon": "svg:apprise",
-   "type": 8,
+   "type": "notify",
    "inputs": 1,
    "outputs": 2,
    "outcomes": [
@@ -80,7 +80,7 @@
    "label": "Audio Source",
    "group": "Audio",
    "icon": "fas fa-music",
-   "type": 0,
+   "type": "source",
    "inputs": 0,
    "outputs": 1,
    "outcomes": [
@@ -118,7 +118,7 @@
    "label": "Embed Cover Art",
    "group": "Audio",
    "icon": "fas fa-image",
-   "type": 2,
+   "type": "process",
    "inputs": 1,
    "outputs": 2,
    "outcomes": [
@@ -183,7 +183,7 @@
    "label": "Level Audio Loudness",
    "group": "Audio",
    "icon": "fas fa-volume-up",
-   "type": 2,
+   "type": "process",
    "inputs": 1,
    "outputs": 1,
    "outcomes": [
@@ -243,7 +243,7 @@
    "label": "Write Audio Tags",
    "group": "Audio",
    "icon": "fas fa-music",
-   "type": 2,
+   "type": "process",
    "inputs": 1,
    "outputs": 2,
    "outcomes": [
@@ -361,7 +361,7 @@
    "label": "Convert Audio",
    "group": "Audio",
    "icon": "fas fa-music",
-   "type": 2,
+   "type": "process",
    "inputs": 1,
    "outputs": 2,
    "outcomes": [
@@ -753,7 +753,7 @@
    "label": "Audio to AAC",
    "group": "Audio",
    "icon": "svg:aac",
-   "type": 2,
+   "type": "process",
    "inputs": 1,
    "outputs": 2,
    "outcomes": [
@@ -1071,7 +1071,7 @@
    "label": "Audio to ALAC",
    "group": "Audio",
    "icon": "svg:alac",
-   "type": 2,
+   "type": "process",
    "inputs": 1,
    "outputs": 2,
    "outcomes": [
@@ -1382,7 +1382,7 @@
    "label": "Audio to FLAC",
    "group": "Audio",
    "icon": "svg:flac",
-   "type": 2,
+   "type": "process",
    "inputs": 1,
    "outputs": 2,
    "outcomes": [
@@ -1609,7 +1609,7 @@
    "label": "Audio to MP3",
    "group": "Audio",
    "icon": "svg:mp3",
-   "type": 2,
+   "type": "process",
    "inputs": 1,
    "outputs": 2,
    "outcomes": [
@@ -1920,7 +1920,7 @@
    "label": "Audio to OGG",
    "group": "Audio",
    "icon": "svg:ogg",
-   "type": 2,
+   "type": "process",
    "inputs": 1,
    "outputs": 2,
    "outcomes": [
@@ -2248,7 +2248,7 @@
    "label": "Audio to WAV",
    "group": "Audio",
    "icon": "svg:wav",
-   "type": 2,
+   "type": "process",
    "inputs": 1,
    "outputs": 2,
    "outcomes": [
@@ -2528,7 +2528,7 @@
    "label": "Assemble Audiobook",
    "group": "Audio",
    "icon": "fas fa-book",
-   "type": 2,
+   "type": "process",
    "inputs": 1,
    "outputs": 2,
    "outcomes": [
@@ -2567,7 +2567,7 @@
    "label": "Embed Artwork (Retired)",
    "group": "Retired",
    "icon": "fas fa-image",
-   "type": 2,
+   "type": "process",
    "inputs": 1,
    "outputs": 2,
    "outcomes": [
@@ -2584,7 +2584,7 @@
    "label": "Tidy Audio Tags",
    "group": "Audio",
    "icon": "fas fa-music",
-   "type": 2,
+   "type": "process",
    "inputs": 1,
    "outputs": 2,
    "outcomes": [
@@ -2667,7 +2667,7 @@
    "label": "Audio Bitrate Check",
    "group": "Audio",
    "icon": "fas fa-question",
-   "type": 3,
+   "type": "logic",
    "inputs": 1,
    "outputs": 2,
    "outcomes": [
@@ -2725,7 +2725,7 @@
    "label": "Audio Length Guard",
    "group": "Audio",
    "icon": "fas fa-clock",
-   "type": 3,
+   "type": "logic",
    "inputs": 1,
    "outputs": 2,
    "outcomes": [
@@ -2750,7 +2750,7 @@
    "label": "Audio Codec Check",
    "group": "Audio",
    "icon": "fas fa-question",
-   "type": 3,
+   "type": "logic",
    "inputs": 1,
    "outputs": 2,
    "outcomes": [
@@ -2775,7 +2775,7 @@
    "label": "Failure Source",
    "group": "Control",
    "icon": "fas fa-exclamation-triangle",
-   "type": 7,
+   "type": "failure",
    "inputs": 0,
    "outputs": 1,
    "outcomes": [
@@ -2799,7 +2799,7 @@
    "label": "Notify: In App",
    "group": "Notify",
    "icon": "fas fa-bell",
-   "type": 8,
+   "type": "notify",
    "inputs": 1,
    "outputs": 1,
    "outcomes": [
@@ -2861,7 +2861,7 @@
    "label": "True or False",
    "group": "Control",
    "icon": "fas fa-question",
-   "type": 3,
+   "type": "logic",
    "inputs": 1,
    "outputs": 2,
    "outcomes": [
@@ -2891,7 +2891,7 @@
    "label": "Text Switch",
    "group": "Control",
    "icon": "fas fa-question",
-   "type": 3,
+   "type": "logic",
    "inputs": 1,
    "outputs": 2,
    "outcomes": [
@@ -2943,7 +2943,7 @@
    "label": "File Source",
    "group": "Files",
    "icon": "far fa-file",
-   "type": 0,
+   "type": "source",
    "inputs": 0,
    "outputs": 1,
    "outcomes": [
@@ -2958,7 +2958,7 @@
    "label": "Folder Source",
    "group": "Folders",
    "icon": "far fa-folder",
-   "type": 0,
+   "type": "source",
    "inputs": 0,
    "outputs": 1,
    "outcomes": [
@@ -2973,7 +2973,7 @@
    "label": "Copy File",
    "group": "Files",
    "icon": "far fa-copy",
-   "type": 2,
+   "type": "process",
    "inputs": 1,
    "outputs": 1,
    "outcomes": [
@@ -3052,7 +3052,7 @@
    "label": "Create Folder",
    "group": "Folders",
    "icon": "fas fa-folder",
-   "type": 2,
+   "type": "process",
    "inputs": 1,
    "outputs": 1,
    "outcomes": [
@@ -3076,7 +3076,7 @@
    "label": "Delete File",
    "group": "Files",
    "icon": "far fa-trash-alt",
-   "type": 2,
+   "type": "process",
    "inputs": 1,
    "outputs": 1,
    "outcomes": [
@@ -3100,7 +3100,7 @@
    "label": "Delete Original",
    "group": "Files",
    "icon": "far fa-trash-alt",
-   "type": 2,
+   "type": "process",
    "inputs": 1,
    "outputs": 1,
    "outcomes": [
@@ -3115,7 +3115,7 @@
    "label": "Delete Original Folder",
    "group": "Folders",
    "icon": "far fa-trash-alt",
-   "type": 2,
+   "type": "process",
    "inputs": 1,
    "outputs": 2,
    "outcomes": [
@@ -3154,7 +3154,7 @@
    "label": "Run Program",
    "group": "Programs",
    "icon": "fas fa-terminal",
-   "type": 2,
+   "type": "process",
    "inputs": 1,
    "outputs": 2,
    "outcomes": [
@@ -3249,7 +3249,7 @@
    "label": "Deliver to Library",
    "group": "Library",
    "icon": "fas fa-file-export",
-   "type": 2,
+   "type": "process",
    "inputs": 1,
    "outputs": 1,
    "outcomes": [
@@ -3264,7 +3264,7 @@
    "label": "Move File",
    "group": "Files",
    "icon": "fas fa-file-export",
-   "type": 2,
+   "type": "process",
    "inputs": 1,
    "outputs": 2,
    "outcomes": [
@@ -3352,7 +3352,7 @@
    "label": "Move Folder",
    "group": "Folders",
    "icon": "fas fa-people-carry",
-   "type": 2,
+   "type": "process",
    "inputs": 1,
    "outputs": 1,
    "outcomes": [
@@ -3395,7 +3395,7 @@
    "label": "Rename by Pattern",
    "group": "Text",
    "icon": "fas fa-exchange-alt",
-   "type": 2,
+   "type": "process",
    "inputs": 1,
    "outputs": 2,
    "outcomes": [
@@ -3434,7 +3434,7 @@
    "label": "Rename File",
    "group": "Files",
    "icon": "fas fa-font",
-   "type": 2,
+   "type": "process",
    "inputs": 1,
    "outputs": 1,
    "outcomes": [
@@ -3470,7 +3470,7 @@
    "label": "Replace Original",
    "group": "Files",
    "icon": "fas fa-file",
-   "type": 2,
+   "type": "process",
    "inputs": 1,
    "outputs": 1,
    "outcomes": [
@@ -3494,7 +3494,7 @@
    "label": "Switch Working File",
    "group": "Files",
    "icon": "fas fa-file-invoice-dollar",
-   "type": 2,
+   "type": "process",
    "inputs": 1,
    "outputs": 1,
    "outcomes": [
@@ -3525,7 +3525,7 @@
    "label": "Pack 7z Archive",
    "group": "Archives",
    "icon": "svg:7zip",
-   "type": 2,
+   "type": "process",
    "inputs": 1,
    "outputs": 1,
    "outcomes": [
@@ -3638,7 +3638,7 @@
    "label": "Update Timestamp",
    "group": "Files",
    "icon": "fas fa-hand-point-right",
-   "type": 2,
+   "type": "process",
    "inputs": 1,
    "outputs": 1,
    "outcomes": [
@@ -3662,7 +3662,7 @@
    "label": "Write Text File",
    "group": "Files",
    "icon": "fas fa-file-signature",
-   "type": 2,
+   "type": "process",
    "inputs": 1,
    "outputs": 1,
    "outcomes": [
@@ -3699,7 +3699,7 @@
    "label": "Pack Zip Archive",
    "group": "Archives",
    "icon": "fas fa-file-archive",
-   "type": 2,
+   "type": "process",
    "inputs": 1,
    "outputs": 1,
    "outcomes": [
@@ -3744,7 +3744,7 @@
    "label": "File Date Check",
    "group": "Files",
    "icon": "fas fa-calendar",
-   "type": 3,
+   "type": "logic",
    "inputs": 1,
    "outputs": 2,
    "outcomes": [
@@ -3793,7 +3793,7 @@
    "label": "File Exists",
    "group": "Files",
    "icon": "fas fa-question",
-   "type": 3,
+   "type": "logic",
    "inputs": 1,
    "outputs": 2,
    "outcomes": [
@@ -3819,7 +3819,7 @@
    "label": "Extension Check",
    "group": "Files",
    "icon": "far fa-file-excel",
-   "type": 3,
+   "type": "logic",
    "inputs": 1,
    "outputs": 2,
    "outcomes": [
@@ -3849,7 +3849,7 @@
    "label": "File Name Check",
    "group": "Files",
    "icon": "fas fa-equals",
-   "type": 3,
+   "type": "logic",
    "inputs": 1,
    "outputs": 2,
    "outcomes": [
@@ -3880,7 +3880,7 @@
    "label": "File Size Check",
    "group": "Files",
    "icon": "fas fa-balance-scale-right",
-   "type": 3,
+   "type": "logic",
    "inputs": 1,
    "outputs": 2,
    "outcomes": [
@@ -3912,7 +3912,7 @@
    "label": "Size Versus Original",
    "group": "Files",
    "icon": "fas fa-sitemap",
-   "type": 3,
+   "type": "logic",
    "inputs": 1,
    "outputs": 3,
    "outcomes": [
@@ -3929,7 +3929,7 @@
    "label": "Size Change Guard",
    "group": "Files",
    "icon": "fas fa-balance-scale-right",
-   "type": 3,
+   "type": "logic",
    "inputs": 1,
    "outputs": 2,
    "outcomes": [
@@ -3960,7 +3960,7 @@
    "label": "Folder Date Check",
    "group": "Folders",
    "icon": "fas fa-calendar",
-   "type": 3,
+   "type": "logic",
    "inputs": 1,
    "outputs": 2,
    "outcomes": [
@@ -4009,7 +4009,7 @@
    "label": "Folder Exists",
    "group": "Folders",
    "icon": "fas fa-question",
-   "type": 3,
+   "type": "logic",
    "inputs": 1,
    "outputs": 2,
    "outcomes": [
@@ -4034,7 +4034,7 @@
    "label": "Hard Link Check",
    "group": "Files",
    "icon": "fas fa-link",
-   "type": 3,
+   "type": "logic",
    "inputs": 1,
    "outputs": 2,
    "outcomes": [
@@ -4073,7 +4073,7 @@
    "label": "Back to Original",
    "group": "Files",
    "icon": "fas fa-file",
-   "type": 3,
+   "type": "logic",
    "inputs": 1,
    "outputs": 1,
    "outcomes": [
@@ -4088,7 +4088,7 @@
    "label": "Property Exists",
    "group": "Data",
    "icon": "fas fa-question",
-   "type": 3,
+   "type": "logic",
    "inputs": 1,
    "outputs": 2,
    "outcomes": [
@@ -4113,7 +4113,7 @@
    "label": "Property Check",
    "group": "Data",
    "icon": "fas fa-equals",
-   "type": 3,
+   "type": "logic",
    "inputs": 1,
    "outputs": 2,
    "outcomes": [
@@ -4145,7 +4145,7 @@
    "label": "Set Property",
    "group": "Data",
    "icon": "fas fa-file-signature",
-   "type": 3,
+   "type": "logic",
    "inputs": 1,
    "outputs": 1,
    "outcomes": [
@@ -4176,7 +4176,7 @@
    "label": "Each File in Folder",
    "group": "Control",
    "icon": "fas fa-sitemap",
-   "type": 2,
+   "type": "process",
    "inputs": 1,
    "outputs": 1,
    "outcomes": [
@@ -4227,7 +4227,7 @@
    "label": "Each Item in List",
    "group": "Control",
    "icon": "fas fa-sitemap",
-   "type": 2,
+   "type": "process",
    "inputs": 1,
    "outputs": 1,
    "outcomes": [
@@ -4264,7 +4264,7 @@
    "label": "Run Again",
    "group": "Control",
    "icon": "fas fa-redo",
-   "type": 2,
+   "type": "process",
    "inputs": 1,
    "outputs": 0,
    "outcomes": [],
@@ -4293,7 +4293,7 @@
    "label": "Set Thumbnail",
    "group": "Files",
    "icon": "fas fa-image",
-   "type": 2,
+   "type": "process",
    "inputs": 1,
    "outputs": 1,
    "outcomes": [
@@ -4324,7 +4324,7 @@
    "label": "Finish",
    "group": "Control",
    "icon": "fas fa-check-square",
-   "type": 3,
+   "type": "logic",
    "inputs": 1,
    "outputs": 0,
    "outcomes": [],
@@ -4338,7 +4338,7 @@
    "label": "Stop With Failure",
    "group": "Control",
    "icon": "fas fa-exclamation-triangle",
-   "type": 3,
+   "type": "logic",
    "inputs": 1,
    "outputs": 0,
    "outcomes": [],
@@ -4361,7 +4361,7 @@
    "label": "Failure Reason Check",
    "group": "Control",
    "icon": "fas fa-exclamation-triangle",
-   "type": 3,
+   "type": "logic",
    "inputs": 1,
    "outputs": 2,
    "outcomes": [
@@ -4387,7 +4387,7 @@
    "label": "Jump to Blueprint",
    "group": "Control",
    "icon": "fas fa-sitemap",
-   "type": 3,
+   "type": "logic",
    "inputs": 1,
    "outputs": 0,
    "outcomes": [],
@@ -4416,7 +4416,7 @@
    "label": "Library Check",
    "group": "Library",
    "icon": "fas fa-question",
-   "type": 3,
+   "type": "logic",
    "inputs": 1,
    "outputs": 2,
    "outcomes": [
@@ -4441,7 +4441,7 @@
    "label": "Worker Check",
    "group": "Control",
    "icon": "fas fa-question",
-   "type": 3,
+   "type": "logic",
    "inputs": 1,
    "outputs": 2,
    "outcomes": [
@@ -4466,7 +4466,7 @@
    "label": "First Match",
    "group": "Control",
    "icon": "fas fa-equals",
-   "type": 3,
+   "type": "logic",
    "inputs": 1,
    "outputs": 0,
    "outcomes": [],
@@ -4496,7 +4496,7 @@
    "label": "All Match",
    "group": "Control",
    "icon": "fas fa-equals",
-   "type": 3,
+   "type": "logic",
    "inputs": 1,
    "outputs": 2,
    "outcomes": [
@@ -4529,7 +4529,7 @@
    "label": "Pattern Check",
    "group": "Text",
    "icon": "fas fa-equals",
-   "type": 3,
+   "type": "logic",
    "inputs": 1,
    "outputs": 2,
    "outcomes": [
@@ -4563,7 +4563,7 @@
    "label": "Random Branch",
    "group": "Control",
    "icon": "fas fa-dice",
-   "type": 3,
+   "type": "logic",
    "inputs": 1,
    "outputs": 0,
    "outcomes": [],
@@ -4593,7 +4593,7 @@
    "label": "Set Variable",
    "group": "Data",
    "icon": "fas fa-at",
-   "type": 3,
+   "type": "logic",
    "inputs": 1,
    "outputs": 1,
    "outcomes": [
@@ -4625,7 +4625,7 @@
    "label": "Pause",
    "group": "Control",
    "icon": "fas fa-clock",
-   "type": 3,
+   "type": "logic",
    "inputs": 1,
    "outputs": 1,
    "outcomes": [
@@ -4657,7 +4657,7 @@
    "label": "Tag File",
    "group": "Files",
    "icon": "fas fa-tag",
-   "type": 3,
+   "type": "logic",
    "inputs": 1,
    "outputs": 1,
    "outcomes": [
@@ -4689,7 +4689,7 @@
    "label": "Variable Exists",
    "group": "Data",
    "icon": "fas fa-question",
-   "type": 3,
+   "type": "logic",
    "inputs": 1,
    "outputs": 2,
    "outcomes": [
@@ -4715,7 +4715,7 @@
    "label": "Variable Check",
    "group": "Data",
    "icon": "fas fa-equals",
-   "type": 3,
+   "type": "logic",
    "inputs": 1,
    "outputs": 2,
    "outcomes": [
@@ -4758,7 +4758,7 @@
    "label": "Log Message",
    "group": "Logging",
    "icon": "far fa-file-alt",
-   "type": 3,
+   "type": "logic",
    "inputs": 1,
    "outputs": 1,
    "outcomes": [
@@ -4814,7 +4814,7 @@
    "label": "Log Contains",
    "group": "Logging",
    "icon": "fab fa-searchengin",
-   "type": 3,
+   "type": "logic",
    "inputs": 1,
    "outputs": 2,
    "outcomes": [
@@ -4846,7 +4846,7 @@
    "label": "Log Image",
    "group": "Logging",
    "icon": "far fa-image",
-   "type": 3,
+   "type": "logic",
    "inputs": 1,
    "outputs": 1,
    "outcomes": [
@@ -4876,7 +4876,7 @@
    "label": "Log Variables",
    "group": "Logging",
    "icon": "fas fa-at",
-   "type": 3,
+   "type": "logic",
    "inputs": 1,
    "outputs": 1,
    "outcomes": [
@@ -4901,7 +4901,7 @@
    "label": "Batch Script",
    "group": "Scripts",
    "icon": "svg:dos",
-   "type": 2,
+   "type": "process",
    "inputs": 1,
    "outputs": 0,
    "outcomes": [
@@ -4948,7 +4948,7 @@
    "label": "PowerShell Script",
    "group": "Scripts",
    "icon": "svg:powershell",
-   "type": 2,
+   "type": "process",
    "inputs": 1,
    "outputs": 0,
    "outcomes": [
@@ -4995,7 +4995,7 @@
    "label": "Shell Script",
    "group": "Scripts",
    "icon": "svg:bash",
-   "type": 2,
+   "type": "process",
    "inputs": 1,
    "outputs": 0,
    "outcomes": [
@@ -5042,7 +5042,7 @@
    "label": "JavaScript Step",
    "group": "Scripts",
    "icon": "svg:javascript",
-   "type": 2,
+   "type": "process",
    "inputs": 1,
    "outputs": 0,
    "outcomes": [
@@ -5080,7 +5080,7 @@
    "label": "C# Script",
    "group": "Scripts",
    "icon": "svg:csharp",
-   "type": 2,
+   "type": "process",
    "inputs": 1,
    "outputs": 0,
    "outcomes": [
@@ -5127,7 +5127,7 @@
    "label": "Runs in Docker",
    "group": "System",
    "icon": "fab fa-docker",
-   "type": 3,
+   "type": "logic",
    "inputs": 1,
    "outputs": 2,
    "outcomes": [
@@ -5144,7 +5144,7 @@
    "label": "Runs on Linux",
    "group": "System",
    "icon": "fab fa-linux",
-   "type": 3,
+   "type": "logic",
    "inputs": 1,
    "outputs": 2,
    "outcomes": [
@@ -5161,7 +5161,7 @@
    "label": "Runs on macOS",
    "group": "System",
    "icon": "fab fa-apple",
-   "type": 3,
+   "type": "logic",
    "inputs": 1,
    "outputs": 2,
    "outcomes": [
@@ -5178,7 +5178,7 @@
    "label": "Runs on Windows",
    "group": "System",
    "icon": "fab fa-windows",
-   "type": 3,
+   "type": "logic",
    "inputs": 1,
    "outputs": 2,
    "outcomes": [
@@ -5195,7 +5195,7 @@
    "label": "Build Path",
    "group": "Text",
    "icon": "fas fa-folder",
-   "type": 3,
+   "type": "logic",
    "inputs": 1,
    "outputs": 0,
    "outcomes": [],
@@ -5209,7 +5209,7 @@
    "label": "Unpack Archive",
    "group": "Archives",
    "icon": "fas fa-file-archive",
-   "type": 2,
+   "type": "process",
    "inputs": 1,
    "outputs": 1,
    "outcomes": [
@@ -5240,7 +5240,7 @@
    "label": "Book Source",
    "group": "Books",
    "icon": "fas fa-file-image",
-   "type": 0,
+   "type": "source",
    "inputs": 0,
    "outputs": 1,
    "outcomes": [
@@ -5258,7 +5258,7 @@
    "label": "Convert Book",
    "group": "Books",
    "icon": "fas fa-book",
-   "type": 2,
+   "type": "process",
    "inputs": 1,
    "outputs": 1,
    "outcomes": [
@@ -5296,7 +5296,7 @@
    "label": "Convert Comic",
    "group": "Comics",
    "icon": "fas fa-book",
-   "type": 2,
+   "type": "process",
    "inputs": 1,
    "outputs": 2,
    "outcomes": [
@@ -5424,7 +5424,7 @@
    "label": "Unpack Comic",
    "group": "Comics",
    "icon": "fas fa-file-pdf",
-   "type": 2,
+   "type": "process",
    "inputs": 1,
    "outputs": 1,
    "outcomes": [
@@ -5453,7 +5453,7 @@
    "label": "Write Comic Details",
    "group": "Comics",
    "icon": "fas fa-user-secret",
-   "type": 2,
+   "type": "process",
    "inputs": 1,
    "outputs": 2,
    "outcomes": [
@@ -5498,7 +5498,7 @@
    "label": "MD5 Checksum",
    "group": "Checksums",
    "icon": "fas fa-file-contract",
-   "type": 3,
+   "type": "logic",
    "inputs": 1,
    "outputs": 1,
    "outcomes": [
@@ -5518,7 +5518,7 @@
    "label": "SHA-1 Checksum",
    "group": "Checksums",
    "icon": "fas fa-file-contract",
-   "type": 3,
+   "type": "logic",
    "inputs": 1,
    "outputs": 1,
    "outcomes": [
@@ -5538,7 +5538,7 @@
    "label": "SHA-256 Checksum",
    "group": "Checksums",
    "icon": "fas fa-file-contract",
-   "type": 3,
+   "type": "logic",
    "inputs": 1,
    "outputs": 1,
    "outcomes": [
@@ -5558,7 +5558,7 @@
    "label": "SHA-512 Checksum",
    "group": "Checksums",
    "icon": "fas fa-file-contract",
-   "type": 3,
+   "type": "logic",
    "inputs": 1,
    "outputs": 1,
    "outcomes": [
@@ -5578,7 +5578,7 @@
    "label": "Convert Comic (Retired)",
    "group": "Retired",
    "icon": "fas fa-book",
-   "type": 2,
+   "type": "process",
    "inputs": 1,
    "outputs": 2,
    "outcomes": [
@@ -5707,7 +5707,7 @@
    "label": "Unpack Comic (Retired)",
    "group": "Retired",
    "icon": "fas fa-file-pdf",
-   "type": 2,
+   "type": "process",
    "inputs": 1,
    "outputs": 1,
    "outcomes": [
@@ -5737,7 +5737,7 @@
    "label": "Write Comic Details (Retired)",
    "group": "Retired",
    "icon": "fas fa-user-secret",
-   "type": 2,
+   "type": "process",
    "inputs": 1,
    "outputs": 2,
    "outcomes": [
@@ -5783,7 +5783,7 @@
    "label": "Notify: Discord",
    "group": "Notify",
    "icon": "fab fa-discord",
-   "type": 8,
+   "type": "notify",
    "inputs": 1,
    "outputs": 2,
    "outcomes": [
@@ -5866,7 +5866,7 @@
    "label": "Run in Docker",
    "group": "Programs",
    "icon": "fab fa-docker",
-   "type": 2,
+   "type": "process",
    "inputs": 1,
    "outputs": 1,
    "outcomes": [
@@ -5933,7 +5933,7 @@
    "label": "Notify: Email",
    "group": "Notify",
    "icon": "fas fa-envelope",
-   "type": 8,
+   "type": "notify",
    "inputs": 1,
    "outputs": 2,
    "outcomes": [
@@ -5988,7 +5988,7 @@
    "label": "Emby: Build Seek Previews",
    "group": "Media Servers",
    "icon": "svg:emby",
-   "type": 2,
+   "type": "process",
    "inputs": 1,
    "outputs": 2,
    "outcomes": [
@@ -6020,7 +6020,7 @@
    "label": "Emby: Rescan",
    "group": "Media Servers",
    "icon": "svg:emby",
-   "type": 2,
+   "type": "process",
    "inputs": 1,
    "outputs": 2,
    "outcomes": [
@@ -6062,7 +6062,7 @@
    "label": "Deliver to User Folder",
    "group": "Drop",
    "icon": "fas fa-file-export",
-   "type": 2,
+   "type": "process",
    "inputs": 1,
    "outputs": 1,
    "outcomes": [
@@ -6077,7 +6077,7 @@
    "label": "Notify: Gotify",
    "group": "Notify",
    "icon": "svg:gotify",
-   "type": 8,
+   "type": "notify",
    "inputs": 1,
    "outputs": 2,
    "outcomes": [
@@ -6141,7 +6141,7 @@
    "label": "Image Source",
    "group": "Images",
    "icon": "fas fa-file-image",
-   "type": 0,
+   "type": "source",
    "inputs": 0,
    "outputs": 1,
    "outcomes": [
@@ -6166,7 +6166,7 @@
    "label": "Auto Crop Image",
    "group": "Images",
    "icon": "fas fa-crop",
-   "type": 2,
+   "type": "process",
    "inputs": 1,
    "outputs": 2,
    "outcomes": [
@@ -6279,7 +6279,7 @@
    "label": "Convert Image",
    "group": "Images",
    "icon": "fas fa-file-image",
-   "type": 2,
+   "type": "process",
    "inputs": 1,
    "outputs": 2,
    "outcomes": [
@@ -6376,7 +6376,7 @@
    "label": "Flip Image",
    "group": "Images",
    "icon": "fas fa-sync-alt",
-   "type": 2,
+   "type": "process",
    "inputs": 1,
    "outputs": 1,
    "outcomes": [
@@ -6479,7 +6479,7 @@
    "label": "Resize Image",
    "group": "Images",
    "icon": "fas fa-expand",
-   "type": 2,
+   "type": "process",
    "inputs": 1,
    "outputs": 1,
    "outcomes": [
@@ -6634,7 +6634,7 @@
    "label": "Rotate Image",
    "group": "Images",
    "icon": "fas fa-undo",
-   "type": 2,
+   "type": "process",
    "inputs": 1,
    "outputs": 1,
    "outcomes": [
@@ -6751,7 +6751,7 @@
    "label": "Image to Video",
    "group": "Images",
    "icon": "fas fa-file-video",
-   "type": 2,
+   "type": "process",
    "inputs": 1,
    "outputs": 1,
    "outcomes": [
@@ -6818,7 +6818,7 @@
    "label": "Date From Photo",
    "group": "Images",
    "icon": "fas fa-calendar",
-   "type": 2,
+   "type": "process",
    "inputs": 1,
    "outputs": 1,
    "outcomes": [
@@ -6842,7 +6842,7 @@
    "label": "Is Landscape",
    "group": "Images",
    "icon": "fas fa-image",
-   "type": 3,
+   "type": "logic",
    "inputs": 1,
    "outputs": 2,
    "outcomes": [
@@ -6858,7 +6858,7 @@
    "label": "Is Portrait",
    "group": "Images",
    "icon": "fas fa-portrait",
-   "type": 3,
+   "type": "logic",
    "inputs": 1,
    "outputs": 2,
    "outcomes": [
@@ -6874,7 +6874,7 @@
    "label": "Is an Image",
    "group": "Images",
    "icon": "fas fa-question",
-   "type": 3,
+   "type": "logic",
    "inputs": 1,
    "outputs": 2,
    "outcomes": [
@@ -6899,7 +6899,7 @@
    "label": "Pixel Count Check",
    "group": "Images",
    "icon": "fas fa-th",
-   "type": 3,
+   "type": "logic",
    "inputs": 1,
    "outputs": 2,
    "outcomes": [
@@ -6924,7 +6924,7 @@
    "label": "Jellyfin: Build Seek Previews",
    "group": "Media Servers",
    "icon": "svg:jellyfin",
-   "type": 2,
+   "type": "process",
    "inputs": 1,
    "outputs": 2,
    "outcomes": [
@@ -6956,7 +6956,7 @@
    "label": "Jellyfin: Rescan",
    "group": "Media Servers",
    "icon": "svg:jellyfin",
-   "type": 2,
+   "type": "process",
    "inputs": 1,
    "outputs": 2,
    "outcomes": [
@@ -6998,7 +6998,7 @@
    "label": "Look Up Anime",
    "group": "Metadata",
    "icon": "fas fa-cat",
-   "type": 3,
+   "type": "logic",
    "inputs": 1,
    "outputs": 2,
    "outcomes": [
@@ -7032,7 +7032,7 @@
    "label": "Look Up Music",
    "group": "Metadata",
    "icon": "fas fa-music",
-   "type": 2,
+   "type": "process",
    "inputs": 1,
    "outputs": 1,
    "outcomes": [
@@ -7053,7 +7053,7 @@
    "label": "Write NFO",
    "group": "Metadata",
    "icon": "svg:nfo",
-   "type": 2,
+   "type": "process",
    "inputs": 1,
    "outputs": 2,
    "outcomes": [
@@ -7085,7 +7085,7 @@
    "label": "Genre Check",
    "group": "Metadata",
    "icon": "fas fa-theater-masks",
-   "type": 3,
+   "type": "logic",
    "inputs": 1,
    "outputs": 2,
    "outcomes": [
@@ -7232,7 +7232,7 @@
    "label": "Movie Keyword Check",
    "group": "Metadata",
    "icon": "fas fa-equals",
-   "type": 3,
+   "type": "logic",
    "inputs": 1,
    "outputs": 2,
    "outcomes": [
@@ -7257,7 +7257,7 @@
    "label": "Look Up Movie",
    "group": "Metadata",
    "icon": "fas fa-film",
-   "type": 3,
+   "type": "logic",
    "inputs": 1,
    "outputs": 2,
    "outcomes": [
@@ -7303,7 +7303,7 @@
    "label": "Look Up Episode",
    "group": "Metadata",
    "icon": "fas fa-tv",
-   "type": 3,
+   "type": "logic",
    "inputs": 1,
    "outputs": 2,
    "outcomes": [
@@ -7345,7 +7345,7 @@
    "label": "Look Up Series",
    "group": "Metadata",
    "icon": "fas fa-tv",
-   "type": 3,
+   "type": "logic",
    "inputs": 1,
    "outputs": 2,
    "outcomes": [
@@ -7381,7 +7381,7 @@
    "label": "Nextcloud: Upload",
    "group": "Cloud",
    "icon": "svg:nextcloud",
-   "type": 2,
+   "type": "process",
    "inputs": 1,
    "outputs": 1,
    "outcomes": [
@@ -7420,7 +7420,7 @@
    "label": "PDF to Text",
    "group": "PDF",
    "icon": "fas fa-file-pdf",
-   "type": 2,
+   "type": "process",
    "inputs": 1,
    "outputs": 2,
    "outcomes": [
@@ -7450,7 +7450,7 @@
    "label": "PDF Contains Text",
    "group": "PDF",
    "icon": "fas fa-file-pdf",
-   "type": 3,
+   "type": "logic",
    "inputs": 1,
    "outputs": 2,
    "outcomes": [
@@ -7480,7 +7480,7 @@
    "label": "PDF Text Pattern",
    "group": "PDF",
    "icon": "fas fa-file-pdf",
-   "type": 3,
+   "type": "logic",
    "inputs": 1,
    "outputs": 2,
    "outcomes": [
@@ -7510,7 +7510,7 @@
    "label": "Plex: Analyze",
    "group": "Media Servers",
    "icon": "svg:plex",
-   "type": 2,
+   "type": "process",
    "inputs": 1,
    "outputs": 2,
    "outcomes": [
@@ -7552,7 +7552,7 @@
    "label": "Plex: Rescan",
    "group": "Media Servers",
    "icon": "svg:plex",
-   "type": 2,
+   "type": "process",
    "inputs": 1,
    "outputs": 2,
    "outcomes": [
@@ -7594,7 +7594,7 @@
    "label": "Notify: Pushbullet",
    "group": "Notify",
    "icon": "svg:pushbullet",
-   "type": 8,
+   "type": "notify",
    "inputs": 1,
    "outputs": 2,
    "outcomes": [
@@ -7649,7 +7649,7 @@
    "label": "Notify: Pushover",
    "group": "Notify",
    "icon": "svg:pushover",
-   "type": 8,
+   "type": "notify",
    "inputs": 1,
    "outputs": 2,
    "outcomes": [
@@ -7757,7 +7757,7 @@
    "label": "Radarr: Original Language",
    "group": "Media Managers",
    "icon": "svg:radarr",
-   "type": 2,
+   "type": "process",
    "inputs": 1,
    "outputs": 2,
    "outcomes": [
@@ -7813,7 +7813,7 @@
    "label": "Radarr: Look Up",
    "group": "Media Managers",
    "icon": "svg:radarr",
-   "type": 2,
+   "type": "process",
    "inputs": 1,
    "outputs": 2,
    "outcomes": [
@@ -7869,7 +7869,7 @@
    "label": "Radarr: Import",
    "group": "Media Managers",
    "icon": "svg:radarr",
-   "type": 2,
+   "type": "process",
    "inputs": 1,
    "outputs": 2,
    "outcomes": [
@@ -7932,7 +7932,7 @@
    "label": "Radarr: Rescan",
    "group": "Media Managers",
    "icon": "svg:radarr",
-   "type": 2,
+   "type": "process",
    "inputs": 1,
    "outputs": 2,
    "outcomes": [
@@ -7988,7 +7988,7 @@
    "label": "Sonarr: Original Language",
    "group": "Media Managers",
    "icon": "svg:sonarr",
-   "type": 2,
+   "type": "process",
    "inputs": 1,
    "outputs": 2,
    "outcomes": [
@@ -8044,7 +8044,7 @@
    "label": "Sonarr: Look Up",
    "group": "Media Managers",
    "icon": "svg:sonarr",
-   "type": 2,
+   "type": "process",
    "inputs": 1,
    "outputs": 2,
    "outcomes": [
@@ -8100,7 +8100,7 @@
    "label": "Sonarr: Import",
    "group": "Media Managers",
    "icon": "svg:sonarr",
-   "type": 2,
+   "type": "process",
    "inputs": 1,
    "outputs": 2,
    "outcomes": [
@@ -8163,7 +8163,7 @@
    "label": "Sonarr: Rescan",
    "group": "Media Managers",
    "icon": "svg:sonarr",
-   "type": 2,
+   "type": "process",
    "inputs": 1,
    "outputs": 2,
    "outcomes": [
@@ -8219,7 +8219,7 @@
    "label": "Notify: Telegram",
    "group": "Notify",
    "icon": "fab fa-telegram-plane",
-   "type": 8,
+   "type": "notify",
    "inputs": 1,
    "outputs": 2,
    "outcomes": [
@@ -8262,7 +8262,7 @@
    "label": "Encode: No AMD Hardware",
    "group": "Encode",
    "icon": "svg:amd",
-   "type": 3,
+   "type": "logic",
    "inputs": 1,
    "outputs": 1,
    "outcomes": [
@@ -8277,7 +8277,7 @@
    "label": "Encode: No Intel Quick Sync",
    "group": "Encode",
    "icon": "svg:intel",
-   "type": 3,
+   "type": "logic",
    "inputs": 1,
    "outputs": 1,
    "outcomes": [
@@ -8292,7 +8292,7 @@
    "label": "Encode: No NVIDIA Hardware",
    "group": "Encode",
    "icon": "svg:nvidia",
-   "type": 3,
+   "type": "logic",
    "inputs": 1,
    "outputs": 1,
    "outcomes": [
@@ -8307,7 +8307,7 @@
    "label": "Encode: No VAAPI",
    "group": "Encode",
    "icon": "far fa-times-circle",
-   "type": 3,
+   "type": "logic",
    "inputs": 1,
    "outputs": 1,
    "outcomes": [
@@ -8322,7 +8322,7 @@
    "label": "Encode: Begin",
    "group": "Encode",
    "icon": "far fa-file-video",
-   "type": 4,
+   "type": "build_start",
    "inputs": 1,
    "outputs": 1,
    "outcomes": [
@@ -8364,7 +8364,7 @@
    "label": "Encode: Run",
    "group": "Encode",
    "icon": "far fa-file-video",
-   "type": 5,
+   "type": "build_end",
    "inputs": 1,
    "outputs": 2,
    "outcomes": [
@@ -8447,7 +8447,7 @@
    "label": "Encode: Add Input",
    "group": "Encode",
    "icon": "fas fa-plus",
-   "type": 6,
+   "type": "build_step",
    "inputs": 1,
    "outputs": 2,
    "outcomes": [
@@ -8484,7 +8484,7 @@
    "label": "Encode: Aspect Ratio",
    "group": "Encode",
    "icon": "fas fa-percent",
-   "type": 6,
+   "type": "build_step",
    "inputs": 1,
    "outputs": 2,
    "outcomes": [
@@ -8588,7 +8588,7 @@
    "label": "Encode: Add Audio Track",
    "group": "Encode",
    "icon": "fas fa-volume-off",
-   "type": 6,
+   "type": "build_step",
    "inputs": 1,
    "outputs": 2,
    "outcomes": [
@@ -9132,7 +9132,7 @@
    "label": "Encode: Audio Volume",
    "group": "Encode",
    "icon": "fas fa-volume-up",
-   "type": 6,
+   "type": "build_step",
    "inputs": 1,
    "outputs": 1,
    "outcomes": [
@@ -9185,7 +9185,7 @@
    "label": "Encode: Convert Audio Tracks",
    "group": "Encode",
    "icon": "fas fa-comments",
-   "type": 6,
+   "type": "build_step",
    "inputs": 1,
    "outputs": 2,
    "outcomes": [
@@ -9757,7 +9757,7 @@
    "label": "Encode: Convert Audio (Retired)",
    "group": "Encode",
    "icon": "fas fa-comments",
-   "type": 6,
+   "type": "build_step",
    "inputs": 1,
    "outputs": 2,
    "outcomes": [
@@ -10278,7 +10278,7 @@
    "label": "Encode: Detect Audio Language",
    "group": "Encode",
    "icon": "fas fa-language",
-   "type": 6,
+   "type": "build_step",
    "inputs": 1,
    "outputs": 2,
    "outcomes": [
@@ -10318,7 +10318,7 @@
    "label": "Encode: Audio Per Language",
    "group": "Encode",
    "icon": "fas fa-comment-dots",
-   "type": 6,
+   "type": "build_step",
    "inputs": 1,
    "outputs": 2,
    "outcomes": [
@@ -10682,7 +10682,7 @@
    "label": "Encode: Level Audio Loudness",
    "group": "Encode",
    "icon": "fas fa-volume-up",
-   "type": 6,
+   "type": "build_step",
    "inputs": 1,
    "outputs": 2,
    "outcomes": [
@@ -10827,7 +10827,7 @@
    "label": "Encode: Audio Profile",
    "group": "Encode",
    "icon": "fas fa-volume-up",
-   "type": 6,
+   "type": "build_step",
    "inputs": 1,
    "outputs": 2,
    "outcomes": [
@@ -10844,7 +10844,7 @@
    "label": "Encode: Set Audio Language",
    "group": "Encode",
    "icon": "fas fa-comment-dots",
-   "type": 6,
+   "type": "build_step",
    "inputs": 1,
    "outputs": 2,
    "outcomes": [
@@ -10895,7 +10895,7 @@
    "label": "Encode: Drop Audio Tracks (Retired)",
    "group": "Encode",
    "icon": "fas fa-eraser",
-   "type": 6,
+   "type": "build_step",
    "inputs": 1,
    "outputs": 2,
    "outcomes": [
@@ -11021,7 +11021,7 @@
    "label": "Encode: Generate Chapters",
    "group": "Encode",
    "icon": "far fa-file-video",
-   "type": 6,
+   "type": "build_step",
    "inputs": 1,
    "outputs": 2,
    "outcomes": [
@@ -11087,7 +11087,7 @@
    "label": "Encode: Rewrite Language Codes",
    "group": "Encode",
    "icon": "fas fa-language",
-   "type": 6,
+   "type": "build_step",
    "inputs": 1,
    "outputs": 2,
    "outcomes": [
@@ -11119,7 +11119,7 @@
    "label": "Encode: Ad Break Chapters",
    "group": "Encode",
    "icon": "far fa-file-video",
-   "type": 6,
+   "type": "build_step",
    "inputs": 1,
    "outputs": 2,
    "outcomes": [
@@ -11144,7 +11144,7 @@
    "label": "Encode: Crop Borders",
    "group": "Encode",
    "icon": "far fa-file-video",
-   "type": 6,
+   "type": "build_step",
    "inputs": 1,
    "outputs": 2,
    "outcomes": [
@@ -11169,7 +11169,7 @@
    "label": "Encode: Crop Borders (Sampled)",
    "group": "Encode",
    "icon": "far fa-file-video",
-   "type": 6,
+   "type": "build_step",
    "inputs": 1,
    "outputs": 2,
    "outcomes": [
@@ -11310,7 +11310,7 @@
    "label": "Encode: Extra Arguments",
    "group": "Encode",
    "icon": "fas fa-plus-square",
-   "type": 6,
+   "type": "build_step",
    "inputs": 1,
    "outputs": 1,
    "outcomes": [
@@ -11346,7 +11346,7 @@
    "label": "Encode: Extra Video Filter",
    "group": "Encode",
    "icon": "fas fa-filter",
-   "type": 6,
+   "type": "build_step",
    "inputs": 1,
    "outputs": 1,
    "outcomes": [
@@ -11382,7 +11382,7 @@
    "label": "Encode: Default to Original Language",
    "group": "Encode",
    "icon": "fas fa-globe",
-   "type": 6,
+   "type": "build_step",
    "inputs": 1,
    "outputs": 2,
    "outcomes": [
@@ -11428,7 +11428,7 @@
    "label": "Encode: Deinterlace",
    "group": "Encode",
    "icon": "far fa-file-video",
-   "type": 6,
+   "type": "build_step",
    "inputs": 1,
    "outputs": 2,
    "outcomes": [
@@ -11471,7 +11471,7 @@
    "label": "Encode: Denoise",
    "group": "Encode",
    "icon": "far fa-file-video",
-   "type": 6,
+   "type": "build_step",
    "inputs": 1,
    "outputs": 1,
    "outcomes": [
@@ -11504,7 +11504,7 @@
    "label": "Encode: No Processing Stamp",
    "group": "Encode",
    "icon": "fas fa-comment-slash",
-   "type": 6,
+   "type": "build_step",
    "inputs": 1,
    "outputs": 1,
    "outcomes": [
@@ -11528,7 +11528,7 @@
    "label": "Encode: Start and Length",
    "group": "Encode",
    "icon": "fas fa-clock",
-   "type": 6,
+   "type": "build_step",
    "inputs": 1,
    "outputs": 2,
    "outcomes": [
@@ -11560,7 +11560,7 @@
    "label": "Encode: Pick GPU",
    "group": "Encode",
    "icon": "fas fa-microchip",
-   "type": 6,
+   "type": "build_step",
    "inputs": 1,
    "outputs": 1,
    "outcomes": [
@@ -11591,7 +11591,7 @@
    "label": "Encode: Subtitle Check",
    "group": "Encode",
    "icon": "fas fa-closed-captioning",
-   "type": 6,
+   "type": "build_step",
    "inputs": 1,
    "outputs": 2,
    "outcomes": [
@@ -11644,7 +11644,7 @@
    "label": "Encode: HDR to SDR",
    "group": "Encode",
    "icon": "far fa-file-video",
-   "type": 6,
+   "type": "build_step",
    "inputs": 1,
    "outputs": 2,
    "outcomes": [
@@ -11660,7 +11660,7 @@
    "label": "Encode: Picture Subtitles to Text",
    "group": "Encode",
    "icon": "fas fa-closed-captioning",
-   "type": 6,
+   "type": "build_step",
    "inputs": 1,
    "outputs": 2,
    "outcomes": [
@@ -11698,7 +11698,7 @@
    "label": "Encode: Keep Original Language",
    "group": "Encode",
    "icon": "fas fa-globe",
-   "type": 6,
+   "type": "build_step",
    "inputs": 1,
    "outputs": 2,
    "outcomes": [
@@ -11765,7 +11765,7 @@
    "label": "Encode: Drop Languages",
    "group": "Encode",
    "icon": "fas fa-comment-dots",
-   "type": 6,
+   "type": "build_step",
    "inputs": 1,
    "outputs": 2,
    "outcomes": [
@@ -11823,7 +11823,7 @@
    "label": "Encode: Strip Metadata",
    "group": "Encode",
    "icon": "fas fa-remove-format",
-   "type": 6,
+   "type": "build_step",
    "inputs": 1,
    "outputs": 1,
    "outcomes": [
@@ -11889,7 +11889,7 @@
    "label": "Encode: Replace Arguments",
    "group": "Encode",
    "icon": "fas fa-exchange-alt",
-   "type": 6,
+   "type": "build_step",
    "inputs": 1,
    "outputs": 1,
    "outcomes": [
@@ -11920,7 +11920,7 @@
    "label": "Encode: Pre-run Script",
    "group": "Encode",
    "icon": "fas fa-mortar-pestle",
-   "type": 6,
+   "type": "build_step",
    "inputs": 1,
    "outputs": 1,
    "outcomes": [
@@ -11950,7 +11950,7 @@
    "label": "Encode: ProRes",
    "group": "Encode",
    "icon": "far fa-file-video",
-   "type": 6,
+   "type": "build_step",
    "inputs": 1,
    "outputs": 1,
    "outcomes": [
@@ -12050,7 +12050,7 @@
    "label": "Encode: Drop Attachments",
    "group": "Encode",
    "icon": "fas fa-paperclip",
-   "type": 6,
+   "type": "build_step",
    "inputs": 1,
    "outputs": 1,
    "outcomes": [
@@ -12065,7 +12065,7 @@
    "label": "Encode: Container MKV",
    "group": "Encode",
    "icon": "svg:mkv",
-   "type": 6,
+   "type": "build_step",
    "inputs": 1,
    "outputs": 1,
    "outcomes": [
@@ -12080,7 +12080,7 @@
    "label": "Encode: Container MOV",
    "group": "Encode",
    "icon": "svg:mov",
-   "type": 6,
+   "type": "build_step",
    "inputs": 1,
    "outputs": 1,
    "outcomes": [
@@ -12095,7 +12095,7 @@
    "label": "Encode: Container MP4",
    "group": "Encode",
    "icon": "svg:mp4",
-   "type": 6,
+   "type": "build_step",
    "inputs": 1,
    "outputs": 1,
    "outcomes": [
@@ -12120,7 +12120,7 @@
    "label": "Encode: Container MXF",
    "group": "Encode",
    "icon": "svg:mxf",
-   "type": 6,
+   "type": "build_step",
    "inputs": 1,
    "outputs": 1,
    "outcomes": [
@@ -12135,7 +12135,7 @@
    "label": "Encode: Container TS",
    "group": "Encode",
    "icon": "svg:ts",
-   "type": 6,
+   "type": "build_step",
    "inputs": 1,
    "outputs": 1,
    "outcomes": [
@@ -12150,7 +12150,7 @@
    "label": "Encode: Container WebM",
    "group": "Encode",
    "icon": "svg:webm",
-   "type": 6,
+   "type": "build_step",
    "inputs": 1,
    "outputs": 1,
    "outcomes": [
@@ -12165,7 +12165,7 @@
    "label": "Encode: Resize Video",
    "group": "Encode",
    "icon": "far fa-file-video",
-   "type": 6,
+   "type": "build_step",
    "inputs": 1,
    "outputs": 2,
    "outcomes": [
@@ -12233,7 +12233,7 @@
    "label": "Encode: Default Track",
    "group": "Encode",
    "icon": "fas fa-flag",
-   "type": 6,
+   "type": "build_step",
    "inputs": 1,
    "outputs": 2,
    "outcomes": [
@@ -12286,7 +12286,7 @@
    "label": "Encode: Hardware Device",
    "group": "Encode",
    "icon": "fas fa-plug",
-   "type": 6,
+   "type": "build_step",
    "inputs": 1,
    "outputs": 1,
    "outcomes": [
@@ -12310,7 +12310,7 @@
    "label": "Encode: Forced Subtitle",
    "group": "Encode",
    "icon": "fas fa-hammer",
-   "type": 6,
+   "type": "build_step",
    "inputs": 1,
    "outputs": 2,
    "outcomes": [
@@ -12388,7 +12388,7 @@
    "label": "Encode: Frame Rate",
    "group": "Encode",
    "icon": "fas fa-stopwatch",
-   "type": 6,
+   "type": "build_step",
    "inputs": 1,
    "outputs": 2,
    "outcomes": [
@@ -12420,7 +12420,7 @@
    "label": "Encode: Language From Title",
    "group": "Encode",
    "icon": "fas fa-language",
-   "type": 6,
+   "type": "build_step",
    "inputs": 1,
    "outputs": 2,
    "outcomes": [
@@ -12459,7 +12459,7 @@
    "label": "Encode: Track Flags",
    "group": "Encode",
    "icon": "fas fa-flag-checkered",
-   "type": 6,
+   "type": "build_step",
    "inputs": 1,
    "outputs": 2,
    "outcomes": [
@@ -12637,7 +12637,7 @@
    "label": "Encode: Track Titles",
    "group": "Encode",
    "icon": "fas fa-heading",
-   "type": 6,
+   "type": "build_step",
    "inputs": 1,
    "outputs": 2,
    "outcomes": [
@@ -12722,7 +12722,7 @@
    "label": "Encode: Repair Dolby Vision",
    "group": "Encode",
    "icon": "fas fa-sliders-h",
-   "type": 6,
+   "type": "build_step",
    "inputs": 1,
    "outputs": 2,
    "outcomes": [
@@ -12755,7 +12755,7 @@
    "label": "Encode: Strip Dolby Vision",
    "group": "Encode",
    "icon": "far fa-file-video",
-   "type": 6,
+   "type": "build_step",
    "inputs": 1,
    "outputs": 2,
    "outcomes": [
@@ -12771,7 +12771,7 @@
    "label": "Encode: Burn In Subtitle",
    "group": "Encode",
    "icon": "fas fa-fire",
-   "type": 6,
+   "type": "build_step",
    "inputs": 1,
    "outputs": 2,
    "outcomes": [
@@ -12853,7 +12853,7 @@
    "label": "Encode: Clear Subtitle Default (Retired)",
    "group": "Encode",
    "icon": "fas fa-comment-slash",
-   "type": 6,
+   "type": "build_step",
    "inputs": 1,
    "outputs": 2,
    "outcomes": [
@@ -12886,7 +12886,7 @@
    "label": "Encode: Detect Subtitle Language",
    "group": "Encode",
    "icon": "fas fa-language",
-   "type": 6,
+   "type": "build_step",
    "inputs": 1,
    "outputs": 2,
    "outcomes": [
@@ -12902,7 +12902,7 @@
    "label": "Encode: Drop Subtitle Formats",
    "group": "Encode",
    "icon": "fas fa-comment",
-   "type": 6,
+   "type": "build_step",
    "inputs": 1,
    "outputs": 2,
    "outcomes": [
@@ -12996,7 +12996,7 @@
    "label": "Encode: Transcribe Subtitles",
    "group": "Encode",
    "icon": "fas fa-closed-captioning",
-   "type": 6,
+   "type": "build_step",
    "inputs": 1,
    "outputs": 2,
    "outcomes": [
@@ -13061,7 +13061,7 @@
    "label": "Encode: Resolve Subtitles",
    "group": "Encode",
    "icon": "fas fa-closed-captioning",
-   "type": 6,
+   "type": "build_step",
    "inputs": 1,
    "outputs": 2,
    "outcomes": [
@@ -13168,7 +13168,7 @@
    "label": "Encode: Align Subtitles",
    "group": "Encode",
    "icon": "fas fa-clock",
-   "type": 6,
+   "type": "build_step",
    "inputs": 1,
    "outputs": 2,
    "outcomes": [
@@ -13227,7 +13227,7 @@
    "label": "Encode: Merge Subtitle Files",
    "group": "Encode",
    "icon": "fas fa-comment-medical",
-   "type": 6,
+   "type": "build_step",
    "inputs": 1,
    "outputs": 2,
    "outcomes": [
@@ -13356,7 +13356,7 @@
    "label": "Encode: Translate Subtitles",
    "group": "Encode",
    "icon": "fas fa-language",
-   "type": 6,
+   "type": "build_step",
    "inputs": 1,
    "outputs": 2,
    "outcomes": [
@@ -13488,7 +13488,7 @@
    "label": "Encode: Drop Tracks",
    "group": "Encode",
    "icon": "fas fa-eraser",
-   "type": 6,
+   "type": "build_step",
    "inputs": 1,
    "outputs": 2,
    "outcomes": [
@@ -13595,7 +13595,7 @@
    "label": "Encode: Order Tracks",
    "group": "Encode",
    "icon": "fas fa-sort-alpha-down",
-   "type": 6,
+   "type": "build_step",
    "inputs": 1,
    "outputs": 2,
    "outcomes": [
@@ -13701,7 +13701,7 @@
    "label": "Encode: Trim",
    "group": "Encode",
    "icon": "fas fa-cut",
-   "type": 6,
+   "type": "build_step",
    "inputs": 1,
    "outputs": 2,
    "outcomes": [
@@ -13733,7 +13733,7 @@
    "label": "Encode: Trim Credits",
    "group": "Encode",
    "icon": "fas fa-cut",
-   "type": 6,
+   "type": "build_step",
    "inputs": 1,
    "outputs": 2,
    "outcomes": [
@@ -13766,7 +13766,7 @@
    "label": "Encode: Trim Silence",
    "group": "Encode",
    "icon": "fas fa-volume-mute",
-   "type": 6,
+   "type": "build_step",
    "inputs": 1,
    "outputs": 2,
    "outcomes": [
@@ -13806,7 +13806,7 @@
    "label": "Encode: Video Bitrate (Retired)",
    "group": "Encode",
    "icon": "far fa-file-video",
-   "type": 6,
+   "type": "build_step",
    "inputs": 1,
    "outputs": 1,
    "outcomes": [
@@ -13838,7 +13838,7 @@
    "label": "Encode: Video by Bitrate",
    "group": "Encode",
    "icon": "far fa-file-video",
-   "type": 6,
+   "type": "build_step",
    "inputs": 1,
    "outputs": 1,
    "outcomes": [
@@ -13936,7 +13936,7 @@
    "label": "Encode: Video Codec (Retired)",
    "group": "Encode",
    "icon": "far fa-file-video",
-   "type": 6,
+   "type": "build_step",
    "inputs": 1,
    "outputs": 2,
    "outcomes": [
@@ -13983,7 +13983,7 @@
    "label": "Encode: Video",
    "group": "Encode",
    "icon": "far fa-file-video",
-   "type": 6,
+   "type": "build_step",
    "inputs": 1,
    "outputs": 1,
    "outcomes": [
@@ -14167,7 +14167,7 @@
    "label": "Encode: Video by Quality Target",
    "group": "Encode",
    "icon": "far fa-file-video",
-   "type": 6,
+   "type": "build_step",
    "inputs": 1,
    "outputs": 2,
    "outcomes": [
@@ -14552,7 +14552,7 @@
    "label": "Encode: Video by Quality Target (Manual)",
    "group": "Encode",
    "icon": "far fa-file-video",
-   "type": 6,
+   "type": "build_step",
    "inputs": 1,
    "outputs": 2,
    "outcomes": [
@@ -14949,7 +14949,7 @@
    "label": "Encode: Video (Quick)",
    "group": "Encode",
    "icon": "far fa-file-video",
-   "type": 6,
+   "type": "build_step",
    "inputs": 1,
    "outputs": 1,
    "outcomes": [
@@ -15072,7 +15072,7 @@
    "label": "Encode: Video (Manual)",
    "group": "Encode",
    "icon": "far fa-file-video",
-   "type": 6,
+   "type": "build_step",
    "inputs": 1,
    "outputs": 1,
    "outcomes": [
@@ -15096,7 +15096,7 @@
    "label": "Encode: Video Tag",
    "group": "Encode",
    "icon": "fas fa-tag",
-   "type": 6,
+   "type": "build_step",
    "inputs": 1,
    "outputs": 1,
    "outcomes": [
@@ -15125,7 +15125,7 @@
    "label": "Encode: Watermark",
    "group": "Encode",
    "icon": "far fa-copyright",
-   "type": 6,
+   "type": "build_step",
    "inputs": 1,
    "outputs": 1,
    "outcomes": [
@@ -15266,7 +15266,7 @@
    "label": "Encode: x265 Threads",
    "group": "Encode",
    "icon": "fas fa-microchip",
-   "type": 6,
+   "type": "build_step",
    "inputs": 1,
    "outputs": 1,
    "outcomes": [
@@ -15303,7 +15303,7 @@
    "label": "Video Source",
    "group": "Video",
    "icon": "fas fa-video",
-   "type": 0,
+   "type": "source",
    "inputs": 0,
    "outputs": 1,
    "outcomes": [
@@ -15434,7 +15434,7 @@
    "label": "Audio to Video",
    "group": "Audio",
    "icon": "fas fa-headphones",
-   "type": 2,
+   "type": "process",
    "inputs": 1,
    "outputs": 1,
    "outcomes": [
@@ -15555,7 +15555,7 @@
    "label": "Cut Ad Breaks",
    "group": "Video",
    "icon": "fas fa-video",
-   "type": 2,
+   "type": "process",
    "inputs": 1,
    "outputs": 2,
    "outcomes": [
@@ -15580,7 +15580,7 @@
    "label": "Make Thumbnail",
    "group": "Video",
    "icon": "fas fa-photo-video",
-   "type": 2,
+   "type": "process",
    "inputs": 1,
    "outputs": 2,
    "outcomes": [
@@ -15701,7 +15701,7 @@
    "label": "Extract Subtitles",
    "group": "Video",
    "icon": "fas fa-comment-dots",
-   "type": 2,
+   "type": "process",
    "inputs": 1,
    "outputs": 2,
    "outcomes": [
@@ -15801,7 +15801,7 @@
    "label": "Extract Audio",
    "group": "Video",
    "icon": "fas fa-file-audio",
-   "type": 2,
+   "type": "process",
    "inputs": 1,
    "outputs": 2,
    "outcomes": [
@@ -16162,7 +16162,7 @@
    "label": "Hardware Encoder Available",
    "group": "Video",
    "icon": "fas fa-eye",
-   "type": 3,
+   "type": "logic",
    "inputs": 1,
    "outputs": 2,
    "outcomes": [
@@ -16253,7 +16253,7 @@
    "label": "Read Video Details",
    "group": "Video",
    "icon": "fas fa-video",
-   "type": 3,
+   "type": "logic",
    "inputs": 1,
    "outputs": 2,
    "outcomes": [
@@ -16350,7 +16350,7 @@
    "label": "Size per Hour Guard",
    "group": "Video",
    "icon": "fas fa-hourglass-half",
-   "type": 3,
+   "type": "logic",
    "inputs": 1,
    "outputs": 2,
    "outcomes": [
@@ -16375,7 +16375,7 @@
    "label": "Processed Before",
    "group": "Video",
    "icon": "fas fa-running",
-   "type": 3,
+   "type": "logic",
    "inputs": 1,
    "outputs": 2,
    "outcomes": [
@@ -16391,7 +16391,7 @@
    "label": "Bit Depth Switch",
    "group": "Video",
    "icon": "fas fa-sitemap",
-   "type": 3,
+   "type": "logic",
    "inputs": 1,
    "outputs": 4,
    "outcomes": [
@@ -16409,7 +16409,7 @@
    "label": "Video Bitrate Above",
    "group": "Video",
    "icon": "fas fa-video",
-   "type": 3,
+   "type": "logic",
    "inputs": 1,
    "outputs": 2,
    "outcomes": [
@@ -16441,7 +16441,7 @@
    "label": "Video Length Check",
    "group": "Video",
    "icon": "fas fa-clock",
-   "type": 3,
+   "type": "logic",
    "inputs": 1,
    "outputs": 2,
    "outcomes": [
@@ -16520,7 +16520,7 @@
    "label": "Video Length Guard",
    "group": "Video",
    "icon": "fas fa-clock",
-   "type": 3,
+   "type": "logic",
    "inputs": 1,
    "outputs": 2,
    "outcomes": [
@@ -16545,7 +16545,7 @@
    "label": "Has Audio",
    "group": "Video",
    "icon": "fas fa-question",
-   "type": 3,
+   "type": "logic",
    "inputs": 1,
    "outputs": 2,
    "outcomes": [
@@ -16583,7 +16583,7 @@
    "label": "Has Codec",
    "group": "Video",
    "icon": "fas fa-video",
-   "type": 3,
+   "type": "logic",
    "inputs": 1,
    "outputs": 2,
    "outcomes": [
@@ -16615,7 +16615,7 @@
    "label": "Has Errors",
    "group": "Video",
    "icon": "fas fa-exclamation-circle",
-   "type": 3,
+   "type": "logic",
    "inputs": 1,
    "outputs": 2,
    "outcomes": [
@@ -16640,7 +16640,7 @@
    "label": "Has Track",
    "group": "Video",
    "icon": "fas fa-video",
-   "type": 3,
+   "type": "logic",
    "inputs": 1,
    "outputs": 2,
    "outcomes": [
@@ -16789,7 +16789,7 @@
    "label": "Is 10-bit",
    "group": "Video",
    "icon": "fas fa-question",
-   "type": 3,
+   "type": "logic",
    "inputs": 1,
    "outputs": 2,
    "outcomes": [
@@ -16805,7 +16805,7 @@
    "label": "Is 12-bit",
    "group": "Video",
    "icon": "fas fa-question",
-   "type": 3,
+   "type": "logic",
    "inputs": 1,
    "outputs": 2,
    "outcomes": [
@@ -16821,7 +16821,7 @@
    "label": "Is 8-bit",
    "group": "Video",
    "icon": "fas fa-question",
-   "type": 3,
+   "type": "logic",
    "inputs": 1,
    "outputs": 2,
    "outcomes": [
@@ -16837,7 +16837,7 @@
    "label": "Is AV1",
    "group": "Video",
    "icon": "fas fa-question",
-   "type": 3,
+   "type": "logic",
    "inputs": 1,
    "outputs": 2,
    "outcomes": [
@@ -16853,7 +16853,7 @@
    "label": "Is AVI",
    "group": "Video",
    "icon": "fas fa-question",
-   "type": 3,
+   "type": "logic",
    "inputs": 1,
    "outputs": 2,
    "outcomes": [
@@ -16869,7 +16869,7 @@
    "label": "Is Dolby Vision",
    "group": "Video",
    "icon": "fas fa-question",
-   "type": 3,
+   "type": "logic",
    "inputs": 1,
    "outputs": 2,
    "outcomes": [
@@ -16885,7 +16885,7 @@
    "label": "Is H.264",
    "group": "Video",
    "icon": "fas fa-question",
-   "type": 3,
+   "type": "logic",
    "inputs": 1,
    "outputs": 2,
    "outcomes": [
@@ -16901,7 +16901,7 @@
    "label": "Is HDR",
    "group": "Video",
    "icon": "fas fa-question",
-   "type": 3,
+   "type": "logic",
    "inputs": 1,
    "outputs": 2,
    "outcomes": [
@@ -16917,7 +16917,7 @@
    "label": "Is HEVC",
    "group": "Video",
    "icon": "fas fa-question",
-   "type": 3,
+   "type": "logic",
    "inputs": 1,
    "outputs": 2,
    "outcomes": [
@@ -16933,7 +16933,7 @@
    "label": "Is Interlaced",
    "group": "Video",
    "icon": "fas fa-question",
-   "type": 3,
+   "type": "logic",
    "inputs": 1,
    "outputs": 2,
    "outcomes": [
@@ -16967,7 +16967,7 @@
    "label": "Is MKV",
    "group": "Video",
    "icon": "fas fa-question",
-   "type": 3,
+   "type": "logic",
    "inputs": 1,
    "outputs": 2,
    "outcomes": [
@@ -16983,7 +16983,7 @@
    "label": "Is MOV",
    "group": "Video",
    "icon": "fas fa-question",
-   "type": 3,
+   "type": "logic",
    "inputs": 1,
    "outputs": 2,
    "outcomes": [
@@ -16999,7 +16999,7 @@
    "label": "Is MP4",
    "group": "Video",
    "icon": "fas fa-question",
-   "type": 3,
+   "type": "logic",
    "inputs": 1,
    "outputs": 2,
    "outcomes": [
@@ -17015,7 +17015,7 @@
    "label": "Is MPEG",
    "group": "Video",
    "icon": "fas fa-question",
-   "type": 3,
+   "type": "logic",
    "inputs": 1,
    "outputs": 2,
    "outcomes": [
@@ -17031,7 +17031,7 @@
    "label": "Is MXF",
    "group": "Video",
    "icon": "fas fa-question",
-   "type": 3,
+   "type": "logic",
    "inputs": 1,
    "outputs": 2,
    "outcomes": [
@@ -17047,7 +17047,7 @@
    "label": "Is TS",
    "group": "Video",
    "icon": "fas fa-question",
-   "type": 3,
+   "type": "logic",
    "inputs": 1,
    "outputs": 2,
    "outcomes": [
@@ -17063,7 +17063,7 @@
    "label": "Is WebM",
    "group": "Video",
    "icon": "fas fa-question",
-   "type": 3,
+   "type": "logic",
    "inputs": 1,
    "outputs": 2,
    "outcomes": [
@@ -17079,7 +17079,7 @@
    "label": "Is WMV",
    "group": "Video",
    "icon": "fas fa-question",
-   "type": 3,
+   "type": "logic",
    "inputs": 1,
    "outputs": 2,
    "outcomes": [
@@ -17095,7 +17095,7 @@
    "label": "Resolution Switch",
    "group": "Video",
    "icon": "fas fa-video",
-   "type": 3,
+   "type": "logic",
    "inputs": 1,
    "outputs": 4,
    "outcomes": [
@@ -17113,7 +17113,7 @@
    "label": "URL Source",
    "group": "Web",
    "icon": "fas fa-globe",
-   "type": 0,
+   "type": "source",
    "inputs": 0,
    "outputs": 1,
    "outcomes": [
@@ -17137,7 +17137,7 @@
    "label": "Find Image Links",
    "group": "Web",
    "icon": "fas fa-image",
-   "type": 2,
+   "type": "process",
    "inputs": 1,
    "outputs": 2,
    "outcomes": [
@@ -17173,7 +17173,7 @@
    "label": "Find Links",
    "group": "Web",
    "icon": "fas fa-link",
-   "type": 2,
+   "type": "process",
    "inputs": 1,
    "outputs": 2,
    "outcomes": [
@@ -17209,7 +17209,7 @@
    "label": "Download",
    "group": "Web",
    "icon": "fas fa-download",
-   "type": 8,
+   "type": "notify",
    "inputs": 1,
    "outputs": 2,
    "outcomes": [
@@ -17235,7 +17235,7 @@
    "label": "Web Request",
    "group": "Web",
    "icon": "fas fa-globe",
-   "type": 8,
+   "type": "notify",
    "inputs": 1,
    "outputs": 2,
    "outcomes": [
@@ -17337,7 +17337,7 @@
    "label": "Module Entry",
    "group": "Modules",
    "icon": "fas fa-long-arrow-alt-down",
-   "type": 0,
+   "type": "source",
    "inputs": 0,
    "outputs": 1,
    "outcomes": [
@@ -17354,7 +17354,7 @@
    "label": "Module Exit 1",
    "group": "Modules",
    "icon": "fas fa-sign-out-alt",
-   "type": 1,
+   "type": "output",
    "inputs": 1,
    "outputs": 0,
    "outcomes": [],
@@ -17372,7 +17372,7 @@
    "label": "Module Exit 2",
    "group": "Modules",
    "icon": "fas fa-sign-out-alt",
-   "type": 1,
+   "type": "output",
    "inputs": 1,
    "outputs": 0,
    "outcomes": [],
@@ -17390,7 +17390,7 @@
    "label": "Module Exit 3",
    "group": "Modules",
    "icon": "fas fa-sign-out-alt",
-   "type": 1,
+   "type": "output",
    "inputs": 1,
    "outputs": 0,
    "outcomes": [],
@@ -17408,7 +17408,7 @@
    "label": "Module Exit 4",
    "group": "Modules",
    "icon": "fas fa-sign-out-alt",
-   "type": 1,
+   "type": "output",
    "inputs": 1,
    "outputs": 0,
    "outcomes": [],
@@ -17426,7 +17426,7 @@
    "label": "Module Exit 5",
    "group": "Modules",
    "icon": "fas fa-sign-out-alt",
-   "type": 1,
+   "type": "output",
    "inputs": 1,
    "outputs": 0,
    "outcomes": [],
@@ -17444,7 +17444,7 @@
    "label": "Module Exit",
    "group": "Modules",
    "icon": "fas fa-sign-out-alt",
-   "type": 1,
+   "type": "output",
    "inputs": 1,
    "outputs": 0,
    "outcomes": [],
