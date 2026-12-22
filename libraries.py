@@ -1663,7 +1663,10 @@ def publish_delivery_stage(folder, record, *, replace=False):
         os.replace(stage, candidate, src_dir_fd=folder, dst_dir_fd=folder)
         os.fsync(folder)
     else:
-        os.link(stage, candidate, src_dir_fd=folder, dst_dir_fd=folder, follow_symlinks=False)
+        import native_files
+
+        # Falls back to an exclusive rename where the destination has no hard links.
+        native_files.link_exclusive(folder, stage, folder, candidate)
 
 
 def remove_delivery_stage(folder, record):
