@@ -32,9 +32,9 @@ FLOW_FIELD_TEXT_DEFAULTS = {"name": "", "show_if": "", "show_value": ""}
 FLOW_FIELD_INTEGERS = ("type", "min", "max")
 FLOW_FIELD_FLAGS = ("required", "inverse", "show_unless")
 FLOW_FIELD_KEYS = (*FLOW_FIELD_TEXT, *FLOW_FIELD_INTEGERS, *FLOW_FIELD_FLAGS, "options", "default")
-DROP_OPTION_FIELDS = ("Tokens", "Extensions", "MaxFileSize", "PreviewMode")
+DROP_OPTION_FIELDS = ("tokens", "extensions", "max_file_size", "preview_mode")
 DROP_FIELD_MEMBERS = ("name", "variable", "description", "show_if", "show_value", "type", "data")
-DROP_OPTION_DEFAULTS = {"Tokens": 0, "Extensions": [], "MaxFileSize": 0, "PreviewMode": 0}
+DROP_OPTION_DEFAULTS = {"tokens": 0, "extensions": [], "max_file_size": 0, "preview_mode": 0}
 FLOW_DEFAULTS = {"enabled": True, "revision": 0, "read_only": False, "default": False}
 SIGNED_SAVE_DEFAULTS = {**FLOW_DEFAULTS, "enabled": False, "type": 0}
 PART_WIRE_DEFAULTS = {"read_only": False, "x": 0, "y": 0, "inputs": 0, "outputs": 0, "type": 0}
@@ -527,8 +527,8 @@ def duplicate_flow(con, key, *, as_drop=False, document=None):
             if saved:
                 extensions, limit, preview, tokens = saved
                 document = {**document, "drop_options": {
-                    "Extensions": json.loads(extensions) if extensions is not None else [],
-                    "MaxFileSize": limit or 0, "PreviewMode": preview, "Tokens": tokens,
+                    "extensions": json.loads(extensions) if extensions is not None else [],
+                    "max_file_size": limit or 0, "preview_mode": preview, "tokens": tokens,
                 }}
         import flow_packages
         copied = flow_packages.import_flow(con, document, as_drop=as_drop)

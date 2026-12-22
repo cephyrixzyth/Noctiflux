@@ -38,8 +38,8 @@ def schema(doc):
         if not all(isinstance(item[label], str) for label in ("description", "conditionField", "conditionValue")):
             raise ValueError("Invalid FileDrop field description or condition")
         if kind in (3, 5):
-            for field in ("minimum", "maximum"):
-                bound = data.get(field)
+            for field, stored in (("minimum", "min"), ("maximum", "max")):
+                bound = data.get(stored)
                 if bound is not None and type(bound) is not int:
                     raise ValueError("FileDrop bounds must be integers")
                 item[field] = bound

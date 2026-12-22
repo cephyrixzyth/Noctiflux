@@ -388,8 +388,8 @@ def publish_native(con, key, uid, options):
         raise ValueError("Expected FileDrop options")
     fields = {label.casefold(): value for label, value in (options or {}).items()}
     amount = accounts.number(fields.get("tokens", 0), (1 << 31) - 1)
-    size = accounts.number(fields.get("maxfilesize", 0), drop_multipart.MAX_LENGTH)
-    preview = fields.get("previewmode", 0)
+    size = accounts.number(fields.get("max_file_size", 0), drop_multipart.MAX_LENGTH)
+    preview = fields.get("preview_mode", 0)
     if isinstance(preview, str):
         preview = {"list":0, "images":1, "thumbnails":2}.get(preview.casefold(), -1)
     if type(preview) is not int or preview not in (0, 1, 2):

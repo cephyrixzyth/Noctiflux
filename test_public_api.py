@@ -1501,7 +1501,7 @@ class PublicWorkflowTests(SignedRequests, unittest.TestCase):
             self.assertEqual(set(archive.namelist()),{"Package.json","Part.json"})
             self.assertEqual(json.loads(archive.read("Part.json"))["id"],child_id)
         status, drop_flow = self.send("POST",endpoint+"?asFileDropFlow=true",json.dumps({
-            **parent,"drop_options":{"Tokens":4,"Extensions":[".TXT"],"MaxFileSize":256,"PreviewMode":2}}))
+            **parent,"drop_options":{"tokens":4,"extensions":[".TXT"],"max_file_size":256,"preview_mode":2}}))
         self.assertEqual((status,drop_flow["name"],drop_flow["type"]),(200,"Package (2)",3))
         self.assertEqual(self.con.execute("""SELECT p.uid,p.extensions,p.max_bytes,p.preview_mode,q.cost
             FROM drop_flows p JOIN drop_prices q ON q.flow=p.flow""").fetchone(),
@@ -2581,8 +2581,8 @@ class PublicWorkflowTests(SignedRequests, unittest.TestCase):
         self.assertEqual(status,200,saved_subflow)
         self.assertEqual((saved_subflow["id"],saved_subflow["type"]),(identifier,2))
         self.assertEqual(self.send("PUT",path,payload)[0],200)
-        portal = {**file_flow,"type":3,"drop_options":{"Tokens":7,"Extensions":["txt"],
-                                                        "MaxFileSize":1048576,"PreviewMode":2}}
+        portal = {**file_flow,"type":3,"drop_options":{"tokens":7,"extensions":["txt"],
+                                                        "max_file_size":1048576,"preview_mode":2}}
         status, publication = self.send("PUT",path,portal)
         self.assertEqual(status,200,publication)
         self.assertEqual(self.con.execute("SELECT flow,uid,max_bytes,preview_mode FROM drop_flows").fetchone(),
@@ -2662,7 +2662,7 @@ class PublicWorkflowTests(SignedRequests, unittest.TestCase):
         status, copied = self.send("GET", root+"/duplicate/"+source["id"])
         self.assertEqual(status, 200, copied)
         self.assertEqual(copied["type"], 3)
-        self.assertEqual(copied["drop_options"], {"extensions":[".txt"],"maxFileSize":0,"previewMode":2,"tokens":7})
+        self.assertEqual(copied["drop_options"], {"extensions":[".txt"],"max_file_size":0,"preview_mode":2,"tokens":7})
         result = self.con.execute("""SELECT p.uid,p.max_bytes,q.cost FROM drop_flows p
             JOIN drop_prices q ON q.flow=p.flow ORDER BY p.flow""").fetchall()
         self.assertEqual(result, [(source["id"],0,7), (copied["id"],0,7)])

@@ -285,7 +285,7 @@ class DropHTTPTests(unittest.TestCase):
         entry, finish = str(uuid4()), str(uuid4())
         document = {
             "name":"Fixture", "id":str(uuid4()), "type":3,
-            "fields":[{"name":"Scale","variable":"scale","type":3,"data":{"Minimum":2,"Maximum":5}}],
+            "fields":[{"name":"Scale","variable":"scale","type":3,"data":{"min":2,"max":5}}],
             "steps":[
                 {"id":entry,"element":"file.input","type":0,"settings":{},
                  "inputs":0,"outputs":1,"links":[{"input":1,"output":1,"target":finish}]},
