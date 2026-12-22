@@ -26,16 +26,16 @@ def starter(name, summary, icon, steps, kind=0, drop=None, fields=None):
     parts = []
     for row, (key, element, title, settings, routes) in enumerate(steps):
         known = table[element]
-        model = {**known["model"], **settings} if known["model"] or settings else None
+        model = {**known["defaults"], **settings} if known["defaults"] or settings else None
         parts.append({"id": identity[key], "name": title, "color": None, "read_only": False,
                       "element": element, "x": 96 + 264 * row, "y": 96, "icon": None, "label": None,
                       "inputs": known["inputs"], "outputs": known["outputs"], "custom_color": None,
                       "links": [{"input": 1, "output": outcome, "target": identity[target]}
                                             for outcome, target in sorted(routes.items())] or None,
                       "error_link": None, "type": known["type"], "settings": model})
-    bound = [{**field, "Variable": identity[field["Variable"][0]] + "." + field["Variable"][1],
-              "ConditionField": identity[field["ConditionField"][0]] + "." + field["ConditionField"][1]
-              if field["ConditionField"] else ""} for field in fields] if fields is not None else None
+    bound = [{**field, "variable": identity[field["variable"][0]] + "." + field["variable"][1],
+              "show_if": identity[field["show_if"][0]] + "." + field["show_if"][1]
+              if field["show_if"] else ""} for field in fields] if fields is not None else None
     return {"id": str(uuid5(NAMESPACE, name)), "name": name, "created": UNSET, "modified": UNSET,
             "enabled": False, "revision": 1, "type": kind, "tags": None, "read_only": False, "default": False,
             "description": summary, "icon": icon, "properties": {"outputs": None, "fields": [], "variables": {}},
@@ -107,15 +107,15 @@ def definitions():
                 kind=3,
                 drop={"Tokens": 5, "Extensions": ["jpeg", "jpe", "jpg", "png", "tiff", "bmp", "webp", "heic", "tga", "avif"],
                       "MaxFileSize": 10000000, "PreviewMode": 1},
-                fields=[{"name": "format", "Variable": ("convert", "format"), "description": "",
-                         "ConditionField": None, "ConditionValue": "", "type": 6,
-                         "Data": {"Options": [{"Name": "WebP", "Value": "WebP", "Tokens": 0},
+                fields=[{"name": "format", "variable": ("convert", "format"), "description": "",
+                         "show_if": None, "show_value": "", "type": 6,
+                         "data": {"options": [{"Name": "WebP", "Value": "WebP", "Tokens": 0},
                                               {"Name": "JPEG", "Value": "Jpeg", "Tokens": 0},
                                               {"Name": "GIF", "Value": "Gif", "Tokens": 1},
                                               {"Name": "PNG", "Value": "Png", "Tokens": 2}]}},
-                        {"name": "quality", "Variable": ("convert", "quality"), "description": "",
-                         "ConditionField": ("convert", "format"), "ConditionValue": "/(jpeg|webp)/", "type": 5,
-                         "Data": {"Minimum": 1, "Maximum": 100, "Default": 70}}]),
+                        {"name": "quality", "variable": ("convert", "quality"), "description": "",
+                         "show_if": ("convert", "format"), "show_value": "/(jpeg|webp)/", "type": 5,
+                         "data": {"Minimum": 1, "Maximum": 100, "Default": 70}}]),
     ]
 
 

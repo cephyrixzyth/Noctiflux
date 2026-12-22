@@ -285,7 +285,7 @@ class DropHTTPTests(unittest.TestCase):
         entry, finish = str(uuid4()), str(uuid4())
         document = {
             "name":"Fixture", "id":str(uuid4()), "type":3,
-            "fields":[{"name":"Scale","Variable":"scale","type":3,"Data":{"Minimum":2,"Maximum":5}}],
+            "fields":[{"name":"Scale","variable":"scale","type":3,"data":{"Minimum":2,"Maximum":5}}],
             "steps":[
                 {"id":entry,"element":"file.input","type":0,"settings":{},
                  "inputs":0,"outputs":1,"links":[{"input":1,"output":1,"target":finish}]},
@@ -888,7 +888,7 @@ class DropHTTPTests(unittest.TestCase):
 
         import drop_fields
 
-        fields = drop_fields.schema({"fields": [{"name": "Overlay", "Variable": "overlay", "type": 7}]})
+        fields = drop_fields.schema({"fields": [{"name": "Overlay", "variable": "overlay", "type": 7}]})
         for media_type in ("image/bmp", "image/svg+xml", "image/AVIF", "image/vnd.noctiflux.fixture"):
             with self.subTest(media_type=media_type):
                 values = {"overlay": f"data:{media_type};base64,AQID"}

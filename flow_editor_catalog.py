@@ -1,64 +1,35 @@
-"""Element rows for saved modules, saved scripts and the packaged registry."""
-from functools import lru_cache
+"""Registry rows for saved modules and saved scripts, so the editor can place them like any element."""
 
-import elements as element_registry
-PART_DEFAULTS = {"read_only":False, "baseClass":None, "description":None, "displayName":None,
-                 "icon":None, "variables":None, "noEditorOnAdd":False, "inputs":0, "outputs":0,
-                 "helpUrl":None, "type":0, "failureNode":False, "group":None, "outputLabels":None,
-                 "fields":[], "tabs":[], "model":{}, "obsolete":False, "obsoleteMessage":None,
-                 "licenseLevel":0, "customColor":None}
-FIELD_DEFAULTS = {"readOnlyValue":None, "copyValue":None, "customFieldAction":None, "order":0,
-                  "type":None, "baseClass":None, "label":None, "helpText":None, "placeholder":None,
-                  "description":None, "flexGrow":False, "hideLabel":False, "inputType":0, "tab":None,
-                  "uiOnly":False, "variables":None, "parameters":None, "changeValues":None,
-                  "validators":None, "disabledConditions":None, "conditions":None}
+SCRIPT_KINDS = {0: "text", 1: "integer", 2: "flag", 3: "text", 4: "list"}
+MODULE_KINDS = {0: "text", 1: "integer", 2: "flag", 3: "text", 4: "text", 6: "integer"}
 
 
-@lru_cache(maxsize=1)
-def packaged():
-    data = element_registry.registry()
-    result = {"partLabels": {}, "plugins": [], "subflow": []}
-    for group, target in (("elements", "plugins"), ("modules", "subflow")):
-        for source in data[group]:
-            row = {key: value for key, value in source.items() if key not in ("outcomes", "caption")}
-            if row["fields"] is not None:
-                row["fields"] = [FIELD_DEFAULTS | {key: value for key, value in field.items() if key != "help"}
-                                 | {"helpText": field.get("help")} for field in row["fields"]]
-            row["displayName"] = row["name"]
-            if source["outcomes"]:
-                row["outputLabels"] = list(source["outcomes"])
-            result[target].append(PART_DEFAULTS | row)
-            result["partLabels"][row["uid"]] = element_registry.caption(row["uid"])
-    return result
+def element(identifier, label, **values):
+    row = {"id": identifier, "label": label, "group": None, "icon": None, "type": 0, "inputs": 0, "outputs": 0,
+           "outcomes": [], "settings": [], "tabs": [], "defaults": {}}
+    return row | values
 
 
-def element(identifier, name, **values):
-    return PART_DEFAULTS | {"uid":identifier, "name":name, "displayName":name} | values | {"licenseLevel":0}
-
-
-SUBFLOW_FIELDS = {0:13, 1:6, 2:2, 3:10, 4:3, 6:18}
-SCRIPT_FIELDS = {0:13, 1:6, 2:2, 3:3, 4:37}
-
-
-def form_field(name, order, typ, description=None, options=None):
-    values = {"Options":[{"Label":label, "Value":value} for label, value in options]} if options else None
-    return FIELD_DEFAULTS | {"name":name, "order":order, "inputType":typ,
-                            "description":description, "parameters":values}
+def setting(name, kind, help_text=None, options=None):
+    row = {"name": name, "kind": kind, "help": help_text or ""}
+    if options:
+        row["options"] = [{"label": label, "value": value} for label, value in options]
+    return row
 
 
 def script_element(doc):
-    fields = []
-    model = {}
-    for order, param in enumerate(doc["parameters"], 1):
+    settings = []
+    defaults = {}
+    for param in doc["parameters"]:
         options = [(value, value) for value in (param.get("options") or ())]
-        typ = SCRIPT_FIELDS[param["type"]]
-        fields.append(form_field(param["name"], order, typ, (param.get("description") or "").lstrip(" -"), options))
-        model[param["name"]] = {2:False, 6:0, 37:[]}.get(typ, "")
+        kind = SCRIPT_KINDS[param["type"]]
+        settings.append(setting(param["name"], kind, (param.get("description") or "").lstrip(" -"), options))
+        defaults[param["name"]] = {"flag": False, "integer": 0, "list": []}.get(kind, "")
     group, sep, _ = doc["name"].partition(" - ")
-    return element("Script:"+doc["uid"], doc["name"], description=doc.get("description") or "",
+    return element("Script:" + doc["uid"], doc["name"], description=doc.get("description") or "",
                    icon="fas fa-scroll", group=group if sep else "Scripts", inputs=1, type=9,
-                   outputs=len(doc["outputs"]), outputLabels=[output["value"] for output in doc["outputs"]],
-                   fields=fields, model=model)
+                   outputs=len(doc["outputs"]), outcome_labels=[output["value"] for output in doc["outputs"]],
+                   settings=settings, defaults=defaults)
 
 
 def subflow_element(doc):
@@ -72,35 +43,34 @@ def subflow_element(doc):
     elif isinstance(configured, (list, tuple)):
         labels = [value.get("Value", value.get("Label")) if isinstance(value, dict) else str(value)
                   for value in configured]
-    fields = []
-    model = {"output":1}
+    settings = []
+    defaults = {"output": 1}
     for field in props.get("fields") or []:
         name = field.get("name") if isinstance(field, dict) else None
         if not isinstance(name, str) or not name:
             continue
         options = []
-        for option in field.get("Options") or []:
+        for option in field.get("options") or []:
             if not isinstance(option, str):
                 continue
             label, separator, value = option.partition("|")
             if not separator or not label:
                 label = value = option
-            options.append({"Label": label, "Value": value})
+            options.append((label, value))
         style = field.get("type", 0)
-        kind = SUBFLOW_FIELDS.get(style, 13)
-        item = form_field(name, 0, kind, field.get("description"))
-        if options:
-            item["parameters"] = {"Options": options}
+        item = setting(name, MODULE_KINDS.get(style, "text"), field.get("description"), options)
         item["label"] = name.replace("_", " ")
         if style in (1, 6):
-            minimum, maximum = field.get("IntMinimum", 0), field.get("IntMaximum", 0)
+            minimum, maximum = field.get("min", 0), field.get("max", 0)
             if type(minimum) is int and type(maximum) is int and maximum > minimum:
-                item["validators"] = [{"Minimum":minimum,"Maximum":maximum,"Type":"Range"}]
+                item["checks"] = [{"type": "range", "min": minimum, "max": maximum}]
         if style == 6:
-            item["parameters"] = {"Inverse":bool(field.get("Inverse", False))}
-        fields.append(item)
-        model[name] = field.get("DefaultValue")
-    return element("SubFlow:"+doc["id"], doc["name"],
-                   description=description_fields(doc).get("description"),
-                   inputs=1, outputs=len(labels), outputLabels=labels, noEditorOnAdd=not fields,
-                   icon="fas fa-subway", group="Sub Flows", type=10, fields=fields, model=model)
+            item["inverse"] = bool(field.get("inverse", False))
+        settings.append(item)
+        defaults[name] = field.get("default")
+    row = element("SubFlow:" + doc["id"], doc["name"], description=description_fields(doc).get("description"),
+                  inputs=1, outputs=len(labels), outcome_labels=labels, icon="fas fa-subway", group="Modules",
+                  type=10, settings=settings, defaults=defaults)
+    if not settings:
+        row["skip_editor"] = True
+    return row

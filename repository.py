@@ -229,7 +229,7 @@ def cleanup_patterns(fields):
     patterns = []
     for field in fields or []:
         if field.get("type") == 5:
-            patterns = list(field.get("Options") or [])
+            patterns = list(field.get("options") or [])
     for index in reversed(range(len(patterns))):
         group = groups.get(patterns[index])
         if group:
@@ -244,20 +244,20 @@ def output_fields(fields, move_id):
         if field.get("type") != 5:
             result.append(field)
             continue
-        common = {"Required":False, "IfNot":False}
-        save = dict(common, IfName="Output_File", IfValue="Save to Folder")
+        common = {"required":False, "show_unless":False}
+        save = dict(common, show_if="Output_File", show_value="Save to Folder")
         result.extend([
             dict(common, name="Output_File", type=4, description="Where the newly converted file should be saved to",
-                 Options=["Replace Original","Save to Folder"], IfName="", IfValue=""),
+                 options=["Replace Original","Save to Folder"], show_if="", show_value=""),
             dict(save, name="Destination_Folder", type=3, description="The folder where the converted file will be saved to",
-                 FlowElementField=move_id + ".destination_path"),
+                 fills=move_id + ".destination_path"),
             dict(save, name="Delete_Original", type=2, description="If the original file should be deleted or not",
-                 FlowElementField=move_id + ".delete_original"),
+                 fills=move_id + ".delete_original"),
         ])
-        if field.get("Options"):
+        if field.get("options"):
             result.append(dict(common, name="Delete_Directory_If_Empty", type=2,
                                description="If the source directory should be deleted if it is now empty",
-                               IfName="Delete_Original", IfValue="true"))
+                               show_if="Delete_Original", show_value="true"))
     return result
 
 
@@ -270,7 +270,7 @@ def resolve_output_path(steps, options):
              if part.get("element") == interchange.OUTPUT_PATH]
     fields = ((document or {}).get("properties") or {}).get("fields") or []
     configured = any(f.get("name") == "Output_File" and f.get("type") == 4 and
-                     f.get("Options") == ["Replace Original","Save to Folder"] for f in fields)
+                     f.get("options") == ["Replace Original","Save to Folder"] for f in fields)
     if not nodes and not parts and not (configured and "outputMode" in options):
         return steps
     mode = options.get("outputMode")
@@ -310,7 +310,7 @@ def resolve_output_path(steps, options):
                 key = {"Destination_Folder":"destination_path","Delete_Original":"delete_original"}.get(field.get("name"))
                 if not key:
                     continue
-                uid,_,attribute = (field.get("FlowElementField") or "").rpartition(".")
+                uid,_,attribute = (field.get("fills") or "").rpartition(".")
                 move = by_id.get(uid)
                 if attribute != key or not move or move["element"] != native_files.MOVE:
                     raise ValueError("Template output field has an invalid Move File binding")

@@ -82,9 +82,9 @@ class BlueprintTests(unittest.TestCase):
                 self.assertEqual(before.get("settings") or None, after.get("settings") or None, doc["name"])
 
     def test_inputs_use_plain_names_and_survive_a_round_trip(self):
-        stored = [{"name": "Quality", "type": 6, "description": "Lower is smaller", "DefaultValue": 60,
-                   "IntMinimum": 1, "IntMaximum": 100, "Required": False},
-                  {"name": "Keep", "type": 2, "DefaultValue": False}, {"name": "Mode", "type": 4, "Options": ["Fast|f", "Slow|s"]}]
+        stored = [{"name": "Quality", "type": 6, "description": "Lower is smaller", "default": 60,
+                   "min": 1, "max": 100, "required": False},
+                  {"name": "Keep", "type": 2, "default": False}, {"name": "Mode", "type": 4, "options": ["Fast|f", "Slow|s"]}]
         doc = copy.deepcopy(next(d for d in flow_defaults.definitions() if d["type"] == 0))
         doc.setdefault("properties", {})["fields"] = stored
         published = blueprint.encode(doc)["inputs"]
@@ -93,7 +93,7 @@ class BlueprintTests(unittest.TestCase):
         self.assertEqual(published[1:], [{"name": "Keep", "default": False, "kind": "flag"},
                                          {"name": "Mode", "options": ["Fast|f", "Slow|s"], "kind": "choice"}])
         back = blueprint.decode(blueprint.encode(doc))["properties"]["fields"]
-        self.assertEqual([(f["name"], f["type"], f.get("DefaultValue")) for f in back],
+        self.assertEqual([(f["name"], f["type"], f.get("default")) for f in back],
                          [("Quality", 6, 60), ("Keep", 2, False), ("Mode", 4, None)])
         with self.assertRaisesRegex(blueprint.BlueprintError, "give it a name"):
             blueprint.decode({**blueprint.encode(doc), "inputs": [{"kind": "text"}]})

@@ -176,11 +176,11 @@ def duplicate(con,key):
         properties=doc.get("properties")
         fields=properties.get("fields") if isinstance(properties,dict) else None
         for field in fields if isinstance(fields,list) else []:
-            path=field.get("FlowElementField") if isinstance(field,dict) else None
+            path=field.get("fills") if isinstance(field,dict) else None
             if isinstance(path,str):
                 prefix,dot,prop=path.partition(".")
                 if dot and prefix in ids:
-                    field["FlowElementField"]=ids[prefix]+dot+prop
+                    field["fills"]=ids[prefix]+dot+prop
         steps=interchange.from_native(doc)["steps"]
     return create(con,name,json.dumps(steps))
 

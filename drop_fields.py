@@ -33,8 +33,8 @@ def schema(doc):
         seen.add(key)
         data = {label.casefold(): value for label, value in data.items()}
         item = {"name":name, "variable":key, "type":kind, "default":data.get("default"),
-                "description":row.get("description") or "", "conditionField":row.get("conditionfield") or "",
-                "conditionValue":row.get("conditionvalue") or ""}
+                "description":row.get("description") or "", "conditionField":row.get("show_if") or "",
+                "conditionValue":row.get("show_value") or ""}
         if not all(isinstance(item[label], str) for label in ("description", "conditionField", "conditionValue")):
             raise ValueError("Invalid FileDrop field description or condition")
         if kind in (3, 5):
@@ -140,7 +140,7 @@ def bind(plan, values):
     if not doc:
         return plan, values, {}
     from interchange import from_native
-    from flow_editor_catalog import packaged
+    import elements
 
     models = {}
     for part in doc["steps"]:
@@ -164,8 +164,8 @@ def bind(plan, values):
         model = part.get("settings") or {}
         prior = model.get(prop)
         if prop not in model:
-            element = next((item for item in packaged()["plugins"] if item["uid"]==part["element"]), None)
-            defaults = element["model"] if element and isinstance(element["model"], dict) else {}
+            element = elements.table().get(part["element"])
+            defaults = element["defaults"] if element and isinstance(element["defaults"], dict) else {}
             if prop not in defaults:
                 raise ValueError("Unknown FileDrop model property")
             prior = defaults[prop]

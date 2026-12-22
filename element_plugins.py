@@ -129,19 +129,20 @@ def rows():
     result = []
     for element in installed().values():
         fields = []
-        for order, field in enumerate(element["fields"]):
-            row = {"order": order, "type": field["kind"], "name": field["name"], "inputType": KINDS[field["kind"]][1]}
+        for field in element["fields"]:
+            row = {"name": field["name"], "kind": field["kind"], "input": KINDS[field["kind"]][1], "help": field["help"] or ""}
             if field["options"]:
-                row["parameters"] = {"Options": [{"Label": option, "Value": option} for option in field["options"]]}
-            if field["help"]:
-                row["help"] = field["help"]
+                row["options"] = [{"label": option, "value": option} for option in field["options"]]
             fields.append(row)
         outputs = len(element["outcomes"])
-        result.append({"uid": element["uid"], "name": element["label"], "group": element["group"],
-                       "icon": element["icon"], "type": 3 if outputs > 1 else 2, "inputs": 1, "outputs": outputs,
-                       "outcomes": list(element["outcomes"]), "fields": fields, "tabs": [],
-                       "model": {field["name"]: field["default"] for field in element["fields"]},
-                       "noEditorOnAdd": not fields, "plugin": element["plugin"]})
+        row = {"id": element["uid"], "label": element["label"], "group": element["group"],
+               "icon": element["icon"], "type": 3 if outputs > 1 else 2, "inputs": 1, "outputs": outputs,
+               "outcomes": list(element["outcomes"]), "settings": fields, "tabs": [],
+               "defaults": {field["name"]: field["default"] for field in element["fields"]},
+               "plugin": element["plugin"]}
+        if not fields:
+            row["skip_editor"] = True
+        result.append(row)
     return result
 
 

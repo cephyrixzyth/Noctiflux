@@ -33,9 +33,6 @@ LIMIT = 8 * 1024 * 1024
 ACTIONS = ("enable", "disable", "rename", "copy", "default")
 
 
-KINDS = {2: "flag", 6: "integer", 18: "integer", 3: "text", 13: "text", 10: "text", 37: "list"}
-
-
 def saved_elements(con):
     """Saved modules and saved scripts, as elements a blueprint can place."""
     import flow_editor_catalog
@@ -45,17 +42,14 @@ def saved_elements(con):
     for doc in workflows.flow_catalog(con).values():
         if doc.get("type") == 2:
             row = flow_editor_catalog.subflow_element(doc)
-            rows.append(row | {"uid": "module:" + doc["id"], "group": "Modules", "icon": None})
+            rows.append(row | {"id": "module:" + doc["id"], "group": "Modules", "icon": None})
     for script in task_scripts.scripts(con, 0):
         row = flow_editor_catalog.script_element(script)
-        rows.append(row | {"uid": "script:" + script["uid"], "group": "Saved scripts", "icon": None})
+        rows.append(row | {"id": "script:" + script["uid"], "group": "Saved scripts", "icon": None})
     for row in rows:
-        labels = [str(label) for label in row.get("outputLabels") or []]
+        labels = [str(label) for label in row.pop("outcome_labels", None) or []]
         row["outcomes"] = [str(number) for number in range(1, max(row.get("outputs") or 0, len(labels)) + 1)]
         row["outcome_labels"] = {str(number): label for number, label in enumerate(labels, 1) if label}
-        for field in row["fields"]:
-            field["type"] = KINDS.get(field.get("inputType"), "text")
-            field["help"] = field.get("description")
     return rows
 
 
@@ -63,33 +57,19 @@ def palette(con=None):
     """Describe every element the editor can place."""
     rows = []
     saved = saved_elements(con) if con is not None else []
-    for row in sorted([*elements.table().values(), *saved], key=lambda item: (item["group"], item["name"].casefold())):
-        fields = []
-        names = elements.setting_names(row["uid"])
-        for field in row["fields"] or []:
-            entry = {"name": names.get(field["name"], field["name"]), "kind": field.get("type") or "text", "input": field.get("inputType", 0)}
-            for key, source in (("help", "help"), ("tab", "tab"), ("show_when", "conditions"), ("checks", "validators")):
-                if field.get(source):
-                    entry[key] = field[source]
-            if "show_when" in entry:
-                entry["show_when"] = [{**rule, "property": names.get(rule.get("property"), rule.get("property"))}
-                                      for rule in entry["show_when"]]
-            options = (field.get("parameters") or {}).get("Options")
-            if options:
-                entry["options"] = [{"label": option.get("Label"), "value": option.get("Value")} for option in options]
-            fields.append(entry)
-        entry = {"id": row["uid"], "label": row["name"], "group": row["group"], "icon": row.get("icon"),
-                 "inputs": row.get("inputs", 0), "outcomes": list(row["outcomes"]), "settings": fields,
-                 "defaults": elements.publish_settings(row["uid"], row.get("model") or {})}
-        if row["uid"].startswith(("module:", "script:")):
+    for row in sorted([*elements.table().values(), *saved], key=lambda item: (item["group"], item["label"].casefold())):
+        entry = {"id": row["id"], "label": row["label"], "group": row["group"], "icon": row.get("icon"),
+                 "inputs": row.get("inputs", 0), "outcomes": list(row["outcomes"]), "settings": row["settings"],
+                 "defaults": elements.publish_settings(row["id"], row.get("defaults") or {})}
+        if row["id"].startswith(("module:", "script:")):
             entry["saved"] = True
             if row.get("outcome_labels"):
                 entry["outcome_labels"] = row["outcome_labels"]
         if row.get("type") in (0, 7):
             entry["source"] = True
-        for key, source in (("retired", "obsolete"), ("failure", "failureNode"), ("plugin", "plugin")):
-            if row.get(source):
-                entry[key] = row[source]
+        for key in ("tabs", "retired", "failure", "plugin"):
+            if row.get(key):
+                entry[key] = row[key]
         rows.append(entry)
     return rows
 

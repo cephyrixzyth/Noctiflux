@@ -1955,7 +1955,7 @@ def _iterate(steps, get_name, get_path, variables, definitions, original_name, o
                     raise ValueError(reason)
                 if subflow_uid:
                     for field in subflow["blueprint"].get("properties", {}).get("fields", []) or []:
-                        binding = field.get("FlowElementField")
+                        binding = field.get("fills")
                         if isinstance(binding, str) and binding.strip() and field["name"] in node["model"]:
                             variables[binding] = deepcopy(node["model"][field["name"]])
                     port = yield FlowCall(_iterate(

@@ -278,12 +278,12 @@ function drawRules() {
 // ----- inspector
 function shown(field, settings) {
     return (field.show_when || []).every(rule => {
-        const value = settings[rule.property], want = rule.value
+        const value = settings[rule.setting], want = rule.value
         let match
         if (typeof want === "string" && want.length > 1 && want.startsWith("/") && want.endsWith("/")) {
             try { match = new RegExp(want.slice(1, -1)).test(String(value ?? "")) } catch { match = true }
         } else match = value === want || (value === undefined || value === null) && (want === "" || want === false || want === 0 || want === null) || String(value) === String(want) && value !== undefined && value !== null
-        return rule.isNot ? !match : match
+        return rule.not ? !match : match
     })
 }
 function words(name) { const text = name.replace(/([a-z0-9])([A-Z])/g, "$1 $2").replace(/_/g, " "); return text.charAt(0).toUpperCase() + text.slice(1) }

@@ -12,10 +12,10 @@ def registry():
         data = json.load(stream)
     import element_plugins
     for row in element_plugins.rows():
-        if row["uid"] in data["labels"]:
-            raise ValueError(f"Plugin element {row['uid']} uses a built-in identifier")
+        if row["id"] in data["labels"]:
+            raise ValueError(f"Plugin element {row['id']} uses a built-in identifier")
         data["elements"].append(row)
-        data["labels"][row["uid"]] = row["name"]
+        data["labels"][row["id"]] = row["label"]
     return data
 
 
@@ -23,7 +23,7 @@ def registry():
 def table():
     """Return every registered element by identifier."""
     data = registry()
-    return {row["uid"]: row for row in data["elements"] + data["modules"]}
+    return {row["id"]: row for row in data["elements"] + data["modules"]}
 
 
 def label(uid):
@@ -45,7 +45,7 @@ def outcomes(uid):
 def field_help(uid):
     """Return the help text of an element's fields by field name."""
     row = table().get(uid)
-    return {field["name"]: field["help"] for field in (row or {}).get("fields") or [] if field.get("help")}
+    return {field["name"]: field["help"] for field in (row or {}).get("settings") or [] if field.get("help")}
 
 
 def caption(uid):
@@ -53,7 +53,7 @@ def caption(uid):
     row = table().get(uid)
     if not row or row.get("caption") is False:
         return ""
-    return row["name"]
+    return row["label"]
 
 
 SETTING_NAMES = {}
@@ -63,7 +63,7 @@ SETTING_NAMES = {}
 def reference_settings(uid):
     """Stored names of the settings that point at a saved blueprint, module, worker or library."""
     row = table().get(uid) or {}
-    return tuple(field["name"] for field in row.get("fields") or [] if field.get("type") == "reference")
+    return tuple(field["name"] for field in row.get("settings") or [] if field.get("kind") == "reference")
 
 
 def setting_name(name):
@@ -81,7 +81,7 @@ def setting_names(uid):
     row = table().get(uid)
     if row is None or row.get("plugin"):
         return {}
-    stored = [field["name"] for field in row.get("fields") or []] + list(row.get("model") or {})
+    stored = [field["name"] for field in row.get("settings") or []] + list(row.get("defaults") or {})
     names = {}
     for name in stored:
         names.setdefault(name, setting_name(name))

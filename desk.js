@@ -455,12 +455,12 @@ function showText(title, value) {
     modal.showModal()
 }
 function templateBinding(doc,field){
-    const path=field.FlowElementField||field.name
+    const path=field.fills||field.name
     const dot=path.indexOf('.')
     const id=path.slice(0,dot)
     const part=dot>0 && (doc.steps.find(candidate=>candidate.id===id)||doc.steps.find(candidate=>candidate.name===id))
     if(part) return {part,key:path.slice(dot+1)}
-    if(field.FlowElementField) throw Error('Unknown template target '+path)
+    if(field.fills) throw Error('Unknown template target '+path)
     return {part:null,key:field.name}
 }
 function fieldOption(option){
@@ -468,12 +468,12 @@ function fieldOption(option){
     return split<=0?new Option(option,option):new Option(option.slice(0,split),option.slice(split+1))
 }
 function matchesFieldCondition(field,value){
-    const expected=String(field.IfValue??''),actual=String(value??'')
+    const expected=String(field.show_value??''),actual=String(value??'')
     let match=actual===expected
     if(!match && expected){
         try{match=new RegExp(expected).test(actual)}catch{}
     }
-    return field.IfNot?!match:match
+    return field.show_unless?!match:match
 }
 function templateInputs(doc,host){
     const controls=new Map()
@@ -485,33 +485,33 @@ function templateInputs(doc,host){
         const percent=type===31?make('select',''):null
         if(type===4){
             input.add(new Option('',''))
-            for(const option of field.Options||[]) if(typeof option==='string') input.add(fieldOption(option))
+            for(const option of field.options||[]) if(typeof option==='string') input.add(fieldOption(option))
         }else if(type===2) input.type='checkbox'
         else if(type===1||type===6||type===31){
             input.type=type===6?'range':'number'
-            if(type===6 || field.IntMaximum>field.IntMinimum){
-                input.min=field.IntMinimum??0
-                input.max=field.IntMaximum??100
+            if(type===6 || field.max>field.min){
+                input.min=field.min??0
+                input.max=field.max??100
             }
         }
         const binding=templateBinding(doc,field)
         const current=binding.part?binding.part.settings?.[binding.key]:doc.properties.variables?.[binding.key]
-        const initial=field.DefaultValue??current
+        const initial=field.default??current
         if(type===2) input.checked=initial===true||initial==='true'
         else if(percent){
-            input.min=field.IntMaximum>field.IntMinimum?field.IntMinimum:-2147483648
-            input.max=field.IntMaximum>field.IntMinimum?field.IntMaximum:2147483647
+            input.min=field.max>field.min?field.min:-2147483648
+            input.max=field.max>field.min?field.max:2147483647
             input.value=initial?.Value??initial??''
-            percent.add(new Option(field.Suffix||'Amount','amount'))
+            percent.add(new Option(field.suffix||'Amount','amount'))
             percent.add(new Option('Percent','percent'))
             percent.value=initial?.Percentage?'percent':'amount'
             percent.setAttribute('aria-label',field.name+' unit')
         }else if(initial!=null) input.value=String(initial)
         label.append(input)
         if(type===6){
-            if(field.Inverse) input.style.direction='rtl'
+            if(field.inverse) input.style.direction='rtl'
             const display=make('output','')
-            const showValue=()=>{display.value=input.value+(field.Suffix||'')}
+            const showValue=()=>{display.value=input.value+(field.suffix||'')}
             showValue()
             input.addEventListener('input',showValue)
             label.append(display)
@@ -530,7 +530,7 @@ function templateInputs(doc,host){
     }
     function refresh(){
         for(const {field,label,input,percent} of controls.values()){
-            const parent=controls.get(field.IfName)
+            const parent=controls.get(field.show_if)
             const show=!parent||matchesFieldCondition(field,value(parent))
             label.hidden=!show
             input.disabled=!show
@@ -545,7 +545,7 @@ function templateInputs(doc,host){
             if(input.disabled) continue
             if(![0,1,2,3,4,5,6,31].includes(type)) throw Error('Unsupported template field type for '+field.name)
             const selected=value(control)
-            if((field.Required&&(selected===''||selected==null))||!input.reportValidity()) throw Error('Check '+field.name)
+            if((field.required&&(selected===''||selected==null))||!input.reportValidity()) throw Error('Check '+field.name)
             const {part,key}=templateBinding(target,field)
             const destination=part?(part.settings??={}):(target.properties.variables??={})
             Object.defineProperty(destination,key,{value:selected,enumerable:true,writable:true,configurable:true})

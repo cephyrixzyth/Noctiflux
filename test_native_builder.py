@@ -87,9 +87,9 @@ class BuilderTests(unittest.TestCase):
                 self.assertEqual("-hwaccel" in command, expected)
 
     def test_track_flag_catalog_defaults_and_legacy_nulls_leave_dispositions(self):
-        from flow_editor_catalog import packaged
+        import elements
 
-        defaults = next(row["model"] for row in packaged()["plugins"] if row["uid"] == b.TRACK_FLAGS)
+        defaults = elements.table()[b.TRACK_FLAGS]["defaults"]
         self.assertIsNone(defaults["stream_type"])
         flags = ("default","forced","hearing_impaired")
         self.assertEqual([defaults[key] for key in flags], [None] * 3)
@@ -105,9 +105,9 @@ class BuilderTests(unittest.TestCase):
         self.assertTrue(all(not track["Forced"] for track in model["VideoInfo"]["SubtitleStreams"]))
 
     def test_prores_catalog_defaults_compile_and_force_encoding(self):
-        from flow_editor_catalog import packaged
+        import elements
 
-        model = next(row["model"] for row in packaged()["plugins"] if row["uid"] == b.PRORES)
+        model = elements.table()[b.PRORES]["defaults"]
         self.assertEqual(model, {"encoder": 4, "profile": 3, "pixel_format": "yuva444p10le", "quality": 9})
         for encoder, expected in ((4, "4"), (0, "0"), (4.5, "4.5"), ("prores_ks", "prores_ks")):
             with self.subTest(encoder=encoder):
@@ -809,12 +809,12 @@ class BuilderTests(unittest.TestCase):
                 self.assertEqual(video["sample_aspect_ratio"], "4:3" if mode == "Stretch" else "1:1")
 
     def test_native_aspect_ratio_uses_dimensions_from_video_info(self):
-        from flow_editor_catalog import packaged
+        import elements
         from native_media import VIDEO_FILE, evaluate
 
         self.assertEqual(evaluate(VIDEO_FILE, {}, self.src, variables=self.state), 1)
         self.assertEqual((self.state["video_info.width"], self.state["video_info.height"]), (0, 0))
-        defaults = next(row["model"] for row in packaged()["plugins"] if row["uid"] == b.ASPECT_RATIO)
+        defaults = elements.table()[b.ASPECT_RATIO]["defaults"]
         self.assertEqual(defaults, {"aspect_ratio": None, "adjustment_mode": None, "custom_width": 16, "custom_height": 9})
         self.assertTrue(b.supports(b.ASPECT_RATIO, defaults))
         b.prepare(b.START, {}, self.src, self.name, self.state, require_video_info=True)

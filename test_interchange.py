@@ -42,11 +42,11 @@ class InterchangeTests(unittest.TestCase):
                 self.assertEqual(ff.to_native(draft["name"], draft["steps"]), self.doc)
 
     def test_extraction_nodes_accept_palette_and_legacy_types(self):
-        import flow_editor_catalog
+        import elements
         import native_extract_audio
         import native_extract_subtitles
 
-        declarations = {row["uid"]: row for row in flow_editor_catalog.packaged()["plugins"]}
+        declarations = elements.table()
         entry, extract = self.doc["steps"][:2]
         entry.update(element="video.input", settings={})
         for kind in (native_extract_audio.KIND, native_extract_subtitles.KIND):
@@ -54,7 +54,7 @@ class InterchangeTests(unittest.TestCase):
             self.assertEqual(ff.TYPES[kind][3], declaration["type"])
             for node_type in (declaration["type"], 3):
                 with self.subTest(kind=kind, node_type=node_type):
-                    extract.update(element=kind, settings=declaration["model"], type=node_type)
+                    extract.update(element=kind, settings=declaration["defaults"], type=node_type)
                     flow = ff.from_native(self.doc)
                     self.assertFalse(graph.is_native_draft(flow["steps"]))
                     self.assertEqual(ff.to_native(flow["name"], flow["steps"]), self.doc)
@@ -631,7 +631,7 @@ class InterchangeTests(unittest.TestCase):
 
     def test_template_metadata_round_trips_with_executable_flow(self):
         self.doc["properties"]["fields"]=[{"name":"extension","type":4,"options":["txt","jpg"],
-                                            "Required":True,"DefaultValue":"jpg"}]
+                                            "required":True,"default":"jpg"}]
         self.doc["properties"]["variables"]={"extension":"txt"}
         self.doc["steps"][1]["settings"]["value"]="*.{extension}"
         flow=ff.from_native(self.doc)

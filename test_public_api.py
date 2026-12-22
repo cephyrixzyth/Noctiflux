@@ -1611,16 +1611,16 @@ class PublicWorkflowTests(SignedRequests, unittest.TestCase):
         from flow_editor_catalog import subflow_element
 
         doc = {"id": str(uuid.uuid4()), "name": "Subflow option fixture", "properties": {"fields": [
-            {"name": "Mode", "type": 4, "Options": ["Normal|one", "|literal", "Empty|", "Label|a|b", "Plain"]}
+            {"name": "Mode", "type": 4, "options": ["Normal|one", "|literal", "Empty|", "Label|a|b", "Plain"]}
         ]}}
-        field, = subflow_element(doc)["fields"]
-        self.assertEqual(field["inputType"], 3)
-        self.assertEqual(field["parameters"]["Options"], [
-            {"Label": "Normal", "Value": "one"},
-            {"Label": "|literal", "Value": "|literal"},
-            {"Label": "Empty", "Value": ""},
-            {"Label": "Label", "Value": "a|b"},
-            {"Label": "Plain", "Value": "Plain"},
+        field, = subflow_element(doc)["settings"]
+        self.assertEqual(field["kind"], "text")
+        self.assertEqual(field["options"], [
+            {"label": "Normal", "value": "one"},
+            {"label": "|literal", "value": "|literal"},
+            {"label": "Empty", "value": ""},
+            {"label": "Label", "value": "a|b"},
+            {"label": "Plain", "value": "Plain"},
         ])
 
     def test_signed_failure_dispatch_uses_settled_status(self):
@@ -2623,7 +2623,7 @@ class PublicWorkflowTests(SignedRequests, unittest.TestCase):
         start["links"][0]["target"] = log["id"]
         definition["steps"].insert(1, log)
         definition["properties"]["fields"] = [
-            dict(name="Message", FlowElementField=log["id"]+".message")]
+            dict(name="Message", fills=log["id"]+".message")]
         status, original = self.send("PUT", root, definition)
         self.assertEqual(status, 200, original)
 
@@ -2641,7 +2641,7 @@ class PublicWorkflowTests(SignedRequests, unittest.TestCase):
         self.assertEqual(initial["links"][0]["target"], middle["id"])
         self.assertEqual(middle["links"][0]["target"], terminal["id"])
         self.assertEqual(middle["error_link"]["target"], terminal["id"])
-        self.assertEqual(copied["properties"]["fields"][0]["FlowElementField"], middle["id"]+".message")
+        self.assertEqual(copied["properties"]["fields"][0]["fills"], middle["id"]+".message")
         self.assertEqual(self.send("GET", root+"/"+original["id"]), (200,original))
         self.assertEqual([row["uid"] for row in drop.published(self.con, with_uid=True)], [copied["id"]])
         self.assertEqual(self.send("GET", target+"?asFileDropFlow=true")[1]["name"],"Upload workflow (3)")

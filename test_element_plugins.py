@@ -52,7 +52,7 @@ class ElementPluginTests(unittest.TestCase):
         self.assertEqual(elements.outcomes("sample.size_gate"), ["Small", "Large"])
         self.assertEqual(elements.field_help("sample.size_gate"), {"Limit": "Largest small file, in bytes."})
         row = elements.table()["sample.copy_upper"]
-        self.assertEqual((row["group"], row["outputs"], row["model"]), ("Sample tools", 1, {}))
+        self.assertEqual((row["group"], row["outputs"], row["defaults"]), ("Sample tools", 1, {}))
         self.assertEqual(elements.label("file.copy"), "Copy File")
 
     def test_settings_are_checked_against_the_manifest(self):

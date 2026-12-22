@@ -41,12 +41,12 @@ def _element_in(uid):
 
 
 INPUT_KINDS = {0: "text", 1: "integer", 2: "flag", 3: "folder", 4: "choice", 6: "slider"}
-INPUT_KEYS = {"name": "name", "description": "help", "DefaultValue": "default", "Options": "options",
-              "IntMinimum": "min", "IntMaximum": "max", "Required": "required", "Inverse": "inverse",
-              "IfName": "show_if", "IfValue": "show_value", "IfNot": "show_unless",
-              "FlowElementField": "fills", "Suffix": "suffix"}
-DROP_INPUT_KEYS = {"name": "name", "Variable": "variable", "description": "help", "ConditionField": "show_if",
-                   "ConditionValue": "show_value", "type": "type", "Data": "data"}
+INPUT_KEYS = {"name": "name", "description": "help", "default": "default", "options": "options",
+              "min": "min", "max": "max", "required": "required", "inverse": "inverse",
+              "show_if": "show_if", "show_value": "show_value", "show_unless": "show_unless",
+              "fills": "fills", "suffix": "suffix"}
+DROP_INPUT_KEYS = {"name": "name", "variable": "variable", "description": "help", "show_if": "show_if",
+                   "show_value": "show_value", "type": "type", "data": "data"}
 
 
 def _inputs_out(fields, drop):
@@ -57,7 +57,7 @@ def _inputs_out(fields, drop):
         if not isinstance(field, dict):
             continue
         entry = {keys[key]: value for key, value in field.items() if key in keys and value is not None and value != ""
-                 and (value is not False or key == "DefaultValue")}
+                 and (value is not False or key == "default")}
         if not drop:
             entry["kind"] = INPUT_KINDS.get(field.get("type", 0), field.get("type", 0))
         result.append(entry | {key: value for key, value in field.items() if key not in keys and key != "type"})

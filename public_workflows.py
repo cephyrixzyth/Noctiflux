@@ -27,13 +27,13 @@ PART_FIELDS = ("id", "name", "color", "read_only", "element", "x", "y", "icon",
 LINK_FIELDS = ("input", "output", "target")
 SINGLE_LITERAL = re.compile(r"[+-]?(?:[0-9]+(?:\.[0-9]*)?|\.[0-9]+)(?:[eE][+-]?[0-9]+)?")
 PROPERTY_FIELDS = ("description", "author", "outputs", "fields", "variables")
-FLOW_FIELD_TEXT = ("name", "description", "FlowElementField", "Suffix", "IfName", "IfValue")
-FLOW_FIELD_TEXT_DEFAULTS = {"name": "", "IfName": "", "IfValue": ""}
-FLOW_FIELD_INTEGERS = ("type", "IntMinimum", "IntMaximum")
-FLOW_FIELD_FLAGS = ("Required", "Inverse", "IfNot")
-FLOW_FIELD_KEYS = (*FLOW_FIELD_TEXT, *FLOW_FIELD_INTEGERS, *FLOW_FIELD_FLAGS, "Options", "DefaultValue")
+FLOW_FIELD_TEXT = ("name", "description", "fills", "suffix", "show_if", "show_value")
+FLOW_FIELD_TEXT_DEFAULTS = {"name": "", "show_if": "", "show_value": ""}
+FLOW_FIELD_INTEGERS = ("type", "min", "max")
+FLOW_FIELD_FLAGS = ("required", "inverse", "show_unless")
+FLOW_FIELD_KEYS = (*FLOW_FIELD_TEXT, *FLOW_FIELD_INTEGERS, *FLOW_FIELD_FLAGS, "options", "default")
 DROP_OPTION_FIELDS = ("Tokens", "Extensions", "MaxFileSize", "PreviewMode")
-DROP_FIELD_MEMBERS = ("name", "Variable", "description", "ConditionField", "ConditionValue", "type", "Data")
+DROP_FIELD_MEMBERS = ("name", "variable", "description", "show_if", "show_value", "type", "data")
 DROP_OPTION_DEFAULTS = {"Tokens": 0, "Extensions": [], "MaxFileSize": 0, "PreviewMode": 0}
 FLOW_DEFAULTS = {"enabled": True, "revision": 0, "read_only": False, "default": False}
 SIGNED_SAVE_DEFAULTS = {**FLOW_DEFAULTS, "enabled": False, "type": 0}
@@ -128,11 +128,11 @@ def flow_field(value, *, for_storage=False):
             if not isinstance(text, str):
                 raise InvalidFlowModel
             field[key] = text.strip(FLOW_TEXT_WHITESPACE)
-    options = field.get("Options")
+    options = field.get("options")
     if options is not None:
         if not isinstance(options, list) or any(item is not None and not isinstance(item, str) for item in options):
             raise InvalidFlowModel
-        field["Options"] = [item.strip(FLOW_TEXT_WHITESPACE) if item is not None else None for item in options]
+        field["options"] = [item.strip(FLOW_TEXT_WHITESPACE) if item is not None else None for item in options]
     # Retain explicit nulls before a later projection reapplies the text defaults.
     return {key: field[key] for key in FLOW_FIELD_KEYS
             if field.get(key) is not None or (for_storage and key in FLOW_FIELD_TEXT_DEFAULTS)}
@@ -190,7 +190,7 @@ def signed_flow_output(doc):
     if isinstance(data.get("steps"), list):
         data["steps"] = [signed_flow_part(part) for part in data["steps"]]
     if isinstance(data.get("fields"), list):
-        data["fields"] = [wire_members({"type": 0, "Data": {}, **model_fields(field, DROP_FIELD_MEMBERS)},
+        data["fields"] = [wire_members({"type": 0, "data": {}, **model_fields(field, DROP_FIELD_MEMBERS)},
                                        DROP_FIELD_MEMBERS) if isinstance(field, dict) else field
                           for field in data["fields"]]
     if isinstance(data.get("drop_options"), dict):
