@@ -650,8 +650,13 @@ def process_jobs(slot, runs):
                     publication = flux_output.prepare(publishing,con,key,definition,folder / "output",name)
                 except (OSError,ValueError) as error:
                     status,stage = "Failed",str(error)
+            staged_delivery = (has_output and status == "Complete" and not queue_controls.stopped(con,key)
+                               and runner.should_deliver(definition,outcome.library_output)
+                               and libraries.prestage_delivery(con,key,folder / "output",name,outcome.formula_folder))
             con.execute("BEGIN IMMEDIATE")
             if retired(con):
+                if staged_delivery:
+                    libraries.discard_prestaged_delivery(con,key,folder / "output",name,outcome.formula_folder)
                 continue
             expired = flux.storage_expired(con, key)
             if queue_controls.stopped(con,key):
@@ -742,6 +747,10 @@ def process_jobs(slot, runs):
             if missing_manual_source is not None:
                 reporting.record_missing_result(con, key, missing_manual_source, recover_selection=False)
             clean_audio = tagged_source is not None and audio_source.finished(con, DATA, key)
+            unpublished_delivery = staged_delivery and status != "Complete"
+        if unpublished_delivery:
+            with closing(db()) as con:
+                libraries.discard_prestaged_delivery(con,key,folder / "output",outcome.name,outcome.formula_folder)
         if clean_audio:
             audio_source.clear(DATA, key)
         if status == "Failed":

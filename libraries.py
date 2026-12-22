@@ -1957,6 +1957,62 @@ def deliver(con,key,output,result_name,formula_folder="",*,on_publish=None):
     return copy(con,key,output,result_name)
 
 
+def _plain_delivery(con, key, output, result_name, formula_folder):
+    """Destination and receipt of a delivery that is a plain copy, or None."""
+    if con.execute("SELECT 1 FROM library_output_policy WHERE job=?", (key,)).fetchone():
+        return None
+    delivery = con.execute("SELECT destination, subfolder, generation FROM library_delivery WHERE job_id=?",
+                           (key,)).fetchone()
+    if (not delivery or not isinstance(result_name, str) or Path(result_name).name != result_name
+            or result_name in ("", ".", "..")):
+        return None
+    root, sub, generation = delivery
+    if formula_folder:
+        if not all(native_files.leaf(part) for part in native_files.relative_parts(formula_folder)):
+            return None
+        sub = str(Path(sub, formula_folder))
+    return root, sub, output.parent / f".delivery-{generation}.json"
+
+
+def prestage_delivery(con, key, output, result_name, formula_folder=""):
+    """Copy the result beside its destination before the caller takes the database write lock.
+
+    deliver_copy finds the staged copy through its receipt and only has to publish it, so the
+    lock is not held for the length of the copy. Returns whether a copy was staged here.
+    """
+    try:
+        plan = _plain_delivery(con, key, output, result_name, formula_folder)
+        if plan is None:
+            return False
+        root, sub, receipt = plan
+        with delivery_lock(output.parent / ".delivery.lock"), destination_dir(root, sub) as fd:
+            record = json.loads(receipt.read_text()) if receipt.exists() else {}
+            if record.get("message") or record and (matches_stage(fd, record["stage"], record)
+                                                    or matches_stage(fd, record["candidate"], record)):
+                return False
+            stage_delivery(fd, output, result_name, lambda data: save_receipt(receipt, data))
+            return True
+    except (OSError, ValueError, KeyError):
+        # deliver_copy repeats the attempt and reports the failure against the job.
+        return False
+
+
+def discard_prestaged_delivery(con, key, output, result_name, formula_folder=""):
+    """Remove a staged copy that was never published, for a job that did not complete."""
+    try:
+        plan = _plain_delivery(con, key, output, result_name, formula_folder)
+        if plan is None:
+            return
+        root, sub, receipt = plan
+        with delivery_lock(output.parent / ".delivery.lock"), destination_dir(root, sub) as fd:
+            record = json.loads(receipt.read_text()) if receipt.exists() else {}
+            if record and not record.get("message") and not matches_stage(fd, record["candidate"], record):
+                remove_delivery_stage(fd, record)
+                receipt.unlink(missing_ok=True)
+    except (OSError, ValueError, KeyError):
+        logging.getLogger(__name__).warning("Could not remove the staged delivery of job %s", key)
+
+
 def deliver_copy(con, key, output, result_name, formula_folder="", *, on_publish=None):
     delivery = con.execute("SELECT destination, subfolder, collision, generation FROM library_delivery WHERE job_id=?",
                            (key,)).fetchone()
