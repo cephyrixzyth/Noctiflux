@@ -1,4 +1,5 @@
 """Video Create Thumbnail sidecar and job preview."""
+import child_process
 import os
 import subprocess
 from pathlib import Path
@@ -53,7 +54,7 @@ def create(model, path, original, variables, log):
         frame = Path(tmp)/"frame.png"
         for attempt, position in enumerate(positions):
             # The reference retries the same PNG path and accepts an existing capture.
-            result = subprocess.run([ffmpeg,"-nostdin","-n","-v","error","-ss",str(int(position / 10_000_000)),*INPUT_OPTIONS,
+            result = child_process.run([ffmpeg,"-nostdin","-n","-v","error","-ss",str(int(position / 10_000_000)),*INPUT_OPTIONS,
                                      "-i",str(path),"-frames:v","1","-update","1",str(frame)],capture_output=True)
             if not frame.is_file():
                 log(f"Error: FFmpeg failed to capture thumbnail: {result.returncode}")
@@ -61,7 +62,7 @@ def create(model, path, original, variables, log):
                 return None
             if attempt or not model.get("skip_black_frames", True):
                 break
-            score = subprocess.run([dotnet, str(helper), "darkness", str(frame)], capture_output=True)
+            score = child_process.run([dotnet, str(helper), "darkness", str(frame)], capture_output=True)
             if score.returncode:
                 log("Warning: Falied to calculate darkness: " + score.stderr.decode(errors="replace").strip())
                 break
@@ -83,7 +84,7 @@ def create(model, path, original, variables, log):
             except (ValueError, OSError, RuntimeError):
                 log("Info: Failed to resize using ImageMagick, falling back to ImageSharp")
         if not output.is_file():
-            result = subprocess.run([dotnet,str(helper),str(frame),str(output),"100","png",f"resize:{width}:{height}"],capture_output=True)
+            result = child_process.run([dotnet,str(helper),str(frame),str(output),"100","png",f"resize:{width}:{height}"],capture_output=True)
             if result.returncode:
                 log("Error: Failed to resize thumbnail: " + result.stderr.decode(errors="replace").strip())
                 return None

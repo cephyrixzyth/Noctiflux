@@ -1,4 +1,5 @@
 """Local evaluation of media and host elements."""
+import child_process
 import json
 import math
 import os
@@ -458,15 +459,15 @@ def read_media_report(ffmpeg, path, size, duration):
     command = [ffmpeg, "-nostdin", "-hide_banner", "-v", "info"]
     source = ["-probesize", f"{size}M", "-analyzeduration", str(duration), "-i", str(path)]
     options = dict(stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
-                   stderr=subprocess.STDOUT, timeout=30)
-    result = subprocess.run([*command, *INPUT_OPTIONS, *source], **options)
+                   stderr=subprocess.STDOUT, timeout=300)
+    result = child_process.run([*command, *INPUT_OPTIONS, *source], **options)
     output = result.stdout.decode(errors="replace")
     single_image = "Format not on whitelist" in output and path.suffix.lower() in STILL_IMAGE_SUFFIXES
     if single_image:
         # Disable filename patterns so the image demuxer reads just the current file.
         image = ["-protocol_whitelist", "file,pipe", "-format_whitelist", "image2",
                  "-f", "image2", "-pattern_type", "none"]
-        result = subprocess.run([*command, *image, *source], **options)
+        result = child_process.run([*command, *image, *source], **options)
         output = result.stdout.decode(errors="replace")
     return result.returncode, output, single_image
 
@@ -984,7 +985,7 @@ def video_is_interlaced(model, path, variables, log):
     if not ffmpeg:
         log("Error: FFmpeg tool not found.")
         return 2
-    result = subprocess.run([ffmpeg, "-hide_banner", *INPUT_OPTIONS, "-i", str(path), "-vf", "idet", "-f", "null", "-"],
+    result = child_process.run([ffmpeg, "-hide_banner", *INPUT_OPTIONS, "-i", str(path), "-vf", "idet", "-f", "null", "-"],
                             stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE,
                             text=True, errors="replace")
     # The idet filter reports its frame counts on the error stream.

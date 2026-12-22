@@ -1,4 +1,5 @@
 """Book input, comic pages and Calibre conversions used by the shipped seed flows."""
+import child_process
 import ctypes
 import ctypes.util
 import io
@@ -93,12 +94,12 @@ def validate(kind,model):
 
 def checked(args, *, pdf_retry_output=None, **kwargs):
     options = dict(stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
-                   timeout=300, **kwargs)
-    res = subprocess.run(args, **options)
+                   timeout=kwargs.pop("timeout", 86400), **kwargs)
+    res = child_process.run(args, **options)
     if pdf_retry_output is not None and res.returncode == -signal.SIGSEGV:
         # QtWebEngine can crash during offscreen PDF rendering on macOS.
         pdf_retry_output.unlink(missing_ok=True)
-        res = subprocess.run(args, **options)
+        res = child_process.run(args, **options)
     if res.returncode:
         details = [stream.decode(errors="replace").strip()[-1800:]
                    for stream in (res.stdout, res.stderr) if stream]
@@ -473,7 +474,7 @@ def comic_image_tools(variables):
         if not command:
             return None
         try:
-            version = subprocess.run([command,"--version"],stdin=subprocess.DEVNULL,
+            version = child_process.run([command,"--version"],stdin=subprocess.DEVNULL,
                                      capture_output=True,timeout=4)
         except (OSError,subprocess.TimeoutExpired):
             return None

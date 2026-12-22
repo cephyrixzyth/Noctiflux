@@ -1,4 +1,5 @@
 """Generate Emby seek-preview indexes from a working video."""
+import child_process
 from contextlib import ExitStack
 from pathlib import Path
 import os
@@ -47,7 +48,7 @@ def execute(model, path, variables, log=None):
     failure = "Failed to generate BIF file"
     try:
         with preview_directory("bif-", log) as work:
-            result = subprocess.run([ffmpeg,"-hide_banner","-i",str(path),
+            result = child_process.run([ffmpeg,"-hide_banner","-i",str(path),
                                      "-an","-sn","-dn","-vf","fps=1/10,scale=320:-2","-q:v","3",
                                      str(work / "%06d.jpg")],stdin=subprocess.DEVNULL,stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)
             frames = sorted(work.glob("*.jpg"))

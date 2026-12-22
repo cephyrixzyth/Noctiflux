@@ -1,4 +1,5 @@
 """Assemble a folder of audio tracks into a chaptered M4B."""
+import child_process
 import json
 import re
 import subprocess
@@ -35,7 +36,7 @@ def assemble(folder, destination):
         for index, track in enumerate(tracks):
             # Normalize each track before concatenation so sample-rate and codec changes work.
             pcm = work / f"{index}.wav"
-            subprocess.run(["ffmpeg","-nostdin","-v","error","-i",str(track),"-map","0:a:0","-vn",
+            child_process.run(["ffmpeg","-nostdin","-v","error","-i",str(track),"-map","0:a:0","-vn",
                             "-ar","44100","-ac","2","-c:a","pcm_s16le",str(pcm)],check=True)
             info = json.loads(subprocess.check_output(["ffprobe","-v","error","-select_streams","a:0",
                 "-show_entries","stream=duration_ts,time_base","-of","json",str(pcm)]))["streams"][0]
@@ -59,11 +60,11 @@ def assemble(folder, destination):
                   "-i",str(tracks[0]),"-f","ffmetadata","-i",str(work/"chapters.txt"),"-map","0:a:0"]
         mux = ["-map_metadata","1","-map_chapters","2","-c:a","aac","-f","ipod",str(output)]
         try:
-            subprocess.run(inputs+artwork+mux,check=True)
+            child_process.run(inputs+artwork+mux,check=True)
         except subprocess.CalledProcessError:
             if not artwork:
                 raise
-            subprocess.run(inputs+mux,check=True)
+            child_process.run(inputs+mux,check=True)
         output.replace(destination)
     return tracks
 

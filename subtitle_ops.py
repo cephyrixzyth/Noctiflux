@@ -1,4 +1,5 @@
 """Offline subtitle image recognition, transcription and text language identification."""
+import child_process
 import json
 import os
 from pathlib import Path
@@ -18,7 +19,7 @@ TOOLS=Path.home()/".local/share/noctiflux/tools"
 
 
 def run(args):
-    proc=subprocess.run(args,stdin=subprocess.DEVNULL,capture_output=True,timeout=600)
+    proc=child_process.run(args,stdin=subprocess.DEVNULL,capture_output=True,timeout=86400)
     if proc.returncode:raise ValueError("Subtitle processing failed: "+proc.stderr.decode(errors="replace")[-600:])
     return proc.stdout
 
@@ -30,8 +31,8 @@ def translate_text(text,source,target):
     if not (root/f"{source}_{target}"/"model").is_dir():
         raise ValueError(f"No installed subtitle translation model for {source} to {target}")
     worker = Path(__file__).with_name("subtitle_translate.py")
-    result = subprocess.run([root/"venv/bin/python",worker],input=json.dumps([source,target,text]),
-                            text=True,capture_output=True,timeout=600)
+    result = child_process.run([root/"venv/bin/python",worker],input=json.dumps([source,target,text]),
+                            text=True,capture_output=True,timeout=86400)
     if result.returncode or not result.stdout.strip():
         raise ValueError("Subtitle translation failed: "+result.stderr[-500:])
     return result.stdout
@@ -202,7 +203,7 @@ def forced_speech(wav, transcript, target):
     exe = os.environ.get("NOCTIFLUX_WHISPER_CLI") or shutil.which("whisper-cli")
     stamp = r"(\d+):(\d+):(\d+),(\d+)"
     times = re.compile(r"^" + stamp + " --> " + stamp, re.MULTILINE)
-    scan = subprocess.run(["ffmpeg","-nostdin","-hide_banner","-i",str(wav),"-af",
+    scan = child_process.run(["ffmpeg","-nostdin","-hide_banner","-i",str(wav),"-af",
                            "silencedetect=n=-40dB:d=0.8","-f","null","-"],
                           capture_output=True, check=True, timeout=600)
     pauses = [(float(start),float(end)) for start,end in re.findall(

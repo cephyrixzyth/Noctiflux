@@ -1,5 +1,6 @@
 """Local media and archive flow operations with explicit output containers."""
 
+import child_process
 from contextlib import ExitStack, contextmanager
 import tempfile
 import json
@@ -93,7 +94,7 @@ def ffmpeg_with_progress(cmd, *, elapsed=None, status_line=None, cancelled=None,
     if open_process is None and all(
             callback is None for callback in (elapsed, status_line, cancelled, telemetry, stdout_chunk)):
         if affinity is None:
-            return subprocess.run(cmd, input=input_data, stdin=None if input_data is not None else subprocess.DEVNULL,
+            return child_process.run(cmd, input=input_data, stdin=None if input_data is not None else subprocess.DEVNULL,
                                   capture_output=True, timeout=timeout)
         stdin = subprocess.PIPE if input_data is not None else subprocess.DEVNULL
         with subprocess.Popen(cmd, stdin=stdin, stdout=subprocess.PIPE, stderr=subprocess.PIPE) as process:
@@ -233,7 +234,7 @@ if shutil.which("ffmpeg"):
 
 
 def run_media(args, output):
-    result = subprocess.run(args, stdin=subprocess.DEVNULL, stdout=output, stderr=subprocess.PIPE,
+    result = child_process.run(args, stdin=subprocess.DEVNULL, stdout=output, stderr=subprocess.PIPE,
                             timeout=300, check=False)
     if result.returncode:
         detail = result.stderr.decode("utf-8", "replace").strip()
@@ -330,7 +331,7 @@ def burn_subtitle_file(plan,burn,folder,*,execute=None):
         source, mapping = subtitle_input(plan, burn)
         command = ["ffmpeg","-nostdin","-v","error","-i",source,"-map",mapping,str(subtitle)]
         if execute is None:
-            subprocess.run(command, capture_output=True, check=True)
+            child_process.run(command, capture_output=True, check=True)
         else:
             execute(command)
     return subtitle

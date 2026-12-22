@@ -1,4 +1,5 @@
 """Find sustained end credits from sampled video frames."""
+import child_process
 import re
 import subprocess
 import tempfile
@@ -16,7 +17,7 @@ def classify(frame, *, ffmpeg="ffmpeg"):
     else:
         command = [ffmpeg, "-nostdin", "-v", "error", "-i", str(frame),
                    "-frames:v", "1", "-c:v", "ppm", "-f", "image2pipe", "-"]
-    result = subprocess.run(command, capture_output=True, check=True)
+    result = child_process.run(command, capture_output=True, check=True)
     header = re.match(rb"P([56])\s+(\d+)\s+(\d+)\s+255\s", result.stdout)
     if not header:
         return 2
@@ -82,7 +83,7 @@ def trim(plan, model, *, variables=None, log=None, ffmpeg="ffmpeg"):
     classifier = partial(classify, ffmpeg=ffmpeg)
 
     def extract(at, options, output):
-        subprocess.run([ffmpeg, "-nostdin", "-v", "error", "-y", *INPUT_OPTIONS,
+        child_process.run([ffmpeg, "-nostdin", "-v", "error", "-y", *INPUT_OPTIONS,
                         "-ss", f"{at:.2f}", "-i", str(path), *options,
                         "-qscale:v", "2", str(output)], capture_output=True, check=True)
     with tempfile.TemporaryDirectory() as work:

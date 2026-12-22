@@ -1,4 +1,5 @@
 """Compare the observable outputs from a reference run and a Noctiflux run."""
+import child_process
 import argparse
 import hashlib
 import json
@@ -19,7 +20,7 @@ def stream_hash(path,index,kind):
 
 def inspect(path):
     with path.open("rb") as f:digest=hashlib.file_digest(f,"sha256").hexdigest()
-    result=subprocess.run(["ffprobe","-v","error",*INPUT_OPTIONS,"-show_format","-show_streams","-of","json",str(path)],
+    result=child_process.run(["ffprobe","-v","error",*INPUT_OPTIONS,"-show_format","-show_streams","-of","json",str(path)],
                           capture_output=True)
     record=dict(bytes=path.stat().st_size,sha256=digest)
     if result.returncode:return record

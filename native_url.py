@@ -1,4 +1,5 @@
 """URL input and fixed native implementation of the shipped YouTube function."""
+import child_process
 import base64
 import hashlib
 import json
@@ -244,7 +245,7 @@ class Download(str):
         store = self.variables.get(ACCESS)
         with tempfile.TemporaryDirectory(dir=Path(dst).parent) as scratch:
             def run(options, capture=False):
-                return subprocess.run([*args, *options, "--", url], cwd=scratch,
+                return child_process.run([*args, *options, "--", url], cwd=scratch,
                                       stdin=subprocess.DEVNULL,
                                       stdout=subprocess.PIPE if capture else subprocess.DEVNULL,
                                       stderr=subprocess.DEVNULL, timeout=3600, check=False)
