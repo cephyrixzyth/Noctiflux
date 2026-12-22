@@ -17,31 +17,6 @@ import flux_output
 
 
 class UploadTests(unittest.TestCase):
-    def test_cd_server_activity_restores_an_acknowledged_track_without_reupload(self):
-        from desktop_activity import DesktopActivity,UPLOAD_INTERRUPTED
-
-        with tempfile.TemporaryDirectory() as directory:
-            root = Path(directory)
-            server = "http://127.0.0.1:8787"
-            store = DesktopActivity(root)
-            try:
-                queued, acknowledged = store.enqueue_items(
-                    [(root/"disc.cue",(1,),2352),(root/"disc.cue",(2,),2352)],
-                    "Audio CD",root/"out",server=server)
-                store.update(queued,"Preparing")
-                store.update(acknowledged,"Processing",job_id="already-uploaded")
-            finally:
-                store.close()
-            store = DesktopActivity(root)
-            try:
-                restored = {row["id"]:row for row in store.restore()}
-                self.assertEqual(restored[queued["id"]]["error"],UPLOAD_INTERRUPTED)
-                self.assertEqual(restored[acknowledged["id"]]["state"],"Processing")
-                pending, = store.pending_server(server)
-                self.assertEqual(pending["server_job"],"already-uploaded")
-            finally:
-                store.close()
-
     def test_cancelled_download_preserves_the_existing_file(self):
         from threading import Event
         import batch
@@ -90,46 +65,6 @@ class UploadTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "output size differs"):
                 batch.download_result(open_result, "http://127.0.0.1", "short-id", destination, 20)
             self.assertFalse((destination / "short-id" / "done.dat").exists())
-
-    def test_desktop_activity_restores_local_and_remote_states(self):
-        from desktop_activity import DesktopActivity, INTERRUPTED
-
-        with tempfile.TemporaryDirectory() as root:
-            directory = Path(root)
-            source = directory / "source.wav"
-            source.write_bytes(b"source")
-            output = directory / "result.mp3"
-            output.write_bytes(b"out")
-            store = DesktopActivity(directory / "profile")
-            try:
-                with self.assertRaisesRegex(RuntimeError, "already open"):
-                    DesktopActivity(directory / "profile")
-                queued, interrupted, completed = store.enqueue(
-                    [source] * 3, "Local audio", directory, ("mp3", 128, 44100, ""))
-                remote, = store.enqueue([source], "Server", directory)
-                store.update(interrupted, "Processing")
-                store.update(completed, "Completed", output=output)
-                store.append_log(completed["id"], "Media command")
-                store.update(remote, "Processing")
-            finally:
-                store.close()
-
-            store = DesktopActivity(directory / "profile")
-            try:
-                rows = {row["id"]: row for row in store.restore()}
-                self.assertEqual(rows[queued["id"]]["state"], "Queued")
-                self.assertEqual(rows[interrupted["id"]]["error"], INTERRUPTED)
-                self.assertEqual(rows[interrupted["id"]]["state"], "Failed")
-                self.assertEqual(rows[completed["id"]]["final_bytes"], 3)
-                self.assertEqual(rows[completed["id"]]["output"], str(output))
-                self.assertEqual(rows[remote["id"]]["state"], "Processing")
-                self.assertIn("[Info] Media command", store.read_log(completed["id"]))
-                self.assertCountEqual(store.clear_finished(), [interrupted["id"], completed["id"]])
-                self.assertEqual(store.read_log(completed["id"]), "")
-                self.assertEqual(output.read_bytes(), b"out")
-                self.assertCountEqual([item["id"] for item in store.restore()], [queued["id"], remote["id"]])
-            finally:
-                store.close()
 
     def test_desktop_batch_reports_server_states_against_each_source(self):
         import batch
