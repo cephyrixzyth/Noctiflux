@@ -1372,7 +1372,8 @@ class Handler(BaseHTTPRequestHandler):
                         else dict(definitions=[], runs=[], triggers=[], actions=[]),
                     taskScripts=task_scripts.scripts(con) if manages("Scripts") else [],
                     drop=drop.admin_snapshot(con, role=="admin", self.filedrop_server) if permissions is None else None,
-                    reports=reporting.snapshot(con) if visible("Reports") else [],
+                    # The whole history is large: sent only when the Reports page asks for it.
+                    reports=(reporting.snapshot(con) if visible("Reports") else []) if params.get("reports") == "1" else None,
                     watchedStorage=public_statistics.storage(con) if visible("Reports") else [],
                     reportSchedules=report_schedules.snapshot(con) if manages("Reports") else [],
                     nodes=[dict(r) for r in con.execute("SELECT name,seen,uid FROM nodes ORDER BY name")]

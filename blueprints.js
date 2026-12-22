@@ -9,9 +9,9 @@ const el = (tag, props = {}, ...kids) => {
 const state = {elements: new Map(), list: [], choices: {workers: [], libraries: []}, doc: null, selected: null, view: "canvas", dirty: false, problems: new Map()}
 const FORMAT = "noctiflux.blueprint"
 
-async function call(method, path, body) {
+async function call(method, path, body, extra = {}) {
     const reply = await fetch(path, {method, credentials: "same-origin",
-        headers: body === undefined ? {} : {"Content-Type": "application/json"},
+        headers: body === undefined ? {} : {"Content-Type": "application/json", ...extra},
         body: body === undefined ? undefined : JSON.stringify(body)})
     if (reply.status === 401) { location.href = "/"; throw new Error("Sign in first") }
     let data = null
@@ -438,7 +438,8 @@ async function save() {
     if (found.some(item => !item.id)) return status(found.find(item => !item.id).text, "bad")
     status("Saving…")
     try {
-        const selected = state.selected, saved = await call("POST", "/blueprints", state.doc)
+        const selected = state.selected, saved = await call("POST", "/blueprints", state.doc,
+            state.doc.id && Number.isInteger(state.doc.revision) ? {"X-Blueprint-Revision": String(state.doc.revision)} : {})
         show(saved); if (selected && step(selected)) select(selected)
     } catch (error) { status(error.message, "bad") }
 }

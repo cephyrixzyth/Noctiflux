@@ -188,8 +188,8 @@ class BlueprintConsoleTests(unittest.TestCase):
             with ThreadingHTTPServer(("127.0.0.1", 0), app.Handler) as server, patch.object(app, "PORT", server.server_port):
                 threading.Thread(target=server.serve_forever, daemon=True).start()
                 try:
-                    def request(method, path, cookie="", data=None, form=False):
-                        headers = {"Cookie": cookie, "Origin": f"http://127.0.0.1:{server.server_port}"}
+                    def request(method, path, cookie="", data=None, form=False, extra=None):
+                        headers = {"Cookie": cookie, "Origin": f"http://127.0.0.1:{server.server_port}", **(extra or {})}
                         body = None
                         if data is not None:
                             body = urlencode(data) if form else json.dumps(data)
@@ -216,6 +216,14 @@ class BlueprintConsoleTests(unittest.TestCase):
                     self.assertEqual((code, [row["name"] for row in json.loads(body)]), (200, ["Music to MP3"]))
                     code, _, body = request("GET", "/blueprints/" + saved["id"], designer)
                     self.assertEqual((code, json.loads(body)), (200, saved))
+                    # The editor names the revision it opened; a second save from that copy is refused.
+                    opened = {"X-Blueprint-Revision": str(saved["revision"])}
+                    code, _, body = request("POST", "/blueprints", designer, saved, extra=opened)
+                    self.assertEqual(code, 200, body)
+                    self.assertNotEqual(json.loads(body)["revision"], saved["revision"])
+                    code, _, body = request("POST", "/blueprints", designer, saved, extra=opened)
+                    self.assertEqual(code, 409, body)
+                    saved = json.loads(request("GET", "/blueprints/" + saved["id"], designer)[2])
                     code, _, body = request("GET", "/blueprints/elements", designer)
                     self.assertEqual(code, 200)
                     self.assertIn("audio.to_mp3", [row["id"] for row in json.loads(body)])

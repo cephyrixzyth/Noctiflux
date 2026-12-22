@@ -1239,7 +1239,8 @@ function updateSettings(settings) {
     el('runners').closest('label').hidden = custom
     el('scanWhenPaused').closest('label').hidden = custom
     el('pause').textContent = settings.paused ? 'Resume queue' : 'Pause queue'
-    el('runners').value = settings.runners
+    // Leave the field alone while someone is typing in it.
+    if (document.activeElement !== el('runners')) el('runners').value = settings.runners
     el('scanWhenPaused').checked = Boolean(settings.scanWhenPaused)
     const save = async options => {
         try { await post('/settings',custom ? options : {...options,runners:Number(el('runners').value)}) }
