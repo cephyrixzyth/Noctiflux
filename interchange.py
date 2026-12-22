@@ -211,7 +211,7 @@ NATIVE_TYPES[native_javascript.INLINE] = ("Function",1,None,2,"svg:javascript")
 TYPES.update(NATIVE_TYPES)
 import element_plugins
 for _row in element_plugins.rows():
-    NATIVE_TYPES[_row["id"]] = (_row["label"], 1, _row["outputs"], _row["type"], _row["icon"])
+    TYPES[_row["id"]] = NATIVE_TYPES[_row["id"]] = (_row["label"], 1, _row["outputs"], _row["type"], _row["icon"])
 STEP_TYPES = ("source", "output", "process", "logic", "build_start", "build_end", "build_step", "failure",
               "notify", "script", "module")
 for _types in (TYPES, NATIVE_TYPES):

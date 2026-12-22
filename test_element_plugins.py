@@ -89,6 +89,19 @@ class ElementPluginTests(unittest.TestCase):
         self.assertEqual(logs[0], "Info: gate 5 bytes")
         self.assertIn("sample.Size: 5", logs[1].splitlines())
 
+    def test_blueprint_with_plugin_elements_compiles(self):
+        import importlib
+        import blueprint
+        import interchange
+        importlib.reload(interchange)
+        self.addCleanup(importlib.reload, interchange)
+        first, second = "935069a2-186e-5b54-81a0-ee12efefce89", "f614790b-b2c2-5a75-b403-ea3287e84091"
+        document = blueprint.decode({
+            "format": "noctiflux.blueprint", "name": "Plugin steps", "kind": "process", "steps": [
+                {"id": first, "element": "file.input", "at": [96, 96], "routes": {"Done": second}},
+                {"id": second, "element": "sample.copy_upper", "at": [360, 96]}]})
+        self.assertTrue(interchange.compile_native(document))
+
     def test_bad_manifests_are_refused(self):
         plugin = self.folder / "plugins" / "sample"
         for change, reason in (({"id": "Bad Id"}, "lowercase id"),
