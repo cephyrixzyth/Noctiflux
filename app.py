@@ -289,15 +289,47 @@ def refresh_runners():
     with runner_condition, closing(db()) as con:
         runner_count = con.execute("SELECT runners FROM settings").fetchone()[0]
         while len(runner_threads) < runner_count:
-            worker = threading.Thread(target=process, args=(len(runner_threads),), daemon=True)
+            worker = threading.Thread(target=keep_processing, args=(len(runner_threads),), daemon=True)
             worker.start()
             runner_threads.append(worker)
         runner_condition.notify_all()
 
 
+running_jobs = {}
+
+
 def process(slot):
     with ExitStack() as runs:
         process_jobs(slot, runs)
+
+
+def keep_processing(slot):
+    # A runner that stops for good leaves its slot idle until the server restarts.
+    while True:
+        try:
+            process(slot)
+        except Exception as error:
+            logging.getLogger("server").exception("Local runner %s stopped unexpectedly", slot + 1)
+            release_abandoned_job(slot, error)
+            time.sleep(5)
+
+
+def release_abandoned_job(slot, error):
+    key = running_jobs.pop(slot, None)
+    if key is None:
+        return
+    try:
+        with closing(db()) as con, con:
+            con.execute("BEGIN IMMEDIATE")
+            reason = f"The runner stopped unexpectedly: {error}"[:1000]
+            if con.execute("UPDATE jobs SET status='Failed',stage=? WHERE id=? AND status='Running'",
+                           (reason, key)).rowcount:
+                event(con, key, reason)
+            elif con.execute("UPDATE jobs SET status='Cancelled',stage='' WHERE id=? AND status='Stopping'",
+                             (key,)).rowcount:
+                event(con, key, "Cancelled")
+    except Exception:
+        logging.getLogger("server").exception("Could not release the job of local runner %s", slot + 1)
 
 
 def finish_manual_run(data, job, attempt):
@@ -309,6 +341,7 @@ def finish_manual_run(data, job, attempt):
 def process_jobs(slot, runs):
     while True:
         runs.close()
+        running_jobs.pop(slot, None)
         with runner_condition:
             runner_condition.wait_for(lambda: slot < runner_count)
         wake.clear()
@@ -385,6 +418,7 @@ def process_jobs(slot, runs):
             wake.wait(3)
             continue
         key, name, steps = job
+        running_jobs[slot] = key
         folder = DATA / key
         total_parts, part_number = None, 0
 

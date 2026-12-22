@@ -1363,15 +1363,16 @@ class PortalService:
         while not self.stopped.wait(next_grant_delay()):
             try:
                 drop_retention.sweep(self.db,self.data,now=time.time())
-            except (sqlite3.Error, OSError):
+            except Exception:
                 logging.getLogger(__name__).exception("Could not expire FileDrop files")
             try:
                 with closing(self.db()) as con, con:
                     accounts.grant(con)
                     drop_events.expire(con, time.time())
-            except sqlite3.OperationalError as exc:
+            except Exception as exc:
+                # A busy database is retried at the next pass. Anything else is reported, and the pass still returns.
                 if getattr(exc,"sqlite_errorcode",None) not in (sqlite3.SQLITE_BUSY,sqlite3.SQLITE_LOCKED):
-                    raise
+                    logging.getLogger(__name__).exception("Could not grant FileDrop tokens")
 
 
 def start(db, data, wake, *, reserved=None):

@@ -5,6 +5,7 @@ import contextlib
 import hashlib
 import hmac
 import json
+import logging
 import os
 from queue import SimpleQueue
 import re
@@ -1568,11 +1569,9 @@ def work(server, node, token, once, shutdown=None, capacity=None):
                             stop.set()
                             return
                         error.close()
-                        if not watching:
-                            return
                     except OSError:
-                        if not watching:
-                            return
+                        # One missed beat must not end renewal: the lease would lapse under a running job.
+                        pass
             beat = threading.Thread(target=heartbeat,daemon=True)
             beat.start()
             script_context = {}
@@ -1850,8 +1849,13 @@ def work(server, node, token, once, shutdown=None, capacity=None):
                         payload = script_archive
                     report_terminal("fail", payload, headers=headers)
                 except urllib.error.HTTPError as response:
-                    if response.code != 409:
+                    if response.code != 409 and (once or response.code < 500):
                         raise
+                except OSError as unreachable:
+                    # The server reclaims the job when its lease lapses. The agent keeps running.
+                    if once:
+                        raise
+                    logging.getLogger("agent").warning("Could not report the outcome of %s: %s", job.get("name"), unreachable)
             finally:
                 if script_archive is not None:
                     script_archive.close()

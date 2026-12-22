@@ -1712,7 +1712,7 @@ def start(db):
                         delay = min(delay, due - now)
                     elif deliver_one(db, now):
                         continue
-            except (sqlite3.Error,OSError,ValueError):
+            except Exception:
                 logging.exception("Scheduled report delivery failed")
             time.sleep(delay)
     threading.Thread(target=run,name="scheduled-reports",daemon=True).start()

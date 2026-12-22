@@ -568,7 +568,7 @@ def start_retention(database):
                 with closing(database()) as con, con:
                     con.execute("BEGIN IMMEDIATE")
                     prune(con, service_logs.settings(con)["jobRetentionDays"], now=time.time())
-            except sqlite3.Error:
+            except Exception:
                 logging.getLogger(__name__).exception("Could not expire library file logs")
                 retention_changed.wait(60)
             else:
