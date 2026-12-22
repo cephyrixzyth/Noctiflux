@@ -43,8 +43,8 @@ def setup(con):
 
 TERMINAL = f"""SELECT j.id,o.user,
     CASE WHEN s.digest LIKE '{drop_credits.ARCHIVED_RECEIPT_PREFIX}%' THEN 1 ELSE 0 END
-    FROM jobs j JOIN drop_owners o ON o.job=j.id LEFT JOIN drop_submissions s ON s.job=j.id
-    WHERE j.status IN ('Complete','Failed','Cancelled')
+    FROM jobs j LEFT JOIN drop_owners o ON o.job=j.id LEFT JOIN drop_submissions s ON s.job=j.id
+    WHERE (o.job IS NOT NULL OR s.job IS NOT NULL) AND j.status IN ('Complete','Failed','Cancelled')
       AND NOT EXISTS (SELECT 1 FROM failure_runs r WHERE r.job=j.id
                       AND r.status NOT IN ('Complete','Failed'))"""
 MISSING_PATH = {errno.ENOENT, errno.ENOTDIR, errno.ELOOP}
@@ -327,16 +327,17 @@ def age_candidates(descriptor, names, cutoff):
 
 def directory_candidates(root, terminal, cutoff, stack):
     key, owner, archived = terminal
-    job_id, user_id = canonical_uuid(key), canonical_uuid(owner)
-    if not job_id or not user_id:
+    # A submission made without an account has no owner; its job folder still expires.
+    job_id, user_id = canonical_uuid(key), canonical_uuid(owner) if owner else None
+    if not job_id or (owner and not user_id):
         return []
-    user = root / "file-drop-users" / user_id
     if archived:
         folders = [(root / ARCHIVE_OUTPUTS / key, None)]
     else:
-        folders = [(root / key, ("input", "output"))] + [
-            (user / area / job_id, None) for area in ("unprocessed", "processed")
-        ]
+        folders = [(root / key, ("input", "output"))]
+        if user_id:
+            user = root / "file-drop-users" / user_id
+            folders += [(user / area / job_id, None) for area in ("unprocessed", "processed")]
     pending = []
     for folder, names in folders:
         descriptor = stack.enter_context(open_directory(folder))
@@ -362,7 +363,8 @@ def sweep(database, data, *, now):
                     continue
                 with closing(database()) as con, con:
                     con.execute("BEGIN IMMEDIATE")
-                    current = con.execute(TERMINAL + " AND j.id=? AND o.user=?", job[:2]).fetchone()
+                    current = (con.execute(TERMINAL + " AND j.id=? AND o.user=?", job[:2]) if job[1] is not None
+                               else con.execute(TERMINAL + " AND j.id=? AND o.user IS NULL", job[:1])).fetchone()
                     if current is None or tuple(current) != tuple(job):
                         continue
                     unlinked = set()

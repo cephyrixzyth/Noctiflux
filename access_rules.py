@@ -30,11 +30,13 @@ def save(con, rules):
     con.executemany("INSERT INTO access_rules VALUES(?,?,?,?)", rows)
 
 
-def permits(con, scope, peer):
+def permits(con, scope, peer, *, direct=True):
+    """Apply the rules to a caller. Only a direct loopback connection is always let in:
+    one that a proxy on this machine passed on is judged like any other address."""
     address = ipaddress.ip_address(peer)
     if isinstance(address, ipaddress.IPv6Address) and address.ipv4_mapped:
         address = address.ipv4_mapped
-    if str(address) in ("127.0.0.1", "::1"):
+    if direct and str(address) in ("127.0.0.1", "::1"):
         return True
     rows = con.execute("SELECT network,allow FROM access_rules WHERE scope=? ORDER BY position", (scope,)).fetchall()
     for net, allow in rows:

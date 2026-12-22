@@ -830,7 +830,14 @@ class Handler(BaseHTTPRequestHandler):
         host = self.headers.get("Host", "")
         with closing(db()) as con:
             agent_request = self.path.startswith("/node/")
-            if not access_rules.permits(con,"agent" if agent_request else "console",self.client_address[0]):
+            caller, direct = self.client_address[0], True
+            if getattr(self, "relayed", False) and not desk_gate.at_the_machine(self):
+                # A proxy on this machine that is not a listed relay: judge the visitor it names.
+                named = desk_gate.plain_address((self.headers.get("X-Forwarded-For") or "").rpartition(",")[2])
+                wire = desk_gate.plain_address(self.client_address[0])
+                if wire is not None and wire.is_loopback:
+                    caller, direct = str(named or wire), False
+            if not access_rules.permits(con,"agent" if agent_request else "console",caller,direct=direct):
                 return False
         origin = self.headers.get("Origin")
         self.desk_origin = desk_gate.origin_used(self, PORT)

@@ -357,9 +357,17 @@ def record_comic_statistics(path, name, record):
     record("record-running-total", "COMIC_FORMAT", extension)
 
 
+def unpack_limits():
+    """Largest unpacked size (bytes) and member count one archive may reach."""
+    return (int(os.environ.get("NOCTIFLUX_UNPACK_MAX_GB", "200")) * 2**30,
+            int(os.environ.get("NOCTIFLUX_UNPACK_MAX_FILES", "100000")))
+
+
 def unpack_comic(source,temp,*,archive_files=False, report_incomplete=False):
     assets=[]
     seen=set()
+    most_bytes, most_members = unpack_limits()
+    written = 0
     with archive_reader(source) as (lib,archive):
         entry=ctypes.c_void_p()
         buffer=ctypes.create_string_buffer(65536)
@@ -380,6 +388,8 @@ def unpack_comic(source,temp,*,archive_files=False, report_incomplete=False):
             if name in seen:
                 raise ValueError("Comic has duplicate member names")
             seen.add(name)
+            if len(seen) > most_members:
+                raise ValueError(f"Archive holds more than {most_members} files")
             path=temp/str(len(assets))
             expected = lib.archive_entry_size(entry) if lib.archive_entry_size_is_set(entry) else None
             with path.open("xb") as out:
@@ -389,6 +399,11 @@ def unpack_comic(source,temp,*,archive_files=False, report_incomplete=False):
                         raise ValueError("Cannot decode comic archive member")
                     if not count:
                         break
+                    written += count
+                    if written > most_bytes:
+                        raise ValueError(f"Archive unpacks to more than {most_bytes // 2**30} GB")
+                    if written % (256 * 2**20) < count and shutil.disk_usage(temp).free < 2**30:
+                        raise ValueError("Not enough free space to unpack the archive")
                     out.write(buffer.raw[:count])
                 if expected is not None and out.tell() != expected:
                     if report_incomplete:
