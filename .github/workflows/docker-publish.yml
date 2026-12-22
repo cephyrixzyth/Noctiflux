@@ -52,7 +52,14 @@ jobs:
             -e NOCTIFLUX_ADMIN_PASSWORD="$(openssl rand -hex 16)" noctiflux:check
           for attempt in $(seq 1 60); do
             code="$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:8787/ || true)"
-            case "$code" in 200|302|303|401) echo "Answered with $code"; exit 0 ;; esac
+            case "$code" in 200|302|303|401)
+              echo "Answered with $code"
+              account="$(docker exec noctiflux-check sh -c 'cat /proc/1/status' | awk '/^Uid:/{print $2}')"
+              echo "Noctiflux runs as account $account"
+              if [ "$account" = 0 ]; then echo "::error::Noctiflux is running as root."; exit 1; fi
+              docker exec noctiflux-check sh -c 'ls -ld /data /data/* | head -20'
+              exit 0 ;;
+            esac
             if [ "$(docker inspect -f '{{.State.Running}}' noctiflux-check)" != true ]; then break; fi
             sleep 2
           done

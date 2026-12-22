@@ -429,6 +429,8 @@ docker run --name noctiflux -p 127.0.0.1:8787:8787 -p 127.0.0.1:8788:8788 \
   --env NOCTIFLUX_ADMIN_PASSWORD -v noctiflux-data:/data -v noctiflux-common:/app/common noctiflux
 ```
 
+The container starts as root only long enough to give `/data`, `/app/common` and its Docker Mod records to an ordinary account, then runs Noctiflux as that account. Set `PUID` and `PGID` to the account numbers that own your media folders (default 1000 and 1000). A container started with `--user` is left as it is. Docker Mods that install system packages need root: set `NOCTIFLUX_RUN_AS=root` for those, and only then.
+
 Started without `NOCTIFLUX_ADMIN_PASSWORD`, a new desk prints a claim key in its log (`docker logs noctiflux`). The first browser has to enter that key to create the administrator. [Desk security](#desk-security) covers this and the settings for HTTPS and reverse proxies.
 
 Open **Docker Mods** as an administrator to create, import, edit, order, enable or export shell scripts. Native installations need `python3 -m pip install -r requirements-docker-mods.txt` to import scripts with YAML metadata. Signed clients can use `/api/docker-mods` for the same definitions: `GET` the list or `/{id}`, `POST` to create, `PUT /{id}` to change, `POST /{id}/enable` or `/disable`, `POST /move` with `ids` and `direction`, `GET /{id}/export`, and `DELETE /{id}` or `POST /delete` with `ids`. Imports are disabled until you enable them. Enabled scripts run with the container process's permissions. Keep only scripts you trust enabled.

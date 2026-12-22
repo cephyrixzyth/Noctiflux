@@ -95,6 +95,7 @@ COPY pdf_reader ./pdf_reader
 COPY subtitle_language_data ./subtitle_language_data
 COPY forge_language_helper/published ./forge_language_helper/published
 COPY forge_ocr_helper/published ./forge_ocr_helper/published
+COPY --chmod=755 container_entry.sh /usr/local/bin/noctiflux-entry
 
 ENV NOCTIFLUX_DATA=/data \
     NOCTIFLUX_LISTEN=0.0.0.0 \
@@ -106,4 +107,5 @@ ENV NOCTIFLUX_DATA=/data \
     EASYOCRSHARP_CACHE=/data/ocr-models/easyocr \
     PYTHONUNBUFFERED=1
 EXPOSE 8787 8788 8790
+ENTRYPOINT ["/usr/local/bin/noctiflux-entry"]
 CMD ["python", "app.py"]
