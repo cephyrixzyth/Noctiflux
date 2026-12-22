@@ -213,8 +213,6 @@ class UploadTests(unittest.TestCase):
         import app
         import server_database
         import server_database_triggers
-        import server_mysql
-        import server_mysql_triggers
 
         with tempfile.TemporaryDirectory() as directory, patch.object(app, "DATA", Path(directory)):
             app.setup()
@@ -238,14 +236,12 @@ class UploadTests(unittest.TestCase):
                 def create(template, table, schema, definition):
                     created.append(table)
                     con.execute(schema)
-                    mysql = server_mysql.table_ddl(template, table, schema, definition, invisible=True)
                     pg = []
                     target = SimpleNamespace(execute=pg.append)
                     server_database.create_table(target, table, schema, definition)
                     if table == flux.WIRE_EVENTS_TABLE:
                         con.execute(flux.WIRE_INDEX)
                         server_database.create_indexes(template, target, table, definition[2])
-                        self.assertIn(f"INDEX `{flux.WIRE_INDEX_NAME}`", mysql)
                         self.assertTrue(any(flux.WIRE_INDEX_NAME in statement for statement in pg))
 
                 self.assertTrue(server_database.migrate_runtime_storage(con, manifest, create, drop_default_index=lambda: None))
@@ -254,7 +250,6 @@ class UploadTests(unittest.TestCase):
                 for name, (table, ddl) in flux.WIRE_TRIGGERS.items():
                     self.assertIn(["trigger", name, table, ddl], manifest["schema"])
                     self.assertEqual(server_database_triggers.compile_trigger(ddl)[1], table)
-                    self.assertEqual(server_mysql_triggers.compile_trigger(name, ddl, "utf8mb4_0900_bin")[0], table)
                 self.assertIn(["index", flux.WIRE_INDEX_NAME, flux.WIRE_EVENTS_TABLE, flux.WIRE_INDEX], manifest["schema"])
                 created.clear()
                 self.assertFalse(server_database.migrate_runtime_storage(con, manifest, create, drop_default_index=lambda: None))

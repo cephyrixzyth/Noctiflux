@@ -19,7 +19,7 @@ import server_database_triggers
 
 CONNECTION_SETTING = "NOCTIFLUX_SERVER_DATABASE_TRANSFER"
 SERVER_CONNECTION = "NOCTIFLUX_SERVER_DATABASE"
-PANEL_PORTS = {"mysql": 3306, "postgres": 5432}
+PANEL_PORTS = {"postgres": 5432}
 MANIFEST = "noctiflux_sqlite_manifest"
 IDENTIFIER = re.compile(r"[A-Za-z_][A-Za-z_0-9]*\Z")
 TYPE_MAP = {"INTEGER": "bigint", "REAL": "double precision", "TEXT": 'text COLLATE "C"', "BLOB": "bytea"}
@@ -210,8 +210,8 @@ def connect_postgres(config, setting):
 
 def panel_form(document):
     provider = document.get("provider")
-    if provider not in ("mysql", "postgres"):
-        raise ValueError("Choose MySQL or PostgreSQL to test the connection.")
+    if provider != "postgres":
+        raise ValueError("Choose PostgreSQL to test the connection.")
     host, user, password, name = (document.get(field, "") for field in ("host", "user", "password", "name"))
     if any(not isinstance(value, str) or len(value) > limit or "\x00" in value
            for value, limit in ((host, 255), (user, 128), (password, 4096), (name, 128))):
@@ -232,21 +232,14 @@ def test_panel_connection(document):
     form = panel_form(document)
     options = dict(host=form["host"], port=form["port"], user=form["user"], password=form["password"],
                    connect_timeout=5)
-    if form["provider"] == "postgres":
-        try:
-            import psycopg
-        except ImportError:
-            raise ValueError("Install the PostgreSQL server driver to test this connection.") from None
-        # The comparison control resolves the initial PostgreSQL database
-        # from the login before a target database is selected or created.
-        options["dbname"] = form["user"]
-        connect, failed = psycopg.connect, psycopg.Error
-    else:
-        try:
-            import pymysql
-        except ImportError:
-            raise ValueError("Install the MySQL server driver to test this connection.") from None
-        connect, failed = pymysql.connect, pymysql.MySQLError
+    try:
+        import psycopg
+    except ImportError:
+        raise ValueError("Install the PostgreSQL server driver to test this connection.") from None
+    # The initial PostgreSQL database is resolved from the login, before a
+    # target database is selected or created.
+    options["dbname"] = form["user"]
+    connect, failed = psycopg.connect, psycopg.Error
     try:
         with closing(connect(**options)) as db, db.cursor() as cursor:
             cursor.execute("SELECT 1")
@@ -260,7 +253,7 @@ def test_panel_connection(document):
 
 
 def panel_status(config):
-    provider = "sqlite" if not config else ("mysql" if mysql_family(config, setting=SERVER_CONNECTION) else "postgres")
+    provider = "postgres" if config else "sqlite"
     return {"provider": provider}
 
 
@@ -289,10 +282,7 @@ RUNTIME_METADATA = """CREATE OR REPLACE VIEW sqlite_master AS
 
 
 def open_server(config, data, guard, *, reserve_filedrop=None, seed=None, upgrade_backup=False):
-    if mysql_family(config, setting=SERVER_CONNECTION):
-        from server_mysql_runtime import open_server as open_mysql
-
-        return open_mysql(config, data, guard, reserve_filedrop=reserve_filedrop, seed=seed, upgrade_backup=upgrade_backup)
+    reject_mysql(config, setting=SERVER_CONNECTION)
     import server_restore
 
     owner = guard.enter_context(closing(connect_postgres(config, SERVER_CONNECTION)))
@@ -1012,9 +1002,7 @@ def sqlite_snapshot(path):
 
 
 def prepare(config, path, *, seed_owner=None):
-    if mysql_family(config):
-        import server_mysql
-        return server_mysql.restore(config, path, seed_owner=seed_owner)
+    reject_mysql(config)
     with sqlite_snapshot(path) as (source, entries):
         from report_transfer_order import prepare as prepare_report_order
 
@@ -1120,21 +1108,18 @@ def restore_sqlite(source, dest, manifest, *, rows=postgres_snapshot_rows, highw
     return counts
 
 
-def mysql_family(config, *, setting=CONNECTION_SETTING):
+def reject_mysql(config, *, setting=CONNECTION_SETTING):
+    """MySQL and MariaDB were supported once; say so plainly instead of failing in the PostgreSQL driver."""
     prefix = config.casefold()
-    if prefix.startswith(("mysql://", "mariadb://")):
-        return True
     if prefix.startswith(("postgres://", "postgresql://")):
-        return False
-    return connection_fields(config, setting=setting).get("provider", "").casefold() in ("mysql", "mariadb")
+        return
+    if (prefix.startswith(("mysql://", "mariadb://"))
+            or connection_fields(config, setting=setting).get("provider", "").casefold() in ("mysql", "mariadb")):
+        raise ValueError("MySQL and MariaDB are no longer supported. Use SQLite or PostgreSQL.")
 
 
 def copy_to_sqlite(config, dest):
-    if mysql_family(config):
-        import server_mysql
-        with server_mysql.connection(config, read_only=True) as source:
-            return restore_sqlite(source, dest, server_mysql.manifest(source),
-                                  rows=server_mysql.snapshot_rows, highwater=server_mysql.highwater)
+    reject_mysql(config)
     with postgres(config, read_only=True) as source:
         return restore_sqlite(source, dest, read_manifest(source))
 
@@ -1175,8 +1160,7 @@ def main():
     connection = os.environ.get(CONNECTION_SETTING, "")
     try:
         if args.install_triggers:
-            if mysql_family(connection):
-                raise ValueError("Server database trigger installation requires PostgreSQL")
+            reject_mysql(connection)
             print(f"Installed {enable_triggers(connection)} PostgreSQL triggers from the bundled schema")
             return
         counts = prepare(connection, args.restore) if args.restore else export(connection, args.backup, args.key_file)

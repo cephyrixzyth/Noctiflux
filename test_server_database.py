@@ -286,14 +286,8 @@ class ServerDatabaseTests(unittest.TestCase):
                 with closing(database()) as con:
                     recovered = server_restore.stage(con, data, actor, "127.0.0.1",
                                                      stream=io.BytesIO(content), size=len(content))["id"]
-            if server_database.mysql_family(config):
-                import server_mysql_restore
-
-                interrupted_commit = patch.object(server_mysql_restore, "cleanup",
-                                                  side_effect=OSError("Injected interruption after commit"))
-            else:
-                interrupted_commit = patch.object(server_restore, "complete",
-                                                  side_effect=OSError("Injected interruption after commit"))
+            interrupted_commit = patch.object(server_restore, "complete",
+                                              side_effect=OSError("Injected interruption after commit"))
             with self.assertRaisesRegex(OSError, "interruption after commit"), ExitStack() as guard, interrupted_commit:
                 server_database.open_server(config, data, guard)
             self.assertTrue(server_restore.state(data)["pending"])
@@ -305,11 +299,6 @@ class ServerDatabaseTests(unittest.TestCase):
                     self.assertEqual(plugin_settings.values(con, "Gotify"), archived)
                     self.assertEqual(key.read_bytes(), archived_key)
                     self.assertEqual(dict(con.execute("SELECT id,status FROM jobs")), {retained: "Queued", missing: "Cancelled"})
-                    if server_database.mysql_family(config):
-                        with con.connection.cursor() as cursor:
-                            cursor.execute("SELECT name FROM sqlite_master WHERE type='table'")
-                            self.assertFalse(any(name.startswith(("_hf_restore_", "_hf_new_", "_hf_old_"))
-                                                 for name, in cursor))
                     with con:
                         con.execute("INSERT INTO jobs(id,name,status) VALUES('after-restore','new.txt','Queued')")
                         self.assertEqual(con.execute("SELECT count(*) FROM report_jobs WHERE job='after-restore'").fetchone(), (1,))

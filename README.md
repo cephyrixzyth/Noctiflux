@@ -589,7 +589,7 @@ python3 verify_workflow.py
 
 The backup includes the database, queued inputs and job outputs. External library folders, delivered files, plugin executables and environment settings are managed separately.
 
-From **Server maintenance → Database connection**, choose PostgreSQL or MySQL/MariaDB and enable **Merge current data into an existing database** when both catalogs contain records you want to keep. The target keeps its server settings and current copy of shared objects, including each workflow's type. Source libraries follow that saved type. Queued jobs use the workflow snapshot captured at submission. Noctiflux adds source-only records, retains distinct revisions, and updates library assignments when independent workflows used the same local number. If a catalog constraint blocks the merge, Noctiflux reports the conflict and reopens the previous database.
+From **Server maintenance → Database connection**, choose PostgreSQL and give an empty database. Noctiflux copies the current data into it and restarts. Switching back to SQLite copies the data into a new `queue.sqlite`; a file left from before is kept beside it under a `before-switch` name. Merging into a database that already holds records is not supported.
 
 Tags and global variables merge by UID. When two independently created records share a name, they remain individually addressable by UID. Name lookup selects the existing destination record until it is renamed or deleted. Workflows can apply either tag by UID and receive the destination value for a same-name global variable.
 
@@ -616,8 +616,6 @@ python3 server_database.py --backup ./queue-copy.sqlite --key-file /path/to/data
 
 Pass `--key-file` when the original database contains encrypted plugin credentials. The transfer stores ciphertext on the database server and validates the supplied key before it publishes the SQLite copy and its key. It verifies the records and their row identifiers in both directions. Job payloads, outputs and other data-directory files travel separately.
 
-For MySQL or MariaDB, the command verifies the staged tables before publishing them together. A retry can discard an interrupted Noctiflux staging set from the same catalog. The portable SQLite export reinstalls the original schema and triggers. [MySQL table rename](https://dev.mysql.com/doc/refman/8.4/en/rename-table.html) · [MariaDB table rename](https://mariadb.com/docs/server/reference/sql-statements/data-definition/rename-table)
-
 New PostgreSQL copies install the durable job, reporting, task, FileDrop and configuration triggers supplied with Noctiflux. To install them on an existing PostgreSQL copy, run `python3 server_database.py --install-triggers` with the same connection setting. The account that exports a PostgreSQL copy needs read access to its tables and identity sequences. SQLite exports preserve the original trigger definitions and the latest allocated IDs for autoincrement tables.
 
 ### Run the main server on PostgreSQL
@@ -625,12 +623,6 @@ New PostgreSQL copies install the durable job, reporting, task, FileDrop and con
 Set `NOCTIFLUX_SERVER_DATABASE` to the PostgreSQL connection for the main server preview. Start Noctiflux normally. A new data directory can initialize an empty schema. For an existing data directory, stop the server and use `server_database.py --restore` to transfer its SQLite database before switching. Keep the same data directory for job files and the credential key. The server holds a PostgreSQL lock while it owns the schema. The startup account needs permission to update the schema and its triggers.
 
 The **Backups** panel restores a saved snapshot or a full Noctiflux archive into the configured PostgreSQL schema through the normal restart blueprint. Noctiflux stages the archive locally and replaces its database tables in one transaction. The restore receipt distinguishes a committed restore from a rollback after an interruption. A full archive can also restore job files in the server data directory.
-
-### Run the main server on MySQL or MariaDB
-
-Set `NOCTIFLUX_SERVER_DATABASE` to a MySQL or MariaDB URL or a connection string with `Provider=mysql` or `Provider=mariadb`. Install `requirements-forge-mysql.txt` and start Noctiflux normally. The preview requires MySQL 8.0.23 or MariaDB 10.6.1 or later and an account that can create and alter tables, views and triggers. A new data directory can initialize an empty database. For existing data, stop the server, transfer `queue.sqlite` into an empty database with `server_database.py --restore`, then start Noctiflux using the same data directory for job files and the credential key.
-
-Restore a saved snapshot or full Noctiflux archive through **Backups**. Noctiflux verifies a second set of tables in the configured database, synchronizes the matching local files, and switches its tables with one InnoDB rename. The restore receipt reports whether the switch completed or the previous installation was recovered. Restoring requires space for both table sets until the switch completes. To restore a snapshot to a different, empty database, extract `queue.sqlite` and any credential key into the same directory and use the transfer command. [MySQL table rename](https://dev.mysql.com/doc/refman/8.4/en/rename-table.html) · [MariaDB table rename](https://mariadb.com/docs/server/reference/sql-statements/data-definition/rename-table)
 
 ## Processing notes
 

@@ -457,12 +457,6 @@ def completed_report_period(con, since, due, filters, *, include_agent=False, ag
     started, reported_finished = "r.started", "r.finished"
     started_epoch = "unixepoch(r.started)"
     elapsed = "unixepoch(r.finished)-unixepoch(r.started)"
-    if period_id == SERVER_CALENDAR_PERIOD:
-        if oracle_started := reporting.oracle_mysql_calendar_clock(con, "r.started"):
-            oracle_finished = reporting.oracle_mysql_calendar_clock(con, "r.finished")
-            started, reported_finished = f"CAST({oracle_started} AS CHAR)", f"CAST({oracle_finished} AS CHAR)"
-            started_epoch = f"FLOOR(UNIX_TIMESTAMP({oracle_started}))"
-            elapsed = f"TIMESTAMPDIFF(SECOND,{oracle_started},{oracle_finished})"
     # The transfer order uses the stored finishing timestamp as its key.
     period = f"""WITH period AS (
         SELECT j.id,j.rowid AS file_order,j.name,{input_size} AS input_bytes,{output_size} AS output_bytes,

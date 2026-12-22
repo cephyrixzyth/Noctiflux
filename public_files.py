@@ -236,43 +236,6 @@ POSTGRES_FILE_ROWS = FILE_ROWS_TEMPLATE.format(
 )
 
 
-@lru_cache(maxsize=2)
-def mysql_file_rows(collation):
-    def lookup(column, path):
-        return f"(CONVERT(JSON_UNQUOTE(JSON_EXTRACT({column},{path})) USING utf8mb4) COLLATE {collation})"
-
-    def path(prefix, key, suffix=""):
-        # JSON_QUOTE has its own collation on MariaDB.
-        return f"CONCAT('{prefix}',JSON_QUOTE({key}) COLLATE {collation},'{suffix}')"
-
-    child_uid = lookup("j.steps", path("$.definitions.", "JSON_UNQUOTE(JSON_EXTRACT(j.steps,'$.root'))",
-                                       ".blueprint.id"))
-    snapshot_size = lookup("?", path("$.", "j.id"))
-    agent_uid = lookup("?", path("$.", "r.agent"))
-    return FILE_ROWS_TEMPLATE.format(
-        manual_path_source=MANUAL_PATH_SOURCE,
-        heap_position="j.rowid",
-        active_default_handler=ACTIVE_DEFAULT_HANDLER,
-        native_queue_rules=1,
-        worker_clock_provider="mariadb" if collation == "utf8mb4_nopad_bin" else "mysql",
-        queue_override=PERSISTED_QUEUE_OVERRIDE,
-        folder_original_size=reporting.FOLDER_ORIGINAL_SIZE_SQL,
-        snapshot_size=f"CAST({snapshot_size} AS SIGNED)",
-        child_flow=f"NULLIF({child_uid},'null')",
-        agent_identity=f"COALESCE(a.uid,{agent_uid})",
-        source_creation_ticks=f"CAST({SOURCE_CREATION_NS} AS SIGNED) DIV 100",
-        inactive="""CAST(JSON_TYPE(JSON_EXTRACT(l.options,'$.schedule')) AS BINARY)=_binary'ARRAY' AND NOT EXISTS (
-            SELECT 1 FROM JSON_TABLE(COALESCE(JSON_EXTRACT(l.options,CONCAT('$.schedule[',?,']')),'[]'),
-                '$[*]' COLUMNS(first_minute INT PATH '$[0]', last_minute INT PATH '$[1]')) AS slot
-            WHERE ?>=slot.first_minute AND ?<slot.last_minute
-        )""",
-        **file_time_columns(
-            "TIMESTAMPDIFF(SECOND,'1970-01-01 00:00:00',LEFT({column},19))",
-            "CAST(LEFT(CONCAT(SUBSTRING({column},21,7),'0000000'),7) AS SIGNED)",
-        ),
-    )
-
-
 def fields(body):
     model = json.loads(body)
     if not isinstance(model, dict):
@@ -359,10 +322,7 @@ def file_query(con, select, values=(), *, sizes=False, identities=False, identit
         uids = {name: agent_guid(name) for name, in names}
     local = time.localtime(now)
     minute = local.tm_hour * 60 + local.tm_min
-    from server_mysql_runtime import Connection as MySQLConnection
-
-    rows = mysql_file_rows(con.collation) if isinstance(con, MySQLConnection) else POSTGRES_FILE_ROWS
-    return rows + select, (json.dumps(snapshots), libraries.MANUAL_LIBRARY_UID, json.dumps(uids),
+    return POSTGRES_FILE_ROWS + select, (json.dumps(snapshots), libraries.MANUAL_LIBRARY_UID, json.dumps(uids),
                           now, local.tm_wday, minute, minute, *values)
 
 
@@ -435,13 +395,7 @@ def clock_precision(value, storage):
         return value
     if storage == "postgres":
         return value[:23]
-    second = value[:19]
-    if storage == "mysql" and len(value) > 20 and value[19] == "." and value[20] in "56789":
-        # Oracle MySQL rounds fractional DATETIME input to the column's whole-second precision.
-        instant = datetime.fromisoformat(second)
-        if instant < datetime.max.replace(microsecond=0):
-            return (instant + timedelta(seconds=1)).isoformat(timespec="seconds")
-    return second
+    return value[:19]
 
 
 def signed_worker_clock(row, *, previous=False, persisted=False):
@@ -454,7 +408,7 @@ def signed_worker_clock(row, *, previous=False, persisted=False):
         return WorkerClock()
     provider = row["worker_clock_provider"]
     live = clock.get("generation") == queue_controls.SIGNED_WORKER_CLOCK_GENERATION
-    external = provider in ("postgres", "mariadb", "mysql")
+    external = provider == "postgres"
     if live and not (persisted and external):
         return WorkerClock(started, clock.get("published") or finished)
     storage = provider if external or provider == "sqlite" else None
@@ -772,9 +726,7 @@ def select_files(con, filters, values, order, limit, *, offset=0, text=None,
                     break
         total = matched if count else None
     else:
-        from server_mysql_runtime import Connection as MySQLConnection
-
-        bound = 2**64 - 1 if isinstance(con, MySQLConnection) else None if external else -1
+        bound = None if external else -1
         arguments = (*values, bound if limit is None else limit, offset)
         query = file_query(con, "SELECT *" + tail + " LIMIT ? OFFSET ?", arguments,
                            sizes=sizes, identities=identities)
@@ -879,16 +831,13 @@ def order_signed_queue(rows, explicit_sort):
     return ranked
 
 
-def native_default_list_order(mysql):
+def native_default_list_order():
     mode = "CAST(json_extract(library_options,'$.processing_order') AS INTEGER)"
     eligible = f"""EXISTS (SELECT 1 FROM files WHERE stored_status=0 AND
                           disabled_library=0 AND library_outside_schedule=0 AND {mode}<>0)"""
     created = "detection_ticks"
     source_seconds = f"(CAST(source_creation_ticks AS DECIMAL(27,7)) / {TICKS_PER_SECOND})"
-    if mysql:
-        created = f"FLOOR({created} / {TICKS_PER_SECOND})"
-        source_seconds = f"FLOOR({source_seconds})"
-    random_key = "CAST(RAND() AS DECIMAL)" if mysql else "RANDOM()"
+    random_key = "RANDOM()"
     return f"""
         CASE WHEN signed_file_order>0 THEN signed_file_order ELSE 1000000000 END ASC,
         library_priority DESC,
@@ -906,23 +855,17 @@ def native_default_list_order(mysql):
     """
 
 
-def native_signed_list_order(status, sort_code, *, mysql):
-    def clock(column):
-        # The MySQL-family table stores DATETIME values at whole seconds.
-        return f"FLOOR(CAST({column} AS DECIMAL(27,7)) / {TICKS_PER_SECOND})" if mysql else column
-
-    modified = clock("modified_ticks")
-    tie = ", id ASC" if mysql else ""
+def native_signed_list_order(status, sort_code):
+    modified = "modified_ticks"
     if status == -2:
-        return f"{modified} ASC{tie}"
+        return f"{modified} ASC"
     if status == -3:
-        deadline = "FLOOR(ready)" if mysql else "ready"
-        return f"{deadline} ASC, {modified} ASC{tie}"
+        return f"ready ASC, {modified} ASC"
     if status not in (1, 2, 4):
         return None
-    started = clock("COALESCE(start_ticks,0)")
-    ended = clock("COALESCE(finish_ticks,0)")
-    fallback = f"{modified} DESC{tie}" if mysql else "modified_ticks DESC NULLS LAST"
+    started = "COALESCE(start_ticks,0)"
+    ended = "COALESCE(finish_ticks,0)"
+    fallback = "modified_ticks DESC NULLS LAST"
     if status != 2:
         fallback = f"GREATEST({started},{ended}) DESC, {fallback}"
     ordering = {
@@ -936,26 +879,18 @@ def native_signed_list_order(status, sort_code, *, mysql):
     return f"{ordering}, {fallback}" if ordering else fallback
 
 
-def native_compact_list(con, filters, values, ordering, limit, offset, name, *, status, library, identities, mysql,
-                        input_order):
+def native_compact_list(con, filters, values, ordering, limit, offset, name, *, status, library, identities, input_order):
     # The signed page filters on RelativePath. The total reports matches
     # against the stored Name, which includes the path of a manual file.
     relative_filter, name_filter, pattern = [], [], ()
     if name:
-        if mysql:
-            comparison = f"LIKE (LOWER(CONVERT(? USING utf8mb4)) COLLATE {con.collation}) ESCAPE ?"
-            pattern = (f"%{name}%", "\\")
-        else:
-            comparison = "LIKE LOWER(CAST(? AS TEXT))"
-            pattern = (f"%{name}%",)
+        comparison = "LIKE LOWER(CAST(? AS TEXT))"
+        pattern = (f"%{name}%",)
         relative = "CASE WHEN manual_path_source=1 THEN '' ELSE COALESCE(relative,'') END"
         relative_filter.append(f"LOWER({relative}) {comparison}")
         name_filter.append(f"LOWER(source) {comparison}")
     rows, _ = select_files(con, [*filters, *relative_filter], (*values, *pattern),
                            ordering, limit, offset=offset, identities=identities, input_order=input_order)
-    if mysql and status in (-3, -2):
-        # The licensed MySQL-family count queries return the fallback total of zero.
-        return rows, 0
     if status in (-3, -2):
         # PostgreSQL counts by library eligibility and stored name. The
         # force flag, agent and flow conditions apply only to the page.
@@ -1054,22 +989,18 @@ def filtered_rows(con, query, *, compact, console=False, loaded_list=False):
         ordering = f"{sort}, {ordering}"
     input_order = None
     if external_signed:
-        from server_mysql_runtime import Connection as MySQLConnection
-
-        mysql = isinstance(con, MySQLConnection)
         if external_default:
-            ordering = native_default_list_order(mysql)
-        native_order = native_signed_list_order(status, sort_code, mysql=mysql)
+            ordering = native_default_list_order()
+        native_order = native_signed_list_order(status, sort_code)
         if native_order:
             ordering = native_order
             # PostgreSQL uses the heap as input to its own sort, including
             # bounded sorts that can reorder rows whose keys compare equal.
-            if not mysql:
-                input_order = "heap_position"
-        native_count = (name and status in (-3, -2, 1, 2, 4)) or (not mysql and status in (-3, -2))
+            input_order = "heap_position"
+        native_count = status in (-3, -2) or (name and status in (1, 2, 4))
         if compact and count and native_count:
             return native_compact_list(con, filters, values, ordering, limit, offset, name,
-                                       status=status, library=library, identities=bool(agent), mysql=mysql,
+                                       status=status, library=library, identities=bool(agent),
                                        input_order=input_order)
     return select_files(con, filters, values, ordering, limit, offset=offset, text=text,
                         count=count, identities=bool(agent), match=match, input_order=input_order)
@@ -1131,20 +1062,12 @@ def search_paths(con, data, filters, values):
 
 @contextmanager
 def search_path_predicate(con, data, path, filters, values):
-    from server_mysql_runtime import Connection as MySQLConnection
-
     sources, outputs = search_paths(con, data, filters, values)
     needle = invariant_lower(path)
     if getattr(con, "data", None) is not None:
         lookup = "(?::jsonb ->> id)"
         comparison = "LIKE ?"
         pattern = (f"%{needle}%",)
-        if isinstance(con, MySQLConnection):
-            collation = con.collation
-            key = f"CONCAT('$.',JSON_QUOTE(id) COLLATE {collation})"
-            lookup = f"(CONVERT(JSON_UNQUOTE(JSON_EXTRACT(?,{key})) USING utf8mb4) COLLATE {collation})"
-            comparison = f"LIKE (CONVERT(? USING utf8mb4) COLLATE {collation}) ESCAPE ?"
-            pattern = (*pattern, "\\")
         yield (f"(lower(COALESCE({lookup},source)) {comparison} OR lower({lookup}) {comparison})",
                (json.dumps(sources), *pattern, json.dumps(outputs), *pattern))
         return
@@ -1161,121 +1084,12 @@ def search_path_predicate(con, data, path, filters, values):
 
 @contextmanager
 def search_path_snapshot(con):
-    from server_mysql_runtime import Connection as MySQLConnection
-
     with con:
-        if isinstance(con, MySQLConnection):
-            con.execute("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ")
-            con.execute("START TRANSACTION WITH CONSISTENT SNAPSHOT, READ ONLY")
-        elif getattr(con, "data", None) is not None:
+        if getattr(con, "data", None) is not None:
             con.execute("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ READ ONLY")
         else:
             con.execute("BEGIN")
         yield
-
-
-def oracle_savings_rows(con, filters, values, limit):
-    # MySQL chooses its LIMIT strategy from the declared sort record width.
-    # Preserve the native file layout here and use Noctiflux rows for the reply.
-    charset = "CHARACTER SET utf8mb3"
-    path, uid, label = (f"VARCHAR({length}) {charset}" for length in (1024, 36, 100))
-    metadata = f"TEXT {charset}"
-    compact_id = "CHAR_LENGTH(matched_files.id)=32"
-    dashed_id = """CASE WHEN CHAR_LENGTH(matched_files.id)=32 THEN
-        CONCAT_WS('-', SUBSTRING(matched_files.id,1,8), SUBSTRING(matched_files.id,9,4),
-            SUBSTRING(matched_files.id,13,4), SUBSTRING(matched_files.id,17,4),
-            SUBSTRING(matched_files.id,21,12))
-        ELSE matched_files.id END"""
-    columns = (
-        ("id", uid, dashed_id),
-        # Account for JSON_TABLE's five-byte null bitmap in both the maximum
-        # row width and the packed payload. The full source stays in files.
-        ("source_name", "VARBINARY(3067)",
-         "REPEAT('x',GREATEST(OCTET_LENGTH(CONVERT(COALESCE(source,'') USING utf8mb3))-5,0))"),
-        ("relative_name", path, "CASE WHEN manual_path_source=1 THEN '' ELSE COALESCE(relative,'') END"),
-        ("output_name", path, "COALESCE(json_extract(history,'$.outputPath'),delivered_path,'')"),
-        ("failure", f"VARCHAR(512) {charset}", "COALESCE(failure_reason,'')"),
-        ("library_key", uid, "COALESCE(library_uid,'')"),
-        ("flow_key", uid, "COALESCE(flow_uid,'')"),
-        ("agent_key", uid, "COALESCE(agent_uid,'')"),
-        ("worker_key", uid, "COALESCE(json_extract(history,'$.workerUid'),'')"),
-        ("target_key", uid, "COALESCE(target,'')"),
-        ("library_label", label, "COALESCE(library_name,'')"),
-        ("flow_label", label, "COALESCE(flow_name,'')"),
-        ("agent_label", label, "COALESCE(agent,'')"),
-        ("source_metadata", metadata, "COALESCE(json_extract(history,'$.originalMetadata'),"
-         "json_extract(signed_workflow_metadata,'$.originalMetadata'),'')"),
-        ("output_metadata", metadata, "COALESCE(json_extract(history,'$.finalMetadata'),"
-         "json_extract(signed_workflow_metadata,'$.finalMetadata'),'')"),
-        ("executed_nodes", metadata, "''"),
-        ("variables", metadata, "COALESCE(json_extract(history,'$.customVariables'),custom_variables,'')"),
-        ("additional", metadata, "COALESCE(json_extract(history,'$.additional'),traits,'')"),
-        ("tags", metadata, "''"),
-        ("file_status", "INT", "signed_stored_status"),
-        ("file_flags", "INT", "COALESCE(forced,0)"),
-        ("file_order", "INT", "COALESCE(signed_file_order,0)"),
-        ("folder", "TINYINT", "folder_source"),
-        ("compact_id", "TINYINT", compact_id),
-        ("detected_at", "DATETIME", "COALESCE(detected,'1970-01-01 00:00:00')"),
-        ("changed_at", "DATETIME", "COALESCE(finished,started,detected,'1970-01-01 00:00:00')"),
-        ("created_at", "DATETIME", "COALESCE(json_extract(history,'$.creationTime'),detected,'1970-01-01 00:00:00')"),
-        ("modified_at", "DATETIME", "COALESCE(json_extract(history,'$.lastWriteTime'),detected,'1970-01-01 00:00:00')"),
-        ("hold_until", "DATETIME", "'1970-01-01 00:00:00'"),
-        ("started_at", "DATETIME", "COALESCE(started,'1970-01-01 00:00:00')"),
-        ("finished_at", "DATETIME", "COALESCE(finished,'1970-01-01 00:00:00')"),
-        ("input_size", "BIGINT", "COALESCE(original_size,0)"),
-        ("output_size", "BIGINT", "COALESCE(signed_final_size,0)"),
-    )
-    fields = ", ".join(f"{name} {kind} PATH '$.{name}'" for name, kind, _ in columns)
-    payload = ", ".join(f"'{name}', {value}" for name, _, value in columns)
-    where = " AND ".join(filters)
-    bindings = tuple(values)
-    catalog_limit = "LIMIT 18446744073709551615"
-    result_limit = ""
-    if limit is not None:
-        result_limit = "LIMIT ?"
-        buffer_size, = con.execute("SELECT @@session.sort_buffer_size").fetchone()
-        # MySQL's fixed sort record is 405,615 bytes plus one row pointer.
-        # Only a buffer with room beyond the requested rows can use the
-        # catalog estimate to choose a top-results priority queue.
-        available = buffer_size // (405_615 + 8)
-        if available > limit + 1:
-            catalog_rows, = con.execute("""SELECT COUNT(*) FROM (
-                SELECT 1 FROM jobs j WHERE NOT EXISTS (
-                    SELECT 1 FROM replaced_library_jobs old WHERE old.job=j.id
-                ) LIMIT ?
-            ) AS admitted""", (available,)).fetchone()
-            if catalog_rows == 0:
-                return []
-            if catalog_rows < available:
-                # At most one projected record per admitted job. This bound
-                # corrects the estimate from the joined projections in small catalogs.
-                catalog_limit = "LIMIT ?"
-                bindings += (catalog_rows,)
-        bindings += (limit,)
-    statements = file_query(con, f"""
-        , matched_files AS (
-            SELECT * FROM files WHERE {where} ORDER BY id LIMIT 18446744073709551615
-        ),
-        projected AS (
-            SELECT shaped.* FROM matched_files
-            JOIN JSON_TABLE(JSON_OBJECT({payload}), '$' COLUMNS ({fields})) AS shaped
-            {catalog_limit}
-        )
-        SELECT /*+ NO_MERGE(projected) */ * FROM projected
-        ORDER BY COALESCE(input_size-output_size,0) DESC {result_limit}
-        """, bindings, sizes=True)
-    with con.stream(*statements) as cursor:
-        order = [row["id"].replace("-", "") if row["compact_id"] else row["id"] for row in cursor]
-    if not order:
-        return []
-    records = file_query(con, f"""
-        SELECT files.* FROM
-            JSON_TABLE(?, '$[*]' COLUMNS (file_id CHAR(36) PATH '$', position FOR ORDINALITY)) AS matched
-            JOIN files ON files.id=matched.file_id COLLATE {con.collation}
-        ORDER BY matched.position
-        """, (json.dumps(order),))
-    return [complete_file_row(con.data, dict(row)) for row in con.execute(*records).fetchall()]
 
 
 def search(con, model, *, signed=False, cached_order=False, data=None):
@@ -1324,28 +1138,18 @@ def search(con, model, *, signed=False, cached_order=False, data=None):
         ordering = f"{savings} DESC" if database_order else f"{savings} DESC, {ordering}"
     limit = number(model.get("limit", 0), "limit") or (None if signed else 500)
     input_order = None
-    oracle_savings = False
     if database_order:
         from server_database import PostgresConnection
-        from server_mysql_runtime import Connection as MySQLConnection
 
         if isinstance(con, PostgresConnection):
             input_order = "heap_position"
-        oracle_savings = (order and status == STATUS["processed"]
-                          and isinstance(con, MySQLConnection)
-                          and "mariadb" not in con.connection.get_server_info().casefold())
     if signed and path:
         if database_order and "\0" in path:
             return []
         with search_path_predicate(con, data, path, filters, values) as (predicate, bindings):
             path_filters, path_values = [*filters, predicate], [*values, *bindings]
-            if oracle_savings:
-                return oracle_savings_rows(con, path_filters, path_values, limit)
             rows, _ = select_files(con, path_filters, path_values, ordering, limit,
                                    input_order=input_order)
-    elif oracle_savings:
-        with search_path_snapshot(con):
-            return oracle_savings_rows(con, filters, values, limit)
     else:
         text = ("source", path.casefold()) if path else None
         rows, _ = select_files(con, filters, values, ordering, limit, text=text, input_order=input_order)

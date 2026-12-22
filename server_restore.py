@@ -23,9 +23,6 @@ import library_inputs
 import maintenance
 import server_backups
 import server_database
-import server_mysql
-import server_mysql_restore
-from server_mysql_runtime import Connection as MySQLConnection
 from worker_updates import write_selection
 
 
@@ -199,8 +196,6 @@ def replacement_names(data, candidate, mode, *, external=False):
 
 
 def runtime_manifest(con):
-    if isinstance(con, MySQLConnection):
-        return server_mysql.manifest(con.connection)
     if isinstance(con, server_database.PostgresConnection):
         return server_database.read_manifest(con.connection)
     return None
@@ -372,14 +367,6 @@ def install(data, work, document, setup, database, reserve_filedrop=None):
         return
     candidate = work / "candidate"
     with closing(database()) as con:
-        if isinstance(con, MySQLConnection):
-            path = candidate / "queue.sqlite"
-            with closing(sqlite3.connect(path)) as snapshot, snapshot:
-                settle_queue(snapshot, data)
-            with server_mysql_restore.replacement(con, path, document):
-                # The atomic rename must always find the synchronized files and catalog.
-                publish_import(data, work, document)
-            return True
         with con:
             server_database.install_restore(con, candidate, document)
             settle_queue(con, data)
@@ -404,10 +391,6 @@ def finish_install(data, work, folder, document, database, *, restored):
     if not restored:
         rollback(data, work, document)
         discard_import(data, document)
-    if database is not None:
-        with closing(database()) as con:
-            if isinstance(con, MySQLConnection):
-                server_mysql_restore.cleanup(con, document, committed=restored)
     complete(folder, document, "Restored" if restored else "Rolled back")
 
 

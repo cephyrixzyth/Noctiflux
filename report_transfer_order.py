@@ -187,24 +187,14 @@ def transfer_backend(con):
     if isinstance(con, sqlite3.Connection):
         return None
     from server_database import PostgresConnection
-    from server_mysql_runtime import Connection as MySQLConnection
 
     if isinstance(con, PostgresConnection):
         exists, = con.execute("SELECT to_regclass(?) IS NOT NULL", (TABLE,)).fetchone()
         return "postgres" if exists else None
-    if isinstance(con, MySQLConnection):
-        exists = con.execute("""SELECT 1 FROM information_schema.tables
-            WHERE table_schema=DATABASE() AND table_name=?""", (TABLE,)).fetchone()
-        return "mysql" if exists else None
     return None
 
 
 def transfer_window(con, since, due, period, postgres):
-    from reporting import SERVER_CALENDAR_PERIOD, oracle_mysql_calendar_window
-
-    if period == SERVER_CALENDAR_PERIOD and not postgres:
-        if window := oracle_mysql_calendar_window(con, "raw_finished", since, due):
-            return window
     return "finished>=? AND finished<?", bounds(since, due, period, postgres)
 
 
