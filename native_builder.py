@@ -2302,7 +2302,9 @@ def normalize(plan,model,*,tracks=None,variables=None,seek=0):
                     observed=compute.request("loudness",{"index":index,"length":float(sample[1]) if sample else 0,"target":settings},plan["path"])
                 else:
                     ffmpeg = native_optimize.encoder_executable(variables or {})
-                    log=scan_filter(plan["path"],seek,["-map","0:"+str(index),*sample,"-af",target+":print_format=json"],ffmpeg=ffmpeg)
+                    # A whole-track measurement takes as long as the track needs.
+                    log=scan_filter(plan["path"],seek,["-map","0:"+str(index),*sample,"-af",target+":print_format=json"],
+                                    timeout=None,ffmpeg=ffmpeg)
                     start=log.rfind("{")
                     if start==-1:
                         raise ValueError("FFmpeg returned no loudness measurements")
@@ -4354,7 +4356,8 @@ def _prepare(kind,model,path,name,variables,*,provenance=None,log=None,cancelled
             plan.setdefault("custom_parameters", []).extend(tokens)
             if malformed:
                 plan["malformed_metadata_quote"] = True
-            plan["force_encode"] = model.get("force_encode", False)
+            # An earlier step such as Trim may already require an encode.
+            plan["force_encode"] = plan.get("force_encode", False) or model.get("force_encode", False)
         return 1, None
     if kind == DISABLE_METADATA:
         plan["disable_metadata"] = model.get("disable", False)
@@ -4449,8 +4452,7 @@ def _prepare(kind,model,path,name,variables,*,provenance=None,log=None,cancelled
             first = next((s for s in tracks if s["kind"]=="video"),None)
             if first is None:
                 raise ValueError("Sequence contains no elements")
-            # The shipped node assigns this literal for every nonempty configured tag.
-            first["tag"] = "tag"
+            first["tag"] = str(model["tag"]).strip()
             plan["dirty"] = True
         return 1,None
     if kind==REMOVE_ATTACHMENTS:
@@ -5108,7 +5110,9 @@ def _prepare(kind,model,path,name,variables,*,provenance=None,log=None,cancelled
                     channels = model.get("channels", 0) or current_channels
                     comparable_channels = 6 if target_codec == "eac3" and channels == 8 else channels
                     if (target_codec == track["codec"] and comparable_channels == current_channels
-                            and (bitrate < 2 or not track["bitrate"] or abs(track["bitrate"] - bitrate) < 0.05)
+                            and (bitrate < 2 or not track["bitrate"]
+                                 # The track reports bits per second, the setting is in kilobits.
+                                 or abs(track["bitrate"] / 1000 - bitrate) <= max(2, bitrate * 0.03))
                             and (rate <= 1 or str(rate) == track["rate"])):
                         continue
                     track["opts"].update(audio_settings(track,model,model.get("bitrate_per_channel",False),variables))

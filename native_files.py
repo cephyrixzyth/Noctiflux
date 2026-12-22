@@ -1391,8 +1391,9 @@ def date_compare(model, variables, working, original_time=None, *, folder=False,
     elif mode in (4,64):
         matched = stamp//100<=limit
     else:
-        # Basic compares now to both calculated bounds in this branch.
-        between = first==second==0
+        now = time.time_ns()//100
+        newest, oldest = now-min(first,second)*600_000_000, now-max(first,second)*600_000_000
+        between = oldest<=stamp//100<=newest
         matched = between if mode==8 else not between
     return 1 if matched else 2
 

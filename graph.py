@@ -1603,7 +1603,8 @@ def iterate(steps, get_name, get_path, source_name=None, on_node=None, on_error=
         steps = definitions[steps["root"]]
     else:
         definitions = {}
-    if isinstance(steps, dict) and steps.get("blueprint"):
+    if isinstance(steps, dict) and (steps.get("blueprint") or steps.get("nodes")):
+        # Old-format graphs can call a blueprint that loops, so they need the same guard.
         variables[_FLOW_ELEMENT_BUDGET] = _FlowElementBudget(maximum_flow_elements(variables))
     if isinstance(steps,dict) and steps.get("formulaDocument") and transferred_input and provenance:
         import native_files
@@ -2421,8 +2422,13 @@ def file_extension_output(model, name, original_name):
 def failure_match_output(model, variables, reason):
     from native_variables import expand
     pattern = expand(model.get("reason") or "", variables)
-    # The basic set sends every nonblank expanded expression to output 2.
-    return 1 if not pattern.strip() and (reason or "").strip() else 2
+    reason = (reason or "").strip()
+    if not reason:
+        return 2
+    if pattern.strip() in ("", "*"):
+        return 1
+    from file_properties import string_matches
+    return 1 if string_matches(pattern, reason) else 2
 
 
 def random_output(outputs):

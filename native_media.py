@@ -985,13 +985,14 @@ def video_is_interlaced(model, path, variables, log):
         log("Error: FFmpeg tool not found.")
         return 2
     result = subprocess.run([ffmpeg, "-hide_banner", *INPUT_OPTIONS, "-i", str(path), "-vf", "idet", "-f", "null", "-"],
-                            stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
+                            stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE,
                             text=True, errors="replace")
-    if not result.stdout:
-        log("Error: Failed to get standard output from FFmpeg")
+    # The idet filter reports its frame counts on the error stream.
+    if not result.stderr:
+        log("Error: Failed to get the frame report from FFmpeg")
         return 2
 
-    counts = [sum(map(int, re.findall(label + r":\s*(\d+)", result.stdout)))
+    counts = [sum(map(int, re.findall(label + r":\s*(\d+)", result.stderr)))
               for label in ("TFF", "BFF", "Progressive")]
     interlaced = ctypes.c_int32(counts[0] + counts[1]).value
     progressive = ctypes.c_int32(counts[2]).value

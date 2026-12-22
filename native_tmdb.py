@@ -510,8 +510,7 @@ def evaluate(kind,model,path,name,variables,source_name=None,provenance=None,log
             log("Info: No matching genres found")
             return 2
         log("Info: Matching Genres:" + ", ".join(matches))
-        # The reference compares selected count against matching metadata count.
-        if require_all and len(expected) < len(matches):
+        if require_all and len({genre.lower() for genre in matches}) < len(set(expected)):
             log("Info: Not all genres were matched")
             return 2
         return 1

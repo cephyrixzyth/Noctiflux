@@ -772,6 +772,8 @@ def manual_file_flow(steps):
 
 class Handler(BaseHTTPRequestHandler):
     filedrop_server = None
+    # A connection that stays silent must not hold a thread for ever.
+    timeout = 120
 
     def parse_request(self):
         self.public_api_response = False

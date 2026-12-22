@@ -127,7 +127,8 @@ class TMDBTests(unittest.TestCase):
             branch([])
         self.assertEqual(branch(["Drama"]), 2)
         tmdb.lookup(tmdb.MOVIE, {}, "Example.mkv", state)
-        self.assertEqual(branch(["action", "Comedy"], True), 1)
+        self.assertEqual(branch(["action", "Comedy"], True), 2)
+        self.assertEqual(branch(["action"], True), 1)
         self.assertEqual(branch(["Act"]), 2)
         tmdb.lookup(tmdb.TV, {}, "Show.S02E03.mkv", state)
         self.assertEqual(branch(["DRAMA"]), 1)
@@ -138,12 +139,16 @@ class TMDBTests(unittest.TestCase):
         messages = []
         route = tmdb.evaluate(tmdb.GENRE, {"genres": ["Action"], "match_all": True},
                               None, "", state, log=messages.append)
-        self.assertEqual(route, 2)
+        self.assertEqual(route, 1)
         self.assertEqual(messages, [
             "Info: Expecting all: Action", "Info: Found movie info", "Info: Found TV Show info",
             "Info: Genres in info: Action, Drama, ACTION", "Info: Matching Genres:Action, ACTION",
-            "Info: Not all genres were matched",
         ])
+        messages.clear()
+        route = tmdb.evaluate(tmdb.GENRE, {"genres": ["Action", "Comedy"], "match_all": True},
+                              None, "", state, log=messages.append)
+        self.assertEqual(route, 2)
+        self.assertEqual(messages[-1], "Info: Not all genres were matched")
         state = {tmdb.LOOKUP_DETAILS: {"movie": {"genres": [{"name": "Drama"}]}}}
         self.assertEqual(tmdb.evaluate(tmdb.GENRE, {"genres": ["drama"]}, None, "", state), 1)
 

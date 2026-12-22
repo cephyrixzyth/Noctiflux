@@ -185,8 +185,8 @@ def change_password(con, name, session, data):
     if not all(isinstance(value, str) and len(value) <= 4096 for value in (current, password, confirm)):
         raise ValueError("Enter the current and new passwords")
     password, confirm = password.strip(), confirm.strip()
-    if len(password.encode("utf-16-le")) < 10 or password != confirm:
-        raise ValueError("Enter matching new passwords with at least five characters")
+    if len(password) < MIN_ACCOUNT_PASSWORD or password != confirm:
+        raise ValueError("Enter matching new passwords with at least twelve characters")
     con.execute("BEGIN IMMEDIATE")
     if not con.execute('SELECT 1 FROM sessions WHERE id=? AND "user"=? AND expires>?',
                        (session, name, time.time())).fetchone():

@@ -598,7 +598,7 @@ class ConvertOperation(str):
                 raise ValueError("Invalid visualization dimensions")
             color = model.get("color") or ""
             color = color if re.fullmatch(r"#[0-9a-fA-F]{6}", color) else "#ff0090"
-            filters = {1:f"showwaves=s={resolution}:mode=line:s=hd1080:colors={color}",
+            filters = {1:f"showwaves=s={resolution}:mode=line:colors={color}",
                        2:f"avectorscope=s={resolution}",
                        3:f"showspectrum=s={resolution}:mode=separate:color=intensity:slide=1:scale=cbrt"}
             args = [self.ffmpeg,"-nostdin","-v","error",*INPUT_OPTIONS,"-i",str(src),"-y"]
