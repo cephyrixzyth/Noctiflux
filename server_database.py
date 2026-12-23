@@ -1,7 +1,7 @@
 """Transfer the Noctiflux server database between SQLite and database servers."""
 
 import argparse
-from contextlib import closing, contextmanager, suppress
+from contextlib import closing, contextmanager, nullcontext, suppress
 from functools import lru_cache
 import json
 import os
@@ -37,7 +37,9 @@ WRITE_LOCK = "SELECT pg_advisory_xact_lock(hashtext(current_database()), hashtex
 OWNER_KEY = "hashtext(current_database() || ' noctiflux server'),hashtext(current_schema())"
 OWNER_LOCK = f"SELECT pg_try_advisory_lock({OWNER_KEY})"
 BINDINGS = re.compile(r"""'(?:[^']|'')*'|"(?:[^"]|"")*"|--[^\n]*|/\*.*?\*/|\?\d*""", re.DOTALL)
+USER_COLUMN = re.compile(r"""'(?:[^']|'')*'|"(?:[^"]|"")*"|\b(user)\b""", re.IGNORECASE)
 JSON_MEMBER = re.compile(r"\bjson_extract\(([\w.]+),\s*'\$\.([\w.]+)'\)", re.IGNORECASE)
+TEXT_CLOCK = "strftime('%Y-%m-%d %H:%M:%f','now')"
 BOOLEAN_MEMBERS = {"blueprint.enabled", "ImportedSuccess"}
 INTEGER_MEMBERS = {"type"}
 
@@ -53,6 +55,10 @@ def json_member(match):
     return leaf
 
 
+class DatabaseUnavailable(ValueError):
+    """A chosen database cannot be used. The message is safe to show to the administrator."""
+
+
 @lru_cache(maxsize=512)
 def runtime_statement(statement):
     statement = JSON_MEMBER.sub(json_member, statement)
@@ -65,7 +71,14 @@ def runtime_statement(statement):
     statement = re.sub(r"\bIS\s+NOT\s+\?", "IS DISTINCT FROM ?", statement, flags=re.I)
     statement = re.sub(r"\b([\w.]+) COLLATE NOCASE\s*=\s*\?", r'lower(\1 COLLATE "C")=lower(? COLLATE "C")',
                        statement, flags=re.I)
+    statement = re.sub(r"\b([\w.]+)\s*=\s*\? COLLATE NOCASE\b", r'lower(\1 COLLATE "C")=lower(? COLLATE "C")',
+                       statement, flags=re.I)
     statement = re.sub(r"\b([\w.]+) COLLATE NOCASE\b", r'lower(\1 COLLATE "C")', statement, flags=re.I)
+    statement = statement.replace(TEXT_CLOCK, server_database_triggers.UTC_TEXT_MILLISECONDS)
+    # SQLite's own text form. PostgreSQL would store its timestamp type with microseconds and an offset.
+    statement = re.sub(r"\bCURRENT_TIMESTAMP\b", server_database_triggers.UTC_TEXT, statement, flags=re.I)
+    # A bare "user" is PostgreSQL's name for the connected role, not the column.
+    statement = USER_COLUMN.sub(lambda match: '"user"' if match[1] else match[0], statement)
     if re.match(r"\s*INSERT OR IGNORE\b", statement, flags=re.I):
         statement = re.sub(r"\bINSERT OR IGNORE\b", "INSERT", statement, count=1, flags=re.I)
         statement = statement.rstrip().removesuffix(";") + " ON CONFLICT DO NOTHING"
@@ -103,6 +116,27 @@ def postgres_bindings(statement):
     return BINDINGS.sub(placeholder, statement.replace("%", "%%"))
 
 
+# Connection, resource, lock and shutdown failures pass once the server is back or the other writer is done.
+TRANSIENT_STATES = ("08", "40", "53", "55", "57")
+
+
+@contextmanager
+def sqlite_errors():
+    """Raise PostgreSQL failures as the sqlite3 errors that the shared server code handles."""
+    from psycopg import Error, IntegrityError
+
+    try:
+        yield
+    except IntegrityError as error:
+        raise sqlite3.IntegrityError("PostgreSQL constraint rejected the change") from error
+    except Error as error:
+        state = error.sqlstate
+        failure = sqlite3.OperationalError(f"PostgreSQL could not run the statement ({state or 'connection error'})")
+        transient = state is None or state.startswith(TRANSIENT_STATES)
+        failure.sqlite_errorcode = sqlite3.SQLITE_BUSY if transient else sqlite3.SQLITE_ERROR
+        raise failure from error
+
+
 class PostgresConnection:
     """Execute shared server statements and serialize writes per schema."""
 
@@ -111,6 +145,10 @@ class PostgresConnection:
         self.data = data
         self.config = config
         self.writing = False
+
+    def errors(self):
+        # The transfer commands work on raw connections and report PostgreSQL errors themselves.
+        return nullcontext() if self.data is None else sqlite_errors()
 
     @property
     def row_factory(self):
@@ -126,7 +164,8 @@ class PostgresConnection:
             if self.connection.autocommit:
                 raise ValueError("A PostgreSQL write lock requires an open transaction")
             self.writing = True
-            return self.connection.execute(WRITE_LOCK)
+            with self.errors():
+                return self.connection.execute(WRITE_LOCK)
         if self.data is not None:
             statement = runtime_statement(statement)
             keyword = statement.split(maxsplit=1)[0].upper() if statement.strip() else ""
@@ -136,42 +175,39 @@ class PostgresConnection:
                 parameters = tuple(int(value) if type(value) is bool else value for value in parameters)
         if parameters:
             statement = postgres_bindings(statement)
-        if self.data is None:
+        with self.errors():
             return self.connection.execute(statement, parameters or None)
-        from psycopg import IntegrityError
-
-        try:
-            return self.connection.execute(statement, parameters or None)
-        except IntegrityError:
-            raise sqlite3.IntegrityError("PostgreSQL constraint rejected the change") from None
 
     @contextmanager
     def stream(self, statement, parameters):
-        with self.connection.cursor(name="noctiflux_file_query") as cursor:
+        with self.errors(), self.connection.cursor(name="noctiflux_file_query") as cursor:
             cursor.execute(postgres_bindings(runtime_statement(statement)), parameters)
             yield cursor
 
     def executemany(self, statement, parameters):
         statement = runtime_statement(statement) if self.data is not None else statement
         self.writing = True
-        with self.connection.cursor() as cursor:
+        with self.errors(), self.connection.cursor() as cursor:
             cursor.executemany(postgres_bindings(statement), parameters)
             return cursor
 
     def set_audit_context(self, context):
-        self.connection.execute("SELECT set_config('noctiflux.audit_context',%s,true)", (json.dumps(context),))
+        with self.errors():
+            self.connection.execute("SELECT set_config('noctiflux.audit_context',%s,true)", (json.dumps(context),))
 
     @property
     def in_transaction(self):
         return self.writing
 
     def commit(self):
-        self.connection.commit()
+        with self.errors():
+            self.connection.commit()
         self.writing = False
 
     def rollback(self):
-        self.connection.rollback()
         self.writing = False
+        with self.errors():
+            self.connection.rollback()
 
     def __enter__(self):
         return self
@@ -180,7 +216,9 @@ class PostgresConnection:
         if error_type is None:
             self.commit()
         else:
-            self.rollback()
+            # A lost connection has nothing to roll back, and its error must not hide the first one.
+            with suppress(sqlite3.Error):
+                self.rollback()
 
     def close(self):
         self.connection.close()
@@ -205,7 +243,7 @@ def connect_postgres(config, setting):
     try:
         return psycopg.connect(dsn, **options)
     except psycopg.Error as error:
-        raise ValueError(f"Could not open PostgreSQL ({error.sqlstate or 'connection error'})") from None
+        raise DatabaseUnavailable(f"Could not open PostgreSQL ({error.sqlstate or 'connection error'})") from None
 
 
 def panel_form(document):
@@ -236,15 +274,20 @@ def test_panel_connection(document):
         import psycopg
     except ImportError:
         raise ValueError("Install the PostgreSQL server driver to test this connection.") from None
-    # The initial PostgreSQL database is resolved from the login, before a
-    # target database is selected or created.
-    options["dbname"] = form["user"]
-    connect, failed = psycopg.connect, psycopg.Error
+    def connect():
+        # A switch creates a missing database, so a login that reaches the server is enough here.
+        try:
+            return psycopg.connect(**options, dbname=form["name"])
+        except psycopg.OperationalError as error:
+            if "does not exist" not in str(error):
+                raise
+            return psycopg.connect(**options, dbname="postgres")
+
     try:
-        with closing(connect(**options)) as db, db.cursor() as cursor:
+        with closing(connect()) as db, db.cursor() as cursor:
             cursor.execute("SELECT 1")
             ok = cursor.fetchone() == (1,)
-    except (failed, OSError) as error:
+    except (psycopg.Error, OSError) as error:
         message = str(error.args[1] if len(error.args) > 1 and isinstance(error.args[0], int) else error)
         if form["password"]:
             message = message.replace(form["password"], "[password]")
@@ -290,18 +333,20 @@ def open_server(config, data, guard, *, reserve_filedrop=None, seed=None, upgrad
     if not owner.execute("SELECT current_schema()").fetchone()[0]:
         raise ValueError("Choose an existing PostgreSQL schema")
     if not owner.execute(OWNER_LOCK).fetchone()[0]:
-        raise ValueError("Another Noctiflux server already owns this PostgreSQL schema")
+        raise DatabaseUnavailable("Another Noctiflux server already owns this PostgreSQL schema")
     owner.commit()
-    from psycopg import Error
+    import psycopg
 
     def release_owner():
-        with suppress(Error):
+        with suppress(psycopg.Error):
             owner.execute(f"SELECT pg_advisory_unlock({OWNER_KEY})")
 
     guard.callback(release_owner)
 
     def connect():
-        return PostgresConnection(connect_postgres(config, SERVER_CONNECTION), data=data, config=config)
+        dsn, options = postgres_parameters(config, setting=SERVER_CONNECTION)
+        with sqlite_errors():
+            return PostgresConnection(psycopg.connect(dsn, **options), data=data, config=config)
 
     staging_exists = owner.execute("""SELECT 1 FROM pg_catalog.pg_class c
         JOIN pg_catalog.pg_namespace n ON n.oid=c.relnamespace
@@ -312,6 +357,9 @@ def open_server(config, data, guard, *, reserve_filedrop=None, seed=None, upgrad
             owner.execute("DROP VIEW IF EXISTS sqlite_master")
             owner.execute(f"DROP TABLE IF EXISTS {projection(transfer_tables(manifest))}")
             staging_exists = False
+        elif seed is not None and manifest.get("switch") != seed.request["id"]:
+            # Opening it would silently replace the current records with whatever this database last held.
+            raise DatabaseUnavailable("This PostgreSQL database already holds Noctiflux records. Choose an empty database.")
         elif upgrade_backup:
             import server_upgrade_backup
 
@@ -947,7 +995,7 @@ def write_postgres(source, dest, entries, *, restore=None, seed_owner=None):
         dest.execute(f"DROP TABLE {projection([*tables, MANIFEST])}")
     elif dest.execute("""SELECT 1 FROM pg_catalog.pg_class c JOIN pg_catalog.pg_namespace n ON n.oid=c.relnamespace
                       WHERE n.nspname=current_schema() LIMIT 1""").fetchone():
-        raise ValueError("Choose an empty PostgreSQL schema for the Noctiflux database")
+        raise DatabaseUnavailable("Choose an empty PostgreSQL schema for the Noctiflux database")
     sequences = dict(sqlite_sequence(source))
     counts = {}
     for kind, table, _, ddl in entries:
@@ -1115,7 +1163,7 @@ def reject_mysql(config, *, setting=CONNECTION_SETTING):
         return
     if (prefix.startswith(("mysql://", "mariadb://"))
             or connection_fields(config, setting=setting).get("provider", "").casefold() in ("mysql", "mariadb")):
-        raise ValueError("MySQL and MariaDB are no longer supported. Use SQLite or PostgreSQL.")
+        raise DatabaseUnavailable("MySQL and MariaDB are no longer supported. Use SQLite or PostgreSQL.")
 
 
 def copy_to_sqlite(config, dest):

@@ -342,8 +342,11 @@ def publish(con, obj):
             css,home=obj.get("css",""),obj.get("home","")
             if not all(isinstance(v,str) and len(v.encode())<=65536 for v in (css,home)):
                 raise ValueError("Limit CSS and home page HTML to 64 KiB each")
-            con.execute("INSERT OR REPLACE INTO portal_content VALUES(1,?,?)",(css,home))
-        con.execute("INSERT OR REPLACE INTO portal_brand VALUES(1,?,?,?)",(name.strip(),heading.strip(),accent))
+            con.execute("""INSERT INTO portal_content VALUES(1,?,?)
+                ON CONFLICT(id) DO UPDATE SET css=excluded.css,home=excluded.home""",(css,home))
+        con.execute("""INSERT INTO portal_brand VALUES(1,?,?,?)
+            ON CONFLICT(id) DO UPDATE SET name=excluded.name,heading=excluded.heading,accent=excluded.accent""",
+            (name.strip(),heading.strip(),accent))
         return
     if obj.get("action") == "preview-mode":
         mode=obj.get("mode")
@@ -1371,7 +1374,7 @@ class PortalService:
                     drop_events.expire(con, time.time())
             except Exception as exc:
                 # A busy database is retried at the next pass. Anything else is reported, and the pass still returns.
-                if getattr(exc,"sqlite_errorcode",None) not in (sqlite3.SQLITE_BUSY,sqlite3.SQLITE_LOCKED):
+                if (getattr(exc,"sqlite_errorcode",None) or 0) & 0xFF not in (sqlite3.SQLITE_BUSY,sqlite3.SQLITE_LOCKED):
                     logging.getLogger(__name__).exception("Could not grant FileDrop tokens")
 
 

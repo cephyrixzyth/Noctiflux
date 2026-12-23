@@ -445,7 +445,7 @@ Started without `NOCTIFLUX_ADMIN_PASSWORD`, a new desk prints a claim key in its
 
 Open **Docker Mods** as an administrator to create, import, edit, order, enable or export shell scripts. Native installations need `python3 -m pip install -r requirements-docker-mods.txt` to import scripts with YAML metadata. Signed clients can use `/api/docker-mods` for the same definitions: `GET` the list or `/{id}`, `POST` to create, `PUT /{id}` to change, `POST /{id}/enable` or `/disable`, `POST /move` with `ids` and `direction`, `GET /{id}/export`, and `DELETE /{id}` or `POST /delete` with `ids`. Imports are disabled until you enable them. Enabled scripts run with the container process's permissions. Keep only scripts you trust enabled.
 
-Containerized runners apply enabled scripts in list order before processing. Select **Apply enabled mods at server startup** to apply them during startup and after definitions change. Successful revisions are recorded in the container's writable layer. Recreating a container reapplies enabled mods. The `/app/common` volume preserves files placed there by a mod. Disabling or deleting an installed mod calls its last installed script with `--uninstall` during reconciliation.
+Containerized runners apply enabled scripts in list order before processing. Select **Apply enabled mods at server startup** to apply them during startup and after definitions change. Successful revisions are recorded in the container's writable layer. Recreating a container reapplies enabled mods. The `/app/common` volume preserves files placed there by a mod. Disabling or deleting an installed mod calls its last installed script with `--uninstall` during reconciliation. If that fails, the job log says so once and the mod is forgotten; recreate the container to clear what it left behind. An enabled mod that fails to install still fails the job, so fix or disable it.
 
 A Docker polling worker uses the same image with the command `python remote.py --name worker-one --server URL`. Supply `NOCTIFLUX_NODE_TOKEN` on both sides and use a trusted connection to the server. The worker reads the enabled list before starting its leased job.
 
@@ -599,7 +599,9 @@ python3 verify_workflow.py
 
 The backup includes the database, queued inputs and job outputs. External library folders, delivered files, plugin executables and environment settings are managed separately.
 
-From **Server maintenance → Database connection**, choose PostgreSQL and give an empty database. Noctiflux copies the current data into it and restarts. Switching back to SQLite copies the data into a new `queue.sqlite`; a file left from before is kept beside it under a `before-switch` name. Merging into a database that already holds records is not supported.
+From **Server maintenance → Database connection**, choose PostgreSQL and give an empty database. Noctiflux copies the current data into it and restarts. Switching back to SQLite copies the data into a new `queue.sqlite`; a file left from before is kept beside it under a `before-switch` name. A PostgreSQL database that already holds records, including an earlier Noctiflux copy, is refused and the current database stays active.
+
+SQLite runs with a write-ahead log, so pages keep loading while a job writes. While the server runs, recent changes can be in `queue.sqlite-wal`, so do not copy `queue.sqlite` by itself; use the copy command below. If the data folder is on a network share or another file system that cannot hold such a log, set `NOCTIFLUX_SQLITE_JOURNAL=delete`.
 
 Tags and global variables merge by UID. When two independently created records share a name, they remain individually addressable by UID. Name lookup selects the existing destination record until it is renamed or deleted. Workflows can apply either tag by UID and receive the destination value for a same-name global variable.
 

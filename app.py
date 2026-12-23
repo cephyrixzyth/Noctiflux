@@ -82,6 +82,7 @@ import script_documents
 import public_api
 import public_files
 import signed_search_order
+import sqlite_journal
 import public_tasks
 import docker_mods
 import docker_mod_api
@@ -223,13 +224,13 @@ def sync_startup_mods():
 
 
 def apply_startup_mods():
-    with closing(db()) as con:
-        enabled = docker_mods.on_server(con)
-    if enabled:
-        try:
+    try:
+        with closing(db()) as con:
+            enabled = docker_mods.on_server(con)
+        if enabled:
             docker_mods.reconcile(current_mods, log=logging.getLogger("docker_mods").warning)
-        except (OSError, ValueError, RuntimeError) as error:
-            logging.getLogger("docker_mods").error("%s", error)
+    except (OSError, ValueError, RuntimeError, sqlite3.Error) as error:
+        logging.getLogger("docker_mods").error("%s", error)
 
 
 def watch_mods():
@@ -317,6 +318,12 @@ def release_abandoned_job(slot, error):
     key = running_jobs.pop(slot, None)
     if key is None:
         return
+    # Without a database the job would stay "Running" until a restart, and this slot could not work anyway.
+    while not record_abandoned_job(slot, key, error):
+        time.sleep(5)
+
+
+def record_abandoned_job(slot, key, error):
     try:
         with closing(db()) as con, con:
             con.execute("BEGIN IMMEDIATE")
@@ -327,8 +334,12 @@ def release_abandoned_job(slot, error):
             elif con.execute("UPDATE jobs SET status='Cancelled',stage='' WHERE id=? AND status='Stopping'",
                              (key,)).rowcount:
                 event(con, key, "Cancelled")
+    except sqlite3.Error as failure:
+        logging.getLogger("server").warning("Could not release the job of local runner %s yet: %s", slot + 1, failure)
+        return False
     except Exception:
         logging.getLogger("server").exception("Could not release the job of local runner %s", slot + 1)
+    return True
 
 
 def finish_manual_run(data, job, attempt):
@@ -2326,6 +2337,7 @@ if __name__ == "__main__":
             else:
                 server_upgrade_backup.before_sqlite(DATA, startup_copy=pending_switch is None)
                 server_restore.initialize(DATA, setup, reserve_filedrop=reserve_filedrop)
+                resources.enter_context(sqlite_journal.keep_open(DATA / "queue.sqlite"))
             portal = drop.start(db, DATA, wake, reserved=reserved_filedrop)
             try:
                 if seed is not None:
@@ -2358,7 +2370,7 @@ if __name__ == "__main__":
                 code = error.args[0]
             logging.getLogger("server").warning("Database switch failed (%s, code %s, %s:%s). Restoring the prior provider.",
                                                 type(error).__name__, code, Path(trace.filename).name, trace.lineno)
-            failure_message = str(error) if isinstance(error, ValueError) and "no longer supported" in str(error) else None
+            failure_message = str(error) if isinstance(error, server_database.DatabaseUnavailable) else None
             server_database_switch.complete(DATA, pending_switch, False, failure_code=code,
                                             failure_message=failure_message)
             portal = open_runtime(configured)
@@ -2367,7 +2379,7 @@ if __name__ == "__main__":
     else:
         try:
             portal = open_runtime(configured)
-        except (OSError, ValueError) as error:
+        except (OSError, ValueError, sqlite3.Error) as error:
             server.server_close()
             guard.close()
             sys.exit(str(error))
