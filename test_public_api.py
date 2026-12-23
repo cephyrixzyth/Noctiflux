@@ -3747,7 +3747,7 @@ return typeof file.id === 'object' &&
     def test_signed_task_manual_javascript_and_history(self):
         code, script = self.script_request("POST", "/api/scripts",{
             "type": "system", "language": "javascript", "name":"Task logic",
-            "code":"log.info(vars.get('Example')); return {queue: Noctiflux.GetStatus().queued};"})
+            "code":"log.info(vars.get('Example')); return {queue: noctiflux.status().queued};"})
         self.assertEqual(code,201,script)
         self.assertEqual(self.send("POST","/api/variables",{"name":"Example","value":"fixture"})[0],201)
         code, task = self.send("POST","/api/tasks",{"name":"Script task","trigger": "file_processed",
@@ -3779,13 +3779,13 @@ return typeof file.id === 'object' &&
         def db():
             return sqlite3.connect(self.data / "queue.sqlite", timeout=5)
 
-        code = """if (typeof Notification.Critical !== 'undefined') throw Error('critical exposed');
+        code = """if (typeof Notification !== 'undefined') throw Error('old helper exposed');
 if (typeof __noctifluxNotificationRequest !== 'undefined') throw Error('bridge exposed');
-if (Notification.Info('Task started') !== null) throw Error('wrong return');
-Notification.Success('Update copied', 'source data');
-Notification.Warning('Check files', '   ');
-Notification.Error('Missing clip', 23);
-Notification.Info('   ');
+if (notify('Task started') !== undefined) throw Error('wrong return');
+notify('Update copied', 'source data', 'success');
+notify('Check files', '   ', 'warning');
+notify('Missing clip', 23, 'error');
+notify('   ');
 throw Error('late task failure');"""
         status, script = self.send("POST", "/api/scripts", {"name": "Notify", "type": "system", "code": code})
         self.assertEqual(status, 201)

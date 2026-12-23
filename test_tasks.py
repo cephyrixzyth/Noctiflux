@@ -1,3 +1,4 @@
+import json
 import sqlite3
 import unittest
 from datetime import datetime,timezone
@@ -227,31 +228,30 @@ class SystemTaskTests(unittest.TestCase):
         extra = key + "-object"
         agent_workflow_services.cache_store(key, '  ["stock",true]  ', None)
         code = r"""
-          const existing = CacheStore.GetJson(vars.get("key"));
-          CacheStore.SetObject(vars.get("extra"),{
-            name:'é <>',zero:-0,empty:undefined,numbers:[1e-5,1e17],
-            iso:new Date('2026-11-19T10:12:14.100Z'),isolated:'\uD800',regex:/x/ism
-          },2.5);
+          const existing = cache.get(vars.get("key"));
+          cache.set(vars.get("extra"),{name:'é <>',empty:undefined,numbers:[1e-5,1e17],
+                                       iso:new Date('2026-11-19T10:12:14.100Z')},2.5);
+          const stored = cache.get(vars.get("extra"));
           const cyclic = {}; cyclic.self = cyclic;
-          try { CacheStore.SetObject(vars.get("extra"),cyclic); }
-          catch(error) { return {existing, hidden: typeof __noctifluxCacheRequest, circular: String(error)}; }
-          return null;
+          let circular;
+          try { cache.set(vars.get("extra"),cyclic); }
+          catch(error) { circular = error instanceof TypeError; }
+          return {existing, stored, missing: cache.get("never-" + vars.get("key")), circular,
+                  hidden: typeof __noctifluxCacheRequest, old: typeof CacheStore};
         """
         variables = {"key": key, "extra": extra}
         run = task_scripts.run_engine(code, variables)
         self.assertTrue(run["ok"], run)
-        self.assertEqual(run["value"], {"existing": '  ["stock",true]  ', "hidden": "undefined",
-                                         "circular": "TypeError: Cyclic reference detected"})
-        self.assertEqual(agent_workflow_services.cache_get(extra),
-                         r'{"name":"\u00E9 \u003C\u003E","zero":-0,"empty":null,"numbers":[1E-05,1E+17],'
-                         r'"iso":"2026-11-19T10:12:14.1Z","isolated":"\uFFFD",'
-                         r'"regex":{"Options":769,"RightToLeft":false,"MatchTimeout":"00:00:10"}}')
-        failed = task_scripts.run_engine("CacheStore.SetJson(vars.get('key'), 'committed before failure'); throw Error('fixture');",
+        stored = {"name": "é <>", "numbers": [1e-5, 1e17], "iso": "2026-11-19T10:12:14.100Z"}
+        self.assertEqual(run["value"], {"existing": ["stock", True], "stored": stored, "missing": None,
+                                         "circular": True, "hidden": "undefined", "old": "undefined"})
+        self.assertEqual(json.loads(agent_workflow_services.cache_get(extra)), stored)
+        failed = task_scripts.run_engine("cache.set(vars.get('key'), 'committed before failure'); throw Error('fixture');",
                                          variables)
         self.assertFalse(failed["ok"])
-        self.assertEqual(agent_workflow_services.cache_get(key), "committed before failure")
+        self.assertEqual(agent_workflow_services.cache_get(key), '"committed before failure"')
         agent_workflow_services.cache_store(key, "expires immediately", "00:00:00")
-        self.assertIsNone(task_scripts.run_engine("return CacheStore.GetJson(vars.get('key'));", variables)["value"])
+        self.assertIsNone(task_scripts.run_engine("return cache.get(vars.get('key'));", variables)["value"])
 
     def test_terminal_flow_error_cannot_commit_side_effects_from_the_guest_catch(self):
         writes = []
@@ -269,7 +269,7 @@ class SystemTaskTests(unittest.TestCase):
                 job.set_thumbnail("absent.png");
             } catch (error) {
                 log.info("catch");
-                CacheStore.SetJson("fixture", "discarded");
+                try { cache.set("fixture", "discarded"); } catch (error) {}
                 try { job.set_property("fixture", "discarded"); } catch (error) {}
                 while (true) {}
             }
@@ -293,13 +293,10 @@ class SystemTaskTests(unittest.TestCase):
 
         command = json.dumps(sys.executable)
         code = """
-            const args = new ExecuteArgs();
-            args.Command = """ + command + """;
-            args.ArgumentList = ["-u", "-c", "print('fixture')"];
             const lines = [];
-            args.add_Output(line => lines.push(line));
-            const result = job.execute(args);
-            return [result, lines, result.Completed, result.ExitCode];
+            const result = job.run({command: """ + command + """, args: ["-u", "-c", "print('fixture')"],
+                                    on_output: line => lines.push(line)});
+            return [result, lines, result.completed, result.exit_code, typeof ExecuteArgs, typeof System];
         """
         dependency = "export const label = 'fixture';"
         variables = {SCRIPTS: {"modules": {"Shared/Label": dependency}}}
@@ -311,12 +308,12 @@ class SystemTaskTests(unittest.TestCase):
                 run_flow_code(code,variables,source,source,lambda _: None)
             (root / (digest(dependency) + ".js")).write_bytes(dependency.encode())
             result = run_flow_code(code,variables,source,source,lambda _: None)
-        process, lines, completed, exit_code = result["value"]
+        process, lines, completed, exit_code, *old = result["value"]
+        self.assertEqual(old, ["undefined", "undefined"])
         self.assertIs(completed, True)
         self.assertEqual(exit_code, 0)
         self.assertEqual(lines, ["fixture"])
-        self.assertEqual(process, {"completed":True, "exitCode":0, "output":"fixture"+os.linesep,
-                                   "standardOutput":"fixture"+os.linesep, "standardError":""})
+        self.assertEqual(process, {"completed":True, "exit_code":0, "output":"fixture"+os.linesep, "error":""})
 
     def test_flow_execute_stops_worker_process_when_script_channel_closes(self):
         import sys
@@ -506,7 +503,7 @@ class SystemTaskTests(unittest.TestCase):
 
         started = Event()
         cancelled_script = """
-            CacheStore.SetJson("fixture", "ready");
+            cache.set("fixture", "ready");
             const end = Date.now() + 8000;
             while (Date.now() < end) {}
             return 1;
@@ -518,7 +515,7 @@ class SystemTaskTests(unittest.TestCase):
         self.assertTrue(started.is_set())
 
         started.clear()
-        result = task_scripts.run_engine('CacheStore.SetJson("fixture", "ready"); return 1;',
+        result = task_scripts.run_engine('cache.set("fixture", "ready"); return 1;',
                                          mode="FlowScript", cache_access=lambda _: started.set(),
                                          cancelled=started.is_set)
         self.assertTrue(started.is_set() and result["ok"])
@@ -540,7 +537,7 @@ class SystemTaskTests(unittest.TestCase):
 
         result = task_scripts.run_engine("""
             log.info("Script started");
-            const state = CacheStore.GetJson("control");
+            const state = cache.get("control");
             log.warn("Script finished");
             return state;
         """, mode="FlowScript", on_log=receive, cache_access=cache)

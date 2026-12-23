@@ -4,7 +4,7 @@ import {randomUUID} from 'node:crypto'
 import variant from './webhook_vendor/wasm/index.mjs'
 import {newQuickJSWASMModuleFromVariant} from './webhook_vendor/core/index.mjs'
 import {createScriptFiles, createScriptHttp, createScriptNotify} from './script_helpers.mjs'
-const hostName='Noctiflux'
+const hostName='noctiflux'
 const cacheChannel=process.argv[2]==='--script-cache'
 const webhookChannel=process.argv[2]==='--webhook-helpers'
 const interactive=cacheChannel||webhookChannel
@@ -35,22 +35,6 @@ const input=JSON.parse(interactive ? readLine() : fs.readFileSync(0,'utf8'))
 function output(document){
   if(interactive)writeLine('{"result":'+document+'}')
   else process.stdout.write(document)
-}
-
-function createNotification(send, logger, managedArguments=false){
-  const blank=text=>text==null || /^\p{White_Space}*$/u.test(text);
-  const method=severity=>function(title,message=null){
-    if(managedArguments && (arguments.length<1 || arguments.length>2)){
-      throw Error("No public methods with the specified arguments were found.");
-    }
-    title=title==null ? null : String(title);
-    message=message==null ? null : String(message);
-    if(blank(title))logger.warn("Notification not sent, no title given");
-    else if(send)send("notify",{severity,title,message:blank(message) ? null : message});
-    else logger.warn("Notifications are not available, notification not sent: "+title);
-    return null;
-  };
-  return Object.freeze({Info:method(0),Success:method(1),Warning:method(2),Error:method(3)});
 }
 
 const systemScript=input.mode==="SystemTask" || input.mode==="AgentPreflight"
@@ -170,84 +154,20 @@ try {
         return reply.value;
       };
       function expiration(minutes){
-        if(minutes===undefined)return 0;
-        const number=Number(minutes), lower=Math.floor(number);
-        const rounded=number-lower===0.5 && lower%2===0 ? lower : Math.round(number);
-        if(minutes===null || !Number.isFinite(rounded) || rounded< -2147483648 || rounded>2147483647)
-          throw TypeError('Expected signed 32-bit cache minutes');
-        return rounded;
+        const number=Number(minutes);
+        if(!Number.isFinite(number) || number<0 || number>2147483647)throw TypeError('Expected a number of minutes');
+        return Math.round(number);
       }
-      function quoted(value){
-        value=value.replace(/[\uD800-\uDBFF][\uDC00-\uDFFF]|[\uD800-\uDFFF]/g,
-          sequence=>sequence.length===2?sequence:'\uFFFD');
-        return '"'+value.replace(/[\x00-\x1f\x7f-\uffff"'&+<>\x60\\]/g,(char)=>{
-          const escapes={'\b':'\\b','\t':'\\t','\n':'\\n','\f':'\\f','\r':'\\r','\\':'\\\\'};
-          return escapes[char]||'\\u'+char.charCodeAt(0).toString(16).toUpperCase().padStart(4,'0');
-        })+'"';
-      }
-      function serialized(value, seen, depth){
-        if(value==null)return 'null';
-        if(typeof value==='string')return quoted(value);
-        if(typeof value==='boolean')return String(value);
-        if(typeof value==='number'){
-          if(!Number.isFinite(value))return null;
-          if(Object.is(value,-0))return '-0';
-          if(value!==0 && (Math.abs(value)<1e-4 || Math.abs(value)>=1e17)){
-            const [mantissa, exponent]=value.toExponential().split('e');
-            return mantissa+'E'+exponent[0]+exponent.slice(1).padStart(2,'0');
-          }
-          return String(value);
+      Object.defineProperty(globalThis,'cache',{value:Object.freeze({
+        get:key=>{
+          const raw=call('get',key);
+          if(raw==null || !String(raw).trim())return null;
+          try{return decode(raw)}catch{return raw}
+        },
+        set:(key,value,minutes=0)=>{
+          const text=encode(value===undefined?null:value);
+          call('set',key,text,expiration(minutes));
         }
-        if(typeof value!=='object' || depth>64)return null;
-        if(seen.has(value))throw TypeError('Cyclic reference detected');
-        if(value instanceof Date){
-          const iso=value.toISOString().replace(/\.(\d{3})Z$/,(_,digits)=>{
-            const fraction=digits.replace(/0+$/,'');
-            return fraction?'.'+fraction+'Z':'Z';
-          });
-          return quoted(iso);
-        }
-        if(value instanceof RegExp){
-          const options=value.unicode?0:768+Number(value.ignoreCase);
-          const timeout=value.unicode?'00:00:01':'00:00:10';
-          return '{"Options":'+options+',"RightToLeft":false,"MatchTimeout":"'+timeout+'"}';
-        }
-        seen.add(value);
-        let result=null;
-        if(Array.isArray(value)){
-          const parts=[];
-          for(let index=0;index<value.length;index++)parts.push(serialized(value[index],seen,depth+1));
-          if(!parts.includes(null))result='['+parts.join(',')+']';
-        }else{
-          const parts=[];
-          for(const key of Object.keys(value)){
-            const formatted=serialized(value[key],seen,depth+1);
-            if(formatted===null){seen.delete(value);return null}
-            parts.push(quoted(key)+':'+formatted);
-          }
-          result='{'+parts.join(',')+'}';
-        }
-        seen.delete(value);
-        return result;
-      }
-      const setJson=(key,json,minutes)=>{
-        const duration=expiration(minutes);
-        const raw=json==null?'':String(json);
-        if(raw.trim()){
-          try{call('set',key,raw,duration)}catch{}
-        }
-      };
-      const setObject=(key,value,minutes)=>{
-        const duration=expiration(minutes);
-        if(value!=null){
-          const json=serialized(value,new Set(),0);
-          if(json!==null){
-            try{call('set',key,json,duration)}catch{}
-          }
-        }
-      };
-      Object.defineProperty(globalThis,'CacheStore',{value:Object.freeze({
-        GetJson:key=>call('get',key), SetJson:setJson, SetObject:setObject
       })});
     }`)
     if(installed.error){installed.error.dispose();throw Error('Could not initialize Cache Store')}
@@ -345,11 +265,10 @@ try {
     const reply=JSON.parse(notificationRequest(stringify(data)));
     if(reply.error)throw GuestError(reply.error);
   } : null;
-  const Notification=(${createNotification})(sendNotification,logSink,true);
-  Object.defineProperty(scope,"Notification",{
-    value:Notification,writable:true,enumerable:true,configurable:true
+  Object.defineProperty(scope,"notify",{
+    value:(${createScriptNotify})(sendNotification,logSink),writable:true,enumerable:true,configurable:true
   });
-  const hostApi=Object.freeze({GetStatus:()=>({...payload.status})});
+  const hostApi=Object.freeze({status:()=>({...payload.status})});
   function variableSlot(values,key,create=false){
     const parts=key.split(".");
     const leaf=parts.pop();
@@ -529,40 +448,29 @@ try {
                    timeSpan:!!span,steps:rounded,expiryType,expiry:expirySpan ? expiry.TotalSeconds : null};
     return propertyRequest ? requestFlowValue(propertyRequest,request) : null;
   }
-  const processCallbacks=new WeakMap();
-  class ExecuteArgs {
-    constructor(){processCallbacks.set(this,{standardOutput:[],standardError:[]})}
-    add_Output(callback){this.add("standardOutput",callback)}
-    add_Error(callback){this.add("standardError",callback)}
-    add(stream,callback){
-      if(typeof callback!=="function")throw GuestTypeError("Expected a process output callback");
-      processCallbacks.get(this)[stream].push(callback);
-      return null;
+  function runProcess(options){
+    if(options===null || typeof options!=="object" || Array.isArray(options))
+      throw GuestTypeError("Expected the options of the command to run");
+    if(!processRequest)throw GuestError("job.run requires an identical operator-installed script and Shared modules on this worker");
+    for(const name of ["on_output","on_error"]){
+      if(options[name]!=null && typeof options[name]!=="function")throw GuestTypeError("Expected a function for "+name);
     }
-  }
-  function processResult(result){
-    for(const [key,value] of Object.entries(result)){
-      Object.defineProperty(result,key[0].toUpperCase()+key.slice(1),{value});
-    }
-    return result;
-  }
-  function executeProcess(args){
-    if(args===null || typeof args!=="object" || Array.isArray(args))
-      throw GuestTypeError("Expected process execution arguments");
-    if(!processRequest)throw GuestError("job.execute requires an identical operator-installed script and Shared modules on this worker");
-    const callbacks=processCallbacks.get(args);
-    const read=(lower,upper)=>args[lower]??args[upper];
-    let event=requestFlowValue(processRequest,{action:"start",command:read("command","Command"),
-      arguments:read("arguments","Arguments"),argumentList:read("argumentList","ArgumentList"),
-      timeout:read("timeout","Timeout"),directory:read("workingDirectory","WorkingDirectory"),
-      callbacks:Boolean(callbacks?.standardOutput.length || callbacks?.standardError.length)});
-    if(event.result)return processResult(event.result);
+    const listeners={standardOutput:options.on_output,standardError:options.on_error};
+    const finished=result=>Object.freeze({
+      exit_code:result.exitCode,completed:result.completed,output:result.standardOutput??result.output??"",
+      error:result.standardError??""});
+    let event=requestFlowValue(processRequest,{action:"start",command:options.command,
+      arguments:typeof options.args==="string"?options.args:undefined,
+      argumentList:Array.isArray(options.args)?options.args:undefined,
+      timeout:options.timeout,directory:options.folder,
+      callbacks:Boolean(options.on_output || options.on_error)});
+    if(event.result)return finished(event.result);
     const id=event.id;
     try{
       while(true){
         event=requestFlowValue(processRequest,{action:"next",id});
-        if(event.result)return processResult(event.result);
-        for(const callback of callbacks?.[event.stream]??[])callback(event.line);
+        if(event.result)return finished(event.result);
+        listeners[event.stream]?.(event.line);
       }
     }catch(error){
       try{requestFlowValue(processRequest,{action:"close",id})}catch{}
@@ -753,7 +661,6 @@ try {
   Object.defineProperty(GuidType,"Empty",{value:new GuidType()});
   Object.freeze(GuidType.prototype);
   Object.freeze(GuidType);
-  const System=Object.freeze(Object.assign(function System(){throw managedBindingError()},{Guid:GuidType}));
   if(payload.mode==="SystemTask" && payload.flow.task_file_event){
     const file=variableStore.file;
     const library=variableStore.library;
@@ -904,7 +811,7 @@ try {
   const normalizedPlugin=name=>textValue(name).toLowerCase().replace(/[^a-z]/g,'');
   const availablePlugins=new Set((PluginNames||['Basic']).map(normalizedPlugin));
   const jobHost=Object.freeze({...flowFields,
-    Execute:executeProcess,
+    Run:runProcess,
     GetToolPath:getToolPath,
     get OriginalMetadata(){return originalMetadata},
     get Metadata(){return currentMetadata},
@@ -1294,11 +1201,9 @@ try {
     bind("log",logApi);
     bind("vars",varsApi);
     bind(${JSON.stringify(hostName)},hostApi);
-    bind("ExecuteArgs",ExecuteArgs);
     for(const [index,name] of (payload.parameterNames||[]).entries())bind(name,values[index]);
     if(!${systemScript}){
       bind("job",jobApi);
-      bind("System",System);
     }
     if(${hasFFmpeg})bind("FFmpeg",hookEnvironment);
   }

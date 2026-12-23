@@ -54,7 +54,18 @@ JavaScript in a script element receives three objects:
 - `job`: the running job, with members in lower case such as `job.working_file`, `job.working_file_name`, `job.get_tool_path(name)` and `job.fail(reason)`.
 - `vars`: job variables by name: `vars.get("file.path")`, `vars.set(name, value)`, `vars.has(name)`, `vars.remove(name)`.
 
-`vars.get` also reads inside a stored object with a dotted name, and `vars.names()` lists every variable. Shell scripts call `Job_SetWorkingFile "<path>"` (PowerShell: `$Job.SetWorkingFile($path)`) to hand a new file to the next step.
+`vars.get` also reads inside a stored object with a dotted name, and `vars.names()` lists every variable.
+
+Scripts also get these helpers:
+
+- `notify(title, message, level)` records a notification. `level` is `info`, `success`, `warning` or `error`.
+- `cache.get(key)` and `cache.set(key, value, minutes)` keep a value between runs. `minutes` is optional.
+- `noctiflux.status()` answers the queue counts.
+
+Webhook scripts get `request` (`method`, `path`, `ip`, `content_type`, `json`, `form`, `body`, `query`, `headers`), `response` (`response.status = 201`, `response.set_header(name, value)`), `log`, `vars`, `notify` and `noctiflux` (`status()`, `process_file(path)`), and two more helpers:
+
+- `files`: `read_text`, `write_text`, `read_bytes`, `write_bytes`, `exists`, `info`, `list(folder, {recursive, pattern})`, `copy`, `move`, `remove(path, {recursive})` and `make_folder`. Paths must be inside an enabled watched library. A file read or written this way can be up to 8 MiB.
+- `http`: `http.get(url, options)`, `http.post(url, options)` and `http.request({method, url, headers, body})`. The answer has `status`, `ok`, `headers`, `text` and `json()`. Only the origins allowed for the webhook can be called. Shell scripts call `Job_SetWorkingFile "<path>"` (PowerShell: `$Job.SetWorkingFile($path)`) to hand a new file to the next step.
 
 Return the number of the outcome to follow, starting at 1.
 
@@ -283,11 +294,10 @@ and `job.record_statistic_average(name, value)` for integer buckets.
 Query the series through the signed statistics API. Records written
 before a script fails remain available.
 Use `job.get_tool_path(name)` for a configured tool path, including
-FFmpeg and FFprobe. `job.execute(args)` runs a command on the worker
-and returns completion, exit code, combined output, stdout, and stderr.
-Use either `arguments` or `argumentList`. Use `new ExecuteArgs()` and
-its `add_Output` and `add_Error` callbacks to handle lines while the
-process runs. The worker uses its existing operator approval directory
+FFmpeg and FFprobe. `job.run({command, args, timeout, folder})` runs a
+command on the worker and returns `{exit_code, completed, output, error}`.
+`args` is a list of arguments or one string. Pass `on_output` and
+`on_error` functions to handle lines while the process runs. The worker uses its existing operator approval directory
 for the exact script and its pinned Shared modules.
 
 Use **Tasks** to create a System script in JavaScript, attach it to a scheduled or file-event task, and check its run history. A script attached to a file event can read `vars.get("file")`, the same record `GET /api/files/{id}` answers (`id`, `path`, `status`, `blueprint`, `library`, `worker`, `original_bytes`, `final_bytes`, `steps`, `metadata` and the rest), plus `vars.get("library")`, `vars.get("file_name")` and, once a file is done, `vars.get("output_path")`.
