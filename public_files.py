@@ -91,7 +91,6 @@ WITH facts AS (
            END AS external_lease_transport,
            COALESCE(c.processing_order,0) AS processing_order,
            COALESCE(c.processing_order,CASE WHEN q.job_id IS NOT NULL THEN -1 ELSE 0 END) AS signed_file_order,
-           COALESCE(c.original_cancel_source,0) AS original_cancel_source, c.original_cancel_output,
            l.id AS queue_library_id, COALESCE(l.library_priority,0) AS library_priority,
            COALESCE(c.priority,0)+COALESCE(l.library_priority,0) AS queue_priority,
            l.enabled AS watched_library_enabled,
@@ -444,9 +443,7 @@ def output_path(con, row, data):
         if retained := drop_retention.retained_path(con, data, row["drop_owner"], row["id"], row["previous_drop_output"]):
             return retained
     if row["job_status"] == "Cancelled" and row["started"]:
-        if row["agent"] == "Local" or row["original_cancel_source"]:
-            return row["source"]
-        return row["original_cancel_output"]
+        return row["source"] if row["agent"] == "Local" else None
     if row["job_status"] == "Failed":
         return row["delivered_path"] or (row["source"] if row["retained_source_output"] else None)
     if row["job_status"] != "Complete":
@@ -1031,8 +1028,8 @@ def search_paths(con, data, filters, values):
                  OR previous_drop_output IS NOT NULL OR drop_owner IS NOT NULL
                  OR job_status IN ('Complete','Failed','Cancelled'))""", *filters])
     rows = query_files(con, f"""SELECT id,source,signed_status_metadata,drop_owner,
-             previous_drop_output,job_status,active_status,started,agent,original_cancel_source,
-             original_cancel_output,delivered_path,live_output_facts,retained_source_output,reported_missing_path,
+             previous_drop_output,job_status,active_status,started,agent,
+             delivered_path,live_output_facts,retained_source_output,reported_missing_path,
              delivery_generation,result FROM files WHERE {clause}""", values).fetchall()
     sources, outputs = {}, {}
     for row in rows:
@@ -1595,8 +1592,6 @@ def perform_action(con, ip, action, model, *, actor="Signed API", actor_type="ap
             if action == "abort" and signed:
                 if (state in ("Running", "Stopping")
                         and (task_scripts.file_function_running(key) or reporting.script_abort_pending(key))):
-                    stopping.add(key)
-                elif state == "Stopping" and queue_controls.original_abort_pending(con, key):
                     stopping.add(key)
                 elif state == "Cancelled" and reporting.awaiting_polling_cancellation(key):
                     stopping.add(key)

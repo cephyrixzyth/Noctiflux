@@ -10,8 +10,6 @@ import reporting
 CANCELLATION_REASON = "Aborted by user"
 STATUS_EDIT_STAGE = "Status set by signed API"
 RENAMED_REPROCESS_COLUMN = "renamed_reprocess_attempt INTEGER"
-ORIGINAL_CANCEL_SOURCE_COLUMN = "original_cancel_source INTEGER NOT NULL DEFAULT 0"
-ORIGINAL_CANCEL_OUTPUT_COLUMN = "original_cancel_output TEXT"
 PROCESSING_ORDER_COLUMN = "processing_order INTEGER"
 RUNNING_STATUS_COLUMN = "running_status_override INTEGER"
 SIGNED_STATUS_METADATA_COLUMN = "signed_status_metadata TEXT"
@@ -24,8 +22,7 @@ SIGNED_WORKER_CLOCK_COLUMN = "signed_worker_clock TEXT"
 SIGNED_REPROCESS_WORKER_CLOCK_COLUMN = "signed_reprocess_worker_clock TEXT"
 FORCE_BEFORE_ACTIVE_EDIT_COLUMN = "force_before_active_edit INTEGER"
 SIGNED_WORKER_CLOCK_GENERATION = uuid4().hex
-JOB_CONTROL_COLUMNS = (RENAMED_REPROCESS_COLUMN, ORIGINAL_CANCEL_SOURCE_COLUMN,
-                       ORIGINAL_CANCEL_OUTPUT_COLUMN, PROCESSING_ORDER_COLUMN, RUNNING_STATUS_COLUMN,
+JOB_CONTROL_COLUMNS = (RENAMED_REPROCESS_COLUMN, PROCESSING_ORDER_COLUMN, RUNNING_STATUS_COLUMN,
                        SIGNED_STATUS_METADATA_COLUMN, SIGNED_QUEUE_STATUS_COLUMN, SIGNED_DETAIL_FORCED_COLUMN,
                        SIGNED_FILEDROP_HOLD_CACHE_COLUMN, SIGNED_WORKFLOW_METADATA_COLUMN, SIGNED_WORKER_CLOCK_COLUMN,
                        SIGNED_REPROCESS_WORKER_CLOCK_COLUMN, FORCE_BEFORE_ACTIVE_EDIT_COLUMN)
@@ -180,27 +177,24 @@ def apply(con,key,action,value=None,*,signed_unhold=False,retain_signed_status=F
             if signed_unhold:
                 cache_filedrop_hold(con, key)
     elif (action, status) in (("cancel", "Queued"), ("cancel", "Running"), ("cancel-queued", "Queued")):
-        original = False
         lease = con.execute("SELECT token FROM leases WHERE job=?", (key,)).fetchone()
         remote = con.execute("DELETE FROM leases WHERE job=?", (key,)).rowcount
         assigned=failure_flows.discard_assignment(con,key)
         script_abort = False
-        if status == "Running" and lease and not original and not assigned:
+        if status == "Running" and lease and not assigned:
             from task_scripts import FLOW_ABORT_GRACE, FLOW_ABORT_POLL_INTERVAL
 
             expires = time.monotonic() + FLOW_ABORT_GRACE + 2 * FLOW_ABORT_POLL_INTERVAL
             script_abort = reporting.detach_script_abort(key, lease[0], expires)
-        new = "Cancelled" if status == "Queued" or assigned or (remote and not (original or script_abort)) else "Stopping"
-        con.execute("""UPDATE job_controls SET stop=1,original_cancel_source=0,original_cancel_output=NULL
-                       WHERE job=?""", (key,))
+        new = "Cancelled" if status == "Queued" or assigned or (remote and not script_abort) else "Stopping"
+        con.execute("UPDATE job_controls SET stop=1 WHERE job=?", (key,))
         con.execute("UPDATE jobs SET status=?,stage='' WHERE id=?",(new,key))
         reporting.clear_step(key)
-        return original or script_abort
+        return script_abort
     elif action=="retry" and status in ("Cancelled","Failed","Complete"):
         con.execute("DELETE FROM reprocess_queue WHERE job=?", (key,))
         con.execute("""UPDATE job_controls SET forced=0,stop=0,queue_order=0,status_override=NULL,
-                       original_cancel_source=0,original_cancel_output=NULL,signed_status_metadata=NULL,
-                       signed_queue_status=NULL,signed_reprocess_worker_clock=NULL
+                       signed_status_metadata=NULL,signed_queue_status=NULL,signed_reprocess_worker_clock=NULL
                        WHERE job=?""", (key,))
         con.execute("UPDATE jobs SET status='Queued',stage='',result='' WHERE id=?",(key,))
     else:
@@ -209,10 +203,6 @@ def apply(con,key,action,value=None,*,signed_unhold=False,retain_signed_status=F
 
 def stopped(con,key):
     return con.execute("SELECT 1 FROM job_controls WHERE job=? AND stop=1",(key,)).fetchone() is not None
-
-
-def original_abort_pending(con, key):
-    return False
 
 
 def expire_script_aborts(con):
