@@ -180,7 +180,6 @@ def run(db, data, payload, *, deadline=None):
     check_time(deadline)
     roots = library_roots(db)
     data = Path(os.path.realpath(data))
-    changing = operation in ("write_text", "write_bytes", "copy", "move", "remove", "make_folder")
     # Reading a library folder itself is allowed. Replacing or removing one is not.
     path = locate(roots, data, payload.get("path"), changing=operation in ("move", "remove", "write_text", "write_bytes"))
     try:
@@ -214,5 +213,3 @@ def run(db, data, payload, *, deadline=None):
         return transfer(operation, path, target, payload.get("overwrite") is True)
     except OSError as error:
         raise ValueError(f"The file operation failed: {error.strerror or 'system error'}") from None
-    finally:
-        del changing
