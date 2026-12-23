@@ -611,7 +611,7 @@ def save_handler(con, handler, doc, *, rename_only=False):
 def duplicate_handler(con,handler):
     from uuid import uuid4
 
-    from interchange import CONNECTION_DEFAULTS
+    from interchange import rename_parts
     source = con.execute("SELECT name,steps FROM failure_flows WHERE id=?",(handler,)).fetchone()
     if source is None:
         raise ValueError("Unknown failure handler")
@@ -639,15 +639,7 @@ def duplicate_handler(con,handler):
     doc.update(name=name,id=str(uuid4()),revision=1)
     doc.pop("default",None)
     ids = {part["id"]:str(uuid4()) for part in doc["steps"]}
-    for part in doc["steps"]:
-        part["id"] = ids[part["id"]]
-        edges = list(part.get("links") or [])
-        error = part.get("error_link")
-        if error and error != CONNECTION_DEFAULTS:
-            edges.append(error)
-        for edge in edges:
-            if isinstance(edge, dict) and edge.get("target") in ids:
-                edge["target"] = ids[edge["target"]]
+    rename_parts(doc,ids)
     import_handler(con,doc,[])
     if any("action" in step and not step["action"].startswith("Native") for step in actions):
         con.execute("""UPDATE failure_flows SET steps=? WHERE id=(
@@ -746,11 +738,11 @@ def encode_handler(identifier, name, steps, document=None):
             uid = step["part"] if saved else str(uuid5(UUID(doc["id"]),f"failure-action:{i}:{kind}"))
             while uid in parts:
                 uid = str(uuid5(UUID(uid),"added"))
-            label,inputs,outputs,typ,icon = TYPES.get(kind,(step.get("provider"),1,2,8,None))
+            label,inputs,outputs,typ,icon = TYPES.get(kind,(step.get("provider"),1,2,"notify",None))
             if step.get("provider")=="Pushbullet":
                 icon="svg:pushbullet"
             if saved:
-                label,inputs,outputs,typ,icon = saved,1,step["outputs"],9,"svg:javascript"
+                label,inputs,outputs,typ,icon = saved,1,step["outputs"],"script","svg:javascript"
             elif step["action"] == "NativeCommand":
                 outputs = native_shell.output_count(step["model"])
             elif outputs is None or kind == native_javascript.INLINE:

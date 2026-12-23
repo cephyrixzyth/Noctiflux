@@ -120,10 +120,20 @@ def import_flow(con, incoming, as_drop=False):
     parts = doc.get("steps")
     if not isinstance(parts, list) or not parts:
         raise ValueError("steps")
-    old_ids = [workflows.uid(part.get("id")) for part in parts]
-    if len(set(old_ids)) != len(old_ids):
+    names = [part.get("id") if isinstance(part, dict) else None for part in parts]
+    if not all(isinstance(name, str) and name for name in names):
+        raise ValueError("Every step needs an id")
+    plain = {}
+    for name in names:
+        try:
+            plain[name] = workflows.uid(name)
+        except ValueError:
+            # A design written by hand can name its steps with plain words.
+            plain[name] = str(uuid4())
+    if len(set(plain.values())) != len(names):
         raise ValueError("Flow part identifiers must be unique")
-    replacements = {value:str(uuid4()) for value in old_ids}
+    doc = interchange.rename_parts(json.loads(json.dumps(doc)), plain)
+    replacements = {value:str(uuid4()) for value in plain.values()}
     doc = json.loads(UID_PATTERN.sub(lambda match: replacements.get(match[0].lower(), match[0]), json.dumps(doc)))
     doc = {**workflows.FLOW_DEFAULTS, **doc}
     doc = interchange.clear_part_editor_fields(doc)

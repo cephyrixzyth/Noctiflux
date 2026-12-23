@@ -165,6 +165,7 @@ The blueprint routes share saved blueprints and their revisions with the desk. E
 | `POST /api/blueprints/{id}/enable`, `/disable` | Switches it on or off. Disabled blueprints reject new submissions and are skipped during library scans. |
 | `POST /api/blueprints/{id}/rename` | Body `{"name": "..."}`. |
 | `POST /api/blueprints/{id}/copy` | Makes a copy with its own identifiers. Send `{"as_drop_form": true}` to copy a process blueprint as a published drop form. A copied drop form keeps its token cost, upload limits and result presentation. |
+| `POST /api/blueprints/{id}/unlock` | Let a blueprint that was saved with `"locked": true` be changed and deleted again. |
 | `POST /api/blueprints/{id}/default` | Body `{"default": true}` marks a failure blueprint as the default and clears the others. |
 | `DELETE /api/blueprints/{id}` | Deletes one. The Failures panel can recover a deleted failure blueprint. |
 | `POST /api/blueprints/delete` | Body `{"ids": [...]}` deletes several, all or none. Ids that are already gone are skipped. |

@@ -711,6 +711,31 @@ def normalize_part_names(doc, *, authored=False):
     return {**doc, "steps": changed}
 
 
+def rename_parts(doc, replacements):
+    """Give steps new identifiers in place, along with the links and form bindings that name them."""
+    def bound(value):
+        prefix, dot, setting = value.partition(".")
+        return replacements[prefix] + dot + setting if dot and prefix in replacements else value
+
+    for part in doc.get("steps") or []:
+        if not isinstance(part, dict):
+            continue
+        if isinstance(part.get("id"), str):
+            part["id"] = replacements.get(part["id"], part["id"])
+        links = part.get("links")
+        for link in [*(links if isinstance(links, list) else ()), part.get("error_link")]:
+            if isinstance(link, dict) and isinstance(link.get("target"), str):
+                link["target"] = replacements.get(link["target"], link["target"])
+    properties = doc.get("properties")
+    inputs = properties.get("fields") if isinstance(properties, dict) else None
+    for fields, keys in ((inputs, ("fills",)), (doc.get("fields"), ("variable", "show_if"))):
+        for field in fields if isinstance(fields, list) else ():
+            for key in keys if isinstance(field, dict) else ():
+                if isinstance(field.get(key), str):
+                    field[key] = bound(field[key])
+    return doc
+
+
 def clear_part_editor_fields(doc):
     parts = doc.get("steps") if isinstance(doc, dict) else None
     if not isinstance(parts, list):
