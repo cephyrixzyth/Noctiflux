@@ -30,6 +30,7 @@ DYNAMIC_CAPABILITY = "dynamicJavaScriptImports"
 DYNAMIC_HEADER = "X-Dynamic-JavaScript-Imports"
 SCRIPTS = object()
 PARAMETERS = object()
+BUILDER_MODEL = "FfmpegBuilderModel"
 
 
 def name_from_element(kind):
@@ -288,14 +289,40 @@ def duration_paths(value, path=()):
             yield from duration_paths(item, path + (str(index),))
 
 
-def restore_durations(tree, paths):
-    from native_media import VideoTimeSpan, duration_ticks
+def builder_duration_paths(model):
+    """Where the builder model keeps a duration as text."""
+    if not isinstance(model, dict):
+        return
+    from native_media import TIME_SPAN
 
+    def held(container, key, *path):
+        if isinstance(container, dict) and isinstance(container.get(key), str) and TIME_SPAN.fullmatch(container[key]):
+            yield (BUILDER_MODEL, *path, key)
+
+    def members(container, key):
+        items = container.get(key) if isinstance(container, dict) else None
+        return enumerate(items) if isinstance(items, list) else ()
+
+    yield from held(model, "CutDuration")
+    yield from held(model, "StartTime")
+    info = model.get("VideoInfo")
+    for kind in ("VideoStreams", "AudioStreams"):
+        for index, stream in members(info, kind):
+            yield from held(stream, "Duration", "VideoInfo", kind, str(index))
+        for index, track in members(model, kind):
+            if isinstance(track, dict):
+                yield from held(track.get("Stream"), "Duration", kind, str(index), "Stream")
+    for index, chapter in members(info, "Chapters"):
+        yield from held(chapter, "Start", "VideoInfo", "Chapters", str(index))
+        yield from held(chapter, "End", "VideoInfo", "Chapters", str(index))
+
+
+def duration_slot(tree, path):
     def member(container, key):
         if not isinstance(key, str):
             return None
         if isinstance(container, dict):
-            return key
+            return key if key in container else None
         if isinstance(container, list) and key.isascii() and key.isdecimal():
             if len(key) <= len(str(len(container))):
                 index = int(key)
@@ -303,23 +330,47 @@ def restore_durations(tree, paths):
                     return index
         return None
 
-    for path in paths or ():
-        if not isinstance(path, (list, tuple)) or not path or path[0] == "FfmpegBuilderModel":
-            continue
-        current = tree
-        for key in path[:-1]:
-            slot = member(current, key)
-            if slot is None:
-                current = None
-                break
-            current = current.get(slot) if isinstance(current, dict) else current[slot]
-        slot = member(current, path[-1])
+    current = tree
+    for key in path[:-1]:
+        slot = member(current, key)
         if slot is None:
+            return None
+        current = current[slot]
+    slot = member(current, path[-1])
+    return None if slot is None else (current, slot)
+
+
+def durations_as_seconds(tree, paths):
+    """A script reads each duration as a number of seconds."""
+    from native_media import duration_ticks
+
+    for path in paths:
+        if found := duration_slot(tree, path):
+            container, slot = found
+            try:
+                container[slot] = duration_ticks(container[slot]) / 10_000_000
+            except (TypeError, ValueError):
+                continue
+
+
+def restore_durations(tree, paths, typed=True):
+    """Store the seconds a script returns as the duration text the other steps read."""
+    from native_media import VideoTimeSpan, duration_ticks
+
+    for path in paths:
+        if not (found := duration_slot(tree, path)):
             continue
-        value = current.get(slot) if isinstance(current, dict) else current[slot]
-        if isinstance(value, str):
-            duration_ticks(value)
-            current[slot] = str.__new__(VideoTimeSpan, value)
+        container, slot = found
+        value = container[slot]
+        if type(value) in (int, float) and math.isfinite(value) and abs(value) < 2**40:
+            value = VideoTimeSpan(value)
+            container[slot] = value if typed else str(value)
+        elif typed and type(value) is str:
+            try:
+                duration_ticks(value)
+            except ValueError:
+                continue
+            container[slot] = str.__new__(VideoTimeSpan, value)
 
 
 
@@ -457,10 +508,17 @@ def run_flow_code(code, variables, path, original, log, *, arguments=None, entry
         processes = FlowProcesses(Path(__file__).resolve().parent, cancelled)
     flat = FOLDER_VARIABLE_SCOPE in variables
     tree = serializable(variables) if flat else variable_tree(variables)
+    # Durations are stored as text. A script reads and writes them as seconds.
     spans = []
     for name, value in workflow_items(variables):
-        prefix = (name,) if name in tree else tuple(name.split("."))
-        spans.extend(duration_paths(value, prefix))
+        if name != BUILDER_MODEL:
+            prefix = (name,) if name in tree else tuple(name.split("."))
+            spans.extend(duration_paths(value, prefix))
+    builder_spans = list(builder_duration_paths(tree.get(BUILDER_MODEL)))
+    script_tree = tree
+    if spans or builder_spans:
+        script_tree = deepcopy(tree)
+        durations_as_seconds(script_tree, spans + builder_spans)
     temp = str(Path(original).parent)
     context = (runner if runner is not None else
                dict(TempPath=temp, TempPathHost=temp, RunnerUid=None,
@@ -518,19 +576,13 @@ def run_flow_code(code, variables, path, original, log, *, arguments=None, entry
         action = message.get("action")
         name, value = message.get("name"), message.get("value")
         if action == "step-info":
-            if name is None:
-                raise task_scripts.TerminalFlowScriptError(
-                    "One or more errors occurred. (Value cannot be null. (Parameter 'key'))")
-            steps = message.get("steps")
-            if steps is None or not -(2**31) <= steps < 2**31:
-                raise task_scripts.TerminalFlowScriptError("Value was either too large or too small for an Int32.")
-            if expiry_type := message.get("expiryType"):
-                raise task_scripts.TerminalFlowScriptError(f"Invalid cast from '{expiry_type}' to 'System.TimeSpan'.")
+            steps, expiry = message.get("steps"), message.get("expiry")
+            if not isinstance(name, str) or type(steps) is not int or not -(2**31) <= steps < 2**31:
+                raise ValueError("Expected a name and a number of steps")
+            if expiry is not None and type(expiry) not in (int, float):
+                raise ValueError("Expected expiry as a number of seconds")
             if on_step_info:
-                from native_plugins import forward_step_info
-
-                forward_step_info(dict(stepInfo=name, value=value, timeSpan=message.get("timeSpan"),
-                                       steps=steps, expiry=message.get("expiry")), on_step_info)
+                on_step_info(name, value, steps, expiry)
             return None
         if action in TAG_NAME_ACTIONS or action in TAG_IDENTIFIER_ACTIONS or action in ANNOTATION_ACTIONS.values():
             return properties(action,None,value) if properties else None
@@ -541,7 +593,12 @@ def run_flow_code(code, variables, path, original, log, *, arguments=None, entry
 
             if not isinstance(value,dict) or not isinstance(value.get("metadata"),dict):
                 raise ValueError("Invalid script media reference")
-            payload = {**value, "metadata":script_project(value["metadata"])}
+            metadata = value["metadata"]
+            if type(seconds := metadata.get("duration")) in (int, float):
+                from native_media import VideoTimeSpan
+
+                metadata = {**metadata, "duration": str(VideoTimeSpan(seconds))}
+            payload = {**value, "metadata":script_project(metadata)}
             return properties("set-meta-reference",None,payload) if properties else None
         if action == "set-original-size":
             size = script_original_size(value)
@@ -572,7 +629,8 @@ def run_flow_code(code, variables, path, original, log, *, arguments=None, entry
             raise ValueError("Invalid script variable format request")
         before = deepcopy(tree) if spans else tree
         restore_durations(before, spans)
-        restore_durations(snapshot, message.get("variableTimeSpans"))
+        restore_durations(snapshot, spans)
+        restore_durations(snapshot, builder_spans, typed=False)
         state = dict(variables)
         update_variables(state, before, snapshot, script_value)
         if flat:
@@ -606,11 +664,11 @@ def run_flow_code(code, variables, path, original, log, *, arguments=None, entry
         level,_,content = message.partition(" ")
         log(level.title()+": "+content)
 
-    result = task_scripts.run_engine(code,tree,mode="FlowScript",modules=modules,flow=flow,
+    result = task_scripts.run_engine(code,script_tree,mode="FlowScript",modules=modules,flow=flow,
                                     parameters=arguments,entry=entry,script_parameters=variables.get(PARAMETERS),
                                     cache_access=cache_access if properties else None,ffmpeg_args=ffmpeg_args,
                                     parameter_names=parameter_names, dynamic_imports=bundle.get("dynamicImports", False),
-                                    retain_on_error=retain_on_error or keep_failed_updates, variable_time_spans=spans,
+                                    retain_on_error=retain_on_error or keep_failed_updates,
                                     working_file_access=working_file_access, variable_access=format_script_variables,
                                     file_property_access=file_property_access if properties or on_step_info else None,
                                     flow_processes=processes,
@@ -623,8 +681,9 @@ def run_flow_code(code, variables, path, original, log, *, arguments=None, entry
         if isinstance(result.get("variables"), dict):
             returned = result["variables"]
             restore_durations(tree, spans)
-            restore_durations(returned, result.get("variableTimeSpans"))
-            key = "FfmpegBuilderModel"
+            restore_durations(returned, spans)
+            restore_durations(returned, builder_spans, typed=False)
+            key = BUILDER_MODEL
             if key in tree and tree[key] != returned.get(key):
                 from native_builder import apply_script_model_edits
                 if apply_script_model_edits(variables, tree[key], returned.get(key)):

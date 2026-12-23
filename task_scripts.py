@@ -184,7 +184,7 @@ def validate(code, *, kind=1, require_entry=False, language=0):
 def run_engine(code, variables=None, status=None, *, mode="SystemTask",
                modules=None, parameters=None, flow=None, entry=False, script_parameters=None, cache_access=None,
                ffmpeg_args=None, parameter_names=None, dynamic_imports=False, retain_on_error=False,
-               variable_time_spans=None, working_file_access=None, file_property_access=None, flow_processes=None,
+               working_file_access=None, file_property_access=None, flow_processes=None,
                variable_access=None, notification_access=None, file_access=None, http_access=None,
                cancelled=None, on_log=None):
     from agent_workflow_services import script_cache
@@ -210,8 +210,6 @@ def run_engine(code, variables=None, status=None, *, mode="SystemTask",
         args["parameterNames"] = parameter_names
     if ffmpeg_args is not None:
         args["ffmpegArgs"] = ffmpeg_args
-    if variable_time_spans:
-        args["variableTimeSpans"] = variable_time_spans
     access = cache_access if cache_access is not None else script_cache
     handlers = {"cache": access}
     if notification_access is not None:

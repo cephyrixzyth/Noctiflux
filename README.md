@@ -295,6 +295,11 @@ Use `job.record_statistic_running_totals(name, value)` for text buckets
 and `job.record_statistic_average(name, value)` for integer buckets.
 Query the series through the signed statistics API. Records written
 before a script fails remain available.
+A duration held in a variable or in the encode builder's model reaches a
+script as a number of seconds, and a number written back is stored as
+that duration. `job.record_additional_info(name, value, steps, expiry)`
+shows a value on the running job; `steps` and `expiry` (seconds) are optional.
+In `job.set_meta_reference`, `duration` is a number of seconds.
 Use `job.get_tool_path(name)` for a configured tool path, including
 FFmpeg and FFprobe. `job.run({command, args, timeout, folder})` runs a
 command on the worker and returns `{exit_code, completed, output, error}`.

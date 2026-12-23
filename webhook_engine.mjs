@@ -246,7 +246,7 @@ try {
   const payload=JSON.parse(${JSON.stringify(JSON.stringify(guestInput))});
   const scope=globalThis;
   const stringify=JSON.stringify;
-  const serialize=value=>stringify(value,(_key,item)=>timeSpans.get(item)?.text??item);
+  const serialize=stringify;
   const textValue=String;
   const numeric=Number;
   const arrayFrom=Array.from;
@@ -442,9 +442,8 @@ try {
         fields[field]=metaTypes.has(label)?metaTypes.get(label):managedInt32(value);
       }else if(field==="releasedate")fields[field]=metaDate(value);
       else if(field==="duration"){
-        const span=timeSpans.get(value);
-        if(!span)throw managedBindingError();
-        fields[field]=span.text;
+        if(typeof value!=="number" || !Number.isFinite(value))throw GuestTypeError("Expected duration as a number of seconds");
+        fields[field]=value;
       }else if(field==="cast")fields[field]=metaCast(value);
     }
     return requestFlowValue(propertyRequest,{action:"set-script-meta-reference",
@@ -454,20 +453,13 @@ try {
     const names=values.length===1 && Array.isArray(values[0]) ? values[0] : values;
     return Array.from(names,name=>name==null?null:textValue(name));
   }
-  function recordStepInfo(strict,args){
-    const [name,value,steps,expiry]=args;
-    const expirySpan=timeSpans.get(expiry);
-    if(strict && (args.length!==4 || (expiry!=null && !expirySpan)))
-      throw GuestTypeError("No public methods with the specified arguments were found.");
-    if(steps===null)throw GuestError("Unable to convert null to 'System.Int32'");
-    const expiryType=expiry!=null && !expirySpan
-      ? ({string:"System.String",number:"System.Double",boolean:"System.Boolean"}[typeof expiry]??"System.Object") : null;
-    const stepCount=numeric(steps===undefined?0:steps);
-    const floor=Math.floor(stepCount);
-    const rounded=stepCount-floor===0.5 ? (floor%2===0?floor:floor+1) : Math.round(stepCount);
-    const span=timeSpans.get(value);
-    const request={action:'step-info',name:name==null?null:textValue(name),value:span?value.TotalSeconds:value,
-                   timeSpan:!!span,steps:rounded,expiryType,expiry:expirySpan ? expiry.TotalSeconds : null};
+  function recordStepInfo(name,value,steps=0,expiry=null){
+    if(name==null)throw GuestTypeError("Expected a name");
+    const count=Math.round(numeric(steps));
+    if(!Number.isFinite(count))throw GuestTypeError("Expected steps as a number");
+    if(expiry!=null && (typeof expiry!=="number" || !Number.isFinite(expiry)))
+      throw GuestTypeError("Expected expiry as a number of seconds");
+    const request={action:'step-info',name:textValue(name),value,steps:count,expiry:expiry??null};
     return propertyRequest ? requestFlowValue(propertyRequest,request) : null;
   }
   function runProcess(options){
@@ -606,8 +598,7 @@ try {
     if(args.length<1 || args.length>2)throw managedBindingError();
     const text=args[0]==null?"":textValue(args[0]);
     const stripMissing=args.length===2?variableFlag(args[1]):false;
-    return requestFlowValue(variableRequest,{text,stripMissing,variables:variableStore,rawVariables,
-                                              variableTimeSpans:timeSpanPaths()},serialize);
+    return requestFlowValue(variableRequest,{text,stripMissing,variables:variableStore,rawVariables});
   }
   function matchesVariable(args){
     if(args.length!==2)throw managedBindingError();
@@ -848,8 +839,7 @@ try {
       if(args.length)throw managedBindingError();
       return getCpuThreads();
     },
-    AdditionalInfoRecorder:(...args)=>recordStepInfo(false,args),
-    RecordAdditionalInfo:(...args)=>recordStepInfo(true,args),
+    RecordAdditionalInfo:recordStepInfo,
     RunnerUid:runnerIdentity,
     HasPlugin:name=>{
       if(name!=null)return availablePlugins.has(normalizedPlugin(name));
@@ -997,122 +987,6 @@ try {
     });
     return values;
   }
-  const timeSpans=new WeakMap();
-  const minSpanTicks=-9223372036854775808n, maxSpanTicks=9223372036854775807n;
-  let hasTimeSpans=false;
-  function builderDuration(text){
-    if(typeof text!=="string")return text;
-    const parts=/^(-)?(?:(\\d+)\\.)?(\\d{2}):(\\d{2}):(\\d{2})(?:\\.(\\d{1,7}))?$/.exec(text);
-    if(!parts)return text;
-    const seconds=BigInt(parts[2]||0)*86400n+BigInt(parts[3])*3600n+BigInt(parts[4])*60n+BigInt(parts[5]);
-    const ticks=seconds*10000000n+BigInt((parts[6]||"").padEnd(7,"0"));
-    return timeSpan(parts[1]?-ticks:ticks);
-  }
-  function customSpanFormat(format,days,hours,minutes,seconds,fraction){
-    const chunks={d:[days,8],h:[hours,2],m:[minutes,2],s:[seconds,2]};
-    const escape=String.fromCharCode(92);
-    const invalid=()=>new GuestError("Input string was not in a correct format");
-    let text="";
-    for(let i=0;i<format.length;){
-      let token=format[i++];
-      if(token===escape){
-        if(i===format.length)throw invalid();
-        text+=format[i++];
-        continue;
-      }
-      if(token==="'" || token==='"'){
-        while(i<format.length && format[i]!==token){
-          if(format[i]===escape && ++i===format.length)throw invalid();
-          text+=format[i++];
-        }
-        if(format[i++]!==token)throw invalid();
-        continue;
-      }
-      let count=1;
-      if(token==="%"){
-        token=format[i++];
-      }else{
-        while(format[i]===token){i++;count++}
-      }
-      if(Object.hasOwn(chunks,token) && count<=chunks[token][1]){
-        text+=chunks[token][0].padStart(count,"0");
-      }else if((token==="f" || token==="F") && count<=7){
-        const digits=fraction.slice(0,count);
-        text+=token==="F"?digits.replace(/0+$/,""):digits;
-      }else{
-        throw invalid();
-      }
-    }
-    return text;
-  }
-  function timeSpan(ticks){
-    if(ticks<minSpanTicks || ticks>maxSpanTicks)throw RangeError("TimeSpan is outside the supported range");
-    const abs=ticks<0n?-ticks:ticks;
-    const sign=ticks<0n?"-":"";
-    const days=String(abs/864000000000n), hours=String(abs/36000000000n%24n);
-    const minutes=String(abs/600000000n%60n), seconds=String(abs/10000000n%60n);
-    const fraction=String(abs%10000000n).padStart(7,"0");
-    const tail=minutes.padStart(2,"0")+":"+seconds.padStart(2,"0");
-    const clock=hours.padStart(2,"0")+":"+tail;
-    const frac=abs%10000000n?"."+fraction:"";
-    const canonical=sign+(days==="0"?"":days+".")+clock+frac;
-    function formatSpan(format){
-      if(format==null || format==="" || ["c","t","T"].includes(format))return canonical;
-      if(format==="g"){
-        const shortFraction=fraction.replace(/0+$/,"");
-        return sign+(days==="0"?"":days+":")+hours+":"+tail+(shortFraction?"."+shortFraction:"");
-      }
-      if(format==="G")return sign+days+":"+clock+"."+fraction;
-      if(typeof format!=="string" || format.length===1)throw new GuestError("Input string was not in a correct format");
-      return customSpanFormat(format,days,hours,minutes,seconds,fraction);
-    }
-    function operand(value){
-      const other=timeSpans.get(value)?.ticks;
-      if(other===undefined)throw GuestTypeError("Expected a TimeSpan");
-      return other;
-    }
-    function scaled(value){
-      if(!Number.isFinite(value))throw RangeError("TimeSpan is outside the supported range");
-      const low=Math.floor(value), delta=value-low;
-      const rounded=delta===0.5 ? (low%2===0?low:low+1) : Math.round(value);
-      return timeSpan(rounded===Number(maxSpanTicks)?maxSpanTicks:BigInt(rounded));
-    }
-    const raw=Number(ticks);
-    const span={
-      Ticks:raw, Days:Number(ticks/864000000000n), Hours:Number(ticks/36000000000n%24n),
-      Milliseconds:Number(ticks/10000n%1000n), Microseconds:Number(ticks/10n%1000n),
-      Nanoseconds:Number(ticks%10n*100n), Minutes:Number(ticks/600000000n%60n), Seconds:Number(ticks/10000000n%60n),
-      TotalDays:raw/864000000000, TotalHours:raw/36000000000, TotalMilliseconds:raw/10000,
-      TotalMicroseconds:raw/10, TotalNanoseconds:raw*100, TotalMinutes:raw/600000000, TotalSeconds:raw/10000000,
-      Add:value=>timeSpan(ticks+operand(value)),
-      Subtract:value=>timeSpan(ticks-operand(value)),
-      Duration:()=>timeSpan(abs),
-      Negate:()=>timeSpan(-ticks),
-      Multiply:value=>scaled(raw*numeric(value)),
-      Divide:value=>timeSpans.has(value)?raw/Number(operand(value)):scaled(raw/numeric(value)),
-      CompareTo:value=>{
-        if(value==null)return 1;
-        const other=operand(value);
-        return ticks===other?0:(ticks<other?-1:1);
-      },
-      Equals:value=>ticks===timeSpans.get(value)?.ticks,
-      ToString:formatSpan
-    };
-    for(const [name,value] of Object.entries(span)){
-      const alias=name[0].toLowerCase()+name.slice(1);
-      if(alias!==name)Object.defineProperty(span,alias,{value});
-    }
-    Object.freeze(span);
-    timeSpans.set(span,{ticks,text:canonical});
-    hasTimeSpans=true;
-    return span;
-  }
-  for(const path of payload.variableTimeSpans??[]){
-    let values=payload.variables;
-    for(const key of path.slice(0,-1))values=values?.[key];
-    const key=path[path.length-1];
-    if(values && Object.hasOwn(values,key))values[key]=builderDuration(values[key]);
-  }
   function videoList(values){
     const sourceMembers=new WeakSet(values.filter(value=>value!==null));
     function cast(value){
@@ -1159,37 +1033,9 @@ try {
       }
     }
   }
-  function timeSpanPaths(){
-    const paths=[];
-    if(!hasTimeSpans)return paths;
-    const parents=new Set();
-    function collect(value,path){
-      if(!value || typeof value!=="object" || parents.has(value) || path.length>=32)return;
-      if(timeSpans.has(value)){paths.push(path);return}
-      parents.add(value);
-      for(const key of Object.keys(value))collect(value[key],[...path,key]);
-      parents.delete(value);
-    }
-    collect(variableStore,[]);
-    return paths;
-  }
   const builder=payload.variables?.FfmpegBuilderModel;
   if(builder && typeof builder==="object" && !Array.isArray(builder)){
     if(Array.isArray(builder.CustomParameters))builder.CustomParameters=argumentList(builder.CustomParameters);
-    for(const duration of ["CutDuration","StartTime"]){
-      if(Object.hasOwn(builder,duration))builder[duration]=builderDuration(builder[duration]);
-    }
-    for(const kind of ["VideoStreams","AudioStreams"]){
-      for(const stream of builder.VideoInfo?.[kind]??[]){
-        if(Object.hasOwn(stream,"Duration"))stream.Duration=builderDuration(stream.Duration);
-      }
-      for(const track of builder[kind]??[]){
-        if(track.Stream && Object.hasOwn(track.Stream,"Duration"))track.Stream.Duration=builderDuration(track.Stream.Duration);
-      }
-    }
-    for(const chapter of builder.VideoInfo?.Chapters??[]){
-      chapter.Start=builderDuration(chapter.Start);chapter.End=builderDuration(chapter.End);
-    }
   }
   const initialArgs=${hasFFmpeg}?argumentList(payload.ffmpegArgs):undefined;
   let args=initialArgs;
@@ -1238,7 +1084,7 @@ try {
     }
     if(terminalFlowError===null && ${input.retainOnError === true}){
       try{
-        const captured=serialize({...result,variables:variableStore,rawVariables,variableTimeSpans:timeSpanPaths(),parameters,failure});
+        const captured=serialize({...result,variables:variableStore,rawVariables,parameters,failure});
         if(captured.length<=1048576)return captured;
       }catch{}
     }
@@ -1262,7 +1108,7 @@ try {
         if(arg==null)throw GuestTypeError("Missing FFmpeg argument");
         return textValue(arg);
       }):undefined;
-      const output=serialize({ok:true,value:value??null,log,variables:variableStore,rawVariables,variableTimeSpans:timeSpanPaths(),
+      const output=serialize({ok:true,value:value??null,log,variables:variableStore,rawVariables,
         parameters,failure,workflowMetadata:workflowMetadata(),taskScalar,
         ...(${hasFFmpeg}?{ffmpegArgs,changed}:{})});
       if(output.length>1048576)throw GuestError("Script result exceeds 1 MiB");
