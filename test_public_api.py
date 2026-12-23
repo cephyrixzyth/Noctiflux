@@ -1377,7 +1377,7 @@ class PublicWorkflowTests(SignedRequests, unittest.TestCase):
 
         self.assertEqual(self.send("POST",root+"/rescan"),(204,b""))
         key, = self.con.execute("SELECT id FROM jobs").fetchone()
-        self.assertTrue((self.data/key/"input").is_file())
+        self.assertFalse((self.data/key/"input").exists())
         with self.con:
             self.con.execute("UPDATE jobs SET status='Running' WHERE id=?",(key,))
         both = {"ids":[identifier,duplicate["id"]]}
@@ -2305,7 +2305,7 @@ class PublicWorkflowTests(SignedRequests, unittest.TestCase):
         nested.mkdir()
         original.write_bytes(b"file in a different directory")
         self.assertEqual(self.send("GET", route), (404, {"error": "File not found."}))
-        self.assertEqual((self.data / job / "input").read_bytes(), b"queued snapshot")
+        self.assertFalse((self.data / job / "input").exists())
 
     def test_signed_missing_result_checks_the_live_watched_original(self):
         import native_files
@@ -2323,7 +2323,7 @@ class PublicWorkflowTests(SignedRequests, unittest.TestCase):
         self.assertEqual(self.send("POST", "/api/libraries/rescan")[0], 204)
         job, = self.con.execute("SELECT id FROM jobs").fetchone()
         route = "/api/files/" + str(uuid.UUID(job)) + "/download" + "?test=true"
-        self.assertEqual((self.data / job / "input").read_bytes(), b"queued content")
+        self.assertFalse((self.data / job / "input").exists())
 
         unrelated = self.folder / "reported.txt"
         unrelated.write_bytes(b"unrelated content")

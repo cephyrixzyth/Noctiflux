@@ -494,7 +494,7 @@ def process_jobs(slot, runs):
             definition = json.loads(steps)
             total_parts = runner.declared_parts(definition)
             with closing(db()) as connection:
-                if flux.input_unavailable(connection, key):
+                if flux.input_unavailable(connection, key) or not libraries.ensure_input(connection, DATA, key):
                     raise FileNotFoundError(flux.MISSING_SOURCE)
                 manual_workspace = manual_source and runner.explicit_output(definition)
                 watched_source = libraries.watched_file_source(connection, key)

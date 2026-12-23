@@ -565,7 +565,7 @@ def handle(handler, con, data, claim_query):
         con.commit()
         return handler.reply(True)
     if handler.path == "/node/input":
-        if flux.input_unavailable(con, key):
+        if flux.input_unavailable(con, key) or not libraries.ensure_input(con, data, key):
             return handler.send_error(404, flux.MISSING_SOURCE)
         with contextlib.ExitStack() as stack:
             requires_original = handler.headers.get(REQUIRE_MANUAL_SOURCE) == "1"
