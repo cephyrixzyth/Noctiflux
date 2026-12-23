@@ -722,7 +722,7 @@ updates. Browser sessions keep their independent lifetime.
 
 For Forge OpenID Connect, install `requirements-oidc.txt` in the compute
 interpreter. Set `OidcAuthority`, `OidcClientId` and, for a confidential
-client, `OidcSecret`. The optional `OidcRequiredGroup` restricts browser
+client, `OidcClientSecret`. The optional `OidcRequiredGroup` restricts browser
 access to members of that exact group. Register `/oauth2/callback` at
 the Forge address with your identity provider. Set `OidcCallbackAddress`
 to the public base URL when serving Forge through a proxy. If the
@@ -757,9 +757,6 @@ refresh automatically on a connection that lacks live events.
 Completed tasks link to the full result and any subtitle downloads. **Refresh Forge
 tasks** shows the latest queued, running and finished asynchronous tasks. Administrators can cancel queued and running tasks in that list. Optimizer VMAF and two-pass audio analysis use the queue and report media-time progress. The saved connection also handles subtitle generation, identification, translation, synchronization, bitmap conversion and audio language detection. Older Noctiflux synchronous compute connections remain supported. Install the FFmpeg filters, OCR, speech, language, translation and synchronization dependencies for the operations the compute host will run.
 
-The agent task endpoints return status, plain-text
-logs, and empty successful cancellation responses. Clients that read the
-Noctiflux JSON status or log envelope can request `?format=noctiflux`.
 Running tasks stay in Processing while their workers stop. A cancellation
 request survives a Forge restart.
 

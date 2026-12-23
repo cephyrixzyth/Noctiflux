@@ -124,8 +124,6 @@ def initialize_schema(con):
             session_id VARCHAR(64) PRIMARY KEY, expires DOUBLE PRECISION NOT NULL,
             policy VARCHAR(64) NOT NULL DEFAULT '');
     """)
-    if "policy" not in forge_db.table_columns(con, "forge_console_sessions"):
-        con.execute("ALTER TABLE forge_console_sessions ADD COLUMN policy VARCHAR(64) NOT NULL DEFAULT ''")
 
 
 class ForgeServiceLogs(service_logs.Store):

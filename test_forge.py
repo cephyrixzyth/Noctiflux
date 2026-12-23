@@ -69,7 +69,7 @@ class ForgeTests(unittest.TestCase):
                 self.assertTrue(started.wait(5))
                 self.assertTrue(store.cancel(key))
                 self.assertTrue(store.cancel(key))
-                self.assertEqual(store.status(key,wire=True)["status"],"Running")
+                self.assertEqual(store.status(key)["status"],forge_service.STATUS["Running"])
                 self.assertIsNone(store.task_details(key)["completed"])
                 self.assertEqual(store.running_cancellation(key),forge_service.CANCEL_TASK)
                 self.assertEqual(store.task_log(key)["log"].count(f"Task {key} cancellation requested"),1)
@@ -78,7 +78,8 @@ class ForgeTests(unittest.TestCase):
                 while f"Task {key} cancelled" not in store.task_log(key)["log"]:
                     self.assertLess(time.monotonic(),end)
                     time.sleep(.03)
-                self.assertEqual(store.status(key,wire=True),{"id":key,"status":"Cancelled","result":""})
+                self.assertEqual(store.status(key),{"id":key,"status":forge_service.STATUS["Cancelled"],
+                                                    "error":"Operation cancelled","result":None})
             finally:
                 release.set()
                 store.close()
@@ -93,13 +94,13 @@ class ForgeTests(unittest.TestCase):
                 self.assertEqual(first.claim()[0],cancelled)
                 self.assertEqual(first.claim()[0],retried)
                 first.cancel(cancelled)
-                self.assertEqual(first.status(cancelled,wire=True)["status"],"Running")
+                self.assertEqual(first.status(cancelled)["status"],forge_service.STATUS["Running"])
             finally:
                 first.close()
             resumed = forge_service.Store(data,threading.BoundedSemaphore(1),0)
             try:
-                self.assertEqual(resumed.status(cancelled,wire=True)["status"],"Cancelled")
-                self.assertEqual(resumed.status(retried,wire=True)["status"],"Pending")
+                self.assertEqual(resumed.status(cancelled)["error"],"Operation cancelled")
+                self.assertEqual(resumed.status(retried)["status"],forge_service.STATUS["Queued"])
                 self.assertEqual(resumed.claim()[0],retried)
             finally:
                 resumed.close()
@@ -327,7 +328,7 @@ class ForgeTests(unittest.TestCase):
                 service.join(4)
                 client.join(4)
 
-    def test_portable_forge_migration_preserves_legacy_records_and_shared_uploads(self):
+    def test_portable_forge_migration_preserves_records_and_shared_uploads(self):
         with TemporaryDirectory() as directory:
             data = Path(directory)
             source = data/"old.sqlite"
@@ -338,20 +339,10 @@ class ForgeTests(unittest.TestCase):
             (data/"uploads"/media_id).write_bytes(b"fixture bytes")
             with closing(sqlite3.connect(source)) as con, con:
                 forge_service.initialize_schema(con)
-                con.execute("ALTER TABLE uploads DROP COLUMN expires")
-                con.execute("ALTER TABLE uploads DROP COLUMN agent")
-                con.execute("ALTER TABLE uploads DROP COLUMN wire_session")
-                con.execute("ALTER TABLE tasks DROP COLUMN progress")
-                con.execute("ALTER TABLE tasks DROP COLUMN started")
-                con.execute("ALTER TABLE tasks DROP COLUMN completed")
-                con.execute("ALTER TABLE tasks DROP COLUMN original_name")
-                con.execute("ALTER TABLE tasks DROP COLUMN cancel_requested")
-                con.execute("ALTER TABLE tasks DROP COLUMN wire_mode")
-                con.execute("DROP INDEX forge_occupying")
-                con.execute("ALTER TABLE tasks DROP COLUMN occupying")
-                con.executemany("INSERT INTO uploads VALUES(?,?,?)",
-                                [(media_id,"sample.wav",1),(missing_id,"missing.wav",2)])
-                con.executemany("INSERT INTO tasks VALUES(?,?,?,?,?,?,?,?,?)",
+                con.executemany("INSERT INTO uploads(id,name,created,expires) VALUES(?,?,?,?)",
+                                [(media_id,"sample.wav",1,3),(missing_id,"missing.wav",2,4)])
+                con.executemany("""INSERT INTO tasks(id,kind,parameters,label,agent,created,state,result,error)
+                                   VALUES(?,?,?,?,?,?,?,?,?)""",
                                 [(str(i).zfill(4),"audionormalization","{}","Fixture 🎙","Node",2.5,"Complete","{}",None)
                                  for i in range(forge_migrate.PAGE+1)])
                 con.execute("INSERT INTO llm_providers(id,name,url,model,token) VALUES(?,?,?,?,?)",
@@ -364,11 +355,10 @@ class ForgeTests(unittest.TestCase):
             self.assertEqual(source.read_bytes(),original)
             self.assertEqual((data/"uploads"/media_id).read_bytes(),b"fixture bytes")
             with closing(sqlite3.connect(backup)) as con:
-                self.assertEqual(con.execute("SELECT expires,agent,wire_session FROM uploads WHERE id=?",
-                                             (media_id,)).fetchone(),(None,"",""))
-                self.assertEqual(con.execute("SELECT occupying,progress FROM tasks WHERE id='0000'").fetchone(),(0,None))
-                self.assertEqual(con.execute("SELECT original_name,wire_mode FROM tasks WHERE id='0000'").fetchone(),
-                                 (None,forge_service.TASK_DURABLE))
+                self.assertEqual(con.execute("SELECT expires,agent FROM uploads WHERE id=?",
+                                             (media_id,)).fetchone(),(3,""))
+                self.assertEqual(con.execute("SELECT label,occupying,progress FROM tasks WHERE id='0000'").fetchone(),
+                                 ("Fixture 🎙",0,None))
                 self.assertEqual(con.execute("SELECT token FROM llm_providers").fetchone(),("fixture-private",))
             with self.assertRaisesRegex(ValueError,"new destination"):
                 forge_migrate.migrate(data,from_sqlite=source,to_sqlite=backup)
@@ -590,7 +580,8 @@ class ForgeTests(unittest.TestCase):
                 request = SimpleNamespace(headers=Message(),rfile=BytesIO(data),
                                           json_reply=lambda value,code=200:(code,value))
                 request.headers["Content-Length"] = str(len(data))
-                with patch.object(forge_llm,"complete",return_value="1 ||| Hola."):
+                with patch.object(forge_llm,"complete",
+                                  return_value='{"translations":[{"id":0,"text":"Hola."}]}'):
                     status, result = store.translation_test(request)
                 self.assertEqual(status,200)
                 self.assertEqual(result,{"translatedSrt":"1\n00:00:01,000 --> 00:00:03,000\nHola.",
@@ -599,29 +590,6 @@ class ForgeTests(unittest.TestCase):
                 self.assertEqual(store.recent(),[])
             finally:
                 store.close()
-
-    def test_typed_subtitle_translation_language_names_follow_forge(self):
-        for code,label in {"ZhT":"Chinese Traditional","GA":"Ga","MI":"Māori","Gre":"Gre",
-                           "EL":"Greek, Modern (1453-)","zzZ":"zzZ","fr":"French"}.items():
-            with self.subTest(code=code):
-                self.assertEqual(forge_llm.forge_language_name(code),label)
-
-    def test_typed_subtitle_translation_retries_and_uses_translated_context(self):
-        source = ("4\n00:00:01,000 --> 00:00:02,000\nHello.\n\n"
-                  "8\n00:00:03,000 --> 00:00:04,000\nGoodbye.\n")
-        provider = {"kind":"ollama"}
-        settings = {"provider":"fixture","llm":provider,"batch":1,"before":1,"after":1}
-        params = {"SrtContent":source,"SourceLanguageCode":"eng","TargetLanguageCode":"spa"}
-        with patch.object(forge_llm,"complete",side_effect=["","1 ||| Hola.","Adiós."]) as complete, \
-                patch("time.sleep") as delay:
-            result = forge_tasks.run("subtitletranslator",params,Path("/unused"),settings)
-        self.assertEqual(result,{"translatedSrt":("1\n00:00:01,000 --> 00:00:02,000\nHola.\n\n"
-                                                  "2\n00:00:03,000 --> 00:00:04,000\nAdiós."),
-                                 "cueCount":2,"errorCount":0,"sourceLanguageCode":"eng","targetLanguageCode":"spa"})
-        self.assertIn("English to Spanish",complete.call_args_list[0].args[1][0]["content"])
-        self.assertEqual(complete.call_args_list[0],complete.call_args_list[1])
-        self.assertIn("[Before: Hola.]",complete.call_args_list[2].args[1][1]["content"])
-        delay.assert_called_once_with(3)
 
     def test_subtitle_provider_keys_and_selection_are_protected(self):
         with TemporaryDirectory() as folder:
@@ -768,7 +736,6 @@ class ForgeTests(unittest.TestCase):
                                     (key,label,now,now+3600))
                     con.execute("""CREATE TRIGGER refuse_upload_delete BEFORE DELETE ON uploads
                         WHEN OLD.name='blocked' BEGIN SELECT RAISE(ABORT,'fixture removal refused'); END""")
-                companions = {label: store.publish_bitmap_subtitle(key, label) for label, key in keys.items()}
                 store.queue("audionormalization", {"FileGuid":keys["protected"]}, "", "")
                 self.assertEqual(store.delete_uploads(keys["protected"]),{"removed":0,"protected":1,"failed":0})
                 with self.assertRaisesRegex(sqlite3.IntegrityError, "fixture removal refused"):
@@ -776,54 +743,21 @@ class ForgeTests(unittest.TestCase):
                 self.assertFalse(list(store.uploads.glob(".retired-*")))
                 for label, key in keys.items():
                     self.assertEqual((store.uploads/key).read_bytes(),label.encode())
-                    self.assertEqual(companions[label].read_bytes(), label.encode("utf-8-sig"))
                 with closing(store.connect()) as con, con:
                     con.execute("DROP TRIGGER refuse_upload_delete")
                 self.assertEqual(store.delete_uploads(),{"removed":2,"protected":1,"failed":0})
-                self.assertFalse(companions["blocked"].exists())
-                self.assertFalse(companions["unlinked"].exists())
+                self.assertFalse((store.uploads/keys["blocked"]).exists())
+                self.assertFalse((store.uploads/keys["unlinked"]).exists())
                 self.assertEqual(store.delete_uploads(keys["blocked"]),{"removed":0,"protected":0,"failed":0})
                 identifier = keys["protected"]
                 (store.uploads/identifier).rename(store.uploads/(".retired-"+identifier))
-                active_subtitle = companions["protected"]
-                active_subtitle.rename(store.uploads / (".retired-" + active_subtitle.name))
             finally:
                 store.close()
             resumed = forge_service.Store(root, threading.BoundedSemaphore(1), 0)
             try:
                 self.assertEqual((resumed.uploads/identifier).read_bytes(),b"protected")
-                self.assertEqual(active_subtitle.read_bytes(), "protected".encode("utf-8-sig"))
                 self.assertFalse(list(resumed.uploads.glob(".retired-*")))
                 self.assertEqual(resumed.upload_settings()["usedUploadBytes"],9)
-            finally:
-                resumed.close()
-
-    def test_restart_retires_only_unprotected_bitmap_uploads_from_wire_sessions(self):
-        with TemporaryDirectory() as directory:
-            root = Path(directory)
-            store = forge_service.Store(root, threading.BoundedSemaphore(1), 0)
-            keys = {name: str(uuid4()) for name in ("converted", "active", "durable", "unconverted")}
-            try:
-                now = time.time()
-                with closing(store.connect()) as con, con:
-                    for name, key in keys.items():
-                        (store.uploads / key).write_bytes(name.encode())
-                        session = "" if name == "durable" else store.wire_session
-                        con.execute("INSERT INTO uploads(id,name,created,expires,wire_session) VALUES(?,?,?,?,?)",
-                                    (key, name, now, now + 3600, session))
-                for name in ("converted", "active", "durable"):
-                    store.publish_bitmap_subtitle(keys[name], name)
-                store.queue("imagesubtitleconverter", {"FileGuid": keys["active"]}, "", "")
-            finally:
-                store.close()
-
-            resumed = forge_service.Store(root, threading.BoundedSemaphore(1), 0)
-            try:
-                with closing(resumed.connect()) as con:
-                    stored_keys = {key for key, in con.execute("SELECT id FROM uploads")}
-                self.assertEqual(stored_keys, {keys[name] for name in ("active", "durable", "unconverted")})
-                self.assertEqual({path.name for path in resumed.uploads.iterdir()},
-                                 stored_keys | {keys[name] + ".srt" for name in ("active", "durable")})
             finally:
                 resumed.close()
 
@@ -910,7 +844,7 @@ class ForgeTests(unittest.TestCase):
                 self.assertNotIn("nextCursor",second)
                 with closing(store.connect()) as con, con:
                     con.execute("UPDATE tasks SET state='Failed',completed=? WHERE id=?",(time.time(),keys[0]))
-                self.assertEqual([row["id"] for row in store.queue_view("recent","3","ComputeVmaf")["items"]],keys[:1])
+                self.assertEqual([row["id"] for row in store.queue_view("recent","Failed","ComputeVmaf")["items"]],keys[:1])
                 self.assertEqual(store.queue_view("recent","Cancelled")["items"],[])
             finally:
                 store.close()

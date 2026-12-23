@@ -9,24 +9,12 @@ from unittest.mock import patch
 from uuid import uuid4
 
 import forge_generate
-import forge_llm
 import forge_models
 import forge_service
 import forge_vmaf
 
 
 class TranslationTests(unittest.TestCase):
-    def test_replies_are_matched_by_id_only(self):
-        def read(reply, counts=None):
-            return forge_llm.forge_response(reply, 1, 4, counts)
-
-        self.assertEqual(read("Sure!\n1 ||| Hallo\n2 ||| Welt\n3 ||| Gut\n4 ||| Danke"), ["Hallo", "Welt", "Gut"])
-        self.assertIsNone(read("Sure!\n1 ||| Hallo\n3 ||| Gut\n4 ||| Danke"))
-        self.assertIsNone(read("Here you are:\nHallo\nWelt\nGut"))
-        self.assertEqual(read("Hallo\nWelt\nGut"), ["Hallo", "Welt", "Gut"])
-        self.assertEqual(read("1 ||| Der Kontext\nder Frage\n2 ||| b\n3 ||| c\nDone.", [2, 1, 1]),
-                         ["Der Kontext\nder Frage", "b", "c"])
-
     def test_lines_are_translated_in_one_run(self):
         def translate(srt, source, target):
             return srt.replace("Hola", "Hello").replace("Adios", "Bye").replace("Nada", "")

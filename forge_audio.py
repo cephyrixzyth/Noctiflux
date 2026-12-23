@@ -67,9 +67,7 @@ def link_upload(source, name, folder):
     return media
 
 
-def run_tool(command, open_process, task_log, *, input_options=()):
-    if task_log:
-        task_log("Executing: " + subprocess.list2cmdline([os.fspath(value) for value in command]))
+def run_tool(command, open_process, *, input_options=()):
     if input_options:
         command = [*command[:2], *input_options, *command[2:]]
     popen = open_process or subprocess.Popen
@@ -80,16 +78,14 @@ def run_tool(command, open_process, task_log, *, input_options=()):
             process.kill()
             raise
     report = stdout.decode(errors="replace") + "\n" + stderr.decode(errors="replace")
-    if task_log:
-        task_log("Output:\n" + report)
     return report
 
 
-def scan(scanner, path, open_process, task_log):
-    return run_tool([scanner, "custom", "-s", "s", "-O", "-q", path], open_process, task_log)
+def scan(scanner, path, open_process):
+    return run_tool([scanner, "custom", "-s", "s", "-O", "-q", path], open_process)
 
 
-def measure(source, name, folder, targets, *, open_process=None, task_log=None):
+def measure(source, name, folder, targets, *, open_process=None):
     if not name or not source.is_file():
         raise ValueError(MISSING_UPLOAD)
     if any(type(value) not in (int, float) or not math.isfinite(value) for value in targets):
@@ -97,22 +93,16 @@ def measure(source, name, folder, targets, *, open_process=None, task_log=None):
     scanner = scanner_executable()
     media = link_upload(source, name, folder)
     try:
-        if task_log:
-            task_log("Running rsgain scan...")
-        report = scan(scanner, media, open_process, task_log)
+        report = scan(scanner, media, open_process)
         if any(indicator in report for indicator in UNSUPPORTED_AUDIO):
-            if task_log:
-                task_log("rsgain rejected source format, retrying with temporary FLAC...")
             flac = folder / "normalized-source.flac"
             run_tool(["ffmpeg", "-hide_banner", "-i", media, "-vn", "-sn", "-dn", "-map", "0:a:0",
-                      "-c:a", "flac", "-y", flac], open_process, task_log,
+                      "-c:a", "flac", "-y", flac], open_process,
                      input_options=("-nostdin", *INPUT_OPTIONS))
             if not flac.is_file():
                 raise ValueError("Failed to create FLAC fallback for rsgain analysis.")
-            report = scan(scanner, flac, open_process, task_log)
+            report = scan(scanner, flac, open_process)
     except (OSError, subprocess.TimeoutExpired) as error:
         raise ValueError(f"Failed to analyze audio: {error}") from None
     normalized = normalization_filter(report, targets)
-    if task_log:
-        task_log("Loudnorm filter: " + normalized)
     return normalized

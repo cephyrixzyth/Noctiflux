@@ -38,7 +38,7 @@ class Provider:
 
     def __init__(self, issuer, port):
         client = os.environ.get("OidcClientId", "").strip()
-        secret = os.environ.get("OidcSecret", os.environ.get("OidcClientSecret", ""))
+        secret = os.environ.get("OidcClientSecret", "")
         group = os.environ.get("OidcRequiredGroup", "").strip()
         if not client or any(len(value) > 4096 or any(ord(char) < 32 for char in value)
                              for value in (client, secret, group)):

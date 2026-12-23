@@ -106,7 +106,7 @@ def configured_threads():
     return threads if 1 <= threads <= 100 else 1
 
 
-def measure(request, threads, progress=None, total=None, *, open_process=None, task_log=None):
+def measure(request, threads, progress=None, total=None, *, open_process=None):
     executable = os.environ.get("NOCTIFLUX_FORGE_FFMPEG", "ffmpeg")
     threads = threads or configured_threads()
     stdout = bytearray()
@@ -121,17 +121,12 @@ def measure(request, threads, progress=None, total=None, *, open_process=None, t
     transcoded = ["-i", str(request.transcoded)]
     source = ["-i", str(request.source)]
     outputs = ["-lavfi", request.filter_graph(threads), "-f", "null", "-"]
-    if task_log:
-        task_log("Executing FFmpeg: " + subprocess.list2cmdline(
-            [executable, "-hide_banner", *transcoded, *source, *outputs]))
     command = [executable, "-hide_banner", "-nostdin", *INPUT_OPTIONS, *transcoded, *INPUT_OPTIONS, *source, *outputs]
     try:
         result = ffmpeg_with_progress(command, elapsed=observe, timeout=86400, stats_period=.25, error_tail=65536,
                                       stdout_chunk=stdout.extend, open_process=open_process)
     except (OSError, subprocess.TimeoutExpired):
         raise ValueError("Failed to compute VMAF") from None
-    if task_log and result.stderr.strip():
-        task_log("VMAF Error:\n" + result.stderr.decode(errors="replace"))
     match = SCORE.search(stdout + b"\n" + result.stderr)
     if not match:
         raise ValueError(MISSING_SCORE)

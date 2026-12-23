@@ -102,11 +102,10 @@ def merge_lines(merged, lines, start, end, offset):
         merged.append((lower, upper, text))
 
 
-def transcribe(path, model, settings, hint, duration, progress, *, task_log=None):
+def transcribe(path, model, settings, hint, duration, progress):
     def read(audio, callback):
         if settings.get("transcription_engine") == "whisper-asr":
-            return forge_asr.transcribe(audio, hint, settings["whisper_asr_url"], settings["whisper_asr_timeout"],
-                                        task_log=task_log)
+            return forge_asr.transcribe(audio, hint, settings["whisper_asr_url"], settings["whisper_asr_timeout"])
         return forge_speech.run(audio, model, settings, "detect-language-transcript", hint, callback)
 
     length = chunk_setting("CHUNK_SECONDS", 900.0, 60)
@@ -158,7 +157,7 @@ def transcription_model(data, settings):
     return data / "faster-whisper" / selected
 
 
-def detect(path, source, data, settings, progress, *, task_log=None):
+def detect(path, source, data, settings, progress):
     try:
         duration = source_duration(path)
         if source is not None and not isinstance(source, str):
@@ -166,24 +165,16 @@ def detect(path, source, data, settings, progress, *, task_log=None):
         hint = source if isinstance(source, str) and source.strip() else None
         model_path = transcription_model(data, settings)
         remote = settings.get("transcription_engine") == "whisper-asr"
-        if task_log:
-            task_log("Transcribing audio to detect language...")
         if remote or model_path.is_dir():
-            code, lines = transcribe(path, model_path, settings, hint, duration, progress, task_log=task_log)
+            code, lines = transcribe(path, model_path, settings, hint, duration, progress)
             if not code:
-                if task_log:
-                    task_log("Transcriber did not detect a language, falling back to language detector on transcribed text.")
                 code = text_language(" ".join(text for _, _, text in lines))
         else:
             if hint:
                 raise ValueError("SourceLanguage requires a Faster-Whisper model")
             code = LANGUAGE_CODES.get(subtitle_ops.detect_audio_language(path).lower())
     except (OSError, ValueError, subprocess.SubprocessError) as error:
-        if task_log:
-            task_log(f"Failed to detect language: {error}")
         raise ValueError(f"Failed to detect language: {error}") from None
     if not code:
         raise ValueError(UNCLASSIFIED)
-    if task_log:
-        task_log(f"Detected language: {code}")
     return {"detectedLanguageCode": code}
