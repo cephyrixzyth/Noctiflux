@@ -3164,7 +3164,8 @@ def _run_native(node, name, path, original, original_name, source_name, variable
                     variables[ACCESS]("set-thumbnail",None,base64.b64encode(image).decode("ascii"))
             except (OSError,ValueError,RuntimeError,subprocess.TimeoutExpired) as error:
                 log("Warning: Failed to download poster: "+str(error))
-        port=native_arr.execute(kind,node["model"],variables,target,on_poster=poster)
+        port=native_arr.execute(kind,node["model"],variables,target,on_poster=poster,
+                                 log=lambda message: variables[_LOG] and variables[_LOG](node["id"],message))
         if port==1 and kind==native_arr.RADARR_LOOKUP:
             from file_properties import ACCESS
             store=variables.get(ACCESS)
@@ -3173,7 +3174,8 @@ def _run_native(node, name, path, original, original_name, source_name, variable
                 year=variables["movie.year"]
                 store("set-display-name",None,f"{title} ({year})" if int(year)>0 else title)
     elif kind in (native_plex.UPDATER,native_plex.ANALYZE):
-        port=native_plex.execute(kind,node["model"],variables["file.path"],_FOLDER_INPUT_SIZE in variables and path==original)
+        port=native_plex.execute(kind,node["model"],variables["file.path"],_FOLDER_INPUT_SIZE in variables and path==original,
+                                 log=lambda message: variables[_LOG] and variables[_LOG](node["id"],message))
     elif kind == native_executor.KIND:
         port = native_executor.execute(node["model"], variables, Path(original).parent.resolve(),
                                        lambda message: variables[_LOG] and variables[_LOG](node["id"], message),
@@ -3183,7 +3185,8 @@ def _run_native(node, name, path, original, original_name, source_name, variable
         port = native_docker.execute(node["model"], variables, temp,
                                      lambda message: variables[_LOG] and variables[_LOG](node["id"], message),
                                      runner_uid=variables[_RUN_IDENTITIES]["RunnerUid"],
-                                     working=path, filename=name, workspace=variables[_RUN_WORKSPACE])
+                                     working=path, filename=name, workspace=variables[_RUN_WORKSPACE],
+                                     cancelled=variables.get(_CANCELLED))
     elif kind == native_anilist.KIND:
         working=variables["file.path"]
         target=original_name if working==str(path) else working
@@ -3214,7 +3217,8 @@ def _run_native(node, name, path, original, original_name, source_name, variable
                                 (lambda message:variables[_LOG](node["id"],message)) if variables[_LOG] else None)
     elif kind in (native_jellyfin.KIND,native_jellyfin.EMBY):
         port=native_jellyfin.update(node["model"],variables["file.path"],
-                                  is_directory=_FOLDER_INPUT_SIZE in variables and path==original,kind=kind)
+                                  is_directory=_FOLDER_INPUT_SIZE in variables and path==original,kind=kind,
+                                  log=lambda message: variables[_LOG] and variables[_LOG](node["id"],message))
     elif kind == native_email.KIND:
         port = native_email.execute(node["model"],variables)
     elif kind in (APPRISE,DISCORD,GOTIFY,PUSHBULLET,PUSHOVER,TELEGRAM):

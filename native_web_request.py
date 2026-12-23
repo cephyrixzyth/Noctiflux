@@ -1,12 +1,10 @@
 """Web Request node."""
-import base64
 import json
 import re
 from http.client import HTTPException
 from urllib.error import HTTPError
-from urllib.parse import urlsplit
+from urllib.parse import quote, urlsplit
 from urllib.request import Request
-from uuid import uuid4
 
 from native_variables import Double, expand
 from outbound_guard import urlopen
@@ -24,31 +22,17 @@ def supports(model):
                 and all(v is None or isinstance(v, str) for v in h.values()) for h in headers)))
 
 
+MAX_REPLY = 64 * 2**20
+
+
 def form_content(body):
-    boundary = str(uuid4())
-    lines = []
-    for field in body.split("&"):
-        parts = field.split("=")
-        if len(parts) != 2:
-            continue
-        key, value = parts
-        if not key.strip() or "\r" in key or "\n" in key:
-            raise ValueError("Invalid form field name")
-        quoted = len(key) >= 2 and key.startswith('"') and key.endswith('"')
-        field_name = key[1:-1] if quoted else key
-        if '"' in field_name:
-            raise ValueError("Invalid form field name")
-        if not field_name.isascii():
-            encoded = base64.b64encode(field_name.encode()).decode("ascii")
-            field_name = f'"=?utf-8?B?{encoded}?="'
-        elif quoted or not re.fullmatch(r"[!#$%&'*+.^_`|~a-zA-Z0-9-]+", field_name):
-            field_name = f'"{field_name}"'
-        lines.extend(["--" + boundary, "Content-Type: text/plain; charset=utf-8",
-                      f"Content-Disposition: form-data; name={field_name}", "", value])
-    if not lines:
-        lines.extend(["--" + boundary, ""])
-    lines.extend(["--" + boundary + "--", ""])
-    return "\r\n".join(lines).encode(), f'multipart/form-data; boundary="{boundary}"'
+    """Encode the fields as typed. Text that is already percent-encoded stays as it is."""
+    def encode(text):
+        text = re.sub(r"%(?![0-9A-Fa-f]{2})", "%25", text)
+        return quote(text, safe="%+ ").replace(" ", "+")
+
+    fields = [field.partition("=") for field in body.strip().split("&") if field]
+    return "&".join(encode(key) + equals + encode(value) for key, equals, value in fields).encode()
 
 
 class ResponseArray(list):
@@ -94,7 +78,7 @@ def execute(model, variables, log):
     if method != "GET" and kind and (model.get("body") or "").strip():
         body = resolve(model["body"])
         if kind.lower() == "application/x-www-form-urlencoded":
-            content, headers["Content-Type"] = form_content(body)
+            content, headers["Content-Type"] = form_content(body), "application/x-www-form-urlencoded"
         else:
             content = body.encode()
             headers["Content-Type"] = kind + "; charset=utf-8"
@@ -106,7 +90,10 @@ def execute(model, variables, log):
             response = error
         with response:
             charset = response.headers.get_content_charset() or "utf-8-sig"
-            body = response.read().decode(charset, errors="replace")
+            body = response.read(MAX_REPLY + 1)
+            if len(body) > MAX_REPLY:
+                raise OSError(f"the reply is larger than {MAX_REPLY // 2**20} MB")
+            body = body.decode(charset, errors="replace")
             status = response.status
     except (OSError, HTTPException, LookupError) as error:
         message = f"Failed sending web request: {error}"

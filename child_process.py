@@ -38,6 +38,17 @@ def watched(function):
     return call
 
 
+def is_cancelled():
+    """Whether the job this thread works for has been cancelled."""
+    cancelled = getattr(_state, "cancelled", None)
+    return bool(cancelled and cancelled())
+
+
+def check_cancelled():
+    if is_cancelled():
+        raise InterruptedError("Processing cancelled")
+
+
 def stop(process):
     """Kill the child and, where it leads its own group, everything it started."""
     if os.name == "posix" and getattr(process, "own_group", False):

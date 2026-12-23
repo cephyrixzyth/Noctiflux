@@ -20,7 +20,7 @@ from uuid import uuid4
 from file_properties import ACCESS
 import native_files as files
 import native_web_request
-from outbound_guard import CarefulRedirect, build_opener, urlopen
+from outbound_guard import CarefulRedirect, build_opener, save, urlopen
 
 INPUT = "web.input_url"
 DOWNLOADER = "web.download"
@@ -198,7 +198,7 @@ class InputUrlDownload(str):
         with response:
             filename = download_filename(self.url, response.headers)
             with Path(dst).open("wb") as writer:
-                shutil.copyfileobj(response, writer)
+                save(response, writer, folder=Path(dst).parent)
         return filename
 
 

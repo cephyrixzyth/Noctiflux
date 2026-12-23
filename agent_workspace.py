@@ -72,6 +72,11 @@ def snapshot_script_scratch(path, cwd=None):
         raise
 
 
+def scratch(working):
+    """A temporary folder beside a job's working file, for data as large as the file itself."""
+    return tempfile.TemporaryDirectory(prefix=".scratch-", dir=Path(working).resolve().parent)
+
+
 def stage_script_scratch(stack, folder, archive=None):
     from native_files import relative_parts
 

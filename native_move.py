@@ -236,6 +236,27 @@ def complete(parent, name, holding, destination, new_name, record, dates, on_war
     return installed_signature
 
 
+def give_back(parent, name, holding, destination, new_name, record):
+    """After a move that did not publish anything, put the source back under its own name."""
+    original = record["source"].rsplit(":", 1)[0]
+    published = record["candidate"] or original
+    target = entry_info(destination, new_name)
+    if target is not None and fingerprint(target) != record["before"] and fingerprint(target, stable=True) == published:
+        return
+    held = entry_info(holding, "claimed")
+    if held is None:
+        if fingerprint(entry_info(parent, name)) == record["source"]:
+            clear_record(holding, destination, record)
+        return
+    if fingerprint(held, stable=True) != original or entry_info(parent, name) is not None:
+        return
+    kept = fs.link_exclusive(holding, "claimed", parent, name)
+    os.fsync(parent)
+    if kept:
+        os.unlink("claimed", dir_fd=holding)
+    clear_record(holding, destination, record)
+
+
 def move(parent, name, expected, destination, new_name, dates, on_warning):
     key = json.dumps((name, fs.identity(os.fstat(destination)), new_name), ensure_ascii=True)
     directory = MOVE_RECORD_PREFIX + hashlib.sha256(key.encode()).hexdigest()
@@ -253,7 +274,11 @@ def move(parent, name, expected, destination, new_name, dates, on_warning):
                     and target_unchanged(destination, new_name, previous)):
                 clear_record(holding, destination, previous)
             else:
-                installed = complete(parent, name, holding, destination, new_name, previous, dates, on_warning)
+                try:
+                    installed = complete(parent, name, holding, destination, new_name, previous, dates, on_warning)
+                except (OSError, ValueError):
+                    give_back(parent, name, holding, destination, new_name, previous)
+                    raise
                 current = entry_info(parent, name)
                 if current is None or fingerprint(current) == installed:
                     return installed
@@ -267,17 +292,8 @@ def move(parent, name, expected, destination, new_name, dates, on_warning):
             os.fsync(parent)
         try:
             return complete(parent, name, holding, destination, new_name, record, dates, on_warning)
-        except OSError:
-            # A synchronous failure before publication can restore the verified source.
-            if fingerprint(entry_info(destination, new_name)) == before:
-                if entry_info(holding, "claimed") is not None:
-                    kept = fs.link_exclusive(holding, "claimed", parent, name)
-                    os.fsync(parent)
-                    if kept:
-                        os.unlink("claimed", dir_fd=holding)
-                    clear_record(holding, destination, record)
-                elif fingerprint(entry_info(parent, name)) == expected:
-                    clear_record(holding, destination, record)
+        except (OSError, ValueError):
+            give_back(parent, name, holding, destination, new_name, record)
             raise
 
 

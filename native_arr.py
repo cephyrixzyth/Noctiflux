@@ -3,6 +3,7 @@ import json
 import os
 import re
 import time
+from http.client import HTTPException
 from urllib.parse import quote
 from pathlib import PurePosixPath
 from urllib.request import Request
@@ -10,7 +11,7 @@ from urllib.request import Request
 import media_connections
 from native_variables import expand
 from ordinal_case import ORDINAL_CASE
-from outbound_guard import urlopen
+from outbound_guard import reason, urlopen
 
 RADARR="radarr.refresh"
 SONARR="sonarr.refresh"
@@ -266,14 +267,16 @@ def manual_import(request,path,movie,move):
     return send_command(request,{"name":"ManualImport","files":[item],"importMode":"move" if move else "copy"},60)
 
 
-def execute(kind,model,variables,path,on_poster=None):
+def execute(kind,model,variables,path,on_poster=None,log=lambda message: None):
     movie=kind in (RADARR,RADARR_LANGUAGE,RADARR_LOOKUP,RADARR_IMPORT)
     connection = {"server_url": expand(model.get("server_url") or "",variables).strip(),
                   "access_token": expand(model.get("api_key") or "",variables).strip(),
                   "mapping": model.get("mapping")}
     server, api_key, mapping = media_connections.resolve("Radarr" if movie else "Sonarr", connection)
     server = server.rstrip("/")
+    service = "Radarr" if movie else "Sonarr"
     if not api_key or not server.startswith(("https://","http://")):
+        log(f"Warning: {service} needs a server address and an API key")
         return 2
     def request(endpoint,payload=None):
         data=json.dumps(payload).encode() if payload is not None else None
@@ -288,7 +291,9 @@ def execute(kind,model,variables,path,on_poster=None):
         entry=match_path(entries,path,mapping)
         if not entry and not movie:
             entry=match_series_title(entries,path)
-        if not entry:return 2
+        if not entry:
+            log(f"Info: {service} does not list this file")
+            return 2
         if kind==SONARR_LOOKUP:
             return episode_lookup(request,entry,path,mapping,variables,on_poster)
         if kind==RADARR_LOOKUP:
@@ -306,7 +311,7 @@ def execute(kind,model,variables,path,on_poster=None):
                 name=languages[0].get("name") if languages else None
             else:
                 language=entry.get("originalLanguage")
-                name=language.get("name") if language is not None else ("English" if entry.get("title")=="Dexter" else None)
+                name=(language or {}).get("name")
             if kind==RADARR_LOOKUP:
                 name=(entry.get("originalLanguage") or {}).get("name") or name
             language=None
@@ -331,6 +336,7 @@ def execute(kind,model,variables,path,on_poster=None):
             return 1
         return send_command(request,{"name":"RescanMovie" if movie else "RescanSeries",
                                      ("movieId" if movie else "seriesId"):entry["id"]},30)
-    except (OSError,ValueError,KeyError,TypeError):
+    except (OSError,HTTPException,ValueError,KeyError,TypeError) as error:
+        log(f"Warning: The {service} request failed: {reason(error)}")
         return 2
     return 2
