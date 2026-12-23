@@ -341,7 +341,6 @@ def translate(provider, text, source, target, batch, before, after, progress=Non
 FORGE_TIMESTAMP = re.compile(r"([0-9]{2}:[0-9]{2}:[0-9]{2},[0-9]{3})\s*-->\s*"
                              r"([0-9]{2}:[0-9]{2}:[0-9]{2},[0-9]{3})")
 NUMBERED_REPLY = re.compile(r"^\[?([0-9]+)\]?\s*\|\|\|\s*(.*)$")
-REPLY_PREFIX = re.compile(r"^\[?[0-9]+\]?\s*\|\|\|\s*")
 
 
 def forge_cues(content):
@@ -357,25 +356,33 @@ def forge_cues(content):
     return cues
 
 
-def forge_response(reply, first, stop, *, task_log=None):
+def forge_response(reply, first, stop, line_counts=None, *, task_log=None):
+    """Read `ID ||| translation` lines. A reply without any IDs has to match the request line for line."""
     numbered = {}
-    aligned = []
+    plain = []
+    current = None
     for raw in reply.splitlines():
         line = raw.strip()
+        if not line:
+            continue
         match = NUMBERED_REPLY.fullmatch(line)
-        if match:
-            identifier = int(match[1])
-            if first<=identifier<stop and match[2]:
-                numbered.setdefault(identifier,match[2].strip())
-        text = REPLY_PREFIX.sub("",line).strip()
-        if text and not any(term in text.casefold() for term in ("context","translate")):
-            aligned.append(text)
-    if len(numbered)==stop-first:
-        return [numbered[identifier] for identifier in range(first,stop)]
-    if len(aligned)>=stop-first:
-        return aligned[:stop-first]
+        if not match:
+            plain.append(line)
+            if current is not None and line_counts and len(numbered[current])<line_counts[current-first]:
+                numbered[current].append(line)
+            continue
+        identifier = int(match[1])
+        current = None
+        if first<=identifier<stop and match[2].strip() and identifier not in numbered:
+            numbered[identifier] = [match[2].strip()]
+            current = identifier
+    expected = stop-first
+    if len(numbered)==expected:
+        return ["\n".join(numbered[identifier]) for identifier in range(first,stop)]
+    if not numbered and len(plain)==expected and "|||" not in reply:
+        return plain
     if task_log:
-        task_log(f"Batch {first}-{stop-1}: expected {stop-first} translations, got {len(aligned)}. "
+        task_log(f"Batch {first}-{stop-1}: expected {expected} translations, got {len(numbered) or len(plain)}. "
                  "Rejecting incomplete payload.")
     return None
 
@@ -501,7 +508,8 @@ def translate_forge(provider, content, source, target, batch, before, after, pro
                 reply = complete(provider,messages,error_details=ollama_details)
                 if task_log:
                     task_log("Text Result:\n"+reply)
-                result = forge_response(reply,offset+1,end+1,task_log=task_log)
+                result = forge_response(reply,offset+1,end+1,
+                                        [text.count("\n")+1 for _,text in cues[offset:end]],task_log=task_log)
             except ProviderResponseError as error:
                 status = forge_http_status(error.status)
                 task_log(f"LLM call failed for batch {offset+1}-{end}: Ollama request failed: {status} | {error.body}")

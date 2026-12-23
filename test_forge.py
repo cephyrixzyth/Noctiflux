@@ -163,10 +163,10 @@ class ForgeTests(unittest.TestCase):
     def test_subtitle_generation_splits_outputs_and_reuses_translations(self):
         lines = [(0, 1, "Hello"), (2, 3, "Hola"), (3, 4, "Hola"), (5, 6, "(Music)")]
         from unittest.mock import Mock
-        translate = Mock(return_value="Hi")
+        translate = Mock(return_value=["Hi"])
         result = forge_generate.build_tracks(lines, ["eng", "spa", "spa", None], "eng", "eng",
                                              True, True, translate)
-        translate.assert_called_once_with("Hola", "spa", "eng")
+        translate.assert_called_once_with(["Hola"], "spa", "eng")
         full, forced = result["tracks"]
         self.assertEqual((full["kind"], full["cueCount"]), ("full", 4))
         self.assertEqual((forced["kind"], forced["cueCount"]), ("forced", 2))
