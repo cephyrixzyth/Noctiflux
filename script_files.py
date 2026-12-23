@@ -1,7 +1,8 @@
 """File operations that scripts ask the server to carry out.
 
 A webhook script may only touch paths inside an enabled watched library, and never the data folder.
-A blueprint script may only touch its job's library folder and its job's working folder.
+A blueprint script may only touch its job's working folder and the enabled watched libraries,
+as the worker that runs the job sees them.
 """
 
 import base64
@@ -176,8 +177,28 @@ def transfer(operation, source, target, overwrite):
             shutil.move(source, target)
 
 
+def on_this_worker(folders):
+    """Turn library folders as the server names them into the folders this worker sees."""
+    import native_files
+
+    try:
+        rules = sorted(native_files.mappings().items(), key=lambda rule: len(str(rule[0])), reverse=True)
+    except ValueError:
+        rules = []
+    found = []
+    for folder in folders if isinstance(folders, list) else []:
+        if not isinstance(folder, str):
+            continue
+        for source, target in rules:
+            if Path(folder) == Path(source) or Path(folder).is_relative_to(source):
+                folder = str(Path(target) / Path(folder).relative_to(source))
+                break
+        found.append(folder)
+    return found
+
+
 def job_roots(*folders):
-    """The folders a blueprint script may use: its job's working folder first, then its library."""
+    """The folders a blueprint script may use: its job's working folder first, then the libraries."""
     roots = []
     for folder in folders:
         if isinstance(folder, str) and folder and Path(folder).is_absolute():

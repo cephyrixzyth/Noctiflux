@@ -86,6 +86,32 @@ class JobHelperTests(unittest.TestCase):
             "catch (error) { return files.read_text('here.txt'); }", {"library.path": None})
         self.assertEqual(result["value"], "ok")
 
+    def test_files_reach_the_other_enabled_libraries_the_server_names(self):
+        import file_properties
+
+        other = self.root / "other"
+        other.mkdir()
+        asked = []
+
+        def properties(action, name, value):
+            asked.append(action)
+            return [str(self.library), str(other)] if action == file_properties.SCRIPT_LIBRARIES else None
+
+        code = ("files.write_text(%r, 'a'); files.write_text(%r, 'b');"
+                "try { files.read_text(%r); return 'allowed'; } catch (error) { return 'refused'; }"
+                % (str(other / "one.txt"), str(other / "two.txt"), str(self.outside / "secret.txt")))
+        result, _ = self.run_code(code, {file_properties.ACCESS: properties})
+        self.assertEqual(result["value"], "refused")
+        self.assertEqual((other / "two.txt").read_text(), "b")
+        self.assertEqual(asked.count(file_properties.SCRIPT_LIBRARIES), 1)
+
+    def test_library_folders_follow_the_worker_path_mappings(self):
+        import script_files
+
+        with patch.dict(os.environ, {"NOCTIFLUX_NATIVE_PATH_MAP": '{"/srv/media": "/mnt/media"}'}):
+            self.assertEqual(script_files.on_this_worker(["/srv/media/films", "/srv/other", 7]),
+                             ["/mnt/media/films", "/srv/other"])
+
     def test_http_calls_a_host_the_outbound_guard_allows(self):
         server = ThreadingHTTPServer(("127.0.0.1", 0), Target)
         self.addCleanup(server.server_close)

@@ -460,7 +460,7 @@ def process_jobs(slot, runs):
                 return queue_controls.stopped(con,key)
         def property_access(action,name,value):
             with closing(db()) as con, con:
-                file_scoped = action not in ("notify", "script-cache", *public_statistics.RECORD_ACTIONS)
+                file_scoped = action not in ("notify", "script-cache", file_properties.SCRIPT_LIBRARIES, *public_statistics.RECORD_ACTIONS)
                 if ((library_uid == libraries.MANUAL_LIBRARY_UID and file_scoped) or
                         action in public_statistics.RECORD_ACTIONS or action in file_properties.TAG_NAME_ACTIONS
                         or action in file_properties.TAG_IDENTIFIER_ACTIONS or action in ("append-tags", "replace-tags", file_properties.COMIC_INFO_SOURCE,

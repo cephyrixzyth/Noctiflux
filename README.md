@@ -62,7 +62,7 @@ Scripts also get these helpers:
 - `cache.get(key)` and `cache.set(key, value, minutes)` keep a value between runs. `minutes` is optional.
 - `noctiflux.status()` answers the queue counts.
 
-Blueprint scripts also get `files` and `http`, described below. Their `files` reaches the job's working folder and the job's library folder, on the worker that runs the job, and a relative path belongs to the working folder. Their `http` can call any host the outbound guard allows.
+Blueprint scripts also get `files` and `http`, described below. Their `files` reaches the job's working folder and every enabled watched library, on the worker that runs the job. A worker's path mappings are applied to the library folders, and a relative path belongs to the working folder. Their `http` can call any host the outbound guard allows.
 
 Webhook scripts get `request` (`method`, `path`, `ip`, `content_type`, `json`, `form`, `body`, `query`, `headers`), `response` (`response.status = 201`, `response.set_header(name, value)`), `log`, `vars`, `notify` and `noctiflux` (`status()`, `process_file(path)`), and two more helpers:
 

@@ -583,9 +583,20 @@ def run_flow_code(code, variables, path, original, log, *, arguments=None, entry
     import script_files
     import webhook_http
 
-    roots = script_files.job_roots(temp, variables.get("library.path"))
+    roots = []
 
     def file_access(message):
+        if not roots:
+            # Asked once, at the first file call: the working folder, the job's library, then the other libraries.
+            folders = [temp, variables.get("library.path")]
+            if properties:
+                from file_properties import SCRIPT_LIBRARIES
+
+                try:
+                    folders += script_files.on_this_worker(properties(SCRIPT_LIBRARIES, None, None))
+                except (OSError, ValueError):
+                    log("Warn: The list of libraries is unavailable, so files reaches only this job's folders")
+            roots.extend(script_files.job_roots(*folders))
         return script_files.run(None, None, message, roots=roots)
 
     def http_access(message):
