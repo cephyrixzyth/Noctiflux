@@ -14,6 +14,7 @@ import stat
 import subprocess
 import sys
 import tempfile
+import time
 from pathlib import Path
 from urllib.parse import urlsplit
 from urllib.request import HTTPRedirectHandler, Request, build_opener
@@ -27,6 +28,7 @@ ARCHIVE_LIMIT = 512 * 1024 * 1024
 EXTRACT_LIMIT = 2 * ARCHIVE_LIMIT
 CHUNK = 1024 * 1024
 CHECK_INTERVAL = 15
+RETRY_REJECTED = 60 * 60
 PREFIX = b"Noctiflux worker release v1\n"
 MANIFEST_ROUTE = "/node/worker-update"
 ARCHIVE_ROUTE = MANIFEST_ROUTE + "/archive"
@@ -248,7 +250,7 @@ def stage_release(target, document, source, check_entry, *, publish=False):
             while remaining:
                 chunk = source.read(min(CHUNK, remaining))
                 if not chunk:
-                    raise ValueError("Release download was incomplete")
+                    raise OSError("Release download was incomplete")
                 output.write(chunk)
                 digest.update(chunk)
                 remaining -= len(chunk)
@@ -286,6 +288,7 @@ class Updater:
         self.directory.mkdir(parents=True, exist_ok=True, mode=0o700)
         self.active = self.directory / "active.json"
         self.pending = None
+        self.rejected = {}
 
     def verify(self, document):
         verify_document(self.key, document)
@@ -322,9 +325,20 @@ class Updater:
         self.verify(document)
         if maintenance.components(document["version"]) <= maintenance.components(maintenance.VERSION):
             return None
+        if time.monotonic() < self.rejected.get(document["sha256"], 0):
+            return None
+
+        def starts(directory, version):
+            try:
+                self.check_entry(directory, version)
+            except (ValueError, OSError, subprocess.SubprocessError):
+                # The same archive would fail again. Wait before fetching it once more.
+                self.rejected = {document["sha256"]: time.monotonic() + RETRY_REJECTED}
+                raise
+
         target = self.installation(document)
         with self.request(ARCHIVE_ROUTE, **{"X-Worker-Release": document["sha256"]}) as response:
-            stage_release(target, document, response, self.check_entry)
+            stage_release(target, document, response, starts)
         return document
 
     @staticmethod
