@@ -462,20 +462,6 @@ class NativeMediaTests(unittest.TestCase):
             self.assertEqual(metadata["Audio Language"],"eng")
             self.assertEqual(metadata["Video FramesPerSecond"],8)
             self.assertIsInstance(metadata["Duration"],native.VideoTimeSpan)
-            import native_csharp
-            if native_csharp.sdk():
-                from native_shell import digest
-                code = ('Vars["probeDuration"] = Job.OriginalMetadata["Duration"]; '
-                        'return Job.Metadata["Video FramesPerSecond"] is float '
-                        '&& Vars["video_info.fps"] is float && Vars["video.frames_per_second"] is float '
-                        '&& Vars["video_info.audio.channels"] is float && Vars["video.duration"] is double '
-                        '&& Vars["video_info.width"] is int && Vars["video_info.original_duration"] is TimeSpan '
-                        '&& Vars["probeDuration"] is TimeSpan ? 1 : 2;')
-                with patch.dict(os.environ,NOCTIFLUX_TRUSTED_SHELL_DIR=temp):
-                    (root/(digest(code)+".cs")).write_text(code)
-                    self.assertEqual(native_csharp.execute({"code":code,"outputs":2},state,temp,
-                                                           lambda _:None,identities=identities),1)
-                    self.assertIsInstance(state["probeDuration"],native.VideoTimeSpan)
             silent = root / "silent.mkv"
             subprocess.run(["ffmpeg","-nostdin","-v","error","-i",str(media),"-map","0:v",
                             "-c","copy",str(silent)],check=True)

@@ -51,7 +51,6 @@ _EXPLICIT_ORIGINAL_RESTORE = object()
 _SELECTED_LOCATION = object()
 _PATTERN_PUBLISHED_SPELLING = object()
 _PATTERN_SCRIPT_SOURCE = object()
-_CSHARP_SCRATCH_SELECTION = object()
 _SCRIPT_WORKING_SIZE = object()
 _SELECTED_SOURCE = object()
 _RENAMED_ORIGINAL = object()
@@ -64,14 +63,9 @@ _WINDOWS_SELECTION_MAPPING = object()
 _WINDOWS_RECORDED_SELECTION = object()
 _ITERATOR_OUTPUT_SOURCE = object()
 _ITERATOR_ORIGINAL = object()
-_CSHARP_SOURCE_EDITS = object()
-_CSHARP_ORIGINAL_EDIT = object()
-_CSHARP_EDITED_SIZE = object()
 _SHELL_ORIGINAL_FILE = object()
 _SHELL_SOURCE = object()
 _SHELL_SCRATCH_SELECTION = object()
-_CSHARP_MISSING_WORKING = object()
-_CSHARP_MISSING_ORIGINAL = object()
 _SCRIPT_MEASURED_FOLDER = object()
 _THUMBNAIL_SET = object()
 _VIDEO_INFO_LOADED = object()
@@ -717,7 +711,7 @@ def script_source_paths(stack, path, original, variables, provenance):
     def checked_source(root, relative, signature):
         parts = native_files.relative_parts(relative)
         location = Path(root).joinpath(*parts)
-        expected = variables.get(_CSHARP_SOURCE_EDITS, {}).get(location, signature)
+        expected = signature
         parent = stack.enter_context(library_inputs.parent_directory(Path(root), parts[:-1]))
         with library_inputs.open_file(parent, parts[-1], expected) as reader:
             checked = native_files.signature(os.fstat(reader.fileno()))
@@ -759,10 +753,6 @@ def script_source_paths(stack, path, original, variables, provenance):
                 source = checked_source(root, relative, provenance["signature"])
         except (OSError, ValueError):
             pass
-    if missing_original := variables.get(_CSHARP_MISSING_ORIGINAL):
-        source = missing_original[0], None, None, None
-    if (missing := variables.get(_CSHARP_MISSING_WORKING)) and missing[0] == path:
-        return source, (missing[1], None, None, None)
     if path == original or variables[_ORIGINAL_WORKING]:
         return source, source
     if (selected := variables.get(_SELECTED_SOURCE)) and selected[0] == path and (facts := selected[1]):
@@ -900,15 +890,6 @@ def initialize_script_file_folder_sizes(variables, original, working):
         if folder not in measured:
             measured[folder] = Int64(script_folder_size(directory))
         variables[field] = measured[folder]
-
-
-def csharp_missing_working_file(original, physical, logical, variables):
-    deleted = Path(original).with_name(".missing-csharp-source-" + uuid.uuid4().hex)
-    variables[_CSHARP_MISSING_WORKING] = (deleted, physical)
-    variables[_DELETED_WORKING] = deleted
-    variables[_SELECTED_LOCATION] = (deleted, Path(logical))
-    variables[_ORIGINAL_WORKING] = False
-    return DeleteWorkingFile(deleted, logical_result=(logical, variables[_WORKING_SIZES][1]))
 
 
 def valid_name(name):
@@ -1399,12 +1380,12 @@ def iterate(steps, get_name, get_path, source_name=None, on_node=None, on_error=
     from native_plugins import metadata_payload
     configured = (library_context or {}).get("agentUid") or os.environ.get("NOCTIFLUX_AGENT_UID")
     agent_uid = uuid.UUID(configured) if configured else uuid.uuid5(uuid.NAMESPACE_URL, "noctiflux:agent:"+agent_name)
-    from interchange import CSHARP, LOG_CONTAINS
+    from interchange import LOG_CONTAINS
     from native_javascript import inline_node, name_from_element
 
     plans = steps.get("definitions",{}).values() if isinstance(steps,dict) and "definitions" in steps else (steps,)
     searchable = any(
-        node.get("native") in (LOG_CONTAINS, CSHARP) or name_from_element(node.get("native")) or inline_node(node)
+        node.get("native") == LOG_CONTAINS or name_from_element(node.get("native")) or inline_node(node)
         for plan in plans if isinstance(plan,dict) for node in plan.get("nodes",[]))
     if not searchable and isinstance(steps, dict):
         searchable = any(doc.get("language") == 4
@@ -1697,9 +1678,7 @@ def iterate(steps, get_name, get_path, source_name=None, on_node=None, on_error=
         shell = variables.get(_SHELL_ORIGINAL_FILE)
         if shell and shell.original_size is not None:
             on_reported_size(shell.original_size, shell_input=True)
-        if (edited := variables.get(_CSHARP_EDITED_SIZE)) and edited[0] == get_path():
-            on_reported_size(edited[1], csharp_edit=True)
-        elif shell and shell.path == get_path():
+        if shell and shell.path == get_path():
             if shell.path.is_file() and shell.path.stat().st_size != shell.size:
                 on_reported_size(shell.size, shell_edit=True)
         elif (size := variables.get(_SCRIPT_WORKING_SIZE)) and size[0] == get_path():
@@ -2099,13 +2078,11 @@ def _iterate(steps, get_name, get_path, variables, definitions, original_name, o
                     and _COMIC_SOURCE_SNAPSHOT not in variables and _DELETED_WORKING not in variables)
             published = variables.get(PUBLISHED_WORKING)
             selected = variables.get(_SELECTED_DATES)
-            edited = variables.get(_CSHARP_EDITED_SIZE)
             flac = variables.get(_FLAC_OUTPUT_NAME)
             shell = variables.get(_SHELL_ORIGINAL_FILE)
             shell_selection = variables.get(_SHELL_SCRATCH_SELECTION)
             if completing and (access_deferred or reference is not None
                                or working[1] and working[1] == variables.get(_DELETED_WORKING)
-                               or edited and edited[0] == working[1]
                                or flac and flac[0] == working[1]
                                or shell and shell.path == working[1]
                                or shell_selection and shell_selection[0] == working[1]
@@ -2272,7 +2249,6 @@ def run_iterator(node, child, variables, definitions, parent_path, parent_name, 
         local.pop(_SELECTED_SOURCE, None)
         local.pop(_WINDOWS_SELECTION_SPELLING, None)
         local.pop(_PATTERN_SCRIPT_SOURCE, None)
-        local.pop(_CSHARP_SCRATCH_SELECTION, None)
         local.pop(_RENAMED_ORIGINAL, None)
         local.pop(_RENAMED_SIGNATURE, None)
         local.pop(_SELECTED_DATES, None)
@@ -2282,9 +2258,6 @@ def run_iterator(node, child, variables, definitions, parent_path, parent_name, 
         local.pop(_ITERATOR_ORIGINAL, None)
         local.pop(_REMOVED_ORIGINAL, None)
         local.pop(_DELETED_WORKING, None)
-        local.pop(_CSHARP_MISSING_WORKING, None)
-        local.pop(_CSHARP_MISSING_ORIGINAL, None)
-        local.pop(_CSHARP_ORIGINAL_EDIT, None)
         local.pop(_SHELL_ORIGINAL_FILE, None)
         local.pop(_SHELL_SOURCE, None)
         local.pop(_SHELL_SCRATCH_SELECTION, None)
@@ -2706,15 +2679,7 @@ def restore_original_working_file(original, variables, on_name, *, keep_previous
     removal = variables.get(_REMOVED_ORIGINAL)
     if removal is None and relocated_rename(variables):
         removal = (None, Path(original).with_name(".moved-original-" + uuid.uuid4().hex))
-    if missing := variables.get(_CSHARP_MISSING_ORIGINAL):
-        variables["file.size"] = 0
-        variables[_WORKING_SIZES] = (0, variables[_WORKING_SIZES][1])
-        operation = csharp_missing_working_file(original, *missing, variables)
-        yield operation
-        restored = operation.path
-        if on_name:
-            on_name(variables["file.original.name"])
-    elif removal is None:
+    if removal is None:
         if retained := variables.get(_RETAINED_FOLDER_SOURCE):
             from folder_input import RetainedFolderSnapshot
 
@@ -2723,17 +2688,6 @@ def restore_original_working_file(original, variables, on_name, *, keep_previous
             restored = snapshot.output_path
             variables["file.size"] = 0
             variables[_WORKING_SIZES] = (0, 0)
-            if on_name:
-                on_name(variables["file.original.name"])
-        elif edited := variables.get(_CSHARP_ORIGINAL_EDIT):
-            import library_inputs
-
-            physical, expected = edited
-            with library_inputs.parent_directory(physical.parent) as parent:
-                with library_inputs.open_file(parent, physical.name, expected) as reader:
-                    restore = native_files.EditedScriptInput(reader, expected)
-                    yield restore
-            restored = restore.output_path
             if on_name:
                 on_name(variables["file.original.name"])
         elif snapshot := variables.get(_COMIC_SOURCE_SNAPSHOT):
@@ -2770,7 +2724,7 @@ def restore_original_working_file(original, variables, on_name, *, keep_previous
             on_name(variables["file.original.name"])
     if restored_shell is None:
         variables.pop(_WORKING_IDENTITY,None)
-    variables[_ORIGINAL_WORKING] = removal is None and not missing
+    variables[_ORIGINAL_WORKING] = removal is None
     identities = variables[_RUN_IDENTITIES]
     if identities.get("OriginalMetadata") is not None:
         from native_plugins import update_metadata_revision
@@ -2788,7 +2742,7 @@ def _run_native(node, name, path, original, original_name, source_name, variable
                 caller_continues=False, *, native_document=False):
     import native_files
     import native_variables
-    from interchange import DROP_MOVE, FOLDER_DATE, FILE_DATE, TOUCH, RENAMER, PATTERN_REPLACE, PATTERN_MATCH, SET_WORKING_FILE, WRITE_TEXT, MOVE_FOLDER, CREATE_FOLDER, FOLDER_EXISTS, HARD_LINKS, AGENT, LIBRARY, CHECKSUMS, BUILDER_TYPES, CONVERT_TYPES, EXTENSION, FILE_TYPES, FAIL_MATCH, MATCH, LOG, LOG_CONTAINS, LOG_IMAGE, NOTIFICATION, APPRISE, DISCORD, GOTIFY, PUSHBULLET, PUSHOVER, TELEGRAM, HTML_LINKS, HTML_IMAGES, PDF_CONTAINS, PDF_MATCHES, PDF_TO_TEXT, OUTPUT_PATH, SET_THUMBNAIL, LOG_VARIABLES, RANDOM, SLEEP, CSHARP, NEXTCLOUD_TYPES, TMDB_TYPES, URL_TYPES, VARIABLE_TYPES, PROPERTY_TYPES
+    from interchange import DROP_MOVE, FOLDER_DATE, FILE_DATE, TOUCH, RENAMER, PATTERN_REPLACE, PATTERN_MATCH, SET_WORKING_FILE, WRITE_TEXT, MOVE_FOLDER, CREATE_FOLDER, FOLDER_EXISTS, HARD_LINKS, AGENT, LIBRARY, CHECKSUMS, BUILDER_TYPES, CONVERT_TYPES, EXTENSION, FILE_TYPES, FAIL_MATCH, MATCH, LOG, LOG_CONTAINS, LOG_IMAGE, NOTIFICATION, APPRISE, DISCORD, GOTIFY, PUSHBULLET, PUSHOVER, TELEGRAM, HTML_LINKS, HTML_IMAGES, PDF_CONTAINS, PDF_MATCHES, PDF_TO_TEXT, OUTPUT_PATH, SET_THUMBNAIL, LOG_VARIABLES, RANDOM, SLEEP, NEXTCLOUD_TYPES, TMDB_TYPES, URL_TYPES, VARIABLE_TYPES, PROPERTY_TYPES
     import native_javascript
     import native_shell
     from interchange import INPUT_FOLDER
@@ -3482,11 +3436,8 @@ def _run_native(node, name, path, original, original_name, source_name, variable
         if not (windows_selection and windows_selection[0] == path and selected and selected[0] == path
                 and selection_key is _SELECTED_SOURCE):
             windows_selection = None
-        if (csharp := variables.get(_CSHARP_SCRATCH_SELECTION)) and csharp[0] == path:
-            temporary = csharp[1]
-        else:
-            context = variables.get(_SCRIPT_CONTEXT)
-            temporary = Path(context["TempPath"]) if context else None
+        context = variables.get(_SCRIPT_CONTEXT)
+        temporary = Path(context["TempPath"]) if context else None
         if (temporary is not None or windows_selection) and selected and selected[0] == path and (facts := selected[1]):
             physical = selected[2] or Path(facts["root"], facts["relative"])
             reported = Path(variables["file.path"])
@@ -3769,121 +3720,6 @@ def _run_native(node, name, path, original, original_name, source_name, variable
             capture_failed_working_file(failure, path, reference, variables)
         if failure is not None:
             raise failure
-        if port == 0:
-            raise _CompleteFlow()
-    elif kind == CSHARP:
-        if saved_language and not node["model"]["code"]:
-            if variables[_LOG]:
-                variables[_LOG](node["id"], "Error: No code")
-            failure = ScriptFlowFailure("No code", "No code")
-            failure.part = node["id"]
-            failure.retained_input = variables[_ORIGINAL_WORKING] and _RENAMED_ORIGINAL not in variables
-            capture_failed_working_file(failure, path, reference, variables)
-            raise failure
-        from native_shell import literal_script_output
-        port = None if saved_language else literal_script_output(kind, node["model"])
-        if port is None:
-            from native_csharp import execute
-            from file_properties import ACCESS
-            from native_plugins import metadata_changes_from_script, metadata_payload
-            identities = variables[_RUN_IDENTITIES]
-            prior_metadata = metadata_payload(identities)
-            progress = variables.get(_STEP_PROGRESS)
-            step_info = variables.get(_STEP_INFO)
-            active_part = variables.get(_ITERATOR_PARENT, node["id"])
-            selected = []
-            with ExitStack() as stack:
-                live_original, live_working = script_source_paths(stack, path, original, variables, provenance)
-                if _FOLDER_INPUT_SIZE not in variables:
-                    initialize_script_file_folder_sizes(variables, live_original, live_working)
-                reported_original = live_original[0] if live_original else None
-                reported_working, source_directory, source_leaf, initial_stamp = live_working or (None, None, None, None)
-                script_input, scratch = stack.enter_context(native_shell.script_input(
-                    path, original, name, node["model"])) if reported_working is None else (reported_working, None)
-                scoped = FOLDER_VARIABLE_SCOPE in variables or reported_original is not None or reported_working is not None
-                try:
-                    port = execute(node["model"], variables, Path(path).parent,
-                                   lambda message: variables[_LOG] and variables[_LOG](node["id"], message),
-                                   notify=variables.get(ACCESS), original_file=original,
-                                   working_file=reference.reference if reference else script_input,
-                                   reported_original=reported_original, sizes=variables.get(_WORKING_SIZES, (0, 0)),
-                                   original_directory=_FOLDER_INPUT_SIZE in variables,
-                                   working_directory=_FOLDER_INPUT_SIZE in variables,
-                                   identities=identities, local_root=variables[_RUN_TEMP_ROOT],
-                                   file_properties=variables[ACCESS]("list-properties", None, None) if variables.get(ACCESS) else None,
-                                   thumbnail_set=variables.get(_THUMBNAIL_SET, False), previous_log=variables[_LOG_LINES],
-                                   on_log_entry=(lambda message, history: variables[_LOG](node["id"], message, history))
-                                   if variables[_LOG] else None,
-                                   on_progress=partial(progress, node["id"]) if progress else None,
-                                   on_step_info=partial(step_info, active_part) if step_info else None,
-                                   cancelled=variables.get(_CANCELLED), named=bool(saved_language),
-                                   on_working_state=lambda target, keep, sizes: selected.append((target, keep, sizes)))
-                finally:
-                    metadata_changes_from_script(prior_metadata, identities)
-                if source_directory is not None and 0 <= port <= node["model"]["outputs"]:
-                    import library_inputs
-
-                    try:
-                        source_reader = stack.enter_context(library_inputs.open_file(source_directory, source_leaf))
-                    except FileNotFoundError:
-                        logical = variables["file.path"]
-                        if reported_original == reported_working:
-                            variables[_CSHARP_MISSING_ORIGINAL] = (reported_working, variables["file.original.path"])
-                            variables.pop(_CSHARP_ORIGINAL_EDIT, None)
-                        if not selected:
-                            operation = csharp_missing_working_file(original, reported_working, logical, variables)
-                            yield operation
-                            variables[_WORKING_IDENTITY] = (name, operation.path)
-                    else:
-                            updated = native_files.signature(os.fstat(source_reader.fileno()))
-                            if updated != initial_stamp:
-                                edits = variables.get(_CSHARP_SOURCE_EDITS, {})
-                                variables[_CSHARP_SOURCE_EDITS] = {**edits, reported_working: updated}
-                                if reported_original == reported_working:
-                                    variables[_CSHARP_ORIGINAL_EDIT] = (reported_working, updated)
-                                if not selected:
-                                    refresh = native_files.EditedScriptInput(source_reader, updated)
-                                    yield refresh
-                                    variables[_WORKING_IDENTITY] = (name, refresh.output_path)
-                                    variables[_SELECTED_LOCATION] = (refresh.output_path, Path(variables["file.path"]))
-                                    if (source := variables.get(_SELECTED_SOURCE)) and source[0] == path and source[1]:
-                                        variables[_SELECTED_SOURCE] = (refresh.output_path, {**source[1], "signature": updated}, *source[2:])
-                                    if _FOLDER_INPUT_SIZE not in variables:
-                                        variables[_CSHARP_EDITED_SIZE] = (refresh.output_path, variables[_WORKING_SIZES][1])
-                if selected:
-                    target, keep, sizes = selected[-1]
-                    mapped_target = None
-                    if target is None:
-                        yield from restore_original_working_file(original, variables, on_name)
-                    else:
-                        temporary = Path(original).resolve().parent
-                        authored = Path(target)
-                        private = authored.is_relative_to(temporary) and not reserved_working_file(authored, original)
-                        if os.name == "nt" and not private:
-                            mapped_target = native_files.windows_mapped_server_path(target)
-                        capture = mapped_target or scoped or (
-                            os.name == "nt" and variables[_TRANSFERRED_INPUT]
-                            and temporary.is_relative_to(variables[_RUN_WORKSPACE]) and private)
-                        if capture and not WORKING_REFERENCE.match(target):
-                            staged = yield from select_working_file(mapped_target or target, path, variables, keep,
-                                                                   script_part=active_part)
-                            if private:
-                                variables[_CSHARP_SCRATCH_SELECTION] = (staged, temporary)
-                        else:
-                            yield from select_script_working_file(target, path, scratch, variables, node["id"],
-                                                                  keep_previous=keep)
-                    if scoped or mapped_target:
-                        variables[_WORKING_SIZES] = sizes
-                    active_file = target or reported_original
-                    if (_FOLDER_INPUT_SIZE not in variables and active_file
-                            and not WORKING_REFERENCE.match(str(active_file))):
-                        variables[_SCRIPT_MEASURED_FOLDER] = Path(active_file).parent
-            if variables[_RUN_IDENTITIES].get("ThumbnailSet"):
-                variables[_THUMBNAIL_SET] = True
-        if port is None or port < 0:
-            raise ValueError("Unsupported script or negative script result")
-        if port > node["model"]["outputs"]:
-            raise ValueError(f"Unexpected output: {port}")
         if port == 0:
             raise _CompleteFlow()
     elif kind in native_shell.SCRIPT_TYPES:

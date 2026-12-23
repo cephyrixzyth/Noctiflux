@@ -756,7 +756,6 @@ def handle(handler, con, data, claim_query):
     optimization = None
     folder_output_bytes = None
     working_output_bytes = None
-    csharp_edited_size = None
     shell_edited_size = None
     shell_original_size = None
     tagged_source_size = None
@@ -821,14 +820,6 @@ def handle(handler, con, data, claim_query):
                         or not 0 <= int(working_size) < 2**63 or remaining > 1):
                     raise ValueError("Invalid reported working file size")
                 working_output_bytes = int(working_size)
-            if (edited_size := handler.headers.get("X-CSharp-Edited-Output-Bytes")) is not None:
-                from native_files import needs_csharp_source
-
-                plan, = con.execute("SELECT steps FROM jobs WHERE id=?", (key,)).fetchone()
-                if (not edited_size.isascii() or not edited_size.isdecimal() or len(edited_size) > 19
-                        or not 0 <= int(edited_size) < 2**63 or not needs_csharp_source(json.loads(plan))):
-                    raise ValueError("Invalid C# working file size")
-                csharp_edited_size = int(edited_size)
             shell_sizes = (handler.headers.get("X-Shell-Edited-Output-Bytes"),
                            handler.headers.get("X-Shell-Original-Bytes"))
             if any(value is not None for value in shell_sizes):
@@ -1038,7 +1029,7 @@ def handle(handler, con, data, claim_query):
         if status=="Complete" and optimization:
             con.execute("UPDATE report_jobs SET optimization=? WHERE job=?",(json.dumps(optimization),key))
         reporting.record_sizes(con,key,folder,measured,folder_output_bytes=folder_output_bytes,
-                               working_output_bytes=working_output_bytes, csharp_edited_size=csharp_edited_size,
+                               working_output_bytes=working_output_bytes,
                                shell_edited_size=shell_edited_size, shell_original_size=shell_original_size,
                                current_original_size=current_original_size, tagged_source_size=tagged_source_size)
         if status == "Complete":
@@ -1276,8 +1267,7 @@ def remember_mapped_script_selection(con, job, lease, report):
                 script = native_javascript.saved_document(kind, plan.get("scriptBundle"))
                 model = node.get("settings") or {}
                 if not (kind == native_javascript.INLINE and native_javascript.inline_node({"native": kind, "model": model})
-                        or kind == native_shell.SAVED_SCRIPT_TYPES[4] and isinstance(model.get("code"), str)
-                        or script and script.get("language", 0) in (0, 4)):
+                        or script and script.get("language", 0) == 0):
                     return False
             settings["scriptSelection"] = {"part": part, "path": logical, "rename": rename}
             con.execute("UPDATE agent_lease_files SET settings=? WHERE token=?", (json.dumps(settings), lease))
@@ -1775,8 +1765,6 @@ def work(server, node, token, once, shutdown=None, capacity=None):
                             headers["X-Linked-Folder-Output-Bytes"] = str(outcome.folder_output_bytes)
                         if outcome.reported_working_size is not None:
                             headers["X-Working-Output-Bytes"] = str(outcome.reported_working_size)
-                        if outcome.csharp_edited_size is not None:
-                            headers["X-CSharp-Edited-Output-Bytes"] = str(outcome.csharp_edited_size)
                         if outcome.shell_edited_size is not None:
                             headers["X-Shell-Edited-Output-Bytes"] = str(outcome.shell_edited_size)
                         if outcome.shell_original_size is not None:

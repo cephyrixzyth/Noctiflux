@@ -1457,10 +1457,9 @@ class LibraryTest(unittest.TestCase):
     def test_first_claim_backfills_source_for_existing_script_jobs(self):
         import agents
         import app
-        from interchange import CSHARP
         from native_javascript import INLINE
 
-        for kind in (CSHARP, INLINE):
+        for kind in (INLINE,):
             with self.subTest(script=kind), tempfile.TemporaryDirectory() as directory:
                 root = Path(directory).resolve()
                 watched = root / "watched"

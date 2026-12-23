@@ -719,7 +719,6 @@ def process_jobs(slot, runs):
             reporting.record_sizes(con,key,folder,measured,
                                    folder_output_bytes=outcome.folder_output_bytes if has_output else None,
                                    working_output_bytes=outcome.reported_working_size if has_output else None,
-                                   csharp_edited_size=outcome.csharp_edited_size if has_output else None,
                                    shell_edited_size=outcome.shell_edited_size if has_output else None,
                                    shell_original_size=shell_input_bytes, current_original_size=current_original_size,
                                    tagged_source_size=outcome.tagged_source_size if has_output else None)

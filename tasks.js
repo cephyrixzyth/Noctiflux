@@ -14,8 +14,8 @@
   const presetFor=mask=>schedulePresets.find(preset=>preset.mask===mask)
   const quarterLabel=quarter=>String(Math.floor(quarter/4)).padStart(2,'0')+':'+String(quarter%4*15).padStart(2,'0')
   const quarterTimes=value=>value.split(',').map(x=>x.trim()).filter(Boolean)
-  const languages=['JavaScript','Shell','Batch','PowerShell','C#']
-  const extensions=['.js','.sh','.bat','.ps1','.cs']
+  const languages=['JavaScript','Shell','Batch','PowerShell']
+  const extensions=['.js','.sh','.bat','.ps1']
   let state, refs, last=''
   function runWindow(title){
     const dialog=el('dialog'),heading=el('h2',title),close=button('Close',()=>dialog.close())
@@ -108,7 +108,7 @@
     form.append(el('h2','Import script'))
     const file=field(form,'Script file','input');file.type='file';file.required=true
     const kind=field(form,'Script type','select');menu(kind,[['Blueprint',0],['System',1],['Shared',2]],0)
-    kind.onchange=()=>{file.accept=kind.value==='2'?'.js':[...extensions,'.csx'].join(',')}
+    kind.onchange=()=>{file.accept=kind.value==='2'?'.js':extensions.join(',')}
     kind.onchange()
     const footer=el('footer'),save=el('button','Import');save.className='hot'
     footer.append(button('Cancel',()=>dialog.close()),save);form.append(error,footer);error.setAttribute('role','alert')

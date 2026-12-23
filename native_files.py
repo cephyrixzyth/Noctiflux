@@ -458,10 +458,9 @@ def posix_backslash_leaf(value):
             and all(leaf(part) and ":" not in part for part in value.split("\\")))
 
 
-def needs_script_source(steps, *, csharp_only=False):
+def needs_script_source(steps):
     if not isinstance(steps, dict) or steps.get("nativeDraft"):
         return False
-    from interchange import CSHARP
     from native_javascript import inline_node, saved_document
     from native_shell import SAVED_SCRIPT_TYPES
 
@@ -473,16 +472,10 @@ def needs_script_source(steps, *, csharp_only=False):
         for node in plan.get("nodes", []):
             kind = node.get("native")
             document = saved_document(kind, bundle)
-            if kind == CSHARP or document and document.get("language") == 4:
-                return True
-            if not csharp_only and (kind == SAVED_SCRIPT_TYPES[1] or inline_node(node)
-                                    or document and (document.get("language") or 0) in (0, 1)):
+            if (kind == SAVED_SCRIPT_TYPES[1] or inline_node(node)
+                    or document and (document.get("language") or 0) in (0, 1)):
                 return True
     return False
-
-
-def needs_csharp_source(steps):
-    return needs_script_source(steps, csharp_only=True)
 
 
 def needs_provenance(steps,include_optional=False):

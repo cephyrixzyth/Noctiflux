@@ -884,8 +884,6 @@ def command_action(step, bundle):
 
 
 def command_readiness(step):
-    from native_csharp import sdk
-
     language = native_shell.COMMAND_TYPES[step["kind"]]
     if language == 1 and os.name == "nt":
         return "Cannot run a shell file on Windows"
@@ -896,8 +894,6 @@ def command_readiness(step):
         if name := step.get("script_name"):
             return f"Flow script needs an identical operator-installed copy: {name}"
         return "Script requires an identical operator-installed copy on this worker"
-    if language == 4 and not sdk():
-        return "C# function requires a .NET 10 SDK"
     return None
 
 
@@ -995,30 +991,15 @@ def execute_command(data, job, step, fields, log):
         original_name = PurePosixPath(origin.replace(chr(92),"/"))
         fields.setdefault("file.original.file_name",original_name.name)
         fields.setdefault("file.original.file_stem",original_name.stem)
-    physical = (native_shell.script_input(working,original,name,model,preserve_name=language == 4)
+    physical = (native_shell.script_input(working,original,name,model,)
                 if reference is None and working.is_file() else nullcontext((working,None)))
     target, keep_previous = None, False
     with physical as (script_input,_):
-        if language == 4:
-            from native_csharp import execute
-
-            size = working.stat().st_size if reference is None and working.is_file() else 0
-            last_valid = last_working_size(original_size,current)
-            selected = []
-            port = execute(model,fields,folder,log,original_file=original,working_file=reference or script_input,
-                           sizes=(size,last_valid),previous_log=fields.get("fail.log","").splitlines(),
-                           named=bool(step.get("script_name")),
-                           on_working_file=lambda path,keep:selected.append((path,keep)))
-            if selected:
-                target,keep_previous = selected[-1]
-        else:
-            prepared = fields.copy()
-            if not str(prepared.get("FailureReason") or "").strip():
-                prepared.pop("FailureReason",None)
-            port,target = native_shell.execute(language,model,script_input,original,prepared,
-                                               source_name=origin,log=log,named=True,logical_working=reference is not None)
-        if port == -1 and language == 4:
-            raise ValueError("C# function failed")
+        prepared = fields.copy()
+        if not str(prepared.get("FailureReason") or "").strip():
+            prepared.pop("FailureReason",None)
+        port,target = native_shell.execute(language,model,script_input,original,prepared,
+                                           source_name=origin,log=log,named=True,logical_working=reference is not None)
         if not 0 <= port <= model["outputs"]:
             raise ValueError(f"Unexpected output: {port}")
         if target is not None:

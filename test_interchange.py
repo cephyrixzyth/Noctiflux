@@ -22,7 +22,7 @@ class InterchangeTests(unittest.TestCase):
                                           links=[dict(input=1, output=n, target=dst) for n, dst in links]))
 
     def test_literal_script_ports_and_draft_preservation(self):
-        for kind, code in ((ff.CSHARP, "return 2;"), (ff.POWERSHELL, "exit 2"), (ff.BATCH, "@exit /b 2")):
+        for kind, code in ((ff.POWERSHELL, "exit 2"), (ff.BATCH, "@exit /b 2")):
             with self.subTest(kind=kind):
                 part = self.doc["steps"][1]
                 part.update(element=kind, type="process", settings={"code":code, "outputs":2})
@@ -69,10 +69,9 @@ class InterchangeTests(unittest.TestCase):
 
         examples = ((ff.SHELL, 'echo "fixture"\nexit 2', ".sh"),
                     (ff.BATCH, 'ECHO fixture\nEXIT /B 2', ".bat"),
-                    (ff.POWERSHELL, 'Write-Output "fixture"\nexit 2', ".ps1"),
-                    (ff.CSHARP, 'Console.WriteLine("fixture");\nreturn 2;', ".cs"))
+                    (ff.POWERSHELL, 'Write-Output "fixture"\nexit 2', ".ps1"))
         with TemporaryDirectory() as directory, patch.dict(os.environ, NOCTIFLUX_TRUSTED_SHELL_DIR=directory):
-            with patch("native_csharp.sdk", return_value="/fixture/dotnet"):
+            if True:
                 for kind, code, suffix in examples:
                     with self.subTest(kind=kind):
                         part = self.doc["steps"][1]

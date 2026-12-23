@@ -1867,11 +1867,9 @@ def queued_original_variables(con, key):
 
 
 def executed_path_selection(con, key, attempt, plan, location):
-    from agent_flow_plans import SCRIPT_SNAPSHOTS, queued_native_documents
-    from interchange import CSHARP, SET_WORKING_FILE
-    from native_csharp import authored_working_selection
-    from native_javascript import name_from_element, saved_document
-    from native_shell import approved
+    from agent_flow_plans import queued_native_documents
+    from interchange import SET_WORKING_FILE
+    from native_javascript import name_from_element
     from reporting import node_results
 
     if not isinstance(plan, dict) or ("{" in location and "}" in location):
@@ -1880,8 +1878,6 @@ def executed_path_selection(con, key, attempt, plan, location):
     for node in node_results(con, key, attempt=attempt):
         if isinstance(node["step"], str) and type(node["output"]) is int and node["output"] > 0:
             results.setdefault((node["step"].casefold(), node["element"]), set()).add(node["output"])
-    bundle = plan.get("scriptBundle") or {}
-    pinned = {("Script:" + item["uid"]).casefold(): item for item in plan.get(SCRIPT_SNAPSHOTS, ())}
     original = queued_original_variables(con, key)
     for document in queued_native_documents(plan):
         properties = document.get("properties")
@@ -1894,17 +1890,6 @@ def executed_path_selection(con, key, attempt, plan, location):
             if kind == SET_WORKING_FILE and 1 in ports:
                 if queued_selection_path(model.get("file"), properties, original=original) == location:
                     return True
-            script = saved_document(kind, bundle) or pinned.get((kind or "").casefold())
-            code = model.get("code") if kind == CSHARP else (script or {}).get("code")
-            if kind != CSHARP and (script or {}).get("language") != 4:
-                continue
-            if not isinstance(code, str) or not (selection := authored_working_selection(code)):
-                continue
-            path, output, expand = selection
-            if expand:
-                path = queued_selection_path(path, properties, original=original)
-            if path == location and output in ports and approved(code, 4):
-                return True
     return False
 
 
