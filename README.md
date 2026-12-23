@@ -62,10 +62,12 @@ Scripts also get these helpers:
 - `cache.get(key)` and `cache.set(key, value, minutes)` keep a value between runs. `minutes` is optional.
 - `noctiflux.status()` answers the queue counts.
 
+Blueprint scripts also get `files` and `http`, described below. Their `files` reaches the job's working folder and the job's library folder, on the worker that runs the job, and a relative path belongs to the working folder. Their `http` can call any host the outbound guard allows.
+
 Webhook scripts get `request` (`method`, `path`, `ip`, `content_type`, `json`, `form`, `body`, `query`, `headers`), `response` (`response.status = 201`, `response.set_header(name, value)`), `log`, `vars`, `notify` and `noctiflux` (`status()`, `process_file(path)`), and two more helpers:
 
-- `files`: `read_text`, `write_text`, `read_bytes`, `write_bytes`, `exists`, `info`, `list(folder, {recursive, pattern})`, `copy`, `move`, `remove(path, {recursive})` and `make_folder`. Paths must be inside an enabled watched library. A file read or written this way can be up to 8 MiB.
-- `http`: `http.get(url, options)`, `http.post(url, options)` and `http.request({method, url, headers, body})`. The answer has `status`, `ok`, `headers`, `text` and `json()`. Only the origins allowed for the webhook can be called. Shell scripts call `Job_SetWorkingFile "<path>"` (PowerShell: `$Job.SetWorkingFile($path)`) to hand a new file to the next step.
+- `files`: `read_text`, `write_text`, `read_bytes`, `write_bytes`, `exists`, `info`, `list(folder, {recursive, pattern})`, `copy`, `move`, `remove(path, {recursive})` and `make_folder`. In a webhook script, paths must be inside an enabled watched library. A file read or written this way can be up to 8 MiB.
+- `http`: `http.get(url, options)`, `http.post(url, options)` and `http.request({method, url, headers, body})`. The answer has `status`, `ok`, `headers`, `text` and `json()`. A webhook script can only call the origins allowed for that webhook. Shell scripts call `Job_SetWorkingFile "<path>"` (PowerShell: `$Job.SetWorkingFile($path)`) to hand a new file to the next step.
 
 Return the number of the outcome to follow, starting at 1.
 

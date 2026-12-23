@@ -11,7 +11,11 @@ import sys
 
 import script_documents
 from pathlib import Path
+from time import monotonic
 from uuid import UUID
+
+# Seconds one web request from a blueprint script may take.
+HTTP_TIME = 100
 
 from native_variables import Double, FOLDER_VARIABLE_SCOPE, assign_workflow_value, expand, format_value, lookup, workflow_items
 
@@ -576,6 +580,17 @@ def run_flow_code(code, variables, path, original, log, *, arguments=None, entry
         apply_raw_variables(state, message.get("rawVariables"))
         return expand(text, state, strip_missing=strip_missing)
 
+    import script_files
+    import webhook_http
+
+    roots = script_files.job_roots(temp, variables.get("library.path"))
+
+    def file_access(message):
+        return script_files.run(None, None, message, roots=roots)
+
+    def http_access(message):
+        return webhook_http.request(None, monotonic() + HTTP_TIME, message)
+
     def log_script(message):
         level,_,content = message.partition(" ")
         log(level.title()+": "+content)
@@ -589,6 +604,7 @@ def run_flow_code(code, variables, path, original, log, *, arguments=None, entry
                                     file_property_access=file_property_access if properties or on_step_info else None,
                                     flow_processes=processes,
                                     notification_access=notification_access if properties else None,
+                                    file_access=file_access, http_access=http_access,
                                     cancelled=cancelled, on_log=log_script)
     if cancelled is not None and cancelled():
         raise InterruptedError("Processing cancelled")

@@ -1,6 +1,7 @@
 """File operations that scripts ask the server to carry out.
 
-A script may only touch paths inside an enabled watched library, and never the data folder.
+A webhook script may only touch paths inside an enabled watched library, and never the data folder.
+A blueprint script may only touch its job's library folder and its job's working folder.
 """
 
 import base64
@@ -18,6 +19,9 @@ LIMIT = 8 * 1024 * 1024
 LIST_LIMIT = 10000
 OPERATIONS = ("read_text", "write_text", "read_bytes", "write_bytes", "exists", "info", "list",
               "copy", "move", "remove", "make_folder")
+
+
+OUTSIDE = "Expected a path inside a folder that is open to this script"
 
 
 def library_roots(db):
@@ -39,16 +43,16 @@ def locate(roots, data, value, *, changing=False):
     """Answer the real location of a path a script named, or refuse it."""
     path = requested(value)
     if not roots:
-        raise ValueError("No watched library is enabled")
+        raise ValueError("No folder is open to this script")
     if not path.is_absolute():
         path = roots[0] / path
     # Links are followed before the check, so a link that leaves the library is refused.
     real = Path(os.path.realpath(path))
     inside = [root for root in roots if real == root or real.is_relative_to(root)]
-    if not inside or real == data or real.is_relative_to(data):
-        raise ValueError("Expected a path inside an enabled watched library")
-    if changing and (real in roots or data.is_relative_to(real) or any(root.is_relative_to(real) for root in roots)):
-        raise ValueError("Cannot change a watched library folder itself")
+    if not inside or (data is not None and (real == data or real.is_relative_to(data))):
+        raise ValueError(OUTSIDE)
+    if changing and ((data is not None and data.is_relative_to(real)) or any(root.is_relative_to(real) for root in roots)):
+        raise ValueError("Cannot change a folder that is open to scripts itself")
     return real
 
 
@@ -172,14 +176,27 @@ def transfer(operation, source, target, overwrite):
             shutil.move(source, target)
 
 
-def run(db, data, payload, *, deadline=None):
+def job_roots(*folders):
+    """The folders a blueprint script may use: its job's working folder first, then its library."""
+    roots = []
+    for folder in folders:
+        if isinstance(folder, str) and folder and Path(folder).is_absolute():
+            root = Path(os.path.realpath(folder))
+            # A whole drive is never opened, whatever a job reports as its folder.
+            if root.parent != root and root not in roots:
+                roots.append(root)
+    return roots
+
+
+def run(db, data, payload, *, deadline=None, roots=None):
     """Carry out one request from the `files` object a script sees."""
     operation = payload.get("operation")
     if operation not in OPERATIONS:
         raise ValueError("Unknown file operation")
     check_time(deadline)
-    roots = library_roots(db)
-    data = Path(os.path.realpath(data))
+    if roots is None:
+        roots = library_roots(db)
+    data = None if data is None else Path(os.path.realpath(data))
     # Reading a library folder itself is allowed. Replacing or removing one is not.
     path = locate(roots, data, payload.get("path"), changing=operation in ("move", "remove", "write_text", "write_bytes"))
     try:

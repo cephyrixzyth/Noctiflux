@@ -181,6 +181,13 @@ try {
       });
       try{ctx.setProp(ctx.global,'__noctifluxNotificationRequest',bridge)}finally{bridge.dispose()}
     }
+    if(cacheChannel && input.mode==="FlowScript" && Array.isArray(input.helpers)){
+      const bridge=ctx.newFunction('helper',(operation,request)=>{
+        writeLine(JSON.stringify({[ctx.getString(operation)]:JSON.parse(ctx.getString(request))}));
+        return ctx.newString(readLine());
+      });
+      try{ctx.setProp(ctx.global,'__noctifluxHelperRequest',bridge)}finally{bridge.dispose()}
+    }
     if(input.mode==="FlowScript"){
       const newGuid=ctx.newFunction('NewGuid',()=>ctx.newString(randomUUID()));
       try{ctx.setProp(ctx.global,'__noctifluxNewGuid',newGuid)}finally{newGuid.dispose()}
@@ -268,6 +275,21 @@ try {
   Object.defineProperty(scope,"notify",{
     value:(${createScriptNotify})(sendNotification,logSink),writable:true,enumerable:true,configurable:true
   });
+  const helperRequest=scope.__noctifluxHelperRequest;
+  delete scope.__noctifluxHelperRequest;
+  if(helperRequest){
+    const sendHelper=(operation,data)=>{
+      const reply=JSON.parse(helperRequest(operation,stringify(data)));
+      if(reply.error)throw GuestError(reply.error);
+      return reply.value;
+    };
+    const offered={files:${createScriptFiles},http:${createScriptHttp}};
+    for(const name of payload.helpers){
+      if(name in offered)Object.defineProperty(scope,name,{
+        value:offered[name](sendHelper),writable:true,enumerable:true,configurable:true
+      });
+    }
+  }
   const hostApi=Object.freeze({status:()=>({...payload.status})});
   function variableSlot(values,key,create=false){
     const parts=key.split(".");

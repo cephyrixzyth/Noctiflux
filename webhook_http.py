@@ -90,7 +90,7 @@ def request(allowed, deadline, payload):
 
     for _ in range(11):
         origin, host, port, parts = address(url)
-        if origin not in allowed:
+        if allowed is not None and origin not in allowed:
             raise ValueError("Outbound HTTP origin is not allowed for this webhook")
         uri = quote(parts.path or "/", safe="/:!$&'()*+,;=@%[]-._~")
         if parts.query:

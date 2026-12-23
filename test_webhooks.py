@@ -267,10 +267,10 @@ import('./Background Value.js').then(module => log.info('Background revision ' +
                 attempt(()=>files.exists(""));
                 return refused;
             """,{"outside":str(outside),"watched":str(watched)})
-            inside="Expected a path inside an enabled watched library"
+            inside="Expected a path inside a folder that is open to this script"
             self.assertEqual(result,[inside,inside,inside,inside,inside,"A path cannot contain '..'",inside,inside,
-                                     "Cannot change a watched library folder itself",
-                                     "Cannot change a watched library folder itself","Expected a path"])
+                                     "Cannot change a folder that is open to scripts itself",
+                                     "Cannot change a folder that is open to scripts itself","Expected a path"])
             self.assertEqual(outside.read_text(),"outside")
             self.assertEqual((watched/"kept.txt").read_text(),"kept")
             self.assertEqual([entry.name for entry in data.iterdir()],["receipt.json"])
@@ -324,7 +324,7 @@ import('./Background Value.js').then(module => log.info('Background revision ' +
                 script_files.run(self.db,data,{"operation":"chmod","path":"big.bin"})
             with closing(self.db()) as con,con:
                 con.execute("UPDATE libraries SET enabled=0")
-            with self.assertRaisesRegex(ValueError,"No watched library is enabled"):
+            with self.assertRaisesRegex(ValueError,"No folder is open to this script"):
                 script_files.run(self.db,data,{"operation":"exists","path":"big.bin"})
 
     def test_notify_records_notifications(self):
