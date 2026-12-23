@@ -1286,7 +1286,15 @@ class Handler(BaseHTTPRequestHandler):
                             flow["compatibilityError"] = str(error)
                 for flow in flows:
                     flow["in_use"]=flow["id"] in in_use
-                jobs = [dict(row) for row in con.execute("""
+                # The console asks for the rows of its current queue view; without that, every job is sent.
+                in_view, wanted = "", ()
+                if params.get("jobs") == "view":
+                    wanted = tuple(row["id"] for row in queue_view["rows"]) if queue_view else ()
+                    if len(wanted) > 10000:  # Databases cap the parameters of one statement.
+                        wanted = ()
+                    else:
+                        in_view = f"AND j.id IN ({','.join('?' * len(wanted)) or 'NULL'})"
+                jobs = [dict(row) for row in con.execute(f"""
                     SELECT j.id,j.name,j.flow,j.status,j.stage,
                         COALESCE(c.forced,0) AS forced, COALESCE(c.queue_order,0) AS queue_order,
                         COALESCE(c.priority,0)+COALESCE(l.library_priority,0) AS queue_priority,
@@ -1309,8 +1317,8 @@ class Handler(BaseHTTPRequestHandler):
                     LEFT JOIN library_queue q ON q.job_id=j.id
                     LEFT JOIN libraries l ON l.id=q.library_id
                     WHERE NOT EXISTS(SELECT 1 FROM replaced_library_jobs replaced WHERE replaced.job=j.id)
-                    ORDER BY j.rowid DESC
-                """, (time.time(),))]
+                    {in_view} ORDER BY j.rowid DESC
+                """, (time.time(), *wanted))]
                 for job in jobs:
                     if job["status"] == "Running":
                         percent, info, overall = reporting.step_details(job["id"], job["status"], job["stage"])

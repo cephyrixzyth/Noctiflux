@@ -744,7 +744,7 @@ def queue_path_matches(source, term):
     path = (source or "").replace("\\", "/").casefold()
     if term.startswith(".") and "/" not in term:
         return path.endswith(term)
-    return path == term or path.endswith("/" + term)
+    return term in path
 
 
 def list_integer(value):
@@ -1193,7 +1193,10 @@ def console_queue(con, data, query, *, can_filter):
         scoped = {key: query[key] for key in keys if key in query} if can_filter else {}
         scoped["status"] = status or "0"
         rows, _ = filtered_rows(con, scoped, compact=False, console=True)
-    return {"rows": [{"id": row["id"], "status": row["status"]} for row in rows],
+    total = len(rows)
+    if query.get("shown"):
+        rows = rows[:number(query["shown"], "shown", minimum=1)]
+    return {"rows": [{"id": row["id"], "status": row["status"]} for row in rows], "total": total,
             "counts": counts, "libraries": choices(library_names), "agents": choices(agent_names),
             "flows": choices(flow_names)}
 

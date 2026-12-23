@@ -13,7 +13,7 @@
 html,body{height:100%;margin:0}
 body{background:var(--bg);color:var(--text);font:14px/1.45 var(--sans);display:grid;grid-template-rows:56px 1fr;overflow:hidden}
 button,input,select,textarea{font:inherit;color:inherit}
-button{background:var(--chip);border:1px solid var(--line);border-radius:8px;padding:6px 12px;cursor:pointer}
+button{background:var(--chip);border:1px solid var(--line);border-radius:8px;padding:6px 12px;cursor:pointer;white-space:nowrap}
 button:hover{border-color:var(--line2);background:var(--chip2)}
 button.primary{background:var(--accent);border-color:var(--accent);color:#1A1405;font-weight:600}
 button.quiet{background:none;border-color:transparent;color:var(--muted)}
@@ -25,10 +25,10 @@ textarea{resize:vertical;min-height:64px;font-family:var(--mono);font-size:12.5p
 header{display:flex;align-items:center;gap:12px;padding:0 16px;background:var(--panel);border-bottom:1px solid var(--line)}
 .brand{font:700 18px var(--head);color:var(--accent);text-decoration:none;letter-spacing:.2px}
 .crumb{color:var(--muted)}
-#name{width:260px;font:600 15px var(--head);background:transparent;border-color:transparent}
+#name{width:260px;min-width:90px;font:600 15px var(--head);background:transparent;border-color:transparent}
 #name:hover,#name:focus{border-color:var(--line);background:var(--bg)}
 #kind{width:auto}
-.pill{font-size:12px;padding:3px 10px;border-radius:999px;background:var(--chip);border:1px solid var(--line);color:var(--muted);white-space:nowrap;max-width:36vw;overflow:hidden;text-overflow:ellipsis}
+.pill{font-size:12px;padding:3px 10px;border-radius:999px;background:var(--chip);border:1px solid var(--line);color:var(--muted);white-space:nowrap;min-width:0;overflow:hidden;text-overflow:ellipsis}
 .pill.good{color:var(--good)}.pill.warn{color:var(--warn)}.pill.bad{color:var(--bad)}
 .grow{flex:1}
 .switch{display:flex;align-items:center;gap:6px;color:var(--muted);font-size:13px}
@@ -40,6 +40,7 @@ h2{font:600 12px var(--head);letter-spacing:.08em;text-transform:uppercase;color
 h2:first-child{margin-top:0}
 h3{font:600 17px var(--head);margin:0 0 2px}
 .group>.head{width:100%;text-align:left;display:flex;justify-content:space-between;background:none;border:0;padding:6px 4px;color:var(--muted);font:600 12px var(--head);letter-spacing:.06em;text-transform:uppercase}
+.item,menu button{white-space:normal}
 .item{display:flex;align-items:center;gap:8px;width:100%;text-align:left;margin:2px 0;padding:6px 8px;border-radius:8px;background:var(--chip);border:1px solid transparent;cursor:grab}
 .item:hover{border-color:var(--line2)}
 .item small,.mono{font:11.5px var(--mono);color:var(--muted)}
@@ -101,7 +102,6 @@ menu button{display:flex;justify-content:space-between;gap:10px;width:100%;text-
     <option value="module">Module</option><option value="drop">Drop form</option>
   </select>
   <label class="switch"><input id="enabled" type="checkbox"> Enabled</label>
-  <span id="status" class="pill" role="status">Loading</span>
   <span class="grow"></span>
   <button id="import" class="quiet">Import</button>
   <button id="export" class="quiet">Export</button>
@@ -123,7 +123,9 @@ menu button{display:flex;justify-content:space-between;gap:10px;width:100%;text-
       <button role="tab" data-view="canvas" aria-selected="true">Canvas</button>
       <button role="tab" data-view="outline" aria-selected="false">Outline</button>
       <button role="tab" data-view="rules" aria-selected="false">Rules</button>
+      <span id="status" class="pill" role="status">Loading</span>
       <span class="grow"></span>
+      <button id="undo" class="quiet" title="Undo the last change (Ctrl+Z)" disabled>Undo</button>
       <button id="tidy" class="quiet" title="Lay the steps out left to right">Tidy</button>
       <span id="count" class="mono"></span>
     </div>

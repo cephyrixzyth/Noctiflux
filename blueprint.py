@@ -89,6 +89,20 @@ def _saved_type(element):
     return "module" if element.startswith("SubFlow:") else "script" if element.startswith("Script:") else "source"
 
 
+def _outcome_count(element, settings):
+    """How many outcomes a step has when its own settings decide it, otherwise None."""
+    settings = settings or {}
+    declared = elements.table().get(element)
+    if element == "logic.matches":
+        return len(settings.get("match_conditions") or []) + 1
+    if element == "docker.run":
+        return len(settings.get("additional_outputs") or []) + 1
+    if declared and any(field["name"] == "outputs" for field in declared["settings"]):
+        count = settings.get("outputs")
+        return count if type(count) is int and count > 0 else None
+    return None
+
+
 def _route_key(element, number):
     names = elements.outcomes(element)
     return names[number - 1] if 1 <= number <= len(names) else str(number)
@@ -208,7 +222,7 @@ def decode(blueprint):
             raise BlueprintError(f"{where}: settings must be an object")
         if settings:
             settings = elements.stored_settings(element, settings)
-        outputs = step.get("outcomes", declared["outputs"] if declared else max([link["output"] for link in links], default=0))
+        outputs = _outcome_count(element, settings) or step.get("outcomes", declared["outputs"] if declared else max([link["output"] for link in links], default=0))
         parts.append({"id": step["id"], "name": step.get("title") or "", "color": step.get("color"),
                       "read_only": bool(step.get("locked", False)), "element": element,
                       "x": at[0], "y": at[1], "icon": None, "label": None,
