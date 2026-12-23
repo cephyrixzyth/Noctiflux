@@ -54,9 +54,20 @@ JavaScript in a script element receives three objects:
 - `job`: the running job, with members in lower case such as `job.working_file`, `job.working_file_name`, `job.get_tool_path(name)` and `job.fail(reason)`.
 - `vars`: job variables by name: `vars.get("file.path")`, `vars.set(name, value)`, `vars.has(name)`, `vars.remove(name)`.
 
-C# scripts get the same three as `Log` (`Log.Info(text)`), `Job` and `Vars` (`Vars.Get("file.path")`).
+`vars.get` also reads inside a stored object with a dotted name, and `vars.names()` lists every variable.
 
-`vars.get` also reads inside a stored object with a dotted name, and `vars.names()` lists every variable. In C#, `Vars["name"]` reads and writes like `Get` and `Set`. Shell scripts call `Job_SetWorkingFile "<path>"` (PowerShell: `$Job.SetWorkingFile($path)`) to hand a new file to the next step.
+Scripts also get these helpers:
+
+- `notify(title, message, level)` records a notification. `level` is `info`, `success`, `warning` or `error`.
+- `cache.get(key)` and `cache.set(key, value, minutes)` keep a value between runs. `minutes` is optional.
+- `noctiflux.status()` answers the queue counts.
+
+Blueprint scripts also get `files` and `http`, described below. Their `files` reaches the job's working folder and every enabled watched library, on the worker that runs the job. A worker's path mappings are applied to the library folders, and a relative path belongs to the working folder. Their `http` can call any host the outbound guard allows.
+
+Webhook scripts get `request` (`method`, `path`, `ip`, `content_type`, `json`, `form`, `body`, `query`, `headers`), `response` (`response.status = 201`, `response.set_header(name, value)`), `log`, `vars`, `notify` and `noctiflux` (`status()`, `process_file(path)`), and two more helpers:
+
+- `files`: `read_text`, `write_text`, `read_bytes`, `write_bytes`, `exists`, `info`, `list(folder, {recursive, pattern})`, `copy`, `move`, `remove(path, {recursive})` and `make_folder`. In a webhook script, paths must be inside an enabled watched library. A file read or written this way can be up to 8 MiB.
+- `http`: `http.get(url, options)`, `http.post(url, options)` and `http.request({method, url, headers, body})`. The answer has `status`, `ok`, `headers`, `text` and `json()`. A webhook script can only call the origins allowed for that webhook. Shell scripts call `Job_SetWorkingFile "<path>"` (PowerShell: `$Job.SetWorkingFile($path)`) to hand a new file to the next step.
 
 Return the number of the outcome to follow, starting at 1.
 
@@ -96,11 +107,11 @@ The Windows build supports the desk, local uploads, watched file and folder disc
 - **Downloads directory** queues a successfully processed path when it is rediscovered, including a same-size download. **Ignore file size changes** keeps existing records on other libraries. Ordinary completed files use a size allowance of 0.5% of the prior size, with a 32-byte floor and 10 MiB cap.
 - A library can hold newly queued files for a set number of minutes, choose a processing order, and limit simultaneous jobs across workers. Set **Max runners** to zero for unlimited. A held file shows its release time in the queue and can be released without bypassing its schedule.
 - The default server runs one local processing worker. The desk accepts 0–100 local runners. Polling workers accept `--runners 1` through `--runners 100` per node. The queue view controls concurrency, pauses new dispatches, cancels queued files and stops active local jobs at operation boundaries, reprocesses terminal jobs, and displays event logs.
-- The Queue shows progress from FFmpeg Builder Executor, List Iterator, Folder Iterator, C# functions and element plugins. Iterators advance as their child blueprints finish. The signed `GET /api/status` route answers `queued`, `processing`, `done`, `elapsed_seconds` and the running `files`, each with the same percentage as `step_percent`.
-- Live job details show the iterator item and child element, FFmpeg's estimated time remaining and encoding statistics, and custom details from element plugins and C# functions. Custom details can contain typed JSON values and stay visible for the requested number of steps or until they expire.
+- The Queue shows progress from FFmpeg Builder Executor, List Iterator, Folder Iterator and element plugins. Iterators advance as their child blueprints finish. The signed `GET /api/status` route answers `queued`, `processing`, `done`, `elapsed_seconds` and the running `files`, each with the same percentage as `step_percent`.
+- Live job details show the iterator item and child element, FFmpeg's estimated time remaining and encoding statistics, and custom details from element plugins. Custom details can contain typed JSON values and stay visible for the requested number of steps or until they expire.
 - FileDrop serves published blueprints on a separate loopback port. Each submission gets its own private receipt. The desk administrator can see all jobs.
 - Reports include filters by blueprint, status, filename, and date, measured input/output sizes, elapsed time, and CSV export. Tasks support weekly schedules and file events.
-- Installed plugins and C# functions can record running totals and integer samples during a blueprint. Image File, Video File, and Comic Converter populate their format and media counters automatically. Read the named series through the signed `/api/statistics/counts/{name}` and `/api/statistics/samples/{name}` routes.
+- Installed plugins can record running totals and integer samples during a blueprint. Image File, Video File, and Comic Converter populate their format and media counters automatically. Read the named series through the signed `/api/statistics/counts/{name}` and `/api/statistics/samples/{name}` routes.
 - FFmpeg Builder Executor records the `Encoder` and `Decoder` running totals for recognized encode attempts. Video Encode Optimized and its manual variant publish accepted trials to the `VMAF` series when they choose encoding settings.
 - VMAF scoring uses the HD or 4K model selected for the source. Set the `FFmpegVMAF` variable to use a separate local scoring executable. A connected Forge can measure the samples, with local scoring available if Forge fails or returns an unusable score.
 - The Queue shows sample extraction, the compression setting under test, sample progress, and local VMAF scoring as the optimizer runs.
@@ -285,11 +296,10 @@ and `job.record_statistic_average(name, value)` for integer buckets.
 Query the series through the signed statistics API. Records written
 before a script fails remain available.
 Use `job.get_tool_path(name)` for a configured tool path, including
-FFmpeg and FFprobe. `job.execute(args)` runs a command on the worker
-and returns completion, exit code, combined output, stdout, and stderr.
-Use either `arguments` or `argumentList`. Use `new ExecuteArgs()` and
-its `add_Output` and `add_Error` callbacks to handle lines while the
-process runs. The worker uses its existing operator approval directory
+FFmpeg and FFprobe. `job.run({command, args, timeout, folder})` runs a
+command on the worker and returns `{exit_code, completed, output, error}`.
+`args` is a list of arguments or one string. Pass `on_output` and
+`on_error` functions to handle lines while the process runs. The worker uses its existing operator approval directory
 for the exact script and its pinned Shared modules.
 
 Use **Tasks** to create a System script in JavaScript, attach it to a scheduled or file-event task, and check its run history. A script attached to a file event can read `vars.get("file")`, the same record `GET /api/files/{id}` answers (`id`, `path`, `status`, `blueprint`, `library`, `worker`, `original_bytes`, `final_bytes`, `steps`, `metadata` and the rest), plus `vars.get("library")`, `vars.get("file_name")` and, once a file is done, `vars.get("output_path")`.
@@ -308,7 +318,7 @@ Saved scripts live at `/api/scripts`:
 | `POST /api/scripts/import` | `filename`, `type`, `source`: save an exported file as a new script |
 | `DELETE /api/scripts/{id}`, `POST /api/scripts/delete` | remove one, or several with `ids`; 409 while something uses it |
 
-A script has `name`, `code`, `type` (`flow`, `system`, `shared`), `language` (`javascript`, `shell`, `batch`, `powershell`, `csharp`), `description`, `author`, `parameters` (`name`, `type` of `string`, `int`, `bool`, `select` or `multi_select`, `description`, `options`) and `outputs` (a list of labels). A JavaScript flow script that starts with a header comment takes these from the header.
+A script has `name`, `code`, `type` (`flow`, `system`, `shared`), `language` (`javascript`, `shell`, `batch`, `powershell`), `description`, `author`, `parameters` (`name`, `type` of `string`, `int`, `bool`, `select` or `multi_select`, `description`, `options`) and `outputs` (a list of labels). A JavaScript flow script that starts with a header comment takes these from the header.
 
 Tasks live at `/api/tasks`:
 
@@ -705,8 +715,6 @@ The **Service log** shows Forge events at the chosen severity and above.
 
 To store Forge records in PostgreSQL, install libpq and `python3 -m pip install -r requirements-forge-postgres.txt`. The Docker image includes both. Set `FORGE_DB_CONNECTION` to a PostgreSQL URL or a key-value string such as `Host=localhost;Port=5432;Database=forge;Username=forge;Password=...`. Use a dedicated database and a role that can create and update its tables. Run one Forge service per database and keep the same data directory for its uploads and models across restarts. Switching database types requires a data migration. The main Noctiflux desk uses its SQLite database.
 
-For MySQL or MariaDB, install `python3 -m pip install -r requirements-forge-mysql.txt` or use the Docker image. Set `FORGE_DB_CONNECTION` to a `mysql://` or `mariadb://` URL, or use `Provider=mysql;Server=localhost;Port=3306;Database=forge;Uid=forge;Pwd=...`. Use `Provider=mariadb` for an explicit MariaDB connection. Both engines use the same Forge records and upload directory arrangement as PostgreSQL.
-
 Stop Forge before switching database engines. Run the migration with the existing Forge data directory and an empty server database or a new SQLite filename.
 
 ```sh
@@ -715,7 +723,7 @@ python3 forge_migrate.py --data /path/to/forge-data \
     --from-sqlite /path/to/forge-data/forge.sqlite --to-server
 ```
 
-Use `--from-server` with `FORGE_MIGRATION_SOURCE_CONNECTION` for a PostgreSQL, MySQL or MariaDB source. Use `--to-sqlite /path/to/new.sqlite` for a portable database copy. The command verifies all copied records and reports how many database upload references lack a local file. SQLite copies contain provider credentials and task data. Keep the existing Forge data directory to reuse media and models. After a successful transfer, start Forge with the target connection. For SQLite, place the new copy at `forge.sqlite` in the Forge data directory and clear `FORGE_DB_CONNECTION`.
+Use `--from-server` with `FORGE_MIGRATION_SOURCE_CONNECTION` for a PostgreSQL source. Use `--to-sqlite /path/to/new.sqlite` for a portable database copy. The command verifies all copied records and reports how many database upload references lack a local file. SQLite copies contain provider credentials and task data. Keep the existing Forge data directory to reuse media and models. After a successful transfer, start Forge with the target connection. For SQLite, place the new copy at `forge.sqlite` in the Forge data directory and clear `FORGE_DB_CONNECTION`.
 
 Open **Forge** on the Noctiflux dashboard as an administrator. Save a URL reachable from the integrated runner and every polling worker that will use it, enter the shared key, and test the connection. An empty key field retains the saved key for the same origin. An empty URL disables delegation. **Use environment settings** restores per-process configuration through `NOCTIFLUX_COMPUTE_URL` and `NOCTIFLUX_COMPUTE_TOKEN`. A saved connection applies when a worker claims its next job.
 
@@ -794,8 +802,6 @@ Use **Forge → Speech models** to download a built-in preset to the connected F
 Open **Processing agents** as an administrator to edit an integrated or registered polling agent. Set the maximum size in decimal MB, enter allowed FFmpeg codec names such as `h264` and `hevc`, and select allowed resolutions. An empty codec or resolution list allows all values. Video filters apply to files with a detected video stream.
 
 Runner capacity is the total cost of jobs that can run simultaneously on that agent. A 720p cost of two uses two of those slots. Costs of zero or one both use one slot. 1440p uses the 1080p cost. Noctiflux examines queued input outside the scheduler's write transaction and can assign work to a lower-priority eligible agent when a higher-priority agent lacks the necessary capacity. The signed agent API shares these settings.
-
-For C#, publish `system_csharp/SystemScript.csproj` with a .NET 10 SDK and set `NOCTIFLUX_SYSTEM_CSHARP` to the published `SystemScript.dll` on the processing node. The managed Mac installation discovers the published helper under `~/.local/share/noctiflux/tools/system-csharp`.
 
 An exception defers the job and records the script log. Other eligible agents can take a deferred job. The same agent can retry after 30 seconds, and a saved script edit makes it eligible sooner. Update polling workers to the current bundled `remote.py` before assigning a native script.
 

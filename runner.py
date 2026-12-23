@@ -32,7 +32,6 @@ class Outcome:
     terminal_output: dict | None = None
     folder_output_bytes: int | None = None
     reported_working_size: int | None = None
-    csharp_edited_size: int | None = None
     shell_edited_size: int | None = None
     shell_original_size: int | None = None
     tagged_source_size: int | None = None
@@ -137,7 +136,6 @@ def run_with_outcome(steps, initial_name, folder, source_name, trace, provenance
     temporary_selection = None
     temporary_media_output = None
     reported_size = None
-    csharp_edited_size = None
     shell_edited_size = None
     shell_original_size = None
     terminal_output = None
@@ -154,11 +152,9 @@ def run_with_outcome(steps, initial_name, folder, source_name, trace, provenance
     def select_temporary(value):
         nonlocal temporary_selection
         temporary_selection = value
-    def report_size(value, *, csharp_edit=False, shell_edit=False, shell_input=False):
-        nonlocal reported_size, csharp_edited_size, shell_edited_size, shell_original_size
-        if csharp_edit:
-            csharp_edited_size = value
-        elif shell_edit:
+    def report_size(value, *, shell_edit=False, shell_input=False):
+        nonlocal reported_size, shell_edited_size, shell_original_size
+        if shell_edit:
             shell_edited_size = value
         elif shell_input:
             shell_original_size = value
@@ -364,7 +360,7 @@ def run_with_outcome(steps, initial_name, folder, source_name, trace, provenance
                 tagged_source_size = tagged_source[1]
         return Outcome(name, output_visited, optimization or None, formula_folder, published_path=published_path,
                        terminal_output=terminal_output, folder_output_bytes=folder_output_bytes,
-                       reported_working_size=reported_size, csharp_edited_size=csharp_edited_size,
+                       reported_working_size=reported_size,
                        shell_edited_size=shell_edited_size, shell_original_size=shell_original_size,
                        tagged_source_size=tagged_source_size,
                        logical_result=logical_result, reported_published_path=reported_published_path)

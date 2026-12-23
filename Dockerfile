@@ -79,9 +79,9 @@ RUN ln -s /usr/share/dotnet/dotnet /usr/local/bin/dotnet \
     && dotnet --list-runtimes
 
 WORKDIR /app
-COPY requirements-oidc.txt requirements-docker-mods.txt requirements-flux.txt requirements-library-events.txt requirements-forge-postgres.txt requirements-forge-mysql.txt requirements-archive-compat.txt ./
+COPY requirements-oidc.txt requirements-docker-mods.txt requirements-flux.txt requirements-library-events.txt requirements-forge-postgres.txt requirements-archive-compat.txt ./
 RUN pip install --no-cache-dir -r requirements-oidc.txt -r requirements-docker-mods.txt -r requirements-flux.txt \
-    -r requirements-library-events.txt -r requirements-forge-postgres.txt -r requirements-forge-mysql.txt -r requirements-archive-compat.txt ffsubsync==0.5.1 \
+    -r requirements-library-events.txt -r requirements-forge-postgres.txt -r requirements-archive-compat.txt ffsubsync==0.5.1 \
     && mkdir -p /app/common
 
 COPY *.py *.html *.js *.mjs *.json ./

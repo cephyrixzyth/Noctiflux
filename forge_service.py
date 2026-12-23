@@ -203,25 +203,22 @@ def body_chunks(handler, limit):
 
 
 def initialize_schema(con):
-    mysql = forge_db.mysql_connection(con)
-    text = "LONGTEXT" if mysql else "TEXT"
-    table = " ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin" if mysql else ""
     con.executescript(f"""
         CREATE TABLE IF NOT EXISTS uploads(
             id VARCHAR(64) PRIMARY KEY, name TEXT NOT NULL, created DOUBLE PRECISION NOT NULL,
             expires DOUBLE PRECISION, agent VARCHAR(200) NOT NULL DEFAULT '',
-            wire_session VARCHAR(36) NOT NULL DEFAULT ''){table};
+            wire_session VARCHAR(36) NOT NULL DEFAULT '');
         CREATE TABLE IF NOT EXISTS tasks(
-            id VARCHAR(64) PRIMARY KEY, kind VARCHAR(64) NOT NULL, parameters {text} NOT NULL,
+            id VARCHAR(64) PRIMARY KEY, kind VARCHAR(64) NOT NULL, parameters TEXT NOT NULL,
             label TEXT NOT NULL, agent TEXT NOT NULL, created DOUBLE PRECISION NOT NULL,
-            state VARCHAR(16) NOT NULL, result {text}, error TEXT,
+            state VARCHAR(16) NOT NULL, result TEXT, error TEXT,
             started DOUBLE PRECISION, completed DOUBLE PRECISION, original_name TEXT,
-            cancel_requested INTEGER NOT NULL DEFAULT 0, wire_mode INTEGER NOT NULL DEFAULT 0){table};
+            cancel_requested INTEGER NOT NULL DEFAULT 0, wire_mode INTEGER NOT NULL DEFAULT 0);
         CREATE TABLE IF NOT EXISTS task_settings(
-            kind VARCHAR(64) PRIMARY KEY, options {text} NOT NULL){table};
+            kind VARCHAR(64) PRIMARY KEY, options TEXT NOT NULL);
         CREATE TABLE IF NOT EXISTS llm_providers (
             id VARCHAR(64) PRIMARY KEY, name TEXT NOT NULL, url TEXT NOT NULL, model TEXT NOT NULL, token TEXT NOT NULL,
-            kind VARCHAR(16) NOT NULL DEFAULT 'compatible'){table};
+            kind VARCHAR(16) NOT NULL DEFAULT 'compatible');
     """)
     upload_columns = forge_db.table_columns(con, "uploads")
     if "expires" not in upload_columns:
@@ -237,7 +234,7 @@ def initialize_schema(con):
     if "occupying" not in existing:
         con.execute("ALTER TABLE tasks ADD COLUMN occupying INTEGER NOT NULL DEFAULT 0")
     if "progress" not in existing:
-        con.execute(f"ALTER TABLE tasks ADD COLUMN progress {text}")
+        con.execute(f"ALTER TABLE tasks ADD COLUMN progress TEXT")
     if "original_name" not in existing:
         con.execute("ALTER TABLE tasks ADD COLUMN original_name TEXT")
     if "cancel_requested" not in existing:
@@ -247,7 +244,7 @@ def initialize_schema(con):
     for timestamp in ("started","completed"):
         if timestamp not in existing:
             con.execute(f"ALTER TABLE tasks ADD COLUMN {timestamp} DOUBLE PRECISION")
-    forge_db.task_index(con,"forge_occupying","kind,occupying" if mysql else "kind"," WHERE occupying=1")
+    forge_db.task_index(con,"forge_occupying","kind"," WHERE occupying=1")
 
 
 class UploadCapacityError(ValueError):
@@ -377,8 +374,7 @@ class Store:
             seed.append((UPLOAD_SETTINGS, '{"max_gib":20}'))
             seed.append((SERVICE_OPTIONS, json.dumps({"workers":self.worker_count or (8 if existing else 2),
                                                      "vmafThreads":None})))
-            duplicate = "ON DUPLICATE KEY UPDATE kind=kind" if forge_db.mysql_connection(con) else "ON CONFLICT(kind) DO NOTHING"
-            con.executemany(f"INSERT INTO task_settings VALUES(?,?) {duplicate}",seed)
+            con.executemany("INSERT INTO task_settings VALUES(?,?) ON CONFLICT(kind) DO NOTHING",seed)
             con.execute("UPDATE uploads SET expires=? WHERE expires IS NULL", (time.time()+UPLOAD_GRACE,))
             stored = dict(con.execute("SELECT kind,options FROM task_settings WHERE kind IN (?,?)",
                                       (UPLOAD_SETTINGS,SERVICE_OPTIONS)))

@@ -21,6 +21,8 @@ TYPES = {SET:("Set File Property",1,1,3,"fas fa-file-signature"),
 TAG = "file.tag"
 TYPES[TAG] = ("Tag",1,1,3,"fas fa-tag")
 ACCESS = object()
+# Asks the server which library folders a blueprint script may use.
+SCRIPT_LIBRARIES = "script-libraries"
 COMIC_INFO_SOURCE = "apply-comic-info-to-source"
 MAPPED_SCRIPT_SELECTION = "mapped-script-selection"
 MAPPED_SCRIPT_RENAME = "mapped-script-rename"
@@ -233,6 +235,8 @@ def access(con,job,action,name,value=None,*,data=None):
         return apply_comic_info(con,data,job,name,value)
     if isinstance(action, str) and action in public_statistics.RECORD_ACTIONS:
         return public_statistics.record_workflow(con, action, name, value)
+    if action == SCRIPT_LIBRARIES:
+        return [row[0] for row in con.execute("SELECT path FROM libraries WHERE enabled=1 ORDER BY id") if row[0]]
     if action == "script-cache":
         from agent_workflow_services import script_cache
 

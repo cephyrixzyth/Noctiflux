@@ -28,7 +28,7 @@ ROUTES = tuple(" ".join(line.split()[:2]).replace("<id>", "{id}") for line in __
 ROOT = "/api/scripts"
 ACTOR = ("API", "api")
 TYPES = script_documents.TYPES
-LANGUAGES = ("javascript", "shell", "batch", "powershell", "csharp")
+LANGUAGES = ("javascript", "shell", "batch", "powershell")
 PARAMETER_TYPES = ("string", "int", "bool", "select", "multi_select")
 USERS = {"Noctiflux.Shared.Models.Flow": "blueprint", "Noctiflux.Shared.Models.NoctifluxTask": "task",
          "Noctiflux.Shared.Models.Agent": "worker"}

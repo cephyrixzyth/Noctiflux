@@ -5076,53 +5076,6 @@
    "failure": true
   },
   {
-   "id": "script.csharp",
-   "label": "C# Script",
-   "group": "Scripts",
-   "icon": "svg:csharp",
-   "type": "process",
-   "inputs": 1,
-   "outputs": 0,
-   "outcomes": [
-    "Exit 1",
-    "Exit 2",
-    "Exit 3",
-    "Exit 4",
-    "Exit 5",
-    "Exit 6",
-    "Exit 7",
-    "Exit 8",
-    "Exit 9",
-    "Exit 10"
-   ],
-   "settings": [
-    {
-     "name": "outputs",
-     "kind": "integer",
-     "input": 6,
-     "help": "Number of outcomes this step offers."
-    },
-    {
-     "name": "code",
-     "kind": "text",
-     "input": 5,
-     "help": "The script to run. The number it returns picks the outcome.",
-     "checks": [
-      {
-       "type": "required"
-      }
-     ],
-     "language": "csharp"
-    }
-   ],
-   "tabs": [],
-   "defaults": {
-    "code": "// The returned number picks the route: 1 follows the first outcome, 2 the second.\nstring file = Vars.Get(\"file.path\") as string;\nConsole.WriteLine($\"Working on {file}\");\nreturn 1;\n",
-    "outputs": 1
-   },
-   "failure": true
-  },
-  {
    "id": "system.is_docker",
    "label": "Runs in Docker",
    "group": "System",
@@ -17677,7 +17630,6 @@
   "radarr.refresh": "Radarr: Rescan",
   "run.program": "Run Program",
   "script.batch": "Batch Script",
-  "script.csharp": "C# Script",
   "script.powershell": "PowerShell Script",
   "script.shell": "Shell Script",
   "sonarr.import": "Sonarr: Import",

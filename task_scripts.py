@@ -185,7 +185,8 @@ def run_engine(code, variables=None, status=None, *, mode="SystemTask",
                modules=None, parameters=None, flow=None, entry=False, script_parameters=None, cache_access=None,
                ffmpeg_args=None, parameter_names=None, dynamic_imports=False, retain_on_error=False,
                variable_time_spans=None, working_file_access=None, file_property_access=None, flow_processes=None,
-               variable_access=None, notification_access=None, cancelled=None, on_log=None):
+               variable_access=None, notification_access=None, file_access=None, http_access=None,
+               cancelled=None, on_log=None):
     from agent_workflow_services import script_cache
 
     try:
@@ -216,6 +217,10 @@ def run_engine(code, variables=None, status=None, *, mode="SystemTask",
     if notification_access is not None:
         args["notificationAccess"] = True
         handlers["notify"] = notification_access
+    for name, access_function in (("files", file_access), ("http", http_access)):
+        if access_function is not None:
+            args.setdefault("helpers", []).append(name)
+            handlers[name] = access_function
     host_time = 0
     if working_file_access is not None:
         args["workingFileAccess"] = True

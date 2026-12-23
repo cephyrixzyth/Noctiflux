@@ -378,20 +378,12 @@ class ForgeTests(unittest.TestCase):
                     forge_migrate.migrate(data,from_sqlite=source,to_sqlite=failed)
                 self.assertFalse(failed.exists())
 
-    def test_mysql_connection_preserves_ado_and_url_fields(self):
-        fields = forge_db.mysql_parameters(
-            'Provider=MariaDB;Server=localhost;Port=3309;Database=forge;Uid=runner;Pwd="quoted;password";'
-            'Ssl Mode=VerifyFull;Root Certificate=/tmp/ca.pem'
-        )
-        self.assertEqual(fields,{"host":"localhost","port":3309,"database":"forge","user":"runner",
-                                 "password":"quoted;password","connect_timeout":5,"ssl_ca":"/tmp/ca.pem",
-                                 "ssl_verify_cert":True,"ssl_verify_identity":True})
-        url = "mysql://runner:p%40ss@localhost/forge?ssl_mode=required"
-        self.assertEqual(forge_db.mysql_parameters(url)["password"],"p@ss")
-        self.assertTrue(forge_db.mysql_parameters(url)["ssl"])
-        with self.assertRaises(ValueError) as problem:
-            forge_db.mysql_parameters("mysql://runner:hidden@localhost:0/forge")
-        self.assertNotIn("hidden",str(problem.exception))
+    def test_mysql_connections_are_refused_without_showing_the_password(self):
+        for connection in ("mysql://runner:hidden@localhost/forge", "mariadb://runner:hidden@localhost/forge",
+                           "Provider=MariaDB;Server=localhost;Database=forge;Uid=runner;Pwd=hidden"):
+            with self.subTest(connection=connection.split(":")[0]), self.assertRaises(ValueError) as problem:
+                forge_db.Database(None, connection)
+            self.assertEqual(str(problem.exception), forge_db.UNSUPPORTED)
 
     def test_postgres_connection_accepts_named_fields_and_quoted_password(self):
         dsn, fields = forge_db.postgres_parameters(

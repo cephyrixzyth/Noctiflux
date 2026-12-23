@@ -408,7 +408,7 @@ def measure_media(input_path, output_path=None, *, input_metadata=None):
 
 
 def record_sizes(con, key, folder, media=None, *, folder_output_bytes=None, working_output_bytes=None,
-                 csharp_edited_size=None, shell_edited_size=None, shell_original_size=None, current_original_size=None,
+                 shell_edited_size=None, shell_original_size=None, current_original_size=None,
                  tagged_source_size=None):
     def size(filename):
         try:
@@ -456,7 +456,7 @@ def record_sizes(con, key, folder, media=None, *, folder_output_bytes=None, work
                 pass
 
     if not folder_source:
-        edited_size = csharp_edited_size if csharp_edited_size is not None else shell_edited_size
+        edited_size = shell_edited_size
         if edited_size is None:
             edited_size = tagged_source_size
         if type(shell_original_size) is int and 0 <= shell_original_size < 2**63:

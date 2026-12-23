@@ -22,7 +22,6 @@ SCRIPT_TYPES = {
     "script.powershell": 3,
 }
 SAVED_SCRIPT_TYPES = {language: kind for kind, language in SCRIPT_TYPES.items()}
-SAVED_SCRIPT_TYPES[4] = "script.csharp"
 COMMAND_TYPES = {kind:language for language,kind in SAVED_SCRIPT_TYPES.items()}
 TOKEN = r"\{([a-zA-Z_][\w.]*)(?:\|([^{}]*))?\}"
 PLACEHOLDER = re.compile(r"(?<!\$)(?P<quoted>'" + TOKEN + r"')|(?<!\$)" + TOKEN)
@@ -126,8 +125,6 @@ def required_capabilities(steps):
                     capabilities.add(CAPABILITY)
             elif language in (2, 3) and literal_script_output(kind, node["model"]) is None:
                 capabilities.add(CAPABILITY)
-            elif kind == SAVED_SCRIPT_TYPES[4] and can_replace_working(node["model"]):
-                capabilities.add(SAVED_CAPABILITY)
     return capabilities
 
 
@@ -451,12 +448,12 @@ class FlowProcesses:
 
 
 def literal_script_output(kind, model):
-    from interchange import BATCH, CSHARP, POWERSHELL
+    from interchange import BATCH, POWERSHELL
     if set(model) != {"code", "outputs"} or type(model["outputs"]) is not int or not 1 <= model["outputs"] <= 255:
         return None
     if not isinstance(model["code"], str):
         return None
-    patterns = {CSHARP: r"return\s+([0-9]{1,3})\s*;", POWERSHELL: r"(?i:exit)\s+([0-9]{1,3})",
+    patterns = {POWERSHELL: r"(?i:exit)\s+([0-9]{1,3})",
                 BATCH: r"(?i:@?exit\s+/b)\s+([0-9]{1,3})"}
     match = re.fullmatch(patterns[kind], model["code"].strip())
     return int(match[1]) if match and int(match[1]) <= 255 else None

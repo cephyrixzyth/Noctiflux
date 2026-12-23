@@ -11,8 +11,8 @@ from typing import NamedTuple
 from uuid import UUID
 
 TYPES = ("flow", "system", "shared", "template", "webhook")
-LANGUAGES = ("JavaScript", "Shell", "Batch", "PowerShell", "CSharp")
-EXTENSIONS = (".js", ".sh", ".bat", ".ps1", ".cs")
+LANGUAGES = ("JavaScript", "Shell", "Batch", "PowerShell")
+EXTENSIONS = (".js", ".sh", ".bat", ".ps1")
 PARAMETER_TYPES = {"string":0, "int":1, "bool":2}
 NAME = re.compile(r"[A-Za-z_$][\w$]*", re.ASCII)
 COMMENT = re.compile(r"/\*\*?(.*?)\*/", re.S)
@@ -43,8 +43,6 @@ def script_language(value):
         return value
     if isinstance(value,str):
         name = value.strip().casefold()
-        if name=="c#":
-            return 4
         for code, language in enumerate(LANGUAGES):
             if name in (language.casefold(),str(code)):
                 return code
@@ -194,8 +192,8 @@ def imported(filename,code,kind):
         raise ValueError("Choose a script filename")
     path = PurePath(filename)
     suffix = path.suffix.casefold()
-    language = 4 if suffix==".csx" else EXTENSIONS.index(suffix) if suffix in EXTENSIONS else 0
-    name = path.stem if suffix in (*EXTENSIONS,".csx") else path.name
+    language = EXTENSIONS.index(suffix) if suffix in EXTENSIONS else 0
+    name = path.stem if suffix in EXTENSIONS else path.name
     result = dict(name=name,type=kind,language=language,code=code)
     if language:
         match = COMMENT.match(code.lstrip())

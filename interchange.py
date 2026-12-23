@@ -79,7 +79,6 @@ TYPES = {
     FAIL: ("Fail Flow", 1, 0, 3, "fas fa-exclamation-triangle"),
 }
 SHELL = "script.shell"
-CSHARP = "script.csharp"
 BATCH = "script.batch"
 POWERSHELL = "script.powershell"
 NATIVE_TYPES = {
@@ -147,7 +146,6 @@ NATIVE_TYPES = {
     FAIL_MATCH: TYPES[FAIL_MATCH],
     graph.ORIGINAL_FILE: ("Original File", 1, 1, 3, "fas fa-file"),
     SHELL: ("Shell Script (.sh)", 1, None, 2, "svg:bash"),
-    CSHARP: ("C# Function", 1, None, 2, "svg:csharp"),
     BATCH: ("Batch Script (.bat)", 1, None, 2, "svg:dos"),
     POWERSHELL: ("PowerShell Script (.ps1)", 1, None, 2, "svg:powershell"),
     "video.input": ("Video File", 0, 1, 0, "far fa-file-video"),
@@ -431,13 +429,9 @@ def native_outputs(kind, model, declared=None):
         return 2 if set(model) <= {"value"} and (value is None or isinstance(value, str)) else None
     if kind == graph.ORIGINAL_FILE:
         return 1 if not model else None
-    if kind in (CSHARP, BATCH, POWERSHELL):
+    if kind in (BATCH, POWERSHELL):
         from native_shell import SCRIPT_TYPES, literal_script_output, supported_model
-        if kind == CSHARP:
-            from native_csharp import supports
-            if supports(model):
-                return model["outputs"]
-        elif supported_model(model, SCRIPT_TYPES[kind]):
+        if supported_model(model, SCRIPT_TYPES[kind]):
             return model["outputs"]
         return model["outputs"] if literal_script_output(kind, model) is not None else None
     if kind == SHELL:
@@ -565,8 +559,6 @@ def compile_native(doc, extension_elements=None):
                 if outputs is None:
                     if kind in URL_TYPES:
                         raise ValueError("Unsupported URL node settings or unrecognized function code")
-                    if kind == CSHARP:
-                        raise ValueError("C# function requires an installed matching .cs file and .NET 10 SDK")
                     if kind in (SHELL, BATCH, POWERSHELL):
                         raise ValueError("script model is unsupported or its source is not installed as trusted")
                     if kind in CONVERT_TYPES:
@@ -588,12 +580,12 @@ def compile_native(doc, extension_elements=None):
                          native_extract_subtitles.KIND, native_extract_audio.KIND)
                     and part.get("type") == "logic"):
                 node_type = "logic"
-            if kind in (SHELL, CSHARP) and part.get("type") == "logic":
+            if kind == SHELL and part.get("type") == "logic":
                 node_type = "logic"
             declared_outputs = part.get("outputs")
             if declared_outputs == 0 and kind in (
                     "logic.matches", native_javascript.INLINE, RANDOM,
-                    SHELL, BATCH, POWERSHELL, CSHARP):
+                    SHELL, BATCH, POWERSHELL):
                 declared_outputs = outputs
             if kind == ADJUST_VOLUME and declared_outputs == 1:
                 # The palette declares one port, and the worker can return port two for no change.

@@ -351,7 +351,7 @@ class BuilderTests(unittest.TestCase):
               if (!FFmpeg.Args.Remove('temporary-b') || FFmpeg.Args.Contains('temporary-a')) return -1;
               FFmpeg.Args[index]='title=edited';
               vars.set("HookSeen", job.working_file_name);
-              CacheStore.SetJson(vars.get("HookKey"),'saved');
+              cache.set(vars.get("HookKey"),'saved');
             """, "edited", 1),
             ("replacement", "FFmpeg.Args=Array.from(FFmpeg.Args,a=>a==='title=after'?'title=new':a); return 0;", "new", 0),
             ("fallback", "FFmpeg.Args=[];", "after", 1),
@@ -379,7 +379,7 @@ class BuilderTests(unittest.TestCase):
                 self.assertIn(f"PreExecute Exit Code: {exit_code}", messages)
                 self.assertEqual("Pre-Executor updated FFmpeg Arguments!" in messages, name == "replacement")
         self.assertEqual(self.state["HookSeen"], self.src.name)
-        self.assertEqual(script_cache({"operation": "get", "key": key}), "saved")
+        self.assertEqual(script_cache({"operation": "get", "key": key}), '"saved"')
 
     def test_bitrate_encoder_consumes_overrides_and_changes_only_the_primary_video(self):
         from copy import deepcopy

@@ -43,27 +43,6 @@ class GraphTests(unittest.TestCase):
                            on_log=lambda key, message: logs.append(message)))
         self.assertIn("ExecutedFlowElements: [Noctiflux.Shared.Models.ExecutedNode]\n", logs[0])
 
-    def test_csharp_size_history_across_working_files(self):
-        import tempfile
-        from pathlib import Path
-        from unittest.mock import patch
-        import interchange
-        with tempfile.TemporaryDirectory() as folder:
-            files = [Path(folder)/str(i) for i in range(4)]
-            for path, size in zip(files, [12, 1, 0, 8]):
-                path.write_bytes(bytes(size))
-            steps = chain({"op":"Copy file"}, {"op":"Copy file"}, {"op":"Copy file"},
-                          {"native":interchange.CSHARP, "model":{"code":"return 1 + 0;", "outputs":1},
-                           "ports":{"1":None}})
-            for index, expected in enumerate([(12,12), (1,12), (0,12), (8,8)]):
-                current = files[0]
-                def step(model, variables, working_dir, log, **context):
-                    self.assertEqual(context["sizes"], expected)
-                    return 1
-                with patch("native_csharp.execute", side_effect=step):
-                    for count, _ in enumerate(graph.iterate(steps, lambda:current.name, lambda:current), 1):
-                        current = files[min(index, count)]
-
     def test_virtual_working_file_failure_keeps_logical_path_and_last_valid_size(self):
         from pathlib import Path
         from tempfile import TemporaryDirectory
