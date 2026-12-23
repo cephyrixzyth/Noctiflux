@@ -1134,7 +1134,9 @@ def enqueue(con, data, wake, library, revision, relative, fd, filename, st, *,
         dest.mkdir()
         queued = False
         try:
-            if not access_deferred:
+            # A scanned file is only recorded here. Its working copy is made when a runner takes the job.
+            copy_pending = scan_options is not None and not is_folder and not access_deferred
+            if not access_deferred and not copy_pending:
                 with (dest / "input").open("xb") as target:
                     if is_folder:
                         folder_input.write_snapshot(source_fd,entries,target)
@@ -1180,6 +1182,8 @@ def enqueue(con, data, wake, library, revision, relative, fd, filename, st, *,
                          "link_count":st.st_nlink,"mode":st.st_mode}
                 if access_deferred:
                     times["access_deferred"] = True
+                if copy_pending:
+                    times[COPY_PENDING] = fingerprint
                 if admission is not None:
                     times[admission_field] = list(admission)
                 con.execute("INSERT INTO job_sources(job,path,relative,source_times) VALUES(?,?,?,?)",
@@ -1211,7 +1215,7 @@ def enqueue(con, data, wake, library, revision, relative, fd, filename, st, *,
                                 (json.dumps(discovered_media), key))
                 if sizes:
                     con.execute("UPDATE report_jobs SET input_bytes=? WHERE job=?", (sizes["folder_size"], key))
-                elif access_deferred:
+                elif access_deferred or copy_pending:
                     con.execute("UPDATE report_jobs SET input_bytes=? WHERE job=?", (st.st_size, key))
                 con.execute("INSERT INTO library_queue(job_id,library_id,library_uid) VALUES(?,?,?)", (key, library,options.get("library_uid")))
                 if hold := options.get("hold_minutes", 0):
@@ -2190,6 +2194,49 @@ def watched_file_source(con, key):
         LEFT JOIN job_provenance p ON p.job=s.job
         WHERE s.job=? AND s.relative<>''
         AND COALESCE(json_extract(p.facts,'$.input_type'),'file')<>'folder'""", (key,)).fetchone() is not None
+
+
+COPY_PENDING = "copy_pending"
+
+
+def copy_pending(source_times):
+    """The signature a scanned file had when it was queued, while its working copy is still to be made."""
+    if isinstance(source_times, str):
+        source_times = json.loads(source_times)
+    stamp = (source_times or {}).get(COPY_PENDING)
+    return stamp if isinstance(stamp, str) and stamp else None
+
+
+def ensure_input(con, data, key):
+    """Make the working copy of a scanned file. Answers False when the file is gone or has changed."""
+    target = Path(data) / key / "input"
+    if target.is_file():
+        return True
+    row = con.execute("SELECT source_times,path,relative FROM job_sources WHERE job=?", (key,)).fetchone()
+    expected = copy_pending(row[0]) if row and row[0] else None
+    if expected is None:
+        return True
+    partial = target.with_name("input." + uuid.uuid4().hex)
+    try:
+        path = Path(row[1])
+        parts = native_files.relative_parts(row[2])
+        if not path.is_absolute() or ".." in path.parts or len(path.parents) < len(parts):
+            return False
+        root = path.parents[len(parts) - 1]
+        if root.joinpath(*parts) != path:
+            return False
+        with library_inputs.parent_directory(root, parts[:-1]) as parent:
+            with library_inputs.open_file(parent, parts[-1], expected) as reader:
+                with partial.open("xb") as writer:
+                    shutil.copyfileobj(reader, writer, length=1024 * 1024)
+                if signature(os.fstat(reader.fileno())) != expected:
+                    return False
+        os.replace(partial, target)
+        return True
+    except (OSError, ValueError):
+        return False
+    finally:
+        partial.unlink(missing_ok=True)
 
 
 def deferred_source_access(con, key):

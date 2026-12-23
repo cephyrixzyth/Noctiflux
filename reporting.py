@@ -755,26 +755,6 @@ def exact_rolling_bounds(since, until, *, whole_seconds):
 SERVER_CALENDAR_PERIOD = "calendar"
 
 
-def oracle_mysql_calendar_clock(con, timestamp):
-    from server_mysql_runtime import Connection as MySQLServerConnection
-
-    if not isinstance(con, MySQLServerConnection) or "mariadb" in con.connection.get_server_info().casefold():
-        return None
-    # Oracle MySQL stores the licensed catalog's calendar timestamps at
-    # second precision, rounding half a second up during history transfer.
-    return f"""TIMESTAMPADD(SECOND, CASE WHEN SUBSTR({timestamp},21,1)>='5'
-        THEN 1 ELSE 0 END, CAST(SUBSTR({timestamp},1,19) AS DATETIME))"""
-
-
-def oracle_mysql_calendar_window(con, timestamp, since, until):
-    rounded = oracle_mysql_calendar_clock(con, timestamp)
-    if rounded is None:
-        return None
-    bounds = tuple(datetime.fromtimestamp(value, timezone.utc).replace(tzinfo=None).isoformat(sep=" ")
-                   for value in (since, math.ceil(until)))
-    return f"{rounded}>=? AND {rounded}<?", bounds
-
-
 def report_time_window(con, since, until, period_id, *, detection=False, inclusive_end=True):
     if period_id == SERVER_CALENDAR_PERIOD:
         # The scheduler supplies the preceding day's final millisecond.
@@ -784,9 +764,6 @@ def report_time_window(con, since, until, period_id, *, detection=False, inclusi
     if detection:
         timestamp = "(CASE WHEN h.document IS NOT NULL THEN r.queued ELSE d.detected END)"
         epoch = "(CASE WHEN h.document IS NOT NULL THEN unixepoch(r.queued) ELSE unixepoch(d.detected) END)"
-    if period_id == SERVER_CALENDAR_PERIOD and not isinstance(con, sqlite3.Connection):
-        if window := oracle_mysql_calendar_window(con, timestamp, since, until):
-            return window
     cutoff_fraction = None
     if period_id:
         sqlite = isinstance(con, sqlite3.Connection)
@@ -804,11 +781,6 @@ def report_time_window(con, since, until, period_id, *, detection=False, inclusi
                     timestamp = f"(CASE WHEN h.document IS NOT NULL THEN {queued} ELSE {detected} END)"
                 else:
                     timestamp = postgres_report_clock("r.finished", "finished")
-            elif period_id == "rolling":
-                from server_mysql_runtime import Connection as MySQLServerConnection
-                if isinstance(con, MySQLServerConnection):
-                    # The licensed MariaDB history stores timestamps to the second.
-                    timestamp = f"substr({timestamp},1,19)"
         if period_id == "rolling":
             return f"{timestamp}>=? AND {timestamp}<?", exact_rolling_bounds(since, until, whole_seconds=sqlite)
     if cutoff_fraction:

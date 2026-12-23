@@ -185,7 +185,7 @@ async function editDatabaseConnection() {
     status.setAttribute('role', 'status')
     const providerControl = make('label', 'Provider')
     const provider = document.createElement('select')
-    const providers = { sqlite: 'SQLite', mysql: 'MySQL or MariaDB', postgres: 'PostgreSQL' }
+    const providers = { sqlite: 'SQLite', postgres: 'PostgreSQL' }
     for (const [value, name] of Object.entries(providers)) {
         const option = make('option', name)
         option.value = value
@@ -217,11 +217,6 @@ async function editDatabaseConnection() {
     skipBackup.type = 'checkbox'
     backupControl.append(skipBackup)
     options.append(backupControl)
-    const mergeControl = make('label', 'Merge current data into an existing database')
-    const merge = document.createElement('input')
-    merge.type = 'checkbox'
-    mergeControl.append(merge)
-    options.append(mergeControl)
     let state, poll
 
     function values() {
@@ -234,7 +229,6 @@ async function editDatabaseConnection() {
         provider.disabled = busy
         test.disabled = busy || provider.value === 'sqlite'
         skipBackup.disabled = busy
-        merge.disabled = busy || !state?.switchAvailable
         apply.disabled = busy || !state?.switchAvailable || state.restartPending
             || (provider.value === 'sqlite' && state.provider === 'sqlite')
         saveBackup.hidden = !state || state.provider === 'sqlite' || provider.value !== state.provider
@@ -251,7 +245,6 @@ async function editDatabaseConnection() {
         state = data
         current.textContent = 'Active provider is ' + providers[state.provider] + '.'
         skipBackup.checked = state.skipBackupOnUpgrade
-        merge.checked = false
         provider.value = state.provider
         provider.onchange()
         if (state.last?.outcome === 'Applied') status.textContent = 'Database switch complete.'
@@ -302,7 +295,7 @@ async function editDatabaseConnection() {
         status.textContent = 'Saving database selection…'
         try {
             const response = await post(endpoint, { action: 'switch', ...values(),
-                skipBackupOnUpgrade: skipBackup.checked, recreate: provider.value !== 'sqlite' && merge.checked })
+                skipBackupOnUpgrade: skipBackup.checked })
             const pending = await response.json()
             fields.password.value = ''
             status.textContent = 'Waiting for active jobs before restarting.'
@@ -331,7 +324,7 @@ async function editDatabaseConnection() {
     const close = actionButton('Close', () => dialog.close())
     provider.onchange = () => {
         options.hidden = provider.value === 'sqlite'
-        fields.port.placeholder = provider.value === 'mysql' ? '3306' : '5432'
+        fields.port.placeholder = '5432'
         status.textContent = ''
         controls()
     }

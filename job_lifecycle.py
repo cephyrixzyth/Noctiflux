@@ -603,8 +603,11 @@ def prepare_library_reprocess(con, data, candidate, *, first_attempt=False, clea
                             or native_files.identity(library_inputs.stat_child(parent, parts[-1])) != native_files.identity(observed)):
                         raise ValueError("Source changed while refreshing the library snapshot")
 
-                changed = refresh_input_snapshot(data / uuid.UUID(key).hex, stamp, fingerprint, snapshot,
-                                                 expected_size=size)
+                # A scanned file that has no working copy yet gets one after the claim, outside this transaction.
+                copy_pending = (libraries.copy_pending(candidate.source_times)
+                                and not (data / uuid.UUID(key).hex / "input").exists())
+                changed = False if copy_pending else refresh_input_snapshot(
+                    data / uuid.UUID(key).hex, stamp, fingerprint, snapshot, expected_size=size)
                 provenance = candidate.provenance
                 plan = json.loads(candidate.steps)
                 backfill_source = facts is None and native_files.needs_script_source(plan)
@@ -632,7 +635,8 @@ def prepare_library_reprocess(con, data, candidate, *, first_attempt=False, clea
             times = json.dumps(dict(created_ns=native_files.creation_ns(observed,handle),
                 modified_ns=observed.st_mtime_ns, link_count=observed.st_nlink, mode=observed.st_mode,
                 folder_created_ns=native_files.creation_ns(parent_stat,parent),
-                folder_modified_ns=parent_stat.st_mtime_ns))
+                folder_modified_ns=parent_stat.st_mtime_ns,
+                **({libraries.COPY_PENDING: stamp} if libraries.copy_pending(candidate.source_times) else {})))
     except (OSError, ValueError):
         return None
     con.execute("UPDATE library_files SET signature=? WHERE job_id=? AND library_id=? AND relative_path=?",

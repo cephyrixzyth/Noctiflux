@@ -529,11 +529,11 @@ def size_gate(step):
 `step.log(text)` writes to the run log and `step.use_file(path)` continues the run with another file. Return an
 outcome name, its number counted from 1, or nothing for the first outcome. An exception fails the step.
 
-### Flux desktop connections
+### Flux client connections
 
-The Noctiflux desktop shows those folders in **Deliver to** when a server formula is selected. Enter a relative file path for a single upload or a subfolder for a batch. Leave the field empty to use each input filename. From the CLI, use `python3 batch.py --formula UUID --server-output "Movies" --server-path "Example.mkv" ./input.mkv` to queue server delivery and return after upload.
+A Flux client such as `batch.py` can deliver into those folders. It gives a relative file path for a single upload or a subfolder for a batch. Leave the field empty to use each input filename. From the CLI, use `python3 batch.py --formula UUID --server-output "Movies" --server-path "Example.mkv" ./input.mkv` to queue server delivery and return after upload.
 
-The optional signed `GET /api/flux` reports the Flux setting and connection metadata with tokens redacted. The desktop connection uses its own bearer and does not require the signed API.
+The optional signed `GET /api/flux` reports the Flux setting and connection metadata with tokens redacted. A client connection uses its own bearer and does not require the signed API.
 
 ## Accounts, plugins and backups
 
@@ -589,7 +589,7 @@ python3 verify_workflow.py
 
 The backup includes the database, queued inputs and job outputs. External library folders, delivered files, plugin executables and environment settings are managed separately.
 
-From **Server maintenance → Database connection**, choose PostgreSQL or MySQL/MariaDB and enable **Merge current data into an existing database** when both catalogs contain records you want to keep. The target keeps its server settings and current copy of shared objects, including each workflow's type. Source libraries follow that saved type. Queued jobs use the workflow snapshot captured at submission. Noctiflux adds source-only records, retains distinct revisions, and updates library assignments when independent workflows used the same local number. If a catalog constraint blocks the merge, Noctiflux reports the conflict and reopens the previous database.
+From **Server maintenance → Database connection**, choose PostgreSQL and give an empty database. Noctiflux copies the current data into it and restarts. Switching back to SQLite copies the data into a new `queue.sqlite`; a file left from before is kept beside it under a `before-switch` name. Merging into a database that already holds records is not supported.
 
 Tags and global variables merge by UID. When two independently created records share a name, they remain individually addressable by UID. Name lookup selects the existing destination record until it is renamed or deleted. Workflows can apply either tag by UID and receive the destination value for a same-name global variable.
 
@@ -616,8 +616,6 @@ python3 server_database.py --backup ./queue-copy.sqlite --key-file /path/to/data
 
 Pass `--key-file` when the original database contains encrypted plugin credentials. The transfer stores ciphertext on the database server and validates the supplied key before it publishes the SQLite copy and its key. It verifies the records and their row identifiers in both directions. Job payloads, outputs and other data-directory files travel separately.
 
-For MySQL or MariaDB, the command verifies the staged tables before publishing them together. A retry can discard an interrupted Noctiflux staging set from the same catalog. The portable SQLite export reinstalls the original schema and triggers. [MySQL table rename](https://dev.mysql.com/doc/refman/8.4/en/rename-table.html) · [MariaDB table rename](https://mariadb.com/docs/server/reference/sql-statements/data-definition/rename-table)
-
 New PostgreSQL copies install the durable job, reporting, task, FileDrop and configuration triggers supplied with Noctiflux. To install them on an existing PostgreSQL copy, run `python3 server_database.py --install-triggers` with the same connection setting. The account that exports a PostgreSQL copy needs read access to its tables and identity sequences. SQLite exports preserve the original trigger definitions and the latest allocated IDs for autoincrement tables.
 
 ### Run the main server on PostgreSQL
@@ -626,19 +624,9 @@ Set `NOCTIFLUX_SERVER_DATABASE` to the PostgreSQL connection for the main server
 
 The **Backups** panel restores a saved snapshot or a full Noctiflux archive into the configured PostgreSQL schema through the normal restart blueprint. Noctiflux stages the archive locally and replaces its database tables in one transaction. The restore receipt distinguishes a committed restore from a rollback after an interruption. A full archive can also restore job files in the server data directory.
 
-### Run the main server on MySQL or MariaDB
+## Processing notes
 
-Set `NOCTIFLUX_SERVER_DATABASE` to a MySQL or MariaDB URL or a connection string with `Provider=mysql` or `Provider=mariadb`. Install `requirements-forge-mysql.txt` and start Noctiflux normally. The preview requires MySQL 8.0.23 or MariaDB 10.6.1 or later and an account that can create and alter tables, views and triggers. A new data directory can initialize an empty database. For existing data, stop the server, transfer `queue.sqlite` into an empty database with `server_database.py --restore`, then start Noctiflux using the same data directory for job files and the credential key.
-
-Restore a saved snapshot or full Noctiflux archive through **Backups**. Noctiflux verifies a second set of tables in the configured database, synchronizes the matching local files, and switches its tables with one InnoDB rename. The restore receipt reports whether the switch completed or the previous installation was recovered. Restoring requires space for both table sets until the switch completes. To restore a snapshot to a different, empty database, extract `queue.sqlite` and any credential key into the same directory and use the transfer command. [MySQL table rename](https://dev.mysql.com/doc/refman/8.4/en/rename-table.html) · [MariaDB table rename](https://mariadb.com/docs/server/reference/sql-statements/data-definition/rename-table)
-
-## Desktop batch client
-
-Launch desktop.py with a Python installation that includes Tk. Drop files onto the desktop file list or use the file picker. The drop hint appears when the desktop can register a native file drop target. The bundled Linux extension uses X11, libXcursor and the glibc ABI. On this Mac run `/usr/bin/python3 desktop.py` from the application directory. Connect to the local desk or an SSH-forwarded desk, select a runnable blueprint, add files and select an output directory. Each result is downloaded into its own job folder. For a desk secured with local accounts, use Sign in. The desktop client keeps its session cookie in memory.
-
-Choose **Local video**, **Local audio**, **Local image**, or **Animated GIF** to process files on the desktop without a server. Set the output folder and conversion options, or use **Open formula** to load an exported formula. Local video includes the four built-in video presets and controls for CPU codec, bitrate, quality, resolution and frame rate. Audio and video processing require FFmpeg and FFprobe. For AV1 the FFmpeg build must include libaom-av1. Existing destination files are preserved with a numbered output name. Local audio uses the original loudness.
-
-The image processor uses .NET 10 with Magick.NET Q16. The helper is installed on this Mac. On another machine with the .NET 10 SDK, run `dotnet publish desktop_image/DesktopImage.csproj -c Release -o ./desktop-image` and set `NOCTIFLUX_DESKTOP_IMAGE` to the absolute path of the published `DesktopImage.dll`. Keep the publish directory together. `NOCTIFLUX_DOTNET` selects the .NET executable.
+Image formulas use .NET 10 with Magick.NET Q16. With the .NET 10 SDK, run `dotnet publish desktop_image/DesktopImage.csproj -c Release -o ./desktop-image` and set `NOCTIFLUX_DESKTOP_IMAGE` to the absolute path of the published `DesktopImage.dll`.
 
 Failure handlers can send directly to the provider using the settings shown on the Failures page. Locally authored actions also accept an Apprise destination override through the Python apprise package. To use an override, set its Apprise destination URL in NOCTIFLUX_NOTIFY_DISCORD, NOCTIFLUX_NOTIFY_GOTIFY, NOCTIFLUX_NOTIFY_PUSHOVER, NOCTIFLUX_NOTIFY_TELEGRAM or NOCTIFLUX_NOTIFY_APPRISE. Add the matching action to a failure handler. The Failures page shows delivery outcomes. Uncertain deliveries require operator review.
 
@@ -658,7 +646,7 @@ Administrators can open Email settings in the dashboard to configure the relay f
 
 Watched libraries accept audio, image and video formulas, including all four built-in video presets. The worker selects a video profile from the input dimensions. Movie and TV episode lookups use the worker’s configured TMDB credentials. With a connected compute service, subtitle processing can generate, translate, standardize and flag tracks. Without a compute service, the worker can still keep selected subtitle languages. Video profiles can set a maximum size per hour and choose how to handle a larger result. The worker may finish above the requested size after its quality retries and bitrate fallback. In Libraries, choose **Process with → Formula**, select the preset, and save. Changing a library’s processor between a formula and another processor updates its queued jobs. Running jobs retain the settings they started with. Formula edits apply to newly queued files. An assigned formula must be removed from the library before it can be deleted.
 
-To send an individual batch through a server formula, choose the formula under **Server → Process with** in the desktop, or use `python3 batch.py --server http://127.0.0.1:8787 --formula UUID --output ./results FILE`. Update polling workers alongside the server. Server audio normalization, tag cleanup and image resizing use the same installed media tools as the corresponding native workflow operations. A mapped library directory lets a polling worker inspect sibling-file tags and artwork. With only the transferred input, the worker uses the tags in that file.
+To send an individual batch through a server formula, use `python3 batch.py --server http://127.0.0.1:8787 --formula UUID --output ./results FILE`. Update polling workers alongside the server. Server audio normalization, tag cleanup and image resizing use the same installed media tools as the corresponding native workflow operations. A mapped library directory lets a polling worker inspect sibling-file tags and artwork. With only the transferred input, the worker uses the tags in that file.
 
 ## Forge compute service
 

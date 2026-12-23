@@ -547,29 +547,6 @@ class ScheduledReports(unittest.TestCase):
                         WHERE {clause} ORDER BY r.id
                     """, values).fetchall(), [(1,), (2,), (3,)])
 
-    def test_oracle_calendar_boundary_uses_rounded_report_and_transfer_timestamps(self):
-        from types import SimpleNamespace
-        import report_transfer_order
-        import reporting
-        from server_mysql_runtime import Connection
-
-        def connect(version):
-            raw = SimpleNamespace(get_server_info=lambda: version)
-            return Connection(raw, None, None, "cutoff-fixture", "utf8mb4_bin")
-
-        since = int(datetime(2027, 1, 2, tzinfo=timezone.utc).timestamp())
-        last = since + 86399.999
-        period = reporting.SERVER_CALENDAR_PERIOD
-        oracle, maria = connect("8.4.11"), connect("11.4.14-MariaDB")
-        live, values = reporting.report_time_window(oracle, since, last, period)
-        copied, prepared = report_transfer_order.transfer_window(oracle, since, last, period, False)
-        self.assertIn("TIMESTAMPADD(SECOND", live)
-        self.assertIn("SUBSTR(r.finished,21,1)", live)
-        self.assertEqual(values, ("2027-01-02 00:00:00", "2027-01-03 00:00:00"))
-        self.assertEqual((copied, prepared), (live.replace("r.finished", "raw_finished"), values))
-        self.assertEqual(reporting.report_time_window(maria, since, last, period),
-                         ("unixepoch(r.finished)>=? AND unixepoch(r.finished)<?", (since, since + 86400)))
-
     def test_calendar_files_preserves_source_fields_and_the_whole_second_cutoff(self):
         with closing(sqlite3.connect(":memory:")) as con:
             con.executescript(("""

@@ -23,7 +23,8 @@ class ServerFormulaTests(unittest.TestCase):
             with closing(sqlite3.connect(data/"queue.sqlite")) as con:
                 con.executescript("""CREATE TABLE flows(id INTEGER PRIMARY KEY,name,steps);
                     INSERT INTO flows VALUES(1,'Copy','["Copy file"]');
-                    CREATE TABLE jobs(id,name,flow,steps,status,stage,result);""")
+                    CREATE TABLE jobs(id,name,flow,steps,status,stage,result);
+                    CREATE TABLE report_jobs(job PRIMARY KEY,input_bytes);""")
                 libraries.setup(con)
                 formula_catalog.setup(con)
                 formulas=[f for f in formula_catalog.snapshot(con) if f["media"]=="Audio"]

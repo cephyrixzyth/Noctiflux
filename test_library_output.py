@@ -29,6 +29,7 @@ class OutputPolicies(unittest.TestCase):
         self.con=sqlite3.connect(self.data/"queue.sqlite")
         self.addCleanup(self.con.close)
         self.con.executescript("CREATE TABLE jobs(id,name,flow,steps,status,stage,result);"
+                               "CREATE TABLE report_jobs(job PRIMARY KEY,input_bytes);"
                                "CREATE TABLE flows(id INTEGER PRIMARY KEY,name,steps);INSERT INTO flows VALUES(1,'Copy','[\"Copy file\"]');")
         libraries.setup(self.con)
 
@@ -43,6 +44,8 @@ class OutputPolicies(unittest.TestCase):
         row=libraries.snapshot(self.con)[0]
         libraries.scan(self.con,self.data,threading.Event(),1,str(self.lib),row,1)
         key=self.con.execute("SELECT id FROM jobs WHERE name='track.wav'").fetchone()[0]
+        # A runner makes the working copy when it takes the job.
+        self.assertTrue(libraries.ensure_input(self.con,self.data,key))
         return key,self.data/key/"output",config
 
     def test_terminal_leave_reports_the_verified_library_original(self):

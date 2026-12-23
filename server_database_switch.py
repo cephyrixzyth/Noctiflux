@@ -9,20 +9,20 @@ import os
 from pathlib import Path
 import stat
 import tempfile
+import time
 from uuid import uuid4
 
 import audit_log
 from backup import SERVER_SELECTION_DIRECTORY
 import credential_store
-from forge_db import mysql_parameters, postgres_parameters
+from forge_db import postgres_parameters
 import maintenance
 import server_backups
 import server_database
-import server_database_recreate
 import server_restore
 
 
-PROVIDERS = ("sqlite", "mysql", "postgres")
+PROVIDERS = ("sqlite", "postgres")
 
 
 def state_folder(data, *, create=False):
@@ -137,15 +137,13 @@ def backup_preference(data, value):
 def validate(document):
     provider = document.get("provider")
     if provider not in PROVIDERS:
-        raise ValueError("Choose SQLite, MySQL or PostgreSQL")
+        raise ValueError("Choose SQLite or PostgreSQL")
     if provider == "sqlite":
         return {"provider": "sqlite"}
     form = server_database.panel_form(document)
     name = form["name"]
     if provider == "postgres" and len(name.encode("utf-8")) > 63:
         raise ValueError("A PostgreSQL database name can use up to 63 UTF-8 bytes")
-    if provider == "mysql" and (len(name) > 64 or any(char in name for char in "/\\.")):
-        raise ValueError("Enter a valid MySQL database name of up to 64 characters")
     return form
 
 
@@ -158,9 +156,8 @@ def stage(con, data, document, actor, ip, *, environment=None):
     skip = document.get("skipBackupOnUpgrade")
     if "skipBackupOnUpgrade" in document and type(skip) is not bool:
         raise ValueError("Choose whether to skip the external database backup")
-    recreate = document.get("recreate", False)
-    if type(recreate) is not bool or (recreate and form["provider"] == "sqlite"):
-        raise ValueError("Merging the current database requires an external target")
+    if document.get("recreate"):
+        raise ValueError("Merging into an existing database is no longer supported. Choose an empty database.")
     with maintenance.restart_lock:
         if not server_backups.gate.acquire(blocking=False):
             raise server_backups.Busy("A backup or restore is already running")
@@ -170,7 +167,7 @@ def stage(con, data, document, actor, ip, *, environment=None):
                 raise server_backups.Busy("The server is preparing to restart")
             if unpack(data, state["active"]) == form:
                 raise ValueError("Choose a different database")
-            request = {"id": uuid4().hex, "target": pack(data, form), "recreate": recreate}
+            request = {"id": uuid4().hex, "target": pack(data, form)}
             with con:
                 con.execute("BEGIN IMMEDIATE")
                 audit_log.observed(con, "System", request["id"], "Requested", "Database switch", *actor, ip)
@@ -203,24 +200,6 @@ def ensure_database(form, settings):
                 return
             except psycopg.Error:
                 raise ValueError("Could not create the PostgreSQL database") from None
-    else:
-        import pymysql
-
-        options = mysql_parameters(settings)
-        try:
-            with closing(pymysql.connect(**options, read_timeout=10, write_timeout=10)):
-                return
-        except pymysql.MySQLError as error:
-            if not error.args or error.args[0] != 1049:
-                raise ValueError("Could not connect to the MySQL database") from None
-        name = options.pop("database")
-        try:
-            with closing(pymysql.connect(**options, read_timeout=10, write_timeout=10, autocommit=True)) as db:
-                with db.cursor() as cursor:
-                    quoted = name.replace("`", "``")
-                    cursor.execute(f"CREATE DATABASE IF NOT EXISTS `{quoted}` CHARACTER SET utf8mb4")
-        except pymysql.MySQLError:
-            raise ValueError("Could not create the MySQL database") from None
 
 
 def seed_source(data, previous, temporary):
@@ -231,12 +210,14 @@ def seed_source(data, previous, temporary):
 
 def seed_sqlite(data, previous, temporary):
     path = data / "queue.sqlite"
-    if not os.path.lexists(path):
-        snapshot = seed_source(data, previous, temporary)
-        server_restore.sync_tree(snapshot.parent)
-        # Same filesystem and an exclusive data lock protect the publication.
-        os.link(snapshot, path)
-        server_restore.sync_directory(data)
+    snapshot = seed_source(data, previous, temporary)
+    server_restore.sync_tree(snapshot.parent)
+    if os.path.lexists(path):
+        # A file left from before the first switch is out of date: keep it aside, never reuse it.
+        os.replace(path, data / f"queue.sqlite.before-switch-{int(time.time())}")
+    # Same filesystem and an exclusive data lock protect the publication.
+    os.replace(snapshot, path)
+    server_restore.sync_directory(data)
 
 
 def initial(data, environment):
@@ -271,55 +252,6 @@ class Seed:
                 raise ValueError("The copied database no longer belongs to this switch")
             db.execute(f"UPDATE {manifest_table} SET snapshot=?", (json.dumps(manifest),))
 
-    @property
-    def merge_requested(self):
-        return not self.created and self.request.get("recreate", False)
-
-    def merge_existing(self, database, settings):
-        from server_mysql_runtime import Connection as MySQLConnection
-        import server_mysql_restore
-
-        with closing(database()) as db:
-            manifest = server_restore.runtime_manifest(db)
-            document = {"database": manifest["database_id"], "id": self.request["id"]}
-            mysql = isinstance(db, MySQLConnection)
-            committed = manifest.get("restore_id") == document["id"]
-            if mysql and not committed:
-                server_mysql_restore.cleanup(db, document, committed=committed)
-            if committed:
-                if mysql:
-                    self.cleanup_committed_mysql(db, document)
-                return
-
-        source = seed_source(self.data, self.previous, self.temporary)
-        candidate = Path(self.temporary) / "merged"
-        candidate.mkdir(mode=0o700)
-        target = candidate / "queue.sqlite"
-        server_backups.snapshot_database(self.data, target, settings)
-        server_database_recreate.apply(source, target)
-        with closing(database()) as db:
-            if not mysql:
-                with db:
-                    server_database.install_restore(db, candidate, document)
-                return
-            try:
-                with server_mysql_restore.replacement(db, target, document):
-                    pass
-            except Exception:
-                if not server_restore.database_committed(database, document):
-                    server_mysql_restore.cleanup(db, document, committed=False)
-                    raise
-            self.cleanup_committed_mysql(db, document)
-
-    @staticmethod
-    def cleanup_committed_mysql(db, document):
-        import server_mysql_restore
-
-        try:
-            server_mysql_restore.cleanup(db, document, committed=True)
-        except Exception:
-            logging.getLogger(__name__).warning("Could not remove the prior merged database tables")
-
 
 def attempt(data, state, previous, open_runtime):
     request = state["pending"]
@@ -337,8 +269,6 @@ def complete(data, state, succeeded, *, failure_code=None, failure_message=None)
     request = state["pending"]
     last = {"id": request["id"], "provider": request["target"]["provider"],
             "outcome": "Applied" if succeeded else "Failed"}
-    if not succeeded and request["target"]["provider"] == "mysql" and failure_code == 1419:
-        last["message"] = "MySQL rejected trigger creation under its binary logging policy."
     if not succeeded and failure_message:
         last["message"] = failure_message
     write(data, {**state, "active": request["target"] if succeeded else state["active"],

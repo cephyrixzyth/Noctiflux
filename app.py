@@ -55,7 +55,6 @@ import backup
 import server_backups
 import server_database
 import server_database_switch
-from server_database_recreate import Conflict as DatabaseMergeConflict
 import server_restore
 import server_upgrade_backup
 import auth
@@ -495,7 +494,7 @@ def process_jobs(slot, runs):
             definition = json.loads(steps)
             total_parts = runner.declared_parts(definition)
             with closing(db()) as connection:
-                if flux.input_unavailable(connection, key):
+                if flux.input_unavailable(connection, key) or not libraries.ensure_input(connection, DATA, key):
                     raise FileNotFoundError(flux.MISSING_SOURCE)
                 manual_workspace = manual_source and runner.explicit_output(definition)
                 watched_source = libraries.watched_file_source(connection, key)
@@ -2325,13 +2324,6 @@ if __name__ == "__main__":
                     auth.initial_account(connection)
                 native_email.server_db = db
                 media_connections.server_db = db
-                if seed is not None and seed.merge_requested:
-                    with closing(db()) as connection:
-                        custom, = connection.execute("SELECT custom_port FROM drop_policy WHERE id=1").fetchone()
-                    port = drop.port() if drop.native_media.in_docker() else custom or drop.port()
-                    if reserved_filedrop is None:
-                        reserve_filedrop(port)
-                    seed.merge_existing(db, settings)
             else:
                 server_upgrade_backup.before_sqlite(DATA, startup_copy=pending_switch is None)
                 server_restore.initialize(DATA, setup, reserve_filedrop=reserve_filedrop)
@@ -2367,7 +2359,7 @@ if __name__ == "__main__":
                 code = error.args[0]
             logging.getLogger("server").warning("Database switch failed (%s, code %s, %s:%s). Restoring the prior provider.",
                                                 type(error).__name__, code, Path(trace.filename).name, trace.lineno)
-            failure_message = str(error) if isinstance(error, DatabaseMergeConflict) else None
+            failure_message = str(error) if isinstance(error, ValueError) and "no longer supported" in str(error) else None
             server_database_switch.complete(DATA, pending_switch, False, failure_code=code,
                                             failure_message=failure_message)
             portal = open_runtime(configured)

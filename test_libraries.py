@@ -17,6 +17,14 @@ from pathlib import Path
 import libraries
 
 
+def queued_bytes(data, job):
+    """Make the working copy the way a runner does when it takes the job, then read it."""
+    with closing(sqlite3.connect(Path(data) / "queue.sqlite")) as con:
+        if not libraries.ensure_input(con, Path(data), job):
+            raise AssertionError("The library file is gone or has changed since it was queued")
+    return (Path(data) / job / "input").read_bytes()
+
+
 class LibraryTest(unittest.TestCase):
     @unittest.skipUnless(sys.platform == "darwin", "Requires macOS file flags")
     def test_hidden_library_entries_and_ancestors_in_scans_and_filesystem_events(self):
@@ -137,7 +145,7 @@ class LibraryTest(unittest.TestCase):
                         wait.assert_called_once_with(2)
                     jobs = dict(con.execute("SELECT relative_path, job_id FROM library_files"))
                     self.assertEqual(set(jobs), {shared.name, fresh.name})
-                    self.assertEqual((data / jobs[fresh.name] / "input").read_bytes(), b"fixture grew")
+                    self.assertEqual(queued_bytes(data, jobs[fresh.name]), b"fixture grew")
                     with con:
                         libraries.create(con, dict(settings, id=number, skip_file_access_tests=True))
                     options, = libraries.snapshot(con)
@@ -180,7 +188,7 @@ class LibraryTest(unittest.TestCase):
                     (name, job, source), = con.execute("""SELECT f.relative_path,f.job_id,s.path
                         FROM library_files f JOIN job_sources s ON s.job=f.job_id""").fetchall()
                     self.assertEqual((name, source), (eligible.name, str(eligible)))
-                    self.assertEqual((data / job / "input").read_bytes(), replacement)
+                    self.assertEqual(queued_bytes(data, job), replacement)
 
     def test_overlapping_periodic_scans_admit_once_per_timer(self):
         import app
@@ -239,7 +247,7 @@ class LibraryTest(unittest.TestCase):
                     self.assertEqual({json.loads(times)["_scan_admission"][1] for _, _, times in queue}, {False, True})
                     for job, name, _ in queue:
                         self.assertEqual(name, str(source))
-                        self.assertEqual((data / job / "input").read_bytes(), replacement)
+                        self.assertEqual(queued_bytes(data, job), replacement)
 
     def test_periodic_scan_uses_its_own_completion_for_startup_registrations(self):
         import library_events
@@ -379,7 +387,7 @@ class LibraryTest(unittest.TestCase):
                             "SELECT relative_path, job_id FROM library_files WHERE library_id=?", (number,)))
                         self.assertEqual(set(jobs), expected)
                         for name, job in jobs.items():
-                            self.assertEqual((data / job / "input").read_bytes(), inputs[name])
+                            self.assertEqual(queued_bytes(data, job), inputs[name])
 
     def test_media_admission_uses_the_reference_scanners_active_fields(self):
         import library_media
@@ -543,8 +551,8 @@ class LibraryTest(unittest.TestCase):
                             if rediscover:
                                 self.assertIsNone(public_files.file_row(con, prior))
                                 self.assertIsNotNone(public_files.file_row(con, current))
-                                self.assertEqual((data / prior / "input").read_bytes(), original_bytes)
-                                self.assertEqual((data / current / "input").stat().st_size, size)
+                                self.assertFalse((data / prior / "input").exists())
+                                self.assertEqual(len(queued_bytes(data, current)), size)
                                 public_files.process_file(con, data, wake, "127.0.0.1",
                                                           str(source), model["library_uid"])
                                 self.assertEqual(con.execute("SELECT status FROM jobs WHERE id=?", (prior,)).fetchone(), ("Complete",))
@@ -702,7 +710,7 @@ class LibraryTest(unittest.TestCase):
                             selected, _ = agents.claim(con, app.CLAIM, data, agents.local_uid(), 0, time.time(),
                                                        local=True, only=job)
                             self.assertEqual(selected[0], job)
-                        self.assertEqual((data / job / "input").read_bytes(), source.read_bytes())
+                        self.assertEqual(queued_bytes(data, job), source.read_bytes())
                         self.assertEqual(libraries.tracked_source(con, jobs[source]).root, source.parent)
 
                     with patch.object(library_events, "_registration_session", "next-server"):
@@ -844,7 +852,7 @@ class LibraryTest(unittest.TestCase):
                     self.assertEqual({json.loads(raw)["_watcher_admission"][1] for _, name, raw in rows
                                       if name == racing.name}, {False, True})
                     for job, relative, _ in rows:
-                        self.assertEqual((data / job / "input").read_bytes(), relative.encode())
+                        self.assertEqual(queued_bytes(data, job), relative.encode())
 
     def test_live_input_mode_edits_keep_the_registered_native_filter_until_restart(self):
         import library_events
@@ -1037,7 +1045,7 @@ class LibraryTest(unittest.TestCase):
                         events.record(key, source, changed=True)
 
                     def input_bytes():
-                        return {name: (data / job / "input").read_bytes()
+                        return {name: queued_bytes(data, job)
                                 for name, job in con.execute("SELECT relative_path,job_id FROM library_files")}
 
                     with patch.object(library_events, "time", SimpleNamespace(monotonic=lambda: clock.now, time=time.time)):
@@ -1424,13 +1432,13 @@ class LibraryTest(unittest.TestCase):
                 updated = b"changed before the first claim" * 2
                 source.write_bytes(updated)
                 libraries.scan_due(app.db, data, threading.Event())
-                self.assertEqual((data / job / "input").read_bytes(), b"initial source")
+                self.assertFalse((data / job / "input").exists())
                 with closing(app.db()) as con, con:
                     con.execute("BEGIN IMMEDIATE")
                     selected, _ = agents.claim(con, app.CLAIM, data, agents.local_uid(), 0, time.time(), local=True)
                     self.assertEqual(selected[0], job)
                     self.assertEqual(con.execute("SELECT COUNT(*) FROM jobs").fetchone()[0], 1)
-                self.assertEqual((data / job / "input").read_bytes(), updated)
+                self.assertEqual(queued_bytes(data, job), updated)
                 self.assertEqual(source.read_bytes(), updated)
 
                 incoming = root / "replacement"
@@ -1482,7 +1490,7 @@ class LibraryTest(unittest.TestCase):
                         facts = libraries.job_provenance(con, job)
                         self.assertEqual((facts["root"], facts["relative"]), (str(watched), source.name))
                         self.assertEqual(facts["signature"], libraries.signature(source.stat()))
-                    self.assertEqual((data / job / "input").read_bytes(), payload)
+                    self.assertEqual(queued_bytes(data, job), payload)
 
     def test_first_folder_claim_refreshes_members_and_replaced_regular_directory(self):
         import agents
@@ -1562,7 +1570,7 @@ class LibraryTest(unittest.TestCase):
                     self.assertEqual(selected[0], jobs[retained.name])
                     self.assertEqual(dict(con.execute("SELECT name,id FROM jobs")), {retained.name: selected[0]})
                     self.assertEqual(con.execute("SELECT job FROM retired_job_snapshots").fetchone(), (jobs[missing.name],))
-                    self.assertTrue((data / jobs[missing.name] / "input").is_file())
+                    self.assertFalse((data / jobs[missing.name] / "input").is_file())
                 with closing(app.db()) as con:
                     self.assertEqual(job_lifecycle.reap(con, data), set())
                 self.assertFalse((data / jobs[missing.name]).exists())
@@ -1587,6 +1595,7 @@ class LibraryTest(unittest.TestCase):
                 con.executescript("""
                     CREATE TABLE jobs(id,name,flow,steps,status,stage,result);
                     CREATE TABLE flows(id INTEGER PRIMARY KEY,name,steps);
+                    CREATE TABLE report_jobs(job PRIMARY KEY,input_bytes);
                 """)
                 con.execute("INSERT INTO flows VALUES(1,'Copy',?)", (json.dumps(['Copy file']),))
                 libraries.setup(con)
@@ -1602,7 +1611,7 @@ class LibraryTest(unittest.TestCase):
 
             jobs = run_scan()
             self.assertEqual(len(jobs), 1)
-            self.assertEqual((data / jobs[0][0] / 'input').read_bytes(), b'original')
+            self.assertEqual(queued_bytes(data, jobs[0][0]), b'original')
             with closing(db()) as con:
                 self.assertEqual(con.execute("""SELECT l.library_priority FROM library_queue q
                     JOIN libraries l ON l.id=q.library_id WHERE q.job_id=?""", (jobs[0][0],)).fetchone()[0], 7)
