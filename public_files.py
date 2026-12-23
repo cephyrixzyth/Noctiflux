@@ -26,7 +26,6 @@ import libraries
 import library_inputs
 from native_collation import culture_contains, invariant_lower, invariant_sort_key
 import native_files
-import native_job_history
 import native_job_logs
 import job_events
 import public_metadata
@@ -50,8 +49,7 @@ TICKS_PER_SECOND = 10_000_000
 LOCAL_AGENT = "Built-in Worker"
 SOURCE_CREATION_NS = """COALESCE(json_extract(s.source_times,'$.created_ns'),
                                  json_extract(p.facts,'$.created_ns'))"""
-FILE_DETECTION_TIME = """CASE WHEN historical.document IS NULL THEN COALESCE(detection.detected,r.queued)
-                         ELSE r.queued END"""
+FILE_DETECTION_TIME = "COALESCE(detection.detected,r.queued)"
 
 FILE_ROWS_TEMPLATE = """
 WITH facts AS (
@@ -61,7 +59,7 @@ WITH facts AS (
            r.queued, r.started, r.finished, r.agent, COALESCE(folder_reason.reason, j.stage) AS failure_reason,
            {detection_time} AS detected, {detection_ticks} AS detection_ticks,
            previous_times.started AS previous_started, previous_times.finished AS previous_finished,
-           CASE WHEN historical.document IS NULL AND json_extract(p.facts,'$.input_type')='folder'
+           CASE WHEN json_extract(p.facts,'$.input_type')='folder'
                 THEN {folder_original_size}
                 ELSE COALESCE(r.input_bytes, (SELECT bytes FROM original_size_overrides WHERE job=j.id), {snapshot_size})
            END AS original_size,
@@ -75,15 +73,13 @@ WITH facts AS (
            missing.path AS reported_missing_path,
            CASE WHEN json_extract(p.facts,'$.input_type')='folder' THEN 1 ELSE 0 END AS folder_source,
            {start_ticks} AS start_ticks, {finish_ticks} AS finish_ticks, {modified_ticks} AS modified_ticks,
-           CASE WHEN historical.document IS NULL THEN {source_creation_ticks}
-                ELSE {archived_creation_ticks} END AS source_creation_ticks,
-           COALESCE(json_extract(historical.document,'$.name'),s.path,j.name) AS source,
-           COALESCE(json_extract(historical.document,'$.relativePath'),s.relative,d.relative,j.name) AS relative,
+           {source_creation_ticks} AS source_creation_ticks,
+           COALESCE(s.path,j.name) AS source,
+           COALESCE(s.relative,d.relative,j.name) AS relative,
            COALESCE(rl.uid,?) AS library_uid, COALESCE(rl.name,'Manually Added') AS library_name,
            COALESCE(f.uid,json_extract(j.steps,'$.blueprint.id'), {child_flow},
                     json_extract(j.steps,'$.formulaDocument.Uid')) AS flow_uid,
-           CASE WHEN historical.document IS NULL THEN {agent_identity}
-                ELSE json_extract(historical.document,'$.agentUid') END AS agent_uid, v.config AS custom_variables,
+           {agent_identity} AS agent_uid, v.config AS custom_variables,
            {queue_override} AS status_override, c.signed_queue_status, c.signed_detail_forced,
            c.signed_filedrop_hold_cache,
            COALESCE(c.forced,0) AS forced, COALESCE(c.queue_order,0) AS queue_order,
@@ -110,7 +106,6 @@ WITH facts AS (
            n.name AS display_name, traits.traits, l.options AS library_options,
            ld.generation AS delivery_generation, lp.path AS delivered_path, lo.facts AS live_output_facts,
            COALESCE(r.attempt,0) AS report_attempt,
-           historical.document AS history,
            CASE
              WHEN j.status='Complete' THEN 1
              WHEN j.status IN ('Running','Stopping') THEN 2
@@ -125,7 +120,6 @@ WITH facts AS (
       LEFT JOIN report_previous_job_times previous_times ON previous_times.job=j.id
       LEFT JOIN reported_missing_outputs missing ON missing.job=j.id
       LEFT JOIN reported_folder_failure_reasons folder_reason ON folder_reason.job=j.id
-      LEFT JOIN native_job_history historical ON historical.job=j.id
       LEFT JOIN job_provenance p ON p.job=j.id
       LEFT JOIN nodes a ON a.name=r.agent AND r.agent!='Local'
       LEFT JOIN job_run_variables v ON v.job=j.id
@@ -179,15 +173,12 @@ def file_time_columns(seconds, fraction):
         return (f"({seconds.format(column=column)} * {TICKS_PER_SECOND}"
                 f" + {fraction.format(column=column)})")
 
-    modified = """CASE WHEN historical.document IS NULL THEN COALESCE(r.finished,r.started,r.queued)
-                       ELSE json_extract(historical.document,'$.dateModified') END"""
     return {
         "detection_time": FILE_DETECTION_TIME,
         "detection_ticks": ticks(FILE_DETECTION_TIME),
         "start_ticks": ticks("COALESCE(r.started,previous_times.started)"),
         "finish_ticks": ticks("COALESCE(r.finished,previous_times.finished)"),
-        "modified_ticks": ticks(modified),
-        "archived_creation_ticks": ticks("json_extract(historical.document,'$.creationTime')"),
+        "modified_ticks": ticks("COALESCE(r.finished,r.started,r.queued)"),
     }
 
 
@@ -333,7 +324,7 @@ def query_files(con, select, values=()):
 def complete_file_row(data, record):
     if record["original_size"] is None:
         record["original_size"] = snapshot_bytes(data, record["id"])
-    if record["agent_uid"] is None and not record["history"]:
+    if record["agent_uid"] is None:
         record["agent_uid"] = agent_guid(record["agent"])
     return record
 
@@ -479,7 +470,7 @@ def output_path(con, row, data):
 def signed_output_path(con, row, data):
     if awaiting_failure_handler(row):
         return None
-    if stored := row["history"] or row["signed_status_metadata"]:
+    if stored := row["signed_status_metadata"]:
         return json.loads(stored)["outputPath"]
     path = output_path(con, row, data)
     if path is None and (downloads_watched_source(row)
@@ -506,7 +497,7 @@ def captured_status_metadata(con, data, key):
     if row["signed_status_metadata"]:
         snapshot = json.loads(row["signed_status_metadata"])
         return snapshot, queue_controls.populated_workflow_metadata(snapshot)
-    if row["job_status"] not in ("Complete", "Failed") or row["history"]:
+    if row["job_status"] not in ("Complete", "Failed"):
         return None, None
     detail = job_records.details(con, data, key)
     fields = workflow_metadata(detail, row, signed=True)
@@ -578,7 +569,7 @@ def projected_final_metadata(detail):
         return detail["workflow_metadata"]
     metadata = detail.get("media_metadata")
     additional = detail.get("extra")
-    if not detail.get("archived") and isinstance(metadata, dict) and additional and "meta_id" in additional:
+    if isinstance(metadata, dict) and additional and "meta_id" in additional:
         return public_metadata.project(metadata)
     return metadata
 
@@ -605,9 +596,9 @@ def full(con, row, data, *, signed=False, library_name=None, cached_detail=False
     started = clock.started or row["started"] or row["previous_started"]
     retained_end = previous_clock.finished if not clock.finished and not row["finished"] else None
     ended = clock.finished or row["finished"] or retained_end or row["previous_finished"]
-    processing_start = database_date(started, without_zone=clock.storage == "sqlite") if started or row["history"] else EPOCH_DATE
+    processing_start = database_date(started, without_zone=clock.storage == "sqlite") if started else EPOCH_DATE
     bare_end = clock.storage == "sqlite" or bool(retained_end and previous_clock.storage == "sqlite")
-    processing_end = database_date(ended, without_zone=bare_end) if ended or row["history"] else EPOCH_DATE
+    processing_end = database_date(ended, without_zone=bare_end) if ended else EPOCH_DATE
     date_storage = clock.storage or previous_clock.storage
     queued_claim = queue_list and row["external_queued_claim"]
     if queue_list and row["external_lease_transport"] is not None:
@@ -669,14 +660,7 @@ def full(con, row, data, *, signed=False, library_name=None, cached_detail=False
         for field in queue_controls.SIGNED_WORKFLOW_METADATA_FIELDS:
             if field in retained:
                 result[field] = retained[field]
-    if row["history"]:
-        history = json.loads(row["history"])
-        for field in ("outputPath","workerUid","processOnAgentUid","order","noLongerExistsAfterProcessing",
-                      "flags","originalMetadata","finalMetadata","customVariables"):
-            result[field] = history[field]
-        for field in ("dateModified","holdUntil","creationTime","lastWriteTime"):
-            result[field] = database_date(history[field])
-    elif cached_detail:
+    if cached_detail:
         if row["signed_queue_status"] is not None and row["job_status"] == "Queued":
             result["status"] = row["signed_queue_status"]
         if row["signed_detail_forced"] is not None:
@@ -1041,12 +1025,12 @@ SIGNED_SEARCH_QUEUE_FILTERS = {
 
 
 def search_paths(con, data, filters, values):
-    # Resolve the same published, retained and imported fields returned to the
+    # Resolve the same published and retained fields returned to the
     # caller. Pending files without any output or owned upload need no lookup.
-    clause = " AND ".join(["""(history IS NOT NULL OR signed_status_metadata IS NOT NULL
+    clause = " AND ".join(["""(signed_status_metadata IS NOT NULL
                  OR previous_drop_output IS NOT NULL OR drop_owner IS NOT NULL
                  OR job_status IN ('Complete','Failed','Cancelled'))""", *filters])
-    rows = query_files(con, f"""SELECT id,source,history,signed_status_metadata,drop_owner,
+    rows = query_files(con, f"""SELECT id,source,signed_status_metadata,drop_owner,
              previous_drop_output,job_status,active_status,started,agent,original_cancel_source,
              original_cancel_output,delivered_path,live_output_facts,retained_source_output,reported_missing_path,
              delivery_generation,result FROM files WHERE {clause}""", values).fetchall()
@@ -1343,8 +1327,6 @@ def download_live_result(handler, con, row, path, facts, test, *, incomplete=Fal
 
 
 def download(handler, con, row, data, test):
-    if row["history"]:
-        return handler.reply({"error": "File not found."}, code=404)
     if row["reported_missing_path"]:
         path = row["reported_missing_path"]
         raw = row["live_output_facts"] if row["delivered_path"] == path else None
@@ -1527,7 +1509,6 @@ def manual_target(con, value):
 
 
 def update_options(con, key, state, action, model, replacement, target, *, keep_rank=False, preserve_force=False):
-    native_job_history.require_live(con,key)
     custom = model.get("customvariables")
     raw_mode = model.get("mode", 0)
     mode = {"original":0, "merge":1, "replace":2}.get(str(raw_mode).casefold(), raw_mode)
@@ -1678,7 +1659,7 @@ def process_file(con, data, wake, ip, filename, library, *, actor="Signed API", 
         library_filter = " AND library_uid=?" if library else ""
         if library:
             values = (*values, library)
-        row = query_files(con, f"""SELECT id,job_status FROM files WHERE history IS NULL AND {match}
+        row = query_files(con, f"""SELECT id,job_status FROM files WHERE {match}
                             {library_filter} ORDER BY seq LIMIT 1""", values).fetchone()
         if row:
             key, state = row
@@ -1712,8 +1693,7 @@ def set_status(con, ip, keys, desired, *, actor="Signed API", actor_type="api",
         selected = [(key,con.execute("SELECT status FROM jobs WHERE id=?", (key,)).fetchone())
                     for key in keys if not libraries.is_replaced(con, key)]
         if abort_fallback:
-            selected = [(key, row) for key, row in selected if row and row[0] in ("Queued", "Running", "Complete")
-                        and not native_job_history.read(con, key)]
+            selected = [(key, row) for key, row in selected if row and row[0] in ("Queued", "Running", "Complete")]
         protected = ("Stopping",) if allow_running else ("Running", "Stopping")
         if desired != 2 and any(row and row[0] in protected for _, row in selected):
             raise job_lifecycle.Busy("Stop running jobs before changing their status")

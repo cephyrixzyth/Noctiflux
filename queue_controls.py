@@ -2,7 +2,7 @@ import json
 import time
 from uuid import uuid4
 
-import native_job_history
+import native_job_logs
 import failure_flows
 import reporting
 
@@ -90,7 +90,7 @@ def set_paused(con, paused):
 
 
 def setup(con):
-    native_job_history.setup(con)
+    native_job_logs.setup(con)
     failure_flows.setup_assignment_storage(con)
     con.execute("CREATE TABLE IF NOT EXISTS reprocess_queue(job TEXT PRIMARY KEY,ready REAL,target TEXT)")
     con.execute(REPROCESS_ATTEMPTS_SCHEMA.replace("CREATE TABLE ", "CREATE TABLE IF NOT EXISTS ", 1))
@@ -164,8 +164,6 @@ def apply(con,key,action,value=None,*,signed_unhold=False,retain_signed_status=F
     if not row:
         raise ValueError("Unknown job")
     status=row[0]
-    if action=="retry":
-        native_job_history.require_live(con,key)
     con.execute("INSERT OR IGNORE INTO job_controls(job) VALUES(?)",(key,))
     if action=="priority" and status=="Queued" and type(value) is int and -100<=value<=100:
         con.execute("UPDATE job_controls SET priority=? WHERE job=?",(value,key))
@@ -260,7 +258,6 @@ def remember_force_before_active_edit(con, key):
 
 
 def force_processing(con, key, *, release_hold=False, signed=False):
-    native_job_history.require_live(con, key)
     remember_force_before_active_edit(con, key)
     con.execute("""INSERT INTO job_controls(job,forced) VALUES(?,1)
         ON CONFLICT(job) DO UPDATE SET forced=1,signed_detail_forced=NULL""", (key,))
@@ -271,7 +268,6 @@ def force_processing(con, key, *, release_hold=False, signed=False):
 
 
 def toggle_force(con, key, *, cache_detail=False):
-    native_job_history.require_live(con,key)
     remember_force_before_active_edit(con, key)
     con.execute("""INSERT INTO job_controls(job,forced,signed_detail_forced) VALUES(?,1,?)
         ON CONFLICT(job) DO UPDATE SET
@@ -290,7 +286,6 @@ def move_to_bottom(con, key):
 
 def set_running_status(con, key, desired):
     """Edit the signed record while leaving ownership of the execution with its runner."""
-    native_job_history.require_live(con, key)
     visible = None if desired == 2 else desired
     con.execute("""INSERT INTO job_controls(job,running_status_override) VALUES(?,?)
         ON CONFLICT(job) DO UPDATE SET running_status_override=excluded.running_status_override""", (key, visible))
@@ -298,7 +293,6 @@ def set_running_status(con, key, desired):
 
 def set_status(con, key, current, desired, *, stage=STATUS_EDIT_STAGE, signed=False):
     """Apply a manual file status without dispatching a synthetic processing event."""
-    native_job_history.require_live(con,key)
     if current in ("Running","Stopping"):
         if desired != 2:
             raise ValueError("Stop running jobs before changing their status")

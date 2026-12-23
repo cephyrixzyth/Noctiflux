@@ -1300,11 +1300,10 @@ class Handler(BaseHTTPRequestHandler):
                               AND (json_extract(p.facts,'$.signature') IS NOT NULL OR
                                    EXISTS(SELECT 1 FROM library_files lf
                                           WHERE lf.job_id=j.id AND lf.signature IS NOT NULL)))) AS can_delete_file,
-                        h.document IS NOT NULL AS archived,
                         EXISTS(SELECT 1 FROM native_job_logs log WHERE log.job=j.id AND log.kind='server') AS has_server_log,
-                        h.document IS NULL AND j.status='Complete' AND EXISTS(
+                        j.status='Complete' AND EXISTS(
                             SELECT 1 FROM report_jobs WHERE job=j.id AND output_bytes IS NOT NULL) AS has_output
-                    FROM jobs j LEFT JOIN native_job_history h ON h.job=j.id
+                    FROM jobs j
                     LEFT JOIN job_controls c ON c.job=j.id
                     LEFT JOIN library_queue q ON q.job_id=j.id
                     LEFT JOIN libraries l ON l.id=q.library_id
@@ -1399,9 +1398,7 @@ class Handler(BaseHTTPRequestHandler):
                 key = path.rsplit("/", 1)[-1]
                 if libraries.is_replaced(con, key):
                     return self.send_error(404)
-                if not con.execute("""SELECT 1 FROM jobs WHERE id=? AND status='Complete'
-                    AND NOT EXISTS(SELECT 1 FROM native_job_history h WHERE h.job=jobs.id AND h.document IS NOT NULL)""",
-                                   (key,)).fetchone():
+                if not con.execute("SELECT 1 FROM jobs WHERE id=? AND status='Complete'", (key,)).fetchone():
                     return self.send_error(404)
                 query = self.path.partition("?")[2] if path.startswith("/output-extra/") else None
                 return flux_extras.respond(self, DATA / key, query)
@@ -1409,9 +1406,7 @@ class Handler(BaseHTTPRequestHandler):
                 key = self.path[8:]
                 if libraries.is_replaced(con, key):
                     return self.send_error(404)
-                row = con.execute("""SELECT result FROM jobs WHERE id=? AND status='Complete'
-                    AND NOT EXISTS(SELECT 1 FROM native_job_history h WHERE h.job=jobs.id AND h.document IS NOT NULL)""",
-                    (key,)).fetchone()
+                row = con.execute("SELECT result FROM jobs WHERE id=? AND status='Complete'", (key,)).fetchone()
                 if row and (DATA / key / "output").is_file():
                     with (DATA / key / "output").open("rb") as f:
                         try:

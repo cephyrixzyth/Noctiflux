@@ -519,9 +519,6 @@ def record_folder_failure(con, key, size, reason):
 
 
 def setup(con, data):
-    import report_transfer_order
-
-    report_transfer_order.setup(con)
     con.execute(MISSING_OUTPUT_SCHEMA.replace("CREATE TABLE ", "CREATE TABLE IF NOT EXISTS ", 1))
     con.execute(FOLDER_FAILURE_REASON_SCHEMA.replace("CREATE TABLE ", "CREATE TABLE IF NOT EXISTS ", 1))
     con.executescript("\n".join(
@@ -699,24 +696,13 @@ STILL_FORMATS = {"apng", "gif", "ico", "image2", "image2pipe", "jpegxl", "jxl", 
 DETECTED_MEDIA_KINDS = ("video", "audio", "image")
 
 
-def detected_codecs(raw, imported):
+def detected_codecs(raw):
     try:
-        media = json.loads(imported or raw) if imported or raw else None
+        media = json.loads(raw) if raw else None
     except (TypeError, ValueError):
         return {}
     if not isinstance(media, dict):
         return {}
-    if imported:
-        additional = media.get("additional") or {}
-        media = additional.get("MediaFileInfo")
-        if not isinstance(media, dict):
-            return {}
-        primary = {}
-        for kind in DETECTED_MEDIA_KINDS:
-            item = media.get(kind.title())
-            if isinstance(item, dict):
-                primary[kind] = item.get("Codec")
-        return primary
     formats = set((media.get("format") or "").split(","))
     still = bool(formats & STILL_FORMATS) or any(item.endswith("_pipe") for item in formats)
     primary = {}
@@ -762,8 +748,8 @@ def report_time_window(con, since, until, period_id, *, detection=False, inclusi
     timestamp = "r.finished"
     epoch = "unixepoch(r.finished)"
     if detection:
-        timestamp = "(CASE WHEN h.document IS NOT NULL THEN r.queued ELSE d.detected END)"
-        epoch = "(CASE WHEN h.document IS NOT NULL THEN unixepoch(r.queued) ELSE unixepoch(d.detected) END)"
+        timestamp = "d.detected"
+        epoch = "unixepoch(d.detected)"
     cutoff_fraction = None
     if period_id:
         sqlite = isinstance(con, sqlite3.Connection)
@@ -776,9 +762,7 @@ def report_time_window(con, since, until, period_id, *, detection=False, inclusi
                 # and uses the final whole second for a custom ending minute.
                 cutoff_fraction = ".0000001" if period_id == "custom" else ".9990001"
                 if detection:
-                    queued = postgres_report_clock("r.queued", "queued")
-                    detected = postgres_report_clock("d.detected", "detected")
-                    timestamp = f"(CASE WHEN h.document IS NOT NULL THEN {queued} ELSE {detected} END)"
+                    timestamp = postgres_report_clock("d.detected", "detected")
                 else:
                     timestamp = postgres_report_clock("r.finished", "finished")
         if period_id == "rolling":
@@ -792,21 +776,16 @@ def report_time_window(con, since, until, period_id, *, detection=False, inclusi
 
 
 def detected_file_types(con, since, until, *, period_id=None):
-    from report_transfer_order import apply_positions, detection_rank
-
     window, bounds = report_time_window(con, since, until, period_id, detection=True, inclusive_end=False)
-    rank = detection_rank(con)
-    rows = con.execute(f"""SELECT {rank},r.input_media,h.document FROM report_jobs r
-        LEFT JOIN report_file_detection d ON d.job=r.job LEFT JOIN native_job_history h ON h.job=r.job
+    rows = con.execute(f"""SELECT r.input_media FROM report_jobs r
+        LEFT JOIN report_file_detection d ON d.job=r.job
         WHERE {window} ORDER BY r.rowid""", bounds)
-    if rank != "NULL":
-        rows = apply_positions(rows, lambda row: row[0])
     totals = {kind: {} for kind in DETECTED_MEDIA_KINDS}
     undetermined = dict.fromkeys(totals, 0)
     count = 0
-    for _, entry, imported in rows:
+    for entry, in rows:
         count += 1
-        for kind, codec in detected_codecs(entry, imported).items():
+        for kind, codec in detected_codecs(entry).items():
             if isinstance(codec, str) and codec.strip():
                 counts = totals[kind]
                 counts[codec] = counts.get(codec, 0) + 1

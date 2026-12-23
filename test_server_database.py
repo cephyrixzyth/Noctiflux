@@ -746,7 +746,6 @@ class ServerDatabaseTests(unittest.TestCase):
         ordered = [first_tag, EMPTY_TAG, second_tag, first_tag]
         replace_job_tags(con, "job", ordered)
         self.assertEqual(tag_list(con, "job"), ordered)
-        con.execute("INSERT INTO native_job_history(job,document) VALUES('job','{}')")
         con.execute("INSERT INTO leases(job,token,node) VALUES('job','lease','Poller')")
         con.execute("INSERT INTO agent_lease_files(token,settings) VALUES('lease','{}')")
         con.execute("UPDATE jobs SET status='Running',stage='Encode' WHERE id='job'")
@@ -798,7 +797,6 @@ class ServerDatabaseTests(unittest.TestCase):
         self.assertEqual(query("SELECT job FROM file_tag_orders"), [])
         self.assertEqual(query("SELECT job FROM file_tags"), [])
         self.assertEqual(query("SELECT job FROM drop_refunds"), [])
-        self.assertEqual(query("SELECT document FROM native_job_history"), [(None,)])
 
     def test_lifecycle_triggers_on_both_engines(self):
         with tempfile.TemporaryDirectory() as folder, disposable_schema(PG) as pg:

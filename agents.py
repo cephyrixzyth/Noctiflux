@@ -437,17 +437,8 @@ def candidate_rank(candidate, size, agent_order, library_order):
 
 
 def round_robin_libraries(data, candidates, policies):
-    from report_transfer_order import cache_order, processor_count
-
-    guids, other = [], []
-    for candidate in candidates.values():
-        try:
-            guids.append((candidate.job, uuid.UUID(candidate.job)))
-        except ValueError:
-            other.append(candidate.job)
     by_library = {}
-    for job in chain(cache_order(guids, processor_count()), other):
-        candidate = candidates[job]
+    for candidate in candidates.values():
         library = candidate.library_uid or candidate.library_id
         by_library.setdefault(library, []).append(candidate)
     for queue in by_library.values():
