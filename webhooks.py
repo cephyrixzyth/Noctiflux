@@ -17,10 +17,8 @@ import time
 from urllib.parse import parse_qsl, unquote, urlsplit
 
 import credential_store
-import webhook_files
+import script_files
 import webhook_http
-import webhook_mutations
-import webhook_streams
 
 METHODS=("GET","POST","PUT","DELETE")
 MODES=("None","Text","JSON")
@@ -349,14 +347,10 @@ def run_engine(cfg,request,counts,variables=None,helpers=None,*,modules=None):
     if helpers:
         deadline=time.monotonic()+timeout
         handlers={**helpers,"http":partial(webhook_http.request,frozenset(cfg.get("httpOrigins",[])),deadline)}
-        if "filesystemMutation" in handlers:
-            handlers["filesystemMutation"]=partial(handlers["filesystemMutation"],deadline=deadline)
-        streams=None
-        if "filesystemStream" in handlers:
-            streams=handlers["filesystemStream"](deadline)
-            handlers["filesystemStream"]=streams
+        if "files" in handlers:
+            handlers["files"]=partial(handlers["files"],deadline=deadline)
         args["helpers"]=list(handlers)
-        result=run_channel(args,"--webhook-helpers",handlers,timeout,teardown=streams.close if streams else None)
+        result=run_channel(args,"--webhook-helpers",handlers,timeout)
     else:
         try:
             proc=subprocess.run([shutil.which("node") or "node","--max-old-space-size=64",str(ENGINE)],
@@ -478,14 +472,14 @@ def handle(handler,db,*,workflow_variables=None,data=None,wake=None):
             try:as_json=json.loads(body)
             except (ValueError,RecursionError):as_json=None
             private={"authorization","cookie","proxy-authorization","x-webhook-token",cfg["signatureHeader"].lower()}
-            request=dict(Method=handler.command,Path=request_path,IPAddress=ip,ContentType=ctype,Json=as_json,
-                         Form=form_fields(raw,ctype),Body=body,Query=request_fields(query,query=True),
-                         Headers=request_fields((k.lower(),v) for k,v in handler.headers.items() if k.lower() not in private))
+            request=dict(method=handler.command,path=request_path,ip=ip,content_type=ctype,json=as_json,
+                         form=form_fields(raw,ctype),body=body,query=request_fields(query,query=True),
+                         headers=request_fields((k.lower(),v) for k,v in handler.headers.items() if k.lower() not in private))
         except (ValueError,OverflowError):return write_response(handler,400)
         # History includes only bounded previews, and excludes uploaded file contents for multipart forms.
         preview=body[:4000] if not ctype.lower().startswith("multipart/form-data") else "[multipart form]"
-        record=dict(Method=request["Method"],Path=request_path,IPAddress=ip,ContentType=ctype,
-                    Query=request["Query"],Headers=request["Headers"],Body=preview)
+        record=dict(method=request["method"],path=request_path,ip=ip,content_type=ctype,
+                    query=request["query"],headers=request["headers"],body=preview)
         with con:
             con.execute("BEGIN IMMEDIATE")
             run = reserve_run(con, row[0], record)
@@ -495,16 +489,12 @@ def handle(handler,db,*,workflow_variables=None,data=None,wake=None):
                 modules = shared_modules(con) if "import" in cfg["code"] else None
         if run is None:
             return write_response(handler,429)
-        counts=dict(Unprocessed=states.get("Queued",0),Processing=states.get("Running",0),
-                    Processed=states.get("Complete",0),Failed=states.get("Failed",0))
+        counts=dict(queued=states.get("Queued",0),processing=states.get("Running",0),
+                    done=states.get("Complete",0),failed=states.get("Failed",0))
     helpers=None
     if data is not None and wake is not None:
-        helpers={"processFile":partial(process_request,db,data,wake,ip,parsed.path),
-                 "fileInfo":partial(webhook_files.info,db,data,False),
-                 "directoryInfo":partial(webhook_files.info,db,data,True),
-                 "directoryEntries":partial(webhook_files.entries,db,data),
-                 "filesystemMutation":partial(webhook_mutations.mutate,db,data),
-                 "filesystemStream":partial(webhook_streams.StreamSession,db,data),
+        helpers={"process_file":partial(process_request,db,data,wake,ip,parsed.path),
+                 "files":partial(script_files.run,db,data),
                  "notify":partial(record_script_notification,db)}
     args=(db,row[0],run,cfg,request,counts,variables,helpers)
     if cfg["mode"]=="None":

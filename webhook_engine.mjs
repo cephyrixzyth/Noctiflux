@@ -3,11 +3,7 @@ import fs from 'node:fs'
 import {randomUUID} from 'node:crypto'
 import variant from './webhook_vendor/wasm/index.mjs'
 import {newQuickJSWASMModuleFromVariant} from './webhook_vendor/core/index.mjs'
-import {createWebhookFiles} from './webhook_files.mjs'
-import {createWebhookHttp} from './webhook_http.mjs'
-import {createWebhookStreams} from './webhook_streams.mjs'
-import {completedTask} from './webhook_task.mjs'
-import {createWebhookCancellation} from './webhook_cancellation.mjs'
+import {createScriptFiles, createScriptHttp, createScriptNotify} from './script_helpers.mjs'
 const hostName='Noctiflux'
 const cacheChannel=process.argv[2]==='--script-cache'
 const webhookChannel=process.argv[2]==='--webhook-helpers'
@@ -1386,7 +1382,7 @@ try {
     const log=[], headers=new Map();
     function append(level,v){if(log.length<80)log.push(level+" "+textValue(v).slice(0,1000))}
     const logSink={info:v=>append("INFO",v),warn:v=>append("WARN",v),error:v=>append("ERROR",v),debug:v=>append("DEBUG",v)};
-    const Response=isBackground?undefined:{Status:null,SetHeader:(name,value)=>{
+    const response=isBackground?undefined:{status:null,set_header:(name,value)=>{
       const original=textValue(name).slice(0,80), key=original.toLowerCase();
       if(headers.size<32 || headers.has(key))headers.set(key,[original,textValue(value).slice(0,2000)]);
     }};
@@ -1398,36 +1394,29 @@ try {
       return reply.value;
     };
     const helpers=payload.helpers??[];
-    const task=${completedTask};
-    if(helpers.includes("http"))Object.assign(globalThis,(${createWebhookHttp})(send, task));
-    const hostMembers={GetStatus:()=>({...payload.status})};
-    if(helpers.includes("processFile"))hostMembers.ProcessFile=filename=>{
+    const hostMembers={status:()=>({...payload.status})};
+    if(helpers.includes("process_file"))hostMembers.process_file=filename=>{
       if(typeof filename!=="string" || filename.length>8192)throw TypeError("Expected a filename");
-      return send("processFile",{filename});
+      return send("process_file",{filename});
     };
-    const streams=helpers.includes("filesystemStream") ? (${createWebhookStreams})(send, task, (${createWebhookCancellation})()) : undefined;
-    Object.assign(globalThis,(${createWebhookFiles})(send, helpers, streams, ${process.platform === "win32"}));
-    const Notification=helpers.includes("notify") ? (${createNotification})(send,logSink) : undefined;
-    if(Notification)globalThis.Notification=Notification;
     const hostApi=Object.freeze(hostMembers);
     const webhookLog=Object.freeze({info:logSink.info,warn:logSink.warn,error:logSink.error,debug:logSink.debug});
     const webhookVars=Object.freeze({get:name=>payload.variables[name],set:(name,value)=>{payload.variables[name]=value},has:name=>name in payload.variables,remove:name=>delete payload.variables[name],names:()=>Object.keys(payload.variables)});
-    Object.assign(globalThis,{Request:payload.request,log:webhookLog,[${JSON.stringify(hostName)}]:hostApi,vars:webhookVars});
-    if(Response)globalThis.Response=Response;
+    const provided={request:payload.request,log:webhookLog,noctiflux:hostApi,vars:webhookVars};
+    if(response)provided.response=response;
+    if(helpers.includes("files"))provided.files=(${createScriptFiles})(send);
+    if(helpers.includes("http"))provided.http=(${createScriptHttp})(send);
+    provided.notify=(${createScriptNotify})(helpers.includes("notify")?send:null,logSink);
+    Object.assign(globalThis,provided);
     function report(error){return serialize({ok:false,error:textValue(error).slice(0,2000),log})}
-    const array=Array.isArray, prototypeOf=Object.getPrototypeOf, plain=Object.prototype;
     function responseText(value){
-      if(typeof value==="boolean")return value?"True":"False";
-      if(array(value))return "System.Object[]";
-      if(typeof value==="object" && (prototypeOf(value)===plain || prototypeOf(value)===null))
-        return "System.Dynamic.ExpandoObject";
-      return textValue(value);
+      return typeof value==="object" ? serialize(value) : textValue(value);
     }
     function finish(value){
       try{
         if(isBackground){
           const success=value!==false;
-          let body=success?"True":"False";
+          let body=success?"true":"false";
           if(typeof value==="number"){
             const number=isNaNValue(value)?0:trunc(max(-2147483648,min(2147483647,value)));
             body=textValue(number);
@@ -1438,12 +1427,12 @@ try {
         const has=value!==undefined && value!==null;
         const body=has?(payload.mode==="JSON"?serialize(value):payload.mode==="Text"?responseText(value):textValue(value)):"";
         if(body.length>1048576)throw Error("Response exceeds 1 MiB");
-        return serialize({ok:true,body,status:Response.Status??(has?200:204),headers:fromEntries(headers.values()),log});
+        return serialize({ok:true,body,status:response.status??(has?200:204),headers:fromEntries(headers.values()),log});
       }catch(error){return report(error)}
     }
     export default function run(fn){
       try{
-        const value=fn(payload.request,Response,hostApi,webhookVars,webhookLog);
+        const value=fn(payload.request,response,hostApi,webhookVars,webhookLog);
         return ()=>finish(value);
       }catch(error){return ()=>report(error)}
     }
@@ -1453,7 +1442,7 @@ try {
   let executeName="__noctifluxRunWebhook";
   while(imports.includes(executeName))executeName+="_";
   const source=`import ${executeName} from ${JSON.stringify(runtimeModule)};\n${imports}\n
-    globalThis.__noctifluxResult=${executeName}(function(Request,Response,${hostName},vars,log){
+    globalThis.__noctifluxResult=${executeName}(function(request,response,noctiflux,vars,log){
       ${prepare(input.code)}
     });`;
   evaluateModule(source,sharedEntry(modules,"webhook"),true);
