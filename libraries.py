@@ -44,6 +44,8 @@ DISPATCH_POLICY_FIELD = "dispatch_policy_epoch"
 DISPATCH_POLICY_EPOCH = uuid.uuid4().hex
 # Watcher startup registers policies without invalidating an existing queue sort.
 WATCHER_SETUP_DELAY = 10
+# Saved by earlier builds and no longer read.
+RETIRED_OPTIONS = ("_filesystem_watch_registration", "_startup_scan_registration")
 SCAN_WAIT_SECONDS = 10
 DISPATCH_SORT_DELAY = 1
 DISPATCH_CLOCK_SQL = "(julianday('now') - 2440587.5) * 86400.0"
@@ -278,7 +280,7 @@ def backfill_replaced_jobs(con):
             AND (current.relative_path=old_source.relative OR current.relative_path=old_source.path)
         JOIN job_sources new_source ON new_source.job=current.job_id AND new_source.path=old_source.path
         JOIN library_queue new_queue ON new_queue.job_id=current.job_id AND new_queue.library_uid=q.library_uid
-        WHERE current.job_id<>j.id AND j.status='Complete'""")
+        WHERE current.job_id<>j.id AND j.status IN ('Complete','Failed','Cancelled')""")
 
 
 def is_replaced(con, key):
@@ -429,7 +431,7 @@ def snapshot(con):
                  issue=issue, priority=priority, last_scan=last_scan, files=count,
                  **{key: value for key, value in json.loads(options).items()
                     if key not in (_NAME_REFRESH_PENDING, _STATE_SCAN_DEADLINE, DISPATCH_POLICY_FIELD,
-                                   library_events.REGISTRATION_FIELD, library_events.SCAN_REGISTRATION_FIELD)})
+                                   *RETIRED_OPTIONS)})
             for id_, name, path, flow, enabled, options, issue, priority, last_scan, count in rows]
 
 
@@ -633,7 +635,6 @@ def set_enabled(con, library_id, enabled):
             con.execute("UPDATE libraries SET options=? WHERE id=?", (json.dumps(options), library_id))
             con.execute(REQUEST_DISPATCH_SORT)
         return None
-    library_events.retain_registration(options, path, enabled, (options, path, was_enabled))
     dates = options.get("native_dates")
     if dates is not None:
         options[DISPATCH_POLICY_FIELD] = DISPATCH_POLICY_EPOCH
@@ -812,13 +813,10 @@ def create(con, obj, *, activate_dispatch=None, retain_disabling_scan=False):
     options["recursive"] = bool(obj.get("recursive", True))
     options["exclude_hidden"] = bool(obj.get("exclude_hidden", True))
     enabled = bool(obj.get("enabled", True))
-    registration = (stored, previous[3], previous[4]) if previous else None
-    library_events.retain_registration(options, folder, enabled, registration)
     revision_change = 1
     if (retain_disabling_scan and previous and previous[4] and not enabled
             and previous[3] == str(folder) and previous[0] == flow):
-        bookkeeping = {"native_dates", DISPATCH_POLICY_FIELD, _STATE_SCAN_DEADLINE,
-                       library_events.REGISTRATION_FIELD, library_events.SCAN_REGISTRATION_FIELD}
+        bookkeeping = {"native_dates", DISPATCH_POLICY_FIELD, _STATE_SCAN_DEADLINE, *RETIRED_OPTIONS}
         compared = (stored.keys() | options.keys()) - bookkeeping
         if all(stored.get(field) == options.get(field) for field in compared):
             revision_change = 0
@@ -853,7 +851,7 @@ def signature(st):
 
 def file_size_changed(expected, actual):
     if expected <= 0:
-        return True
+        return actual > 0
     allowance = min(10 * 1024 * 1024, max(32, int(expected * 0.005)))
     return abs(expected - actual) > allowance
 
@@ -864,9 +862,9 @@ def retain_library_input(previous, fingerprint, st, options):
     stored_signature, status = previous
     if options is None or status is None:
         return stored_signature == fingerprint
-    if status != "Complete":
+    if status not in ("Complete", "Failed", "Cancelled"):
         return True
-    if options.get("downloads_directory"):
+    if status == "Complete" and options.get("downloads_directory"):
         return False
     if options.get("ignore_file_size_changes") or stat.S_ISDIR(st.st_mode):
         return True
@@ -992,8 +990,7 @@ def tracked_source(con, job, *, allow_unindexed_current=False):
 
 
 def enqueue(con, data, wake, library, revision, relative, fd, filename, st, *,
-            expected_uid=None, on_added=None, filesystem_event=False, scan_options=None, watcher_admission=None,
-            scan_admission=None, attached_root=None):
+            expected_uid=None, on_added=None, filesystem_event=False, scan_options=None, attached_root=None):
     row = con.execute("SELECT path FROM libraries WHERE id=? AND revision=?", (library, revision)).fetchone()
     if row is None:
         return
@@ -1014,16 +1011,6 @@ def enqueue(con, data, wake, library, revision, relative, fd, filename, st, *,
                 JOIN report_jobs r ON r.job=c.job WHERE f.library_id=? AND f.relative_path=?
                   AND c.renamed_reprocess_attempt=r.attempt""", (library,file_key)).fetchone())
         return False
-
-    admission = watcher_admission or scan_admission
-    admission_field = "_watcher_admission" if watcher_admission is not None else "_scan_admission"
-
-    def inserted_by_peer(stamp):
-        boot, peer = admission
-        row = con.execute("""SELECT s.source_times FROM library_files f JOIN job_sources s ON s.job=f.job_id
-                             WHERE f.library_id=? AND f.relative_path=? AND f.signature=?""",
-                          (library, file_key, stamp)).fetchone()
-        return bool(row and row[0] and json.loads(row[0]).get(admission_field) == [boot, not peer])
 
     root_stamp = signature(st) if folder_input.directory_link(st) else None
     is_folder = root_stamp is not None or stat.S_ISDIR(st.st_mode)
@@ -1074,7 +1061,6 @@ def enqueue(con, data, wake, library, revision, relative, fd, filename, st, *,
         if signature(current_stat()) != signature(st):
             return
         previous = prior_job()
-        unseen_at_discovery = admission is not None and previous is None
         if retain_input(previous, fingerprint):
             return
         metadata_target = source_fd
@@ -1097,25 +1083,6 @@ def enqueue(con, data, wake, library, revision, relative, fd, filename, st, *,
                            contents_size=contents_size, source=metadata_target):
                 return
         if scan_options is not None and not is_folder and not scan_options.get("skip_file_access_tests"):
-            interval = min(scan_options.get("file_access_interval", 0), 300)
-            if interval and st.st_mtime > time.time() - 10:
-                # The pathname may acquire a new regular file during the size check.
-                # Its detection rules were evaluated before this wait.
-                source.close()
-                time.sleep(interval)
-                st = candidate_stat(fd, filename, scan_options)
-                if st is None:
-                    return
-                source = stack.enter_context(library_inputs.open_file(fd, filename))
-                source_fd = source.fileno()
-                metadata_target = source_fd
-                if isinstance(fd, Path):
-                    st = library_inputs.current_file_stat(fd, filename)
-                fingerprint = signature(st)
-                if signature(current_stat()) != fingerprint:
-                    return
-                if retain_input(prior_job(), fingerprint) and not (unseen_at_discovery and inserted_by_peer(fingerprint)):
-                    return
             if not can_access_file(fd, filename, fingerprint):
                 return
         discovered_media = None
@@ -1124,8 +1091,10 @@ def enqueue(con, data, wake, library, revision, relative, fd, filename, st, *,
             mode = file_type_mode(scan_options)
             suffix = Path(filename).suffix.lower()
             transport_probe = public_api.watched_transport_probe(con) if mode == "video" and suffix == ".ts" else None
-            media = library_media.inspect_media(source_fd, suffix, mode, path=path, transport_probe=transport_probe,
-                                               cache_path=source_path)
+            media = None
+            if mode != "audio" or library_media.filtered(mode, scan_options):
+                media = library_media.inspect_media(source_fd, suffix, mode, path=path, transport_probe=transport_probe,
+                                                   cache_key=(str(source_path), fingerprint))
             if not library_media.matches(media, mode, scan_options):
                 return
             discovered_media = library_media.discovered_media(media, mode)
@@ -1161,21 +1130,20 @@ def enqueue(con, data, wake, library, revision, relative, fd, filename, st, *,
                 options = json.loads(flow[1])
                 if filesystem_event and scanning_paused(con):
                     return
-                duplicate = unseen_at_discovery and inserted_by_peer(fingerprint)
-                if not duplicate and retain_input(prior_job(), fingerprint, options if scan_options is not None else None):
+                if retain_input(prior_job(), fingerprint, options if scan_options is not None else None):
                     return
-                if not duplicate:
-                    con.execute("""INSERT OR IGNORE INTO replaced_library_jobs(job)
-                        SELECT j.id FROM library_files f JOIN jobs j ON j.id=f.job_id
-                        JOIN job_sources s ON s.job=j.id
-                        JOIN library_queue q ON q.job_id=j.id AND q.library_uid=?
-                        WHERE f.library_id=? AND f.relative_path=? AND s.path=? AND j.status='Complete'""",
-                        (options.get("library_uid"), library, file_key, str(source_path)))
-                    con.execute("""
-                        INSERT INTO library_files VALUES(?,?,?,?)
-                        ON CONFLICT(library_id,relative_path) DO UPDATE
-                        SET signature=excluded.signature, job_id=excluded.job_id
-                    """, (library, file_key, fingerprint, key))
+                con.execute("""INSERT OR IGNORE INTO replaced_library_jobs(job)
+                    SELECT j.id FROM library_files f JOIN jobs j ON j.id=f.job_id
+                    JOIN job_sources s ON s.job=j.id
+                    JOIN library_queue q ON q.job_id=j.id AND q.library_uid=?
+                    WHERE f.library_id=? AND f.relative_path=? AND s.path=?
+                      AND j.status IN ('Complete','Failed','Cancelled')""",
+                    (options.get("library_uid"), library, file_key, str(source_path)))
+                con.execute("""
+                    INSERT INTO library_files VALUES(?,?,?,?)
+                    ON CONFLICT(library_id,relative_path) DO UPDATE
+                    SET signature=excluded.signature, job_id=excluded.job_id
+                """, (library, file_key, fingerprint, key))
                 folder_stat = library_inputs.directory_stat(fd)
                 times = {"folder_created_ns":native_files.creation_ns(folder_stat,fd),"folder_modified_ns":folder_stat.st_mtime_ns,
                          "created_ns":native_files.creation_ns(st,metadata_target),"modified_ns":st.st_mtime_ns,
@@ -1184,8 +1152,6 @@ def enqueue(con, data, wake, library, revision, relative, fd, filename, st, *,
                     times["access_deferred"] = True
                 if copy_pending:
                     times[COPY_PENDING] = fingerprint
-                if admission is not None:
-                    times[admission_field] = list(admission)
                 con.execute("INSERT INTO job_sources(job,path,relative,source_times) VALUES(?,?,?,?)",
                             (key,str(source_path),relative,json.dumps(times)))
                 saved_flow = processing_plan(con,flow[0],options)
@@ -1263,6 +1229,13 @@ def size_within_scan_limits(size, options):
     return size >= options["min_size"] and (not options["max_size"] or size <= options["max_size"])
 
 
+def settle_seconds(options):
+    """Return how long a candidate has to stay unchanged before it is queued."""
+    if options.get("input_type") == "folder" or options.get("skip_file_access_tests"):
+        return options["settle"]
+    return max(options["settle"], min(options.get("file_access_interval", 0), 300))
+
+
 def candidate_stat(fd, filename, options):
     folder = options.get("input_type") == "folder"
     st = folder_input.folder_candidate(fd, filename) if folder else library_inputs.stat_child(fd, filename)
@@ -1274,7 +1247,7 @@ def candidate_stat(fd, filename, options):
         return st
 
 
-def filesystem_candidate(con, data, wake, library, root, options, revision, path, *, watcher_admission=None):
+def filesystem_candidate(con, data, wake, library, root, options, revision, path):
     """Check a specific event using the same input filters as a scheduled scan."""
     relative = path.relative_to(root)
     folder_mode = options.get("input_type") == "folder"
@@ -1293,15 +1266,15 @@ def filesystem_candidate(con, data, wake, library, root, options, revision, path
             return 0
         if not folder_mode and path.with_name(path.name + path_filters.MARKER).is_file():
             return 0
-        if (delay := st.st_mtime + options["settle"] - now) > 0:
+        if (delay := st.st_mtime + settle_seconds(options) - now) > 0:
             return delay
         enqueue(con, data, wake, library, revision, relative.as_posix(), parent, relative.name, st,
                 expected_uid=options.get("library_uid"), filesystem_event=True, scan_options=options,
-                watcher_admission=watcher_admission, attached_root=root)
+                attached_root=root)
     return 0
 
 
-def scan(con, data, wake, library, root, options, revision, *, scan_admission=None):
+def scan(con, data, wake, library, root, options, revision):
     root = Path(root)
     if not root.is_dir() or root.is_symlink():
         raise OSError("Library folder is unavailable")
@@ -1341,12 +1314,12 @@ def scan(con, data, wake, library, root, options, revision, *, scan_admission=No
                     continue
                 st = candidate_stat(fd, filename, options)
                 now = time.time()
-                if st is None or now - st.st_mtime < options["settle"]:
+                if st is None or now - st.st_mtime < settle_seconds(options):
                     continue
                 if folder_mode and not folder_input.directory_link(st) and (Path(base, filename)/path_filters.MARKER).is_file():
                     continue
                 enqueue(con, data, wake, library, revision, relative.as_posix(), fd, filename, st,
-                        expected_uid=options.get("library_uid"), scan_options=options, scan_admission=scan_admission)
+                        expected_uid=options.get("library_uid"), scan_options=options)
             except FileNotFoundError:
                 continue
             except (OSError, ValueError) as exc:
@@ -1359,9 +1332,9 @@ def scan_due(db, data, wake, *, respect_pause=False):
         scan_pending(con, data, wake, respect_pause=respect_pause)
 
 
-def complete_scan(con, data, wake, library, path, options, revision, admission):
+def complete_scan(con, data, wake, library, path, options, revision):
     try:
-        issue = scan(con, data, wake, library, path, options, revision, scan_admission=admission)
+        issue = scan(con, data, wake, library, path, options, revision)
     except OSError as exc:
         issue = str(exc)
     finished = time.time()
@@ -1372,60 +1345,44 @@ def complete_scan(con, data, wake, library, path, options, revision, admission):
     return finished
 
 
-def scan_if_current(con, data, wake, library, path, options, revision, *, respect_pause, due_only=False,
-                    admission=None):
+def scan_if_current(con, data, wake, library, path, options, revision, *, respect_pause, due_only=False):
     current = con.execute("""SELECT last_scan,options FROM libraries WHERE id=? AND revision=? AND enabled=1
                              AND COALESCE(json_extract(options,'$.library_uid'),'')=?""",
                           (library, revision, options.get("library_uid") or "")).fetchone()
     if current is None:
         return None
-    if due_only and admission is None and scheduled_scan_at(current[0], json.loads(current[1]), revision) > time.time():
+    if due_only and scheduled_scan_at(current[0], json.loads(current[1]), revision) > time.time():
         return None
     if respect_pause and scanning_paused(con):
         return None
-    return complete_scan(con, data, wake, library, path, options, revision, admission)
+    return complete_scan(con, data, wake, library, path, options, revision)
 
 
-def defer_busy_scan(db, data, wake, target, slot, respect_pause):
-    deadline = time.monotonic() + SCAN_WAIT_SECONDS
-
-    def resume():
-        remaining = deadline - time.monotonic()
-        if remaining <= 0 or not slot.acquire(timeout=remaining):
-            return
+def scan_soon(db, data, wake, selected):
+    """Scan the selected libraries without holding up the request that asked for it."""
+    def run():
         try:
             with closing(db()) as con:
-                scan_if_current(con, data, wake, *target, respect_pause=respect_pause)
+                scan_pending(con, data, wake, selected=selected)
         except (OSError, ValueError, sqlite3.Error):
-            logging.exception("Deferred library scan failed for %s", target[0])
-        finally:
-            slot.release()
+            logging.exception("Requested library scan failed")
 
-    threading.Thread(target=resume, name="library-rescan", daemon=True).start()
+    thread = threading.Thread(target=run, name="library-rescan", daemon=True)
+    thread.start()
+    return thread
 
 
-def scan_pending(con, data, wake, *, respect_pause=True, selected=None, startup_completions=None,
-                 defer_busy_with=None):
+def scan_pending(con, data, wake, *, respect_pause=True, selected=None):
     rows = [(id_, path, json.loads(raw), previous, revision)
             for id_, path, raw, previous, revision in con.execute("""
                 SELECT id,path,options,last_scan,revision FROM libraries
                 WHERE enabled=1 ORDER BY library_priority DESC,id""")]
-    if startup_completions is not None:
-        active_rows = {(id_, options.get("library_uid"), revision) for id_, _, options, _, revision in rows}
-        for obsolete in startup_completions.keys() - active_rows:
-            del startup_completions[obsolete]
     for id_, path, options, previous, revision in rows:
         identifier = options.get("library_uid")
         if selected is not None and identifier not in selected:
             continue
         if respect_pause and scanning_paused(con):
             return
-        admission = None
-        identity = id_, identifier, revision
-        if startup_completions is not None:
-            admission = library_events.startup_scan_admission(options, False)
-            if admission is not None:
-                previous = startup_completions.get(identity, 0)
         if selected is None and scheduled_scan_at(previous, options, revision) > time.time():
             continue
         scan_key = data, identifier or id_
@@ -1433,65 +1390,17 @@ def scan_pending(con, data, wake, *, respect_pause=True, selected=None, startup_
             slot = _scan_slots.get(scan_key)
             if slot is None:
                 slot = _scan_slots[scan_key] = threading.Lock()
-        if selected is not None and defer_busy_with is None:
+        if selected is not None:
             acquired = slot.acquire(timeout=SCAN_WAIT_SECONDS)
         else:
             acquired = slot.acquire(blocking=False)
         if not acquired:
-            if selected is not None and defer_busy_with is not None:
-                defer_busy_scan(defer_busy_with, data, wake, (id_, path, options, revision), slot, respect_pause)
             continue
         try:
-            finished = scan_if_current(con, data, wake, id_, path, options, revision, respect_pause=respect_pause,
-                                       due_only=selected is None, admission=admission)
-            if admission is not None and finished is not None:
-                startup_completions[identity] = finished
+            scan_if_current(con, data, wake, id_, path, options, revision, respect_pause=respect_pause,
+                            due_only=selected is None)
         finally:
             slot.release()
-
-
-def start_periodic_scan_peers(db, data, wake, register_at):
-    """Register independent timers for libraries already registered during startup."""
-    def run_peer(library, identifier, due):
-        while True:
-            time.sleep(min(30, max(0, due - time.monotonic())))
-            try:
-                with closing(db()) as con:
-                    row = con.execute("""SELECT path,options,revision,enabled FROM libraries
-                                         WHERE id=?""", (library,)).fetchone()
-                    if row is None:
-                        return
-                    path, raw, revision, enabled = row
-                    options = json.loads(raw)
-                    admission = library_events.startup_scan_admission(options, True)
-                    if admission is None or options.get("library_uid") != identifier:
-                        return
-                    if time.monotonic() < due:
-                        continue
-                    if enabled and not scanning_paused(con):
-                        complete_scan(con, data, wake, library, path, options, revision, admission)
-                    due = time.monotonic() + options["interval"]
-            except (OSError, sqlite3.Error):
-                logging.exception("Startup library scan failed for %s", library)
-                due = time.monotonic() + 1
-
-    def register():
-        time.sleep(max(0, register_at - time.monotonic()))
-        while True:
-            try:
-                with closing(db()) as con:
-                    rows = con.execute("SELECT id,options FROM libraries WHERE enabled=1").fetchall()
-                break
-            except (OSError, sqlite3.Error):
-                logging.exception("Startup library scan registration failed")
-                time.sleep(1)
-        for library, raw in rows:
-            options = json.loads(raw)
-            if library_events.startup_scan_admission(options, True) is not None:
-                args = (library, options.get("library_uid"), register_at + options["interval"])
-                threading.Thread(target=run_peer, args=args, name=f"library-startup-scan-{library}", daemon=True).start()
-
-    threading.Thread(target=register, name="library-startup-scan-registration", daemon=True).start()
 
 
 def scanning_paused(con):
@@ -2077,8 +1986,7 @@ def start(db, data, wake, *, detail_names=None):
     with closing(db()) as con, con:
         con.execute("BEGIN IMMEDIATE")
         con.execute("UPDATE dispatch_library_sort SET epoch=NULL,registered_at=NULL,applied=0 WHERE id=1")
-    register_at = library_events.start(db, Path(data).resolve(), wake, setup_delay=WATCHER_SETUP_DELAY)
-    start_periodic_scan_peers(db, Path(data), wake, register_at)
+    library_events.start(db, Path(data).resolve(), wake)
 
     def refresh_catalog():
         reconcile = True
@@ -2104,11 +2012,10 @@ def start(db, data, wake, *, detail_names=None):
 
     threading.Thread(target=refresh_catalog, name="library-catalog-refresh", daemon=True).start()
     def run():
-        startup_completions = {}
         while True:
             try:
                 with closing(db()) as con:
-                    scan_pending(con, Path(data), wake, respect_pause=True, startup_completions=startup_completions)
+                    scan_pending(con, Path(data), wake, respect_pause=True)
                     job_lifecycle.reap(con, data)
             except (OSError, sqlite3.Error):
                 logging.exception("Library scan failed")

@@ -285,7 +285,7 @@
             <label style="display:block"><input style="width:auto" type="checkbox" name="skip_already_processed"> Skip files marked as processed by Noctiflux</label>
             </details>
             <details data-media-type="audio" hidden><summary>Audio filters</summary>
-            <label>Audio codecs, comma separated<input name="audio_codecs" placeholder="FLAC, M4A, MPEG1 Layer III"></label>
+            <label>Audio codecs, comma separated<input name="audio_codecs" placeholder="flac, aac, mp3"></label>
             <label>Minimum audio duration in minutes<input name="audio_min_duration" type="number" min="0" data-media-number></label>
             <label>Maximum audio duration in minutes<input name="audio_max_duration" type="number" min="0" data-media-number></label>
             </details>

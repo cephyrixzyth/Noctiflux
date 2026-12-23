@@ -8,7 +8,6 @@ import stat
 import sys
 import threading
 import time
-import uuid
 from contextlib import closing
 from pathlib import Path
 from typing import NamedTuple
@@ -24,10 +23,6 @@ STABILITY_SECONDS = 10
 ADMISSION_DELAY_SECONDS = 5
 BUSY_DIRECTORY_DELAY_SECONDS = 30
 SUPPRESS_SECONDS = 60 * 60
-REGISTRATION_FIELD = "_filesystem_watch_registration"
-SCAN_REGISTRATION_FIELD = "_startup_scan_registration"
-_registration_session = uuid.uuid4().hex
-_registration_at = 0.0
 _ignored = {}
 _ignored_lock = threading.Lock()
 
@@ -37,43 +32,9 @@ class WatchModel(NamedTuple):
     folders: bool
 
 
-def watch_model(options, path, enabled):
-    root = Path(path) if enabled and not options.get("disable_filesystem_events", False) else None
+def watch_model(options, path):
+    root = Path(path) if not options.get("disable_filesystem_events", False) else None
     return WatchModel(root, options.get("input_type") == "folder")
-
-
-def current_registration(options):
-    saved = options.get(REGISTRATION_FIELD)
-    if isinstance(saved, list) and len(saved) == 4 and saved[0] == _registration_session and isinstance(saved[2], bool):
-        if saved[1] is None or isinstance(saved[1], str):
-            return saved
-    return None
-
-
-def retain_registration(options, path, enabled, previous=None):
-    """Keep the first watcher model in the same transaction as library settings."""
-    scan_registered = previous is not None and previous[0].get(SCAN_REGISTRATION_FIELD) == _registration_session
-    if scan_registered or (enabled and time.monotonic() < _registration_at):
-        options[SCAN_REGISTRATION_FIELD] = _registration_session
-    else:
-        options.pop(SCAN_REGISTRATION_FIELD, None)
-    original = options
-    if previous is not None:
-        prior, prior_path, prior_enabled = previous
-        if (saved := current_registration(prior)) is not None:
-            options[REGISTRATION_FIELD] = saved
-            return
-        if time.monotonic() >= _registration_at:
-            original, path, enabled = prior, prior_path, prior_enabled
-    root, folders = watch_model(original, path, enabled)
-    options[REGISTRATION_FIELD] = [
-        _registration_session, str(root) if root is not None else None, folders, time.monotonic() < _registration_at,
-    ]
-
-
-def startup_scan_admission(options, peer):
-    if options.get(SCAN_REGISTRATION_FIELD) == _registration_session:
-        return _registration_session, peer
 
 
 def ignore_path(path):
@@ -151,10 +112,10 @@ class WatchHandler:
         self.record = record
 
     def dispatch(self, event):
-        _, _, root, folders, _ = self.key
+        _, _, root, folders = self.key
         event_type = event.event_type
         if folders:
-            # A folder reaches the original watcher's debounce queue through a rename.
+            # A folder is complete once it has been renamed into place.
             if (event_type != "moved" or not event.src_path
                     or not Path(os.fsdecode(event.src_path)).is_relative_to(root)):
                 return
@@ -175,20 +136,15 @@ class WatchHandler:
 
 
 class LibraryEvents:
-    def __init__(self, observer, data, wake, *, track_overlap=False, startup_peer=False):
+    def __init__(self, observer, data, wake):
         self.observer = observer
         self.data = data
         self.wake = wake
         self.handlers = {}
-        self.watch_models = {}
         self.changes = {}
         self.pending = {}
         self.checks = {}
-        self.deferred = {}
         self.lock = threading.Lock()
-        self.track_overlap = track_overlap
-        self.startup_peer = startup_peer
-        self.overlapping = set()
 
     def record(self, key, path, *, changed=False):
         if not ignored_path(path):
@@ -200,41 +156,15 @@ class LibraryEvents:
                     self.pending[key, path] = now + DEBOUNCE_SECONDS
 
     def sync(self, con):
+        """Watch the folders that the enabled libraries use now."""
         active = {}
-        overlapping = set()
-        catalog = set()
-        starting = time.monotonic() < _registration_at
-        for library, path, raw, revision, enabled in con.execute("SELECT id,path,options,revision,enabled FROM libraries"):
+        for library, path, raw, revision in con.execute(
+                "SELECT id,path,options,revision FROM libraries WHERE enabled=1"):
             options = json.loads(raw)
-            identity = library, options.get("library_uid")
-            catalog.add(identity)
-            if not enabled:
+            root, folders = watch_model(options, path)
+            if root is None or not root.is_dir() or root.is_symlink():
                 continue
-            current = watch_model(options, path, enabled)
-            saved = current_registration(options)
-            if saved is not None:
-                # A committed edit can register before the startup catalog is loaded.
-                bound = WatchModel(Path(saved[1]) if saved[1] is not None else None, saved[2])
-                self.watch_models[identity] = bound
-            elif starting:
-                continue
-            else:
-                bound = self.watch_models.setdefault(identity, current)
-            root = bound.root
-            if current.root is None or root is None or not root.is_dir() or root.is_symlink():
-                continue
-            overlap = self.track_overlap and not starting and saved is not None and saved[3] is True and bound == current
-            if self.startup_peer and not overlap:
-                continue
-            # The native watcher holds its original input mode and includes subdirectories.
-            # Each admission still uses the saved library's current filters.
-            key = (*identity, root, bound.folders, True)
-            active[key] = (options, revision)
-            if overlap:
-                overlapping.add(key)
-        self.overlapping = overlapping
-        for identity in self.watch_models.keys() - catalog:
-            del self.watch_models[identity]
+            active[library, options.get("library_uid"), root, folders] = options, revision
 
         live = {emitter.watch for emitter in self.observer.emitters if emitter.is_alive()}
         for key in list(self.handlers):
@@ -249,7 +179,7 @@ class LibraryEvents:
         for key in active.keys() - self.handlers.keys():
             handler = WatchHandler(key, self.record)
             try:
-                watch = self.observer.schedule(handler, str(key[2]), recursive=key[4])
+                watch = self.observer.schedule(handler, str(key[2]), recursive=True)
             except OSError:
                 continue  # The periodic scanner handles unavailable roots.
             self.handlers[key] = handler, watch
@@ -260,11 +190,10 @@ class LibraryEvents:
 
         now = time.monotonic()
         paused = scanning_paused(con)
-        for checks in (self.checks, self.deferred):
-            for entry in list(checks):
-                current = active.get(entry[0])
-                if current is None or current[1] != checks[entry].revision:
-                    del checks[entry]
+        for entry in list(self.checks):
+            current = active.get(entry[0])
+            if current is None or current[1] != self.checks[entry].revision:
+                del self.checks[entry]
         with self.lock:
             if paused:
                 self.changes.clear()
@@ -273,7 +202,7 @@ class LibraryEvents:
                 return
             changes = []
             for entry, attempt in list(self.changes.items()):
-                if entry[0] not in active or entry in self.deferred:
+                if entry[0] not in active:
                     del self.changes[entry]
                 elif attempt.due <= now:
                     del self.changes[entry]
@@ -302,7 +231,7 @@ class LibraryEvents:
         with self.lock:
             ready = []
             for entry, due in list(self.pending.items()):
-                if entry[0] not in active or entry in self.deferred:
+                if entry[0] not in active:
                     del self.pending[entry]
                 elif due <= now:
                     del self.pending[entry]
@@ -332,23 +261,22 @@ class LibraryEvents:
             options, revision = active[key]
             try:
                 if check.modified_ns is not None:
-                    if path.lstat().st_mtime_ns != check.modified_ns:
-                        self.deferred[entry] = check
+                    modified = path.lstat().st_mtime_ns
+                    if modified != check.modified_ns:
+                        self.checks[entry] = FileCheck(now + STABILITY_SECONDS, revision, modified)
                         continue
                     if running is None:
                         running = active_paths(con)
                     originals, stems = running
                     if path_stem(str(path)) in stems:
-                        # The full scanner can reconsider this path once the runner releases it.
-                        self.deferred[entry] = check
+                        # A job is using this path. Look again once it may have finished.
+                        self.checks[entry] = FileCheck(now + BUSY_DIRECTORY_DELAY_SECONDS, revision, check.modified_ns)
                         continue
                     busy = any(original.startswith(str(path.parent)) for original in originals)
                     delay = BUSY_DIRECTORY_DELAY_SECONDS if busy else ADMISSION_DELAY_SECONDS
                     self.checks[entry] = FileCheck(now + delay, revision)
                     continue
-                admission = (_registration_session, self.startup_peer) if key in self.overlapping else None
-                delay = filesystem_candidate(con, self.data, self.wake, key[0], key[2], options, revision, path,
-                                             watcher_admission=admission)
+                delay = filesystem_candidate(con, self.data, self.wake, key[0], key[2], options, revision, path)
             except (FileNotFoundError, NotADirectoryError):
                 continue
             except (OSError, ValueError) as exc:
@@ -358,14 +286,12 @@ class LibraryEvents:
                 self.checks[entry] = FileCheck(time.monotonic() + delay, revision)
 
 
-def start(db, data, wake, *, setup_delay=0):
-    global _registration_at
-    _registration_at = time.monotonic() + setup_delay
+def start(db, data, wake):
     try:
         from watchdog.observers import Observer
     except ImportError:
         logging.info("Install requirements-library-events.txt to enable native library filesystem events")
-        return _registration_at
+        return
 
     emitter_class = None
     if sys.platform == "darwin" and Observer.__module__ == "watchdog.observers.fsevents":
@@ -382,8 +308,6 @@ def start(db, data, wake, *, setup_delay=0):
 
         emitter_class = LibraryFSEventsEmitter
 
-    track_overlap = sys.platform in {"darwin", "linux"}
-
     def run(events):
         while True:
             try:
@@ -393,16 +317,9 @@ def start(db, data, wake, *, setup_delay=0):
                 logging.exception("Library filesystem event processing failed")
             time.sleep(1)
 
-    def launch(startup_peer=False):
-        observer = Observer()
-        if emitter_class is not None:
-            observer._emitter_class = emitter_class
-        observer.start()
-        events = LibraryEvents(observer, data, wake, track_overlap=track_overlap, startup_peer=startup_peer)
-        name = "library-startup-watcher" if startup_peer else "library-events"
-        threading.Thread(target=run, args=(events,), name=name, daemon=True).start()
-
-    launch()
-    if track_overlap:
-        launch(startup_peer=True)
-    return _registration_at
+    observer = Observer()
+    if emitter_class is not None:
+        observer._emitter_class = emitter_class
+    observer.start()
+    events = LibraryEvents(observer, data, wake)
+    threading.Thread(target=run, args=(events,), name="library-events", daemon=True).start()

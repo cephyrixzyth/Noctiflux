@@ -2060,7 +2060,7 @@ class Handler(BaseHTTPRequestHandler):
                                 library_lifecycle.reset(con, [item], log, delete=action=="delete")
                                 if action == "reset":
                                     scans = {item["library_uid"]}
-                    library_lifecycle.finish(con, DATA, wake, action, scans)
+                    library_lifecycle.finish(con, DATA, wake, action, scans, db=db)
                 if queue_rescan:
                     return self.reply({"requested": len(scans), "paused": paused})
                 return self.reply({"ok":True})

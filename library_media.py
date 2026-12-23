@@ -59,9 +59,12 @@ PROCESSED_MARKER_SUFFIXES = {".mp4", ".m4v", ".mov", ".mkv", ".webm"}
 PROCESSED_MARKER_BYTES = 5 * 1024 * 1024
 # The scanner probes these fields when deciding admission.
 OPTIONS = {
-    "video": ("video_codecs", "video_resolutions", *LIMITS["video_duration"]),
-    "image": ("image_codecs",),
+    "video": ("video_codecs", "video_resolutions", "skip_already_processed", *LIMITS["video_duration"]),
+    "audio": ("audio_codecs", *LIMITS["audio_duration"]),
+    "image": ("image_codecs", *LIMITS["image_width"], *LIMITS["image_height"]),
 }
+AUDIO_CODEC_NAMES = {"mp3": ("mpeg1 layer iii", "mpeg layer iii"), "aac": ("m4a",), "alac": ("m4a",),
+                     "wmav1": ("wma",), "wmav2": ("wma",), "wmapro": ("wma",), "wmalossless": ("wma",)}
 MEDIA_CACHE_SECONDS = 24 * 3600
 _admission_cache = {}
 _admission_cache_lock = Lock()
@@ -77,6 +80,11 @@ class VideoFacts(NamedTuple):
     already_processed: bool
 
 
+class AudioFacts(NamedTuple):
+    codec: str
+    duration_seconds: float | None
+
+
 class ImageFacts(NamedTuple):
     codec: str
     width: int
@@ -90,18 +98,18 @@ def clear_admission_cache():
         _prune_after = 0
 
 
-def cached_facts(path):
+def cached_facts(key):
     global _prune_after
     now = time.time()
     with _admission_cache_lock:
         if now >= _prune_after:
-            for expired in [key for key, (expires, _) in _admission_cache.items() if expires <= now]:
+            for expired in [old for old, (expires, _) in _admission_cache.items() if expires <= now]:
                 del _admission_cache[expired]
             _prune_after = now + 3600
-        expires, facts = _admission_cache.get(path, (0, None))
+        expires, facts = _admission_cache.get(key, (0, None))
         if expires > now:
             return facts
-        _admission_cache.pop(path, None)
+        _admission_cache.pop(key, None)
 
 
 def default_for(field):
@@ -150,6 +158,12 @@ def measured(fd, path=None, *, video_admission_suffix=None, transport_probe=None
 def within(value, options, name):
     low, high = (options.get(field, 0) for field in LIMITS[name])
     return (not low and not high) or (value is not None and value >= low and (not high or value <= high))
+
+
+def audio_codec_allowed(codec, options):
+    allowed = {name.casefold() for name in options.get("audio_codecs", ())}
+    names = {codec, *AUDIO_CODEC_NAMES.get(codec, ()), *(["pcm", "wav"] if codec.startswith("pcm_") else [])}
+    return not allowed or not allowed.isdisjoint(names)
 
 
 def codec_allowed(codec, options, field):
@@ -303,8 +317,8 @@ def webp_dimensions(header):
             width, height = struct.unpack_from("<HH", header, start + 6)
             return width & 0x3fff, height & 0x3fff
         if kind == b"VP8L" and start + 5 <= limit:
-            # The reference scan begins the dimension read at the lossless signature.
-            first, second, third, fourth = header[start:start + 4]
+            # A one-byte signature comes before the packed dimensions.
+            first, second, third, fourth = header[start + 1:start + 5]
             width = 1 + (first | (second & 63) << 8)
             height = 1 + (second >> 6 | third << 2 | (fourth & 15) << 10)
             return width, height
@@ -338,23 +352,37 @@ def image_facts(fd, info):
         return ImageFacts(codec, *dimensions)
 
 
-def inspect_media(fd, suffix, mode, *, path=None, info=None, transport_probe=None, cache_path=None):
+def audio_facts(info):
+    audio = next((stream for stream in info.get("streams", ()) if stream["kind"] == "audio"), None)
+    if info.get("status") != "measured" or audio is None:
+        return None
+    return AudioFacts((audio.get("codec") or "").casefold(), info.get("duration_seconds"))
+
+
+def inspect_media(fd, suffix, mode, *, path=None, info=None, transport_probe=None, cache_key=None):
+    """Read what the filters need. A cache key names the exact version of the file."""
     if mode not in OPTIONS:
         return None
-    facts = cached_facts(cache_path) if cache_path is not None else None
+    facts = cached_facts(cache_key) if cache_key is not None else None
     if facts is None:
         if info is None:
             if mode == "video" and suffix in VIDEO_PROBE_SUFFIXES:
                 info = measured(fd, path, video_admission_suffix=suffix)
             else:
                 info = measured(fd) if path is None else measured(fd, path)
-        facts = (video_facts(fd, suffix, info, path=path, transport_probe=transport_probe)
-                 if mode == "video" else image_facts(fd, info))
-        if cache_path is not None and facts is not None:
+        if mode == "video":
+            facts = video_facts(fd, suffix, info, path=path, transport_probe=transport_probe)
+        else:
+            facts = audio_facts(info) if mode == "audio" else image_facts(fd, info)
+        if cache_key is not None and facts is not None:
             with _admission_cache_lock:
-                _admission_cache[cache_path] = (time.time() + MEDIA_CACHE_SECONDS, facts)
+                _admission_cache[cache_key] = (time.time() + MEDIA_CACHE_SECONDS, facts)
 
     return facts
+
+
+def filtered(mode, options):
+    return any(options.get(field) for field in OPTIONS[mode])
 
 
 def matches(facts, mode, options):
@@ -362,20 +390,26 @@ def matches(facts, mode, options):
         resolution = facts.resolution
         return (codec_allowed(facts.codec, options, "video_codecs")
                 and (not resolution or not options.get("video_resolutions") or resolution in options["video_resolutions"])
-                and within(facts.duration_seconds / 60, options, "video_duration"))
+                and within(facts.duration_seconds / 60, options, "video_duration")
+                and not (facts.already_processed and options.get("skip_already_processed")))
+    if mode == "audio" and isinstance(facts, AudioFacts):
+        return (audio_codec_allowed(facts.codec, options)
+                and (facts.duration_seconds is None or within(facts.duration_seconds / 60, options, "audio_duration")))
     if mode == "image" and isinstance(facts, ImageFacts):
-        return codec_allowed(facts.codec, options, "image_codecs")
+        return (codec_allowed(facts.codec, options, "image_codecs")
+                and (not facts.width or within(facts.width, options, "image_width"))
+                and (not facts.height or within(facts.height, options, "image_height")))
     return True
 
 
-def allows(fd, filename, mode, options, *, path=None, info=None, transport_probe=None, cache_path=None):
+def allows(fd, filename, mode, options, *, path=None, info=None, transport_probe=None, cache_key=None):
     suffix = Path(filename).suffix.lower()
     if mode not in OPTIONS or (
-        cache_path is None and not any(options.get(field) for field in OPTIONS[mode])
+        cache_key is None and not filtered(mode, options)
         and not (mode == "video" and suffix == ".ts" and transport_probe)
     ):
         return True
-    facts = inspect_media(fd, suffix, mode, path=path, info=info, transport_probe=transport_probe, cache_path=cache_path)
+    facts = inspect_media(fd, suffix, mode, path=path, info=info, transport_probe=transport_probe, cache_key=cache_key)
     return matches(facts, mode, options)
 
 
