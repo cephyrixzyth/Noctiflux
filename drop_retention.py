@@ -10,16 +10,12 @@ from pathlib import Path
 import stat
 import uuid
 
-import drop_credits
 import library_inputs
 import native_files
 
 
 LOG = logging.getLogger(__name__)
-ARCHIVE_OUTPUTS = "restored-filedrop"
 PREVIOUS_OUTPUTS_TABLE = "drop_previous_outputs"
-RETAINED_SOURCE = ""
-RETAINED_REPORTED_PATH = "/:"
 PREVIOUS_OUTPUTS_SCHEMA = f"CREATE TABLE {PREVIOUS_OUTPUTS_TABLE}(job TEXT PRIMARY KEY, name TEXT NOT NULL)"
 PREVIOUS_OUTPUT_TRIGGERS = {
     "retain_drop_previous_output": ("jobs", f"""CREATE TRIGGER retain_drop_previous_output AFTER UPDATE OF status ON jobs
@@ -27,7 +23,7 @@ PREVIOUS_OUTPUT_TRIGGERS = {
         BEGIN
             INSERT INTO {PREVIOUS_OUTPUTS_TABLE}(job,name)
             SELECT NEW.id,OLD.result FROM drop_submissions s JOIN drop_owners o ON o.job=s.job
-            WHERE s.job=NEW.id AND s.relative IS NOT NULL AND s.digest NOT LIKE '{drop_credits.ARCHIVED_RECEIPT_PREFIX}%'
+            WHERE s.job=NEW.id AND s.relative IS NOT NULL
             ON CONFLICT(job) DO UPDATE SET name=excluded.name;
         END"""),
     "remove_drop_previous_output": ("drop_submissions", f"""CREATE TRIGGER remove_drop_previous_output
@@ -41,8 +37,7 @@ def setup(con):
         con.execute(ddl.replace("CREATE TRIGGER ", "CREATE TRIGGER IF NOT EXISTS ", 1))
 
 
-TERMINAL = f"""SELECT j.id,o.user,
-    CASE WHEN s.digest LIKE '{drop_credits.ARCHIVED_RECEIPT_PREFIX}%' THEN 1 ELSE 0 END
+TERMINAL = """SELECT j.id,o.user
     FROM jobs j LEFT JOIN drop_owners o ON o.job=j.id LEFT JOIN drop_submissions s ON s.job=j.id
     WHERE (o.job IS NOT NULL OR s.job IS NOT NULL) AND j.status IN ('Complete','Failed','Cancelled')
       AND NOT EXISTS (SELECT 1 FROM failure_runs r WHERE r.job=j.id
@@ -242,14 +237,6 @@ def rebind_restored_uploads(con, data):
 def check_queued_upload(con, data, job, steps, agent_name):
     try:
         upload = owned_upload(con, data, job)
-        if upload is None and con.execute("SELECT 1 FROM drop_submissions WHERE job=? AND digest=?",
-                                          (job, drop_credits.MISSING_RESTORED_SOURCE_PREFIX + job)).fetchone():
-            con.execute("UPDATE jobs SET status='Running' WHERE id=?", (job,))
-            con.execute("UPDATE report_jobs SET agent=?, output_bytes=0 WHERE job=?", (agent_name, job))
-            con.execute("UPDATE jobs SET status='Failed',stage='' WHERE id=?", (job,))
-            con.execute("INSERT INTO events(job,message,source) VALUES(?, 'Library file does not exist', 'runner')",
-                        (job,))
-            return False
         if upload is None and isinstance(steps, str) and '"blueprint"' in steps and (data / job / "input").is_file():
             from agent_flow_plans import native_document
 
@@ -326,18 +313,15 @@ def age_candidates(descriptor, names, cutoff):
 
 
 def directory_candidates(root, terminal, cutoff, stack):
-    key, owner, archived = terminal
+    key, owner = terminal
     # A submission made without an account has no owner; its job folder still expires.
     job_id, user_id = canonical_uuid(key), canonical_uuid(owner) if owner else None
     if not job_id or (owner and not user_id):
         return []
-    if archived:
-        folders = [(root / ARCHIVE_OUTPUTS / key, None)]
-    else:
-        folders = [(root / key, ("input", "output"))]
-        if user_id:
-            user = root / "file-drop-users" / user_id
-            folders += [(user / area / job_id, None) for area in ("unprocessed", "processed")]
+    folders = [(root / key, ("input", "output"))]
+    if user_id:
+        user = root / "file-drop-users" / user_id
+        folders += [(user / area / job_id, None) for area in ("unprocessed", "processed")]
     pending = []
     for folder, names in folders:
         descriptor = stack.enter_context(open_directory(folder))
@@ -363,7 +347,7 @@ def sweep(database, data, *, now):
                     continue
                 with closing(database()) as con, con:
                     con.execute("BEGIN IMMEDIATE")
-                    current = (con.execute(TERMINAL + " AND j.id=? AND o.user=?", job[:2]) if job[1] is not None
+                    current = (con.execute(TERMINAL + " AND j.id=? AND o.user=?", job) if job[1] is not None
                                else con.execute(TERMINAL + " AND j.id=? AND o.user IS NULL", job[:1])).fetchone()
                     if current is None or tuple(current) != tuple(job):
                         continue
@@ -437,44 +421,16 @@ def open_published_output(data, owner, key, filename):
 
 
 def retained_path(con, data, owner, key, selection):
-    if selection.startswith(RETAINED_REPORTED_PATH):
-        return selection.removeprefix(RETAINED_REPORTED_PATH)
-    if selection != RETAINED_SOURCE:
-        return published_path(data, owner, key, selection)
-    try:
-        if (upload := owned_upload(con, data, key)) and upload.exists():
-            return str(upload.path)
-    except (OSError, ValueError):
-        pass
-    return None
+    return published_path(data, owner, key, selection)
 
 
 def open_retained_output(con, data, owner, key, selection):
-    if selection.startswith(RETAINED_REPORTED_PATH):
-        raise FileNotFoundError(key)
-    if selection != RETAINED_SOURCE:
-        return open_published_output(data, owner, key, selection), selection
-    if upload := owned_upload(con, data, key):
-        return upload.open_source(), upload.storage.name
-    raise FileNotFoundError(key)
+    return open_published_output(data, owner, key, selection), selection
 
 
 def retain_previous_output(con, key, selection):
     con.execute("""INSERT INTO drop_previous_outputs(job,name) VALUES(?,?)
                    ON CONFLICT(job) DO UPDATE SET name=excluded.name""", (key, selection))
-
-
-def retain_failed_source(con, upload):
-    try:
-        available = upload.exists()
-    except (OSError, ValueError):
-        available = False
-    if available:
-        retain_previous_output(con, upload.key, RETAINED_SOURCE)
-
-
-def retain_failed_reported_path(con, key, path):
-    retain_previous_output(con, key, RETAINED_REPORTED_PATH + path)
 
 
 def retain_failed_publication(con, data, key, path):
@@ -494,28 +450,10 @@ def input_available(data, key):
     return submission_file_available(data, key, "input")
 
 
-def archive_output_name(data, key):
-    if not canonical_uuid(key):
-        return None
-    try:
-        with open_directory(data.resolve() / ARCHIVE_OUTPUTS / key) as descriptor:
-            if descriptor is None:
-                return None
-            entries = library_inputs.list_directory(descriptor)
-            if len(entries) == 1 and native_files.leaf(entries[0]) and stat.S_ISREG(
-                    library_inputs.stat_child(descriptor, entries[0]).st_mode):
-                return entries[0]
-    except (OSError, ValueError):
-        pass
-    return None
-
-
-def open_output(data, key, *, archived_name=None, failed_input=False):
-    if not native_files.leaf(key) or (archived_name is not None and not native_files.leaf(archived_name)):
+def open_output(data, key, *, failed_input=False):
+    if not native_files.leaf(key):
         raise FileNotFoundError(key)
-    folder = data.resolve() / key if archived_name is None else data.resolve() / ARCHIVE_OUTPUTS / key
-    with open_directory(folder) as descriptor:
+    with open_directory(data.resolve() / key) as descriptor:
         if descriptor is None:
             raise FileNotFoundError(key)
-        filename = archived_name if archived_name is not None else ("input" if failed_input else "output")
-        return library_inputs.open_file(descriptor, filename)
+        return library_inputs.open_file(descriptor, "input" if failed_input else "output")

@@ -180,22 +180,18 @@ FILE_DROP_HISTORY_LIMIT = 10
 
 def describe_history_record(con, data, record):
     result = record.pop("result")
-    archived = record.pop("digest").startswith(drop_credits.ARCHIVED_RECEIPT_PREFIX)
     completed = record["status"] == "Complete"
-    if archived and completed:
-        result = drop_retention.archive_output_name(data, record["id"])
-    available = completed and bool(result) and (archived or drop_retention.output_available(data, record["id"]))
-    if not archived:
-        if completed and result and not available:
-            return False
-        if record["status"] == "Failed" and not drop_retention.input_available(data, record["id"]):
-            return False
+    available = completed and bool(result) and drop_retention.output_available(data, record["id"])
+    if completed and result and not available:
+        return False
+    if record["status"] == "Failed" and not drop_retention.input_available(data, record["id"]):
+        return False
     record["output_available"] = available
     if completed:
         record["mime_type"] = result_mime_type(result, record["mime_type"])
     record["image_available"] = available and bool(
         drop_fields.IMAGE_MIME.fullmatch(record["mime_type"] or ""))
-    if archived or record["preview_mode"] == 2:
+    if record["preview_mode"] == 2:
         record["thumbnail_available"] = completed and con.execute(
             "SELECT 1 FROM file_thumbnails WHERE job=?", (record["id"],)).fetchone() is not None
     return True
@@ -207,12 +203,12 @@ def file_drop_state(con, owner, data, flow=None, *, journal=False, since=None):
     params = history_params
     ranked = f"""WITH items AS (
                 SELECT j.id,j.name,j.flow,j.status,o.cost,p.preview_mode,s.mime_type,r.input_bytes,r.output_bytes,
-                       j.result,s.digest,p.flow AS publication,p.uid AS publication_uid,j.rowid AS job_order,r.finished,
+                       j.result,p.flow AS publication,p.uid AS publication_uid,j.rowid AS job_order,r.finished,
                        CASE WHEN j.status IN ('Queued','Running','Stopping') THEN 0 ELSE 1 END AS terminal
                 FROM jobs j
                 JOIN drop_owners o ON o.job=j.id JOIN drop_submissions s ON s.job=j.id
                 JOIN drop_flows p ON p.uid=s.flow_uid LEFT JOIN report_jobs r ON r.job=j.id
-                WHERE {where} AND s.digest NOT LIKE '{drop_credits.WAITING_SOURCE_PREFIX}%'
+                WHERE {where}
               ), ranked AS (
                 SELECT items.*, ROW_NUMBER() OVER (PARTITION BY publication,terminal ORDER BY
                     CASE WHEN terminal=0 THEN job_order END,
@@ -221,23 +217,23 @@ def file_drop_state(con, owner, data, flow=None, *, journal=False, since=None):
                 FROM items
               )"""
     fields = """id,name,flow,status,cost,preview_mode,mime_type,input_bytes,output_bytes,
-                result,digest,job_order"""
+                result,job_order"""
     sql = ranked + f"""SELECT {fields},publication,publication_uid,0 AS kind,terminal,position AS serial
                        FROM ranked WHERE terminal=0 OR position<={FILE_DROP_HISTORY_LIMIT}"""
     if journal:
         if since is not None:
-            sql += f""" UNION ALL
+            sql += """ UNION ALL
                 SELECT e.job,e.job_name,e.flow,e.status,e.cost,p.preview_mode,e.mime_type,r.input_bytes,
-                       CASE WHEN j.status=e.status THEN r.output_bytes ELSE NULL END,e.result,s.digest,
+                       CASE WHEN j.status=e.status THEN r.output_bytes ELSE NULL END,e.result,
                        e.job_order,p.flow,p.uid,1,0,e.rowid
                 FROM drop_status_events e JOIN drop_flows p ON p.uid=e.publication_uid
                 JOIN drop_owners o ON o.job=e.job AND o."user"=e.owner
                 JOIN drop_submissions s ON s.job=e.job AND s.flow_uid=e.publication_uid
                 JOIN jobs j ON j.id=e.job LEFT JOIN report_jobs r ON r.job=e.job
-                WHERE e.rowid>? AND e.owner=? AND s.digest NOT LIKE '{drop_credits.WAITING_SOURCE_PREFIX}%'"""
+                WHERE e.rowid>? AND e.owner=?"""
             params += (since, owner)
         sql += """ UNION ALL
-            SELECT NULL,NULL,NULL,NULL,NULL,NULL,NULL,NULL,NULL,NULL,NULL,NULL,NULL,NULL,2,0,COALESCE(MAX(rowid),0)
+            SELECT NULL,NULL,NULL,NULL,NULL,NULL,NULL,NULL,NULL,NULL,NULL,NULL,NULL,2,0,COALESCE(MAX(rowid),0)
             FROM drop_status_events"""
     sql += " ORDER BY kind,terminal,serial"
     histories, changes = {}, []
@@ -814,9 +810,9 @@ def handler(db, data, wake):
                         if not selected.isascii() or not selected.isdigit() or len(selected)>18:
                             return self.send_error(400)
                         return self.reply(flow_history(con,who["id"],int(selected),data))
-                    return self.reply(accounts.records(con.execute(f"""SELECT j.id,j.name,j.flow,j.status,o.cost FROM jobs j
+                    return self.reply(accounts.records(con.execute("""SELECT j.id,j.name,j.flow,j.status,o.cost FROM jobs j
                         JOIN drop_owners o ON o.job=j.id JOIN drop_submissions s ON s.job=j.id
-                        WHERE o.user=? AND s.digest NOT LIKE '{drop_credits.WAITING_SOURCE_PREFIX}%'
+                        WHERE o.user=?
                         ORDER BY j.rowid DESC""",(who["id"],))))
             if self.path in ("/flows", "/flows?view=portal"):
                 with closing(db()) as con:
@@ -832,14 +828,12 @@ def handler(db, data, wake):
                     if not who:
                         return self.send_error(404)
                     key=self.path.rsplit("/",1)[-1]
-                    row = con.execute("""SELECT t.image,j.result,s.digest FROM file_thumbnails t
+                    row = con.execute("""SELECT t.image,j.result FROM file_thumbnails t
                         JOIN drop_owners o ON o.job=t.job JOIN jobs j ON j.id=t.job
-                        LEFT JOIN drop_submissions s ON s.job=t.job
                         WHERE t.job=? AND o.user=? AND j.status='Complete'""", (key,who["id"])).fetchone()
                     if not row:
                         return self.send_error(404)
-                    archived = (row[2] or "").startswith(drop_credits.ARCHIVED_RECEIPT_PREFIX)
-                    if not archived and (not row[1] or not drop_retention.output_available(data,key)):
+                    if not row[1] or not drop_retention.output_available(data,key):
                         return self.send_error(404)
                     return self.reply(row[0],content_type="image/webp")
             if self.path.startswith(("/my-output/","/my-image/")):
@@ -882,37 +876,33 @@ def handler(db, data, wake):
                 return self.send_error(404)
             with closing(db()) as con:
                 digest = hashlib.sha256((token or "").encode()).hexdigest()
-                row = con.execute("""SELECT j.id,j.name,j.flow,j.status,j.result,d.mime_type,d.digest,d.relative,o.user,p.name
+                row = con.execute("""SELECT j.id,j.name,j.flow,j.status,j.result,d.mime_type,d.relative,o.user,p.name
                     FROM drop_submissions d JOIN jobs j ON j.id=d.job
                     LEFT JOIN drop_owners o ON o.job=j.id
                     LEFT JOIN drop_previous_outputs p ON p.job=j.id
                     WHERE d.digest=? OR d.job=?""", (digest,owned_key)).fetchone()
                 if not row:
                     return self.send_error(404)
-                key, name, flow, status, result, recorded_mime, digest, relative, owner, previous = row
+                key, name, flow, status, result, recorded_mime, relative, owner, previous = row
                 if owner:
                     who=self.user(con)
                     if not who or who["id"]!=owner:return self.send_error(404)
                 storage = storage_relative(relative, owner, key)
-                archived = digest.startswith(drop_credits.ARCHIVED_RECEIPT_PREFIX)
-                if archived:
-                    result = drop_retention.archive_output_name(data, key)
                 if self.path == "/status":
-                    output = result if status == "Complete" and result and (
-                        archived or drop_retention.output_available(data, key)) else None
+                    output = result if status == "Complete" and result and drop_retention.output_available(
+                        data, key) else None
                     mime = result_mime_type(output, recorded_mime) or ""
                     return self.reply(dict(name=name, flow=flow, status=status, result=receipt_name(output, name, storage),
                                            MimeType=mime, IsImage=mime.startswith("image/"),
                                            IsVideo=mime.startswith("video/"), IsAudio=mime.startswith("audio/"),
                                            IsPdf=mime.startswith("application/pdf"), IsZip=mime.startswith("application/zip")))
                 source = None
-                if reference_name and storage and not archived and status != "Complete" and previous is not None:
+                if reference_name and storage and status != "Complete" and previous is not None:
                     try:
                         source, result = drop_retention.open_retained_output(con, data, owner, key, previous)
                     except (OSError, ValueError):
                         pass
-                if (source is None and reference_name and storage and not archived
-                        and status in ("Complete", "Failed")):
+                if source is None and reference_name and storage and status in ("Complete", "Failed"):
                     try:
                         upload = drop_retention.owned_upload(con, data, key)
                         if upload and (selection := con.execute(
@@ -931,13 +921,12 @@ def handler(db, data, wake):
                         if reference_name:
                             return self.send_error(404)
                         return self.reply(dict(error="Output is unavailable"), 409)
-                    if failed_download and not archived:
+                    if failed_download:
                         result = name
                     if not result:
                         return self.send_error(404)
                     try:
-                        source = drop_retention.open_output(data, key, archived_name=result if archived else None,
-                                                            failed_input=failed_download and not archived)
+                        source = drop_retention.open_output(data, key, failed_input=failed_download)
                     except (OSError, ValueError):
                         return self.send_error(404)
                 with source:

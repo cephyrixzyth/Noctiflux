@@ -73,7 +73,6 @@ import plugin_settings
 import media_connections
 import oidc_login
 import drop
-import drop_credits
 import drop_retention
 import drop_accounts
 import tasks
@@ -267,9 +266,6 @@ CLAIM = f"""SELECT j.id,j.name,j.steps,l.options AS library_options,l.id AS libr
     LEFT JOIN job_sources src ON src.job=j.id LEFT JOIN file_display_names n ON n.job=j.id
     LEFT JOIN job_provenance p ON p.job=j.id
     WHERE j.status='Queued' AND s.paused=0 AND s.runners>claimant.slot
-    AND NOT EXISTS(SELECT 1 FROM drop_submissions waiting WHERE waiting.job=j.id
-                   AND waiting.digest LIKE '{drop_credits.WAITING_SOURCE_PREFIX}%'
-                   AND waiting.digest NOT LIKE '{drop_credits.MISSING_RESTORED_SOURCE_PREFIX}%')
     AND (s.paused_until IS NULL OR s.paused_until<=claimant.claim_time)
     AND (h.ready IS NULL OR h.ready<=claimant.claim_time)
     AND (h.target IS NULL OR h.target=claimant.owner)

@@ -18,7 +18,6 @@ import zlib
 import audit_log
 import backup
 import credential_store
-import drop_credits
 import library_inputs
 import maintenance
 import server_backups
@@ -315,9 +314,6 @@ def rollback(data, work, document):
 
 def settle_queue(con, data):
     queued = "SELECT j.id FROM jobs j WHERE j.status='Queued'"
-    if con.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='drop_submissions'").fetchone():
-        queued += f""" AND NOT EXISTS(SELECT 1 FROM drop_submissions waiting WHERE waiting.job=j.id
-                                      AND waiting.digest LIKE '{drop_credits.WAITING_SOURCE_PREFIX}%')"""
     for (key,) in con.execute(queued).fetchall():
         snapshot = data / UUID(key).hex / "input"
         if snapshot.is_symlink() or not (snapshot.is_file() or snapshot.is_dir()):
