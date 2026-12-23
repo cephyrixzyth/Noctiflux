@@ -705,8 +705,6 @@ The **Service log** shows Forge events at the chosen severity and above.
 
 To store Forge records in PostgreSQL, install libpq and `python3 -m pip install -r requirements-forge-postgres.txt`. The Docker image includes both. Set `FORGE_DB_CONNECTION` to a PostgreSQL URL or a key-value string such as `Host=localhost;Port=5432;Database=forge;Username=forge;Password=...`. Use a dedicated database and a role that can create and update its tables. Run one Forge service per database and keep the same data directory for its uploads and models across restarts. Switching database types requires a data migration. The main Noctiflux desk uses its SQLite database.
 
-For MySQL or MariaDB, install `python3 -m pip install -r requirements-forge-mysql.txt` or use the Docker image. Set `FORGE_DB_CONNECTION` to a `mysql://` or `mariadb://` URL, or use `Provider=mysql;Server=localhost;Port=3306;Database=forge;Uid=forge;Pwd=...`. Use `Provider=mariadb` for an explicit MariaDB connection. Both engines use the same Forge records and upload directory arrangement as PostgreSQL.
-
 Stop Forge before switching database engines. Run the migration with the existing Forge data directory and an empty server database or a new SQLite filename.
 
 ```sh
@@ -715,7 +713,7 @@ python3 forge_migrate.py --data /path/to/forge-data \
     --from-sqlite /path/to/forge-data/forge.sqlite --to-server
 ```
 
-Use `--from-server` with `FORGE_MIGRATION_SOURCE_CONNECTION` for a PostgreSQL, MySQL or MariaDB source. Use `--to-sqlite /path/to/new.sqlite` for a portable database copy. The command verifies all copied records and reports how many database upload references lack a local file. SQLite copies contain provider credentials and task data. Keep the existing Forge data directory to reuse media and models. After a successful transfer, start Forge with the target connection. For SQLite, place the new copy at `forge.sqlite` in the Forge data directory and clear `FORGE_DB_CONNECTION`.
+Use `--from-server` with `FORGE_MIGRATION_SOURCE_CONNECTION` for a PostgreSQL source. Use `--to-sqlite /path/to/new.sqlite` for a portable database copy. The command verifies all copied records and reports how many database upload references lack a local file. SQLite copies contain provider credentials and task data. Keep the existing Forge data directory to reuse media and models. After a successful transfer, start Forge with the target connection. For SQLite, place the new copy at `forge.sqlite` in the Forge data directory and clear `FORGE_DB_CONNECTION`.
 
 Open **Forge** on the Noctiflux dashboard as an administrator. Save a URL reachable from the integrated runner and every polling worker that will use it, enter the shared key, and test the connection. An empty key field retains the saved key for the same origin. An empty URL disables delegation. **Use environment settings** restores per-process configuration through `NOCTIFLUX_COMPUTE_URL` and `NOCTIFLUX_COMPUTE_TOKEN`. A saved connection applies when a worker claims its next job.
 

@@ -47,10 +47,7 @@ def server_connection(stack, settings):
 
 
 def read_snapshot(source):
-    if forge_db.mysql_connection(source):
-        source.execute("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ")
-        source.execute("START TRANSACTION WITH CONSISTENT SNAPSHOT, READ ONLY")
-    elif isinstance(source,forge_db.Connection):
+    if isinstance(source,forge_db.Connection):
         source.execute("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ READ ONLY")
     else:
         source.execute("BEGIN")
@@ -68,11 +65,6 @@ def schema(connection, *, source):
         missing = expected - actual
         if actual - expected or missing - OLD_COLUMN_DEFAULTS.get(table,{}).keys():
             raise ValueError(f"Unsupported Forge schema for {table}")
-        if forge_db.mysql_connection(connection):
-            engine = connection.execute("""SELECT ENGINE FROM information_schema.tables
-                WHERE table_schema=DATABASE() AND table_name=?""",(table,)).fetchone()
-            if not engine or engine[0]!="InnoDB":
-                raise ValueError(f"Forge requires a transactional InnoDB table for {table}")
         tables[table] = actual
     return tables
 
