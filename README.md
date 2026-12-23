@@ -251,8 +251,8 @@ and working file variables retain their measured values.
 
 Scripts can inspect the worker platform, the library path and
 relative file path, and whether the working input is a directory.
-`job.new_guid()` generates a UUID string. `job.runner_uid` identifies
-the current attempt and can be converted to a string. The three
+`job.new_id()` returns a new random UUID as text. `job.runner_uid` is
+the id of the current attempt, as text. The three
 temporary path properties describe the runner's scratch directory.
 A default failure blueprint receives the primary attempt's runner context.
 Update the server and Noctiflux workers together to carry that context
@@ -307,7 +307,7 @@ command on the worker and returns `{exit_code, completed, output, error}`.
 `on_error` functions to handle lines while the process runs. The worker uses its existing operator approval directory
 for the exact script and its pinned Shared modules.
 
-Use **Tasks** to create a System script in JavaScript, attach it to a scheduled or file-event task, and check its run history. A script attached to a file event can read `vars.get("file")`, the same record `GET /api/files/{id}` answers (`id`, `path`, `status`, `blueprint`, `library`, `worker`, `original_bytes`, `final_bytes`, `steps`, `metadata` and the rest), plus `vars.get("library")`, `vars.get("file_name")` and, once a file is done, `vars.get("output_path")`.
+Use **Tasks** to create a System script in JavaScript, attach it to a scheduled or file-event task, and check its run history. A script attached to a file event can read `vars.get("file")`, the same record `GET /api/files/{id}` answers (`id`, `path`, `status`, `blueprint`, `library`, `worker`, `original_bytes`, `final_bytes`, `steps`, `metadata` and the rest; ids are text and times are `Date` values), plus `vars.get("library")`, `vars.get("file_name")` and, once a file is done, `vars.get("output_path")`.
 
 Saved scripts live at `/api/scripts`:
 
@@ -341,7 +341,7 @@ A task has `name`, `enabled`, `script`, `trigger` (`schedule`, `file_added`, `fi
 
 Under **Tasks → Scripts**, import or export a `.js` file. Blueprint scripts declare inputs and output labels in their comment headers and use `function Script(...)` as the entry point. Select a saved script from the native blueprint editor. Use **Function** for inline JavaScript. A saved Blueprint, Function, or System script can statically import helpers from `Shared/Name`. Queued blueprints carry the versions of their scripts and dependencies from submission.
 
-JavaScript scripts can check file existence and thumbnail state, match the runner log, sanitize filenames, and read the configured processing thread count. `job.copy_file` replaces the destination in an admitted worker path. Pass a third argument of `true` to select the copied file for processing. Scripts can also read or update variables by key, expand formatted placeholders, and match values against multiline entries or regular expressions. Use `job.log_image` to add a preview of a worker-accessible image to the job log. `job.set_metadata` shares original and current dictionaries with subsequent blueprint steps. Use `System.Guid` values with `job.set_tags_by_uid` to assign known tags by identifier.
+JavaScript scripts can check file existence and thumbnail state, match the runner log, sanitize filenames, and read the configured processing thread count. `job.copy_file` replaces the destination in an admitted worker path. Pass a third argument of `true` to select the copied file for processing. Scripts can also read or update variables by key, expand formatted placeholders, and match values against multiline entries or regular expressions. Use `job.log_image` to add a preview of a worker-accessible image to the job log. `job.set_metadata` shares original and current dictionaries with subsequent blueprint steps. Pass a list of tag ids as text to `job.set_tags_by_uid(ids, replace)` to assign known tags by id.
 
 Manual and scheduled System JavaScript tasks record numeric and boolean
 returns. Other successful script completions record true. Returning

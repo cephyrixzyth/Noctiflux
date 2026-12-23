@@ -189,8 +189,8 @@ try {
       try{ctx.setProp(ctx.global,'__noctifluxHelperRequest',bridge)}finally{bridge.dispose()}
     }
     if(input.mode==="FlowScript"){
-      const newGuid=ctx.newFunction('NewGuid',()=>ctx.newString(randomUUID()));
-      try{ctx.setProp(ctx.global,'__noctifluxNewGuid',newGuid)}finally{newGuid.dispose()}
+      const newId=ctx.newFunction('newId',()=>ctx.newString(randomUUID()));
+      try{ctx.setProp(ctx.global,'__noctifluxNewId',newId)}finally{newId.dispose()}
     }
     if(cacheChannel && input.mode==="FlowScript"){
       if(input.streamFlowLog===true){
@@ -345,10 +345,10 @@ try {
   const workingRequest=scope.__noctifluxWorkingFileRequest;
   const variableRequest=scope.__noctifluxVariableRequest;
   const propertyRequest=scope.__noctifluxFilePropertyRequest;
-  const newGuid=scope.__noctifluxNewGuid;
+  const newId=scope.__noctifluxNewId;
   const processRequest=scope.__noctifluxFlowProcessRequest;
   delete scope.__noctifluxFlowProcessRequest;
-  delete scope.__noctifluxNewGuid;
+  delete scope.__noctifluxNewId;
   delete scope.__noctifluxWorkingFileRequest;
   delete scope.__noctifluxVariableRequest;
   delete scope.__noctifluxFilePropertyRequest;
@@ -628,71 +628,15 @@ try {
     }
     return false;
   }
-  const guidValues=new WeakMap();
-  const emptyGuid="00000000-0000-0000-0000-000000000000";
-  function parseGuid(value){
-    if(value==null)throw GuestError("Value cannot be null. (Parameter 'input')");
-    let body=textValue(value).trim().toLowerCase();
-    if(body.startsWith("{") && body.endsWith("}") && body.includes(",")){
-      const pieces=body.replaceAll("{","").replaceAll("}","").split(",").map(piece=>piece.trim());
-      const widths=[8,4,4,2,2,2,2,2,2,2,2];
-      if(pieces.length===widths.length && pieces.every((part,index)=>/^0x[0-9a-f]+$/.test(part) && part.length<=widths[index]+2))
-        body=pieces.map((part,index)=>part.slice(2).padStart(widths[index],"0")).join("");
-    }else if((body.startsWith("{") && body.endsWith("}")) || (body.startsWith("(") && body.endsWith(")"))){
-      body=body.slice(1,-1);
-    }
-    if(/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(body))return body;
-    if(/^[0-9a-f]{32}$/.test(body))return [body.slice(0,8),body.slice(8,12),body.slice(12,16),body.slice(16,20),body.slice(20)].join("-");
-    throw GuestError("Unrecognized Guid format.");
-  }
-  const GuidType=class Guid {
-    constructor(...args){
-      if(args.length>1)throw managedBindingError();
-      guidValues.set(this,args.length ? parseGuid(args[0]) : emptyGuid);
-      Object.freeze(this);
-    }
-    static Parse(value){return new Guid(value)}
-    static NewGuid(){return new Guid(newGuid())}
-    ToString(format){
-      const value=guidValues.get(this);
-      switch(format==null?"d":textValue(format).toLowerCase()||"d"){
-        case "d":return value;
-        case "n":return value.replaceAll("-","");
-        case "b":return "{"+value+"}";
-        case "p":return "("+value+")";
-        case "x":{
-          const [a,b,c,d,e]=value.split("-");
-          const bytes=(d+e).match(/[0-9a-f]{2}/g).map(part=>"0x"+part).join(",");
-          return "{0x"+a+",0x"+b+",0x"+c+",{"+bytes+"}}";
-        }
-        default:throw GuestError("Format string can be only 'D', 'N', 'P', 'B', or 'X'.");
-      }
-    }
-    toString(){return this.ToString()}
-    Equals(other){return guidValues.has(other) && guidValues.get(this)===guidValues.get(other)}
-  };
-  Object.defineProperty(GuidType,"Empty",{value:new GuidType()});
-  Object.freeze(GuidType.prototype);
-  Object.freeze(GuidType);
   if(payload.mode==="SystemTask" && payload.flow.task_file_event){
     const file=variableStore.file;
     const library=variableStore.library;
-    function restoreGuids(record,fields){
-      for(const field of fields){
-        const value=record?.[field];
-        if(typeof value==="string" && /^[0-9a-f-]{36}$/i.test(value))
-          record[field]=new GuidType(value);
-      }
-    }
     function restoreDates(record,fields){
       for(const field of fields){
         const value=record?.[field];
         if(typeof value==="string")record[field]=new Date(value);
       }
     }
-    restoreGuids(file,["id","run_on"]);
-    restoreGuids(library,["id"]);
-    for(const name of ["worker","blueprint","library"])restoreGuids(file?.[name],["id"]);
     restoreDates(file,["started","finished","created","modified","hold_until","source_created","source_modified"]);
     restoreDates(library,["created","modified"]);
     restoreDates(library?.scan,["last"]);
@@ -701,13 +645,9 @@ try {
     if(args.length!==2)throw managedBindingError();
     const [tags,mode]=args;
     const replace=variableFlag(mode);
-    if(tags==null){
-      terminalFlowError="Value cannot be null. (Parameter 'source')";
-      throw GuestError(terminalFlowError);
-    }
-    if(!Array.isArray(tags) || !tags.every(value=>guidValues.has(value)))throw managedBindingError();
-    return requestFlowValue(propertyRequest,{action:replace?"replace-tags-by-uid":"append-tags-by-uid",
-                                            value:tags.map(value=>guidValues.get(value))});
+    if(!Array.isArray(tags) || !tags.every(value=>typeof value==="string"))
+      throw GuestTypeError("Expected a list of tag ids");
+    return requestFlowValue(propertyRequest,{action:replace?"replace-tags-by-uid":"append-tags-by-uid",value:[...tags]});
   }
   const metadataDictionaries=new WeakSet();
   function assertFlowActive(){
@@ -808,7 +748,7 @@ try {
     metadataDictionary(WorkflowMetadata?.current,WorkflowMetadata?.currentKeys);
   function setMetadata(value){
     assertFlowActive();
-    if(value!=null && (typeof value!=="object" || Array.isArray(value) || guidValues.has(value) || value instanceof Date))
+    if(value!=null && (typeof value!=="object" || Array.isArray(value) || value instanceof Date))
       throw managedBindingError();
     let document=null;
     if(value!=null)
@@ -851,7 +791,7 @@ try {
     get LastValidWorkingFileSize(){return working.LastValidWorkingFileSize},
     get IsDirectory(){return working.IsDirectory},
     get OriginalIsDirectory(){return working.OriginalIsDirectory},
-    ...(newGuid ? {NewGuid:newGuid} : {}),
+    ...(newId ? {NewId:()=>newId()} : {}),
     ...(workingRequest ? {
       FileExists:(...args)=>{
         const path=singleArgument(args);

@@ -3609,9 +3609,9 @@ return 0;
 
         script_code = """
 const file = vars.get("file");
-return typeof file.id === 'object' &&
-       file.id.ToString('N').length === 32 &&
-       vars.get("library.id").ToString() === file.library.id.ToString() &&
+return typeof file.id === 'string' &&
+       file.id.length === 36 &&
+       vars.get("library.id") === file.library.id &&
        vars.get("library.name") === 'Manually Added' &&
        vars.get("library.path") === null && vars.get("library.enabled") === false &&
        file.status === 'done' &&

@@ -30,6 +30,12 @@ class ScriptNameTests(unittest.TestCase):
             "return [job.working_file_name, typeof job.get_variable, typeof job.fail, job.WorkingFileName].join('|');")
         self.assertEqual(result["value"], "sample.txt|function|function|")
 
+    def test_new_id_is_a_uuid_as_text(self):
+        result, _ = self.run_code(
+            "const first = job.new_id(); return [typeof first, first !== job.new_id(), typeof job.new_guid,"
+            " /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/.test(first)].join('|');")
+        self.assertEqual(result["value"], "string|true|undefined|true")
+
     def test_vars_reads_and_writes_by_published_name(self):
         result, _ = self.run_code(
             "vars.set('made.here', 7); vars.set('file.name', 'renamed');"
