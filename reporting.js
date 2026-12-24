@@ -1112,7 +1112,12 @@
   }
   window.renderReports = data => {
     const host=document.getElementById('reports')
-    if(!host || !Array.isArray(data.reports)) return
+    if(!host) return
+    if(!Array.isArray(data.reports)){
+      // Most replies leave out the history, but a changed schedule has to show at once.
+      if(views) schedules(host,data)
+      return
+    }
     if(!views) views=mount(host)
     schedules(host,data)
     const signature=JSON.stringify([data.reports,data.watchedStorage])

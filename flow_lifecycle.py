@@ -115,7 +115,7 @@ def reserve_type_change(con,uid,flow=None):
         key = con.execute(NEXT_ID).fetchone()[0] if flow is None else flow
         con.execute("INSERT INTO flow_type_links(flow,uid) VALUES(?,?)", (key,uid))
     elif flow is not None and key != flow:
-        raise Conflict("Another saved flow uses that workflow UUID.")
+        raise Conflict("Another saved blueprint uses that workblueprint UUID.")
     return key
 
 
@@ -124,16 +124,27 @@ def record_revision(con,key,name,steps):
                 (key, name, steps, key))
 
 
+def follow_revision(old, new):
+    """Number an edit made in the console after the version it replaces, so an open editor notices it."""
+    before, after = json.loads(old), json.loads(new)
+    if not (isinstance(before, dict) and isinstance(after, dict) and before.get("blueprint") and after.get("blueprint")):
+        return new
+    after["blueprint"]["revision"] = max(before["blueprint"].get("revision") or 0, 0) + 1
+    return json.dumps(after)
+
+
 def update(con, key, name, steps, version=None):
     if not con.in_transaction:
         con.execute("BEGIN IMMEDIATE")
     old = con.execute("SELECT name,steps FROM flows WHERE id=?", (key,)).fetchone()
     if not old:
-        raise ValueError("Unknown flow")
+        raise ValueError("Unknown blueprint")
     count = con.execute("SELECT count(*) FROM revisions WHERE flow=?", (key,)).fetchone()[0]
     if version is not None and version != count:
-        raise ValueError("This flow has a newer revision. Reopen it before saving.")
+        raise ValueError("This blueprint has a newer revision. Reopen it before saving.")
     record_revision(con,key,*old)
+    if version is not None:
+        steps = follow_revision(old[1], steps)
     con.execute("UPDATE flows SET name=?,steps=? WHERE id=?", (name, steps, key))
 
 
@@ -147,7 +158,7 @@ def duplicate(con,key):
         con.execute("BEGIN IMMEDIATE")
     row=con.execute("SELECT name,steps FROM flows WHERE id=?",(key,)).fetchone()
     if not row:
-        raise Conflict("This flow is no longer available.")
+        raise Conflict("This blueprint is no longer available.")
     base,encoded=row
     number=2
     while True:
@@ -202,13 +213,13 @@ def remove(con,key,version,*,allow_native_subflow_references=False):
         con.execute("BEGIN IMMEDIATE")
     row=con.execute("SELECT name,steps FROM flows WHERE id=?",(key,)).fetchone()
     if row is None:
-        raise Conflict("This flow is no longer available.")
+        raise Conflict("This blueprint is no longer available.")
     count=con.execute("SELECT count(*) FROM revisions WHERE flow=?",(key,)).fetchone()[0]
     if version != count:
-        raise Conflict("The flow has changed. Reopen it before deleting.")
+        raise Conflict("The blueprint has changed. Reopen it before deleting.")
     flows=[dict(id=i,steps=json.loads(steps)) for i,steps in con.execute("SELECT id,steps FROM flows")]
     if key in used_ids(con,flows,include_native_subflows=not allow_native_subflow_references):
-        raise Conflict("You cannot delete a flow that is in use.")
+        raise Conflict("You cannot delete a blueprint that is in use.")
     publication=con.execute("SELECT uid,extensions,max_bytes,preview_mode FROM drop_flows WHERE flow=?",(key,)).fetchone()
     con.execute("INSERT INTO audit_objects VALUES('Flow',?,?) ON CONFLICT DO NOTHING",(str(key),uuid4().hex))
     uid=con.execute("SELECT uid FROM audit_objects WHERE kind='Flow' AND object_key=?",(str(key),)).fetchone()[0]
@@ -221,14 +232,14 @@ def recover(con,key):
     con.execute("BEGIN IMMEDIATE")
     saved=con.execute("SELECT name,steps,publication,audit_uid FROM deleted_flows WHERE id=?",(key,)).fetchone()
     if not saved:
-        raise Conflict("This flow is no longer in deleted flows.")
+        raise Conflict("This blueprint is no longer in deleted blueprints.")
     name,steps,publication,audit_uid=saved
     if con.execute("SELECT 1 FROM flows WHERE id=?",(key,)).fetchone():
-        raise Conflict("Another flow is using this identifier.")
+        raise Conflict("Another blueprint is using this identifier.")
     definition=json.loads(steps)
     uid=definition.get("blueprint",{}).get("id") if isinstance(definition,dict) else None
     if uid and con.execute("""SELECT 1 FROM flows WHERE lower(json_extract(steps,'$.blueprint.id'))=lower(?)""",(uid,)).fetchone():
-        raise Conflict("Another flow is using this Noctiflux identifier.")
+        raise Conflict("Another blueprint is using this Noctiflux identifier.")
     if audit_uid:
         con.execute("INSERT OR IGNORE INTO audit_objects VALUES('Flow',?,?)",(str(key),audit_uid))
     con.execute("INSERT INTO flows(id,name,steps) VALUES(?,?,?)",(key,name,steps))

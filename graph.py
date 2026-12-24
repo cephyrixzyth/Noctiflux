@@ -908,7 +908,7 @@ def require_executable(steps):
                 raise ValueError("This flow requires configured native filesystem mappings")
             if node.get("native") in SCRIPT_TYPES and native_outputs(node["native"], node.get("model")) is None:
                 language = LANGUAGES[SCRIPT_TYPES[node["native"]]].lower()
-                raise ValueError(f"This flow requires a trusted {language} script on this processing node")
+                raise ValueError(f"This blueprint requires a trusted {language} script on this processing node")
 
 
 def validate(steps, ops, *, allow_disconnected=False, extension_elements=None, allow_cycles=False):
@@ -927,7 +927,7 @@ def validate(steps, ops, *, allow_disconnected=False, extension_elements=None, a
         from interchange import from_native
         expected = from_native(steps["blueprint"])["steps"]
         if expected != steps:
-            raise ValueError("Edit the native Noctiflux document to change this imported flow")
+            raise ValueError("Edit the native Noctiflux document to change this imported blueprint")
         if is_native_draft(steps):
             return
         allow_cycles = True
@@ -972,7 +972,7 @@ def validate(steps, ops, *, allow_disconnected=False, extension_elements=None, a
             links = ["next"]
         elif "fail" in node:
             if not isinstance(node["fail"], str) or len(node["fail"]) > 1024 or node.get("next") is not None:
-                raise ValueError("Failure must terminate the flow with a reason up to 1024 characters")
+                raise ValueError("Failure must terminate the blueprint with a reason up to 1024 characters")
             links = ["next"]
         elif "set" in node:
             if not valid_name(node["set"]) or not isinstance(node.get("value"), str) or len(node["value"]) > 1024:
@@ -980,7 +980,7 @@ def validate(steps, ops, *, allow_disconnected=False, extension_elements=None, a
             links = ["next"]
         elif "subflow" in node:
             if type(node["subflow"]) is not int or node["subflow"] <= 0:
-                raise ValueError("Choose a saved flow")
+                raise ValueError("Choose a saved blueprint")
             links = ["next"]
         elif node.get("condition") in PREDICATES:
             value = node.get("value")
@@ -1073,7 +1073,7 @@ def snapshot(con, flow_id, *, allow_disabled=False, portable=False):
         document = agent_flow_plans.native_document(json.loads(encoded))
         if agent_flow_plans.possible(document, allow_subflow=allow_disabled):
             if not allow_disabled and document.get("enabled") is False:
-                raise ValueError(f"Flow is disabled: {name}")
+                raise ValueError(f"Blueprint is disabled: {name}")
     definitions = {}
     costs = {}
     active = set()
@@ -1101,7 +1101,7 @@ def snapshot(con, flow_id, *, allow_disabled=False, portable=False):
         if not matches and allow_missing:
             return None
         if len(matches) != 1:
-            raise ValueError(f"Goto Flow needs one saved target for {reference}, found {len(matches)}")
+            raise ValueError(f"Goto Blueprint needs one saved target for {reference}, found {len(matches)}")
         return matches[0]
 
     def visit(key, *, linked_native=False):
@@ -1116,9 +1116,9 @@ def snapshot(con, flow_id, *, allow_disabled=False, portable=False):
             doc = steps.get("blueprint", {}) if isinstance(steps, dict) else {}
             linked = key != root and (doc.get("kind") == "module" or linked_native and doc.get("kind") in ("process", "drop"))
             if not allow_disabled and not linked and doc.get("enabled") is False:
-                raise ValueError(f"Flow is disabled: {rows[key][0]}")
+                raise ValueError(f"Blueprint is disabled: {rows[key][0]}")
         else:
-            raise ValueError(f"Unknown saved flow {key}")
+            raise ValueError(f"Unknown saved blueprint {key}")
         if key in costs:
             return costs[key]
         active.add(key)
@@ -2816,7 +2816,9 @@ def _run_native(node, name, path, original, original_name, source_name, variable
             else:
                 destination = variable("libraryoutputpath")
                 if destination is None:
-                    fail_output("Library Output is not configured.")
+                    # Uploads, added jobs and libraries that deliver after the run have no output of their own here.
+                    log_output("Info: The finished file is kept with this job and copied to the library's output folder if one is set")
+                    return 1
                 options = {"OutputDestination":str(destination)}
         from native_variables import expand
         pattern = None if flux_enabled else variable("renamepattern")
@@ -2860,7 +2862,7 @@ def _run_native(node, name, path, original, original_name, source_name, variable
         def publish_local():
             if absolute_rename:
                 fail_output("Rename pattern must be relative to the library output destination")
-            from library_output import prune_after_move, run_local_node
+            from library_output import OutputExists, prune_after_move, run_local_node
 
             source_facts = provenance
             if item_source:
@@ -2868,9 +2870,14 @@ def _run_native(node, name, path, original, original_name, source_name, variable
                                 else native_files.provenance(*item_source, with_siblings=False))
                 variables[_ITERATOR_OUTPUT_SOURCE] = source_facts
             original_working = variables[_ORIGINAL_WORKING] if item_source or options.get("ReplaceOriginal") else is_original
-            destination, signature, removed, receipt = run_local_node(
-                path, original, name, variables, source_facts, options=options, renamed=renamed,
-                fallback=uses_fallback, original_working=original_working, part=node["id"])
+            try:
+                destination, signature, removed, receipt = run_local_node(
+                    path, original, name, variables, source_facts, options=options, renamed=renamed,
+                    fallback=uses_fallback, original_working=original_working, part=node["id"])
+            except OutputExists as skipped:
+                log_output(f"Warning: {skipped}. The original stays where it is and the result is kept with this job")
+                variables[_SKIP_LIBRARY_DELIVERY] = True
+                return
             moved(destination)
             if on_name:
                 on_name(destination.name)

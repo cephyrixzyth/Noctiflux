@@ -1485,7 +1485,7 @@ class Handler(BaseHTTPRequestHandler):
             nfo_size = self.headers.get("X-Flux-Nfo-Length")
             inline = audio_disc is not None or video is not None
             if manual and (inline or formula is not None or target is not None or not self.headers.get("X-Flow")):
-                raise ValueError("Select a saved file flow")
+                raise ValueError("Select a saved blueprint")
             if (audio_disc is not None and video is not None) or (
                     inline and (formula is not None or self.headers.get("X-Flow") is not None)):
                 raise ValueError("Choose one processing mode.")
@@ -1525,9 +1525,9 @@ class Handler(BaseHTTPRequestHandler):
             else:
                 flow = graph.snapshot(con, int(self.headers.get("X-Flow","0")))
             if not flow:
-                raise ValueError("Unknown flow")
+                raise ValueError("Unknown blueprint")
             if manual and not manual_file_flow(json.loads(flow[1])):
-                raise ValueError("Select an enabled file flow")
+                raise ValueError("Select an enabled blueprint")
             key = uuid.uuid4().hex
             folder = DATA / key
             folder.mkdir()
@@ -1653,12 +1653,12 @@ class Handler(BaseHTTPRequestHandler):
             if self.path == "/manual-jobs":
                 flow_id = obj.get("flow")
                 if type(flow_id) is not int:
-                    raise ValueError("Select a saved file flow")
+                    raise ValueError("Select a saved blueprint")
                 try:
                     with closing(db()) as con:
                         plan = graph.snapshot(con, flow_id)
                         if not plan or not manual_file_flow(json.loads(plan[1])):
-                            raise ValueError("Select an enabled file flow")
+                            raise ValueError("Select an enabled blueprint")
                         inputs = job_lifecycle.console_variables(obj.get("variables"))
                         target = public_files.manual_target(con, obj.get("agent"))
                         count = job_lifecycle.add_manual(con, DATA, obj.get("files"), plan, target,
@@ -2097,8 +2097,8 @@ class Handler(BaseHTTPRequestHandler):
                     if previous["kind"] == "drop" and self.actor[1] != "admin":
                         return self.send_error(403)
                     if previous["read_only"]:
-                        raise ValueError("Flow is read-only")
-                    public_workflows.write_flow(con,key,{**previous,"enabled":enabled},previous)
+                        raise ValueError("Blueprint is read-only")
+                    public_workflows.write_flow(con,key,{**previous,"enabled":enabled},previous,bump_revision=True)
                 return self.reply({"enabled":enabled})
             if self.path == "/flows" and obj.get("action") == "definition-import":
                 import blueprint
@@ -2123,7 +2123,7 @@ class Handler(BaseHTTPRequestHandler):
                 with closing(db()) as con, con:
                     audit_log.watch(con,self.path,self.actor,self.client_address[0],obj["action"])
                     if type(obj.get("id")) is not int:
-                        raise ValueError("Choose an existing flow.")
+                        raise ValueError("Choose an existing blueprint.")
                     result={"ok":True}
                     if obj["action"]=="duplicate":
                         as_drop = obj.get("asFileDropFlow", False)
@@ -2270,7 +2270,7 @@ class Handler(BaseHTTPRequestHandler):
                 elif self.path == "/jobs":
                     flow = graph.snapshot(con, int(obj["flow"]))
                     if not flow:
-                        raise ValueError("Select a saved flow")
+                        raise ValueError("Select a saved blueprint")
                     raw = base64.b64decode(obj["file"], validate=True)
                     if len(raw) > 32 * 1024**2:
                         raise ValueError("File exceeds 32 MiB")

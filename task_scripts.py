@@ -563,7 +563,7 @@ def delete(con, identifiers, actor, address, *, audit_parameters=None):
             if doc and doc["type"]==0 and (
                 used_flows(con,doc["name"],doc["uid"]) or used_failure_flows(con,doc["name"],doc["uid"])
             ):
-                raise ValueError("A flow still uses this script")
+                raise ValueError("A blueprint still uses this script")
             if con.execute("SELECT 1 FROM system_tasks WHERE script=?", (uid,)).fetchone():
                 raise ValueError("A task still uses this script")
             if con.execute("SELECT 1 FROM agent_profiles WHERE json_extract(document,'$.preExecuteScript')=?",(uid,)).fetchone():

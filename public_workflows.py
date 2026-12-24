@@ -211,7 +211,7 @@ def find_flow(catalog, value):
     for key, doc in catalog.items():
         if str(doc["id"]).lower() == wanted:
             return key, doc
-    raise Missing("Flow not found")
+    raise Missing("Blueprint not found")
 
 
 def find_saved_flow(catalog, failures, identifier):
@@ -278,7 +278,7 @@ def flow_revision(doc, previous, *, bump_revision=False):
     if bump_revision:
         revision = doc["revision"]
         if type(revision) is not int or not 0 <= revision < 2**31 - 1:
-            raise ValueError("Expected a nonnegative 32-bit flow revision")
+            raise ValueError("Expected a nonnegative 32-bit blueprint revision")
         doc["revision"] = revision + 1
     return doc
 
@@ -338,7 +338,7 @@ def restore_processing_revision(con, handler, target):
 
     previous = flow_packages.failure_catalog(con)[handler]
     if previous["read_only"]:
-        raise ValueError("Flow is read-only")
+        raise ValueError("Blueprint is read-only")
     name = save_flow_name(con, target["name"], handler, True, unique=False)
     steps, flow = target["steps"], target["flow"]
     doc = flow_record(name, steps, flow, flow_namespace(con)) or {"name": name, "kind": "process"}
@@ -353,11 +353,11 @@ def restore_failure_revision(con, key, version, revision):
         raise ValueError("Choose a workflow revision.")
     previous = flow_catalog(con).get(key)
     if previous is None:
-        raise flow_lifecycle.Conflict("This flow is no longer available.")
+        raise flow_lifecycle.Conflict("This blueprint is no longer available.")
     if previous["read_only"]:
-        raise ValueError("Flow is read-only")
+        raise ValueError("Blueprint is read-only")
     if version != con.execute("SELECT count(*) FROM revisions WHERE flow=?", (key,)).fetchone()[0]:
-        raise flow_lifecycle.Conflict("The flow has changed. Reopen the revision history.")
+        raise flow_lifecycle.Conflict("The blueprint has changed. Reopen the revision history.")
     row = con.execute("SELECT name,steps FROM revisions WHERE flow=? AND revision=?", (key,revision)).fetchone()
     if not row:
         raise ValueError("Unknown workflow revision.")
@@ -377,7 +377,7 @@ def save_flow_name(con, base, key, failure, *, unique):
         UNION ALL SELECT name FROM failure_flows WHERE id IS NOT ?""",
         (None if failure else key, key if failure else None))}
     if not unique and base.casefold() in names:
-        raise ValueError("Flow name already exists")
+        raise ValueError("Blueprint name already exists")
     name, number = base, 1
     while name.casefold() in names:
         number += 1
@@ -392,7 +392,7 @@ def duplicate_flow(con, key, *, as_drop=False, document=None):
     if document is None:
         row = con.execute("SELECT name,steps FROM flows WHERE id=?", (key,)).fetchone()
         if row is None:
-            raise flow_lifecycle.Conflict("This flow is no longer available.")
+            raise flow_lifecycle.Conflict("This blueprint is no longer available.")
         name, encoded = row
         steps = json.loads(encoded)
         stored = steps.get("blueprint") if isinstance(steps, dict) else None
@@ -442,7 +442,7 @@ def store_document(con, handler, doc, catalog, failures, *, unique=False):
     except Missing:
         key, previous, was_failure = None, None, False
     if previous and previous["read_only"]:
-        raise ValueError("Flow is read-only")
+        raise ValueError("Blueprint is read-only")
     doc = description_fields({**SIGNED_SAVE_DEFAULTS, **doc})
     doc["id"] = str(uuid4()) if implicit_uid else identifier
     kind = doc.get("kind")
@@ -453,7 +453,7 @@ def store_document(con, handler, doc, catalog, failures, *, unique=False):
         raise flow_lifecycle.Conflict("Recover the deleted workflow before saving it.")
     doc["name"] = save_flow_name(con, valid_name(doc.get("name")), key, was_failure, unique=unique)
     if type(doc["enabled"]) is not bool or type(doc["read_only"]) is not bool or type(doc["default"]) is not bool:
-        raise ValueError("Expected boolean flow settings")
+        raise ValueError("Expected boolean blueprint settings")
     doc = interchange.clear_part_editor_fields(interchange.normalize_part_names(doc, authored=True))
     signed_audit(con, handler, "/failures" if failure else "/flows", "save")
     if previous and was_failure != failure:

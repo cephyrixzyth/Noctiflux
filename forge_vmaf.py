@@ -11,7 +11,7 @@ from threading import Lock
 from time import monotonic
 from uuid import UUID
 
-from media_ops import INPUT_OPTIONS, ffmpeg_with_progress
+from media_ops import INPUT_OPTIONS, ffmpeg_with_progress, scoring_ffmpeg, scoring_rate
 
 CACHE_LIFETIME = 86400
 SCORE = re.compile(rb"VMAF score:\s*([0-9.]+)")
@@ -37,7 +37,7 @@ class Request:
     def filter_graph(self, threads):
         size, model = ("3840x2160", "vmaf_4k_v0.6.1") if self.four_k else ("1920x1080", "vmaf_v0.6.1")
         prepare = ",".join([
-            *([f"fps={self.fps}"] if self.fps else []), f"scale={size}:flags=bicubic",
+            *scoring_rate(self.fps), f"scale={size}:flags=bicubic",
             *([f"format={self.pixel_format}"] if self.pixel_format.strip() else []),
             "setpts=PTS-STARTPTS,settb=AVTB"])
         return (f"[0:v]{prepare}[dist];[1:v]{prepare}[ref];"
@@ -107,7 +107,7 @@ def configured_threads():
 
 
 def measure(request, threads, progress=None, total=None, *, open_process=None):
-    executable = os.environ.get("NOCTIFLUX_FORGE_FFMPEG", "ffmpeg")
+    executable = os.environ.get("NOCTIFLUX_FORGE_FFMPEG") or scoring_ffmpeg("ffmpeg")
     threads = threads or configured_threads()
     stdout = bytearray()
     observe = None

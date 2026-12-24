@@ -261,7 +261,7 @@ class GraphTests(unittest.TestCase):
 
     def test_recursion_and_missing_flow(self):
         self.save(1, chain({"subflow": 2}))
-        with self.assertRaisesRegex(ValueError, "Unknown saved flow"):
+        with self.assertRaisesRegex(ValueError, "Unknown saved blueprint"):
             graph.snapshot(self.db, 1)
         self.save(2, chain({"subflow": 1}))
         with self.assertRaisesRegex(ValueError, "recursively"):
@@ -292,7 +292,7 @@ class GraphTests(unittest.TestCase):
         ]}
         self.save(1, interchange.from_native(child)["steps"])
         self.save(2, interchange.from_native(parent)["steps"])
-        with self.assertRaisesRegex(ValueError, "Flow is disabled"):
+        with self.assertRaisesRegex(ValueError, "Blueprint is disabled"):
             graph.snapshot(self.db, 1)
         encoded = graph.snapshot(self.db, 2)[1]
         self.assertEqual(self.run_snapshot(encoded), ["Copy file", "Copy file"])

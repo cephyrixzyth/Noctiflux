@@ -39,6 +39,22 @@ MEDIA_FORMATS = (
     "ico,jpeg_pipe,png_pipe,webp_pipe,bmp_pipe,tiff_pipe,gif,gif_pipe,ppm_pipe,pgm_pipe"
 )
 INPUT_OPTIONS = ["-protocol_whitelist", "file,pipe", "-format_whitelist", MEDIA_FORMATS]
+STATIC_VMAF_BINARIES = ("/app/common/ffmpeg-static/ffmpeg", "/opt/ffmpeg-static/bin/ffmpeg")
+
+
+def scoring_ffmpeg(fallback):
+    """The FFmpeg installed for VMAF scoring, which the main FFmpeg may lack, or the fallback."""
+    return next((path for path in STATIC_VMAF_BINARIES if Path(path).is_file()), fallback)
+
+
+def scoring_rate(fps):
+    """Filters that thin both videos to the same frames before VMAF compares them.
+
+    Matroska rounds times to milliseconds. At 24 fps thinned to 12, every other frame sits exactly halfway
+    between two output frames, so that rounding alone made the two videos keep different frames. The small
+    shift moves such frames clear of the halfway point.
+    """
+    return ["setpts=PTS-STARTPTS+0.002/TB", f"fps={fps}"] if fps else []
 
 
 def windows_affinity_mask(text):

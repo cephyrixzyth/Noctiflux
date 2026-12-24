@@ -945,7 +945,8 @@ class LibraryTest(unittest.TestCase):
                     con.execute("UPDATE libraries SET options=?", (json.dumps(options),))
                     output = libraries.workflow_library_context(con, key, "original.txt")["LibraryOutput"]
                     self.assertEqual(output, {"ReplaceOriginal":replace, "OutputDestination":str(finished.resolve()),
-                                              "AlwaysMove":True, "OnCompletion":1})
+                                              "AlwaysMove":True, "OnCompletion":1,
+                                              "Collision":"unique", "OwnOutputs":[], "KeepFolders":not replace})
                 options.update(output_mode="existing", unprocessed="leave", completion="keep")
                 con.execute("UPDATE libraries SET options=?", (json.dumps(options),))
                 uid = libraries.snapshot(con)[0]["library_uid"]

@@ -18,7 +18,7 @@ import time
 from pathlib import Path
 
 from compute import check_cancelled
-from media_ops import INPUT_OPTIONS, encoder_device_args, planned_video_filters, burn_subtitle_file, burn_subtitle_filter
+from media_ops import INPUT_OPTIONS, encoder_device_args, planned_video_filters, burn_subtitle_file, burn_subtitle_filter, scoring_ffmpeg
 from native_media import NativeMediaFailure, VideoTimeSpan, named_video_resolution
 from native_plugins import kill_process_group
 from native_variables import Single, lookup, parse_invariant_number, variable_text
@@ -29,7 +29,6 @@ LEGACY_BITRATE = "max_bitrate"
 BITRATES = ("max_bitrate_sd","max_bitrate720","max_bitrate1080","max_bitrate4k")
 PRESETS = {-3:"veryslow",-2:"slower",-1:"slow",0:"medium",1:"fast",2:"faster",3:"veryfast"}
 OPTIMIZED_CODECS = ("h264", "hevc", "hevc-8bit", "hevc-10bit", "av1", "av1-8bit", "av1-10bit", "vp9")
-STATIC_VMAF_BINARIES = ("/app/common/ffmpeg-static/ffmpeg", "/opt/ffmpeg-static/bin/ffmpeg")
 RANGES = {
     "max_size_percent": (1,100), "samples": (1,41), "samples_tested": (1,100),
     "sample_length_seconds": (1,42), "quality_lower_bound": (0,51),"quality_upper_bound": (0,51),
@@ -264,7 +263,7 @@ def vmaf_executable(variables, encoder):
     configured = lookup(variables, "FFmpegVMAF")
     if isinstance(configured, str) and configured.strip():
         return configured
-    return next((path for path in STATIC_VMAF_BINARIES if Path(path).is_file()), encoder)
+    return scoring_ffmpeg(encoder)
 
 
 def automatic_encoder(codec, variables, ffmpeg, gpu_index, *, cancelled=None, log=None):

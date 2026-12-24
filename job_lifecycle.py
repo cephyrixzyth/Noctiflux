@@ -352,6 +352,8 @@ def add_manual(con, data, raw_paths, plan, target, variables, log):
                 (folder / "input").write_bytes(path.encode("utf-8"))
                 resources.append((key, path, None, None))
                 continue
+            if not path.exists():
+                raise ValueError(f"File not found: {path}")
             with library_inputs.parent_directory(path.parent) as directory:
                 queued = new_manual_file(data, path, staged, directory, include_neighbors)
                 native_files.capture_source_folder_trees(queued[2], folder_cleanup)

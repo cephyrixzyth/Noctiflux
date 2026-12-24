@@ -191,7 +191,7 @@ def remove_handler(con, handler):
         con.execute("BEGIN IMMEDIATE")
     if document := failure_catalog(con).get(handler):
         if failure_flow_callers(con, {handler:document}).get(handler):
-            raise Conflict("You cannot delete a flow that is in use.")
+            raise Conflict("You cannot delete a blueprint that is in use.")
     archive_handler(con, handler)
     detach_handler(con, handler)
 
@@ -216,7 +216,7 @@ def recover_handler(con,deleted_id):
     canonical=public_uid.replace("-","").lower()
     flow = linked_id(con, str(UUID(public_uid)))
     if flow is not None and con.execute("SELECT 1 FROM flows WHERE id=?", (flow,)).fetchone():
-        raise native.RevisionConflict("A flow with this Noctiflux identifier already exists.")
+        raise native.RevisionConflict("A blueprint with this Noctiflux identifier already exists.")
     if con.execute("""SELECT 1 FROM native_failure_imports WHERE lower(replace(uid,'-',''))=?
                       UNION ALL SELECT 1 FROM failure_export_ids WHERE lower(replace(uid,'-',''))=?""",
                    (canonical,canonical)).fetchone():
@@ -258,7 +258,7 @@ def save_graph(con, obj):
         raise ValueError("Choose a Failure Flow graph.")
     identifier = workflows.uid(doc.get("id"))
     if identifier == EMPTY_UID:
-        raise ValueError("Choose a failure flow identifier.")
+        raise ValueError("Choose a failure handler identifier.")
     handler = obj.get("id")
     if handler is not None and (type(handler) is not int or handler < 1):
         raise ValueError("Unknown failure handler")
@@ -279,7 +279,7 @@ def save_graph(con, obj):
         if obj.get("stamp") != state["stamp"] or identifier != previous["id"]:
             raise Conflict("This handler changed. Reopen the graph to make your edits.")
         if previous["read_only"]:
-            raise ValueError("This flow is read-only.")
+            raise ValueError("This blueprint is read-only.")
         change = dict(previous)
 
     for key in ("name","description","tags","properties","steps","enabled","default"):
@@ -289,13 +289,13 @@ def save_graph(con, obj):
         raise ValueError("Choose valid failure handler settings.")
     tags = change.get("tags", [])
     if not isinstance(tags,list) or any(not isinstance(tag,str) for tag in tags):
-        raise ValueError("Flow tags must be a list of strings.")
+        raise ValueError("Blueprint tags must be a list of strings.")
     description = change.get("description")
     if description is not None and not isinstance(description, str):
-        raise ValueError("Enter a valid flow description.")
+        raise ValueError("Enter a valid blueprint description.")
     properties = change.get("properties")
     if properties is not None and not isinstance(properties,dict):
-        raise ValueError("Enter valid flow properties.")
+        raise ValueError("Enter valid blueprint properties.")
     change["name"] = workflows.save_flow_name(con,workflows.valid_name(change.get("name")),
                                              handler,True,unique=False)
     change = workflows.flow_revision(normalize_part_names(change, authored=True),
@@ -309,7 +309,7 @@ def configure(con,obj):
     if obj.get("action")=="import":
         doc=obj.get("document")
         if not isinstance(doc,dict) or not isinstance(doc.get("name"),str) or not 1<=len(doc["name"].strip())<=200:
-            raise ValueError("A named native failure flow is required")
+            raise ValueError("A named native failure handler is required")
         import uuid
         try:
             uuid.UUID(doc.get("id",""))
@@ -1147,7 +1147,7 @@ def dispatch_deferred_action(con, data, *, db=None):
             active = connection.execute("""SELECT 1 FROM failure_sleeps s JOIN failure_runs r ON r.id=s.run
                 WHERE s.run=? AND s.wake=? AND r.status=?""", (run, lease, running)).fetchone()
             if not active or not current_failure_job(connection, job, run):
-                raise ValueError("The Failure Flow action is no longer active")
+                raise ValueError("The failure handler action is no longer active")
             return file_properties.access(connection, job, action, name, value)
 
     step = json.loads(steps)[position]

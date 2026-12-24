@@ -927,6 +927,12 @@ class DropHTTPTests(unittest.TestCase):
                     self.assertEqual((status,json.loads(body)),(200,[{'id':1,'name':'Compress'}]))
                     self.assertEqual(request('GET','/api')[0],404)
                     self.assertEqual(request('GET','/',headers={'Origin':'http://example.com'})[0],403)
+                    self.assertEqual(request('GET','/',headers={'Host':'tower.lan:8788'})[0],403)
+                    with patch("desk_gate.ORIGINS",{"tower.lan:8787":"http://tower.lan:8787"}):
+                        self.assertEqual(request('GET','/',headers={'Host':'tower.lan:8788'})[0],200)
+                        self.assertEqual(request('GET','/',headers={'Host':'tower.lan:8788',
+                                                                    'Origin':'http://tower.lan:8787'})[0],403)
+                        self.assertEqual(request('GET','/',headers={'Host':'other.lan:8788'})[0],403)
                     with closing(db()) as con, con:
                         con.execute("UPDATE drop_policy SET required=1")
                         drop.accounts.register(con,"portal@invalid.test","Portal","OldPass123!")

@@ -34,7 +34,7 @@ with tempfile.TemporaryDirectory() as t:
   second=upload()
   subprocess.run([sys.executable,'remote.py','--server',base,'--name','fixture','--once','--runners','2'],env=dict(env,NOCTIFLUX_AGENT_UID=remote_uid),check=True)
   for job in (k,second):assert gzip.decompress(read('/output/'+job))==b'hello'
-  a=json.loads(read('/api'));assert a['reports'][0]['input_bytes']==5 and a['nodes'][0]['name']=='fixture'
+  a=json.loads(read('/api?reports=1'));assert a['reports'][0]['input_bytes']==5 and a['nodes'][0]['name']=='fixture'
   tag_a,tag_b=str(uuid.uuid4()),str(uuid.uuid4())
   graph={"start":"tag","nodes":[
     {"id":"tag","native":file_properties.TAG,"model":{"replace":True,"tags":[tag_a]},"ports":{"1":"append-tag"}},
@@ -128,7 +128,7 @@ with tempfile.TemporaryDirectory() as t:
     {"id":"replaced-name","condition":"Variable equals","variable":"file.name","value":"out-report.CSV","yes":"encode","no":None},
     {"id":"encode","op":"Gzip compress","next":None}]}
   post('/flows',dict(name='Relative filename verification',steps=relative_flow))
-  flow_id=next(f['id'] for f in json.loads(read('/api'))['flows'] if f['name']=='Relative filename verification')
+  flow_id=next(f['id'] for f in json.loads(read('/api?reports=1'))['flows'] if f['name']=='Relative filename verification')
   post('/settings',dict(paused=False,runners=0))
   post('/libraries',dict(name='Nested remote fixture',path=str(watch),flow=flow_id,settle=0,interval=1))
   until=time.monotonic()+60

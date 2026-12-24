@@ -544,7 +544,7 @@ class InterchangeTests(unittest.TestCase):
             con.execute("CREATE TABLE flows(id INTEGER PRIMARY KEY,name,steps)")
             for key, data in enumerate((ff.from_native(target)["steps"],source,outer),1):
                 con.execute("INSERT INTO flows VALUES(?,?,?)",(key,str(key),json.dumps(data)))
-            with self.assertRaisesRegex(ValueError,"Flow is disabled"):
+            with self.assertRaisesRegex(ValueError,"Blueprint is disabled"):
                 graph.snapshot(con,1)
             _,encoded = graph.snapshot(con,3)
             con.execute("DELETE FROM flows WHERE id=1")

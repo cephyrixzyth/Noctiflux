@@ -717,10 +717,10 @@ class ConvertOperation(str):
                 operation=str(model.get("angle",0)) if self.kind==ROTATE else ("vertical" if model.get("vertical") else "horizontal")
                 if self.kind == RESIZE:
                     width, height, mode = model["dimensions"]
-                    operation = f"resize:{width}:{height}"
-                has_image_sharp = helper.is_file() and Path(dotnet).is_file()
+                    operation = f"resize:{width}:{height}:{mode}"
+                has_helper = helper.is_file() and Path(dotnet).is_file()
                 magick = model.get("imagemagick_path")
-                if not magick and (self.kind != RESIZE or not has_image_sharp):
+                if not magick and (self.kind != RESIZE or not has_helper):
                     magick = imagemagick()
                 if magick:
                     source_image = image_info(src) if not model.get("format") or self.kind == RESIZE and not (width and height) else None
@@ -751,8 +751,8 @@ class ConvertOperation(str):
                         if result.returncode == 0 and output.is_file():
                             os.replace(output,dst)
                             return Path(name).stem+"."+ext
-                if not has_image_sharp:
-                    raise ValueError("Image transforms require the Noctiflux ImageSharp helper")
+                if not has_helper:
+                    raise ValueError("Image transforms require the Noctiflux image helper or ImageMagick")
                 result=run([dotnet,str(helper),str(src),str(dst),str(model.get("quality",100)),
                             (model.get("format") or "source").lower(),operation])
                 return Path(name).stem+"."+result.stdout.decode().strip()

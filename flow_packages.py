@@ -74,11 +74,11 @@ def filename(name):
 
 def export_selection(handler, con, ids):
     if not isinstance(ids, list) or not ids or any(type(key) is not int or not 0 < key < 2**63 for key in ids):
-        raise ValueError("Select one or more saved flows")
+        raise ValueError("Select one or more saved blueprints")
     catalog = workflows.flow_catalog(con)
     selected = set(ids)
     if not selected <= catalog.keys():
-        return handler.reply({"error": "A selected flow is no longer available for export"}, code=404)
+        return handler.reply({"error": "A selected blueprint is no longer available for export"}, code=404)
     return reply_export(handler, [doc for key, doc in catalog.items() if key in selected], catalog.values())
 
 
@@ -131,7 +131,7 @@ def import_flow(con, incoming, as_drop=False):
             # A design written by hand can name its steps with plain words.
             plain[name] = str(uuid4())
     if len(set(plain.values())) != len(names):
-        raise ValueError("Flow part identifiers must be unique")
+        raise ValueError("Blueprint part identifiers must be unique")
     doc = interchange.rename_parts(json.loads(json.dumps(doc)), plain)
     replacements = {value:str(uuid4()) for value in plain.values()}
     doc = json.loads(UID_PATTERN.sub(lambda match: replacements.get(match[0].lower(), match[0]), json.dumps(doc)))
@@ -149,7 +149,7 @@ def import_flow(con, incoming, as_drop=False):
     if kind not in workflows.KINDS:
         raise ValueError("Invalid blueprint kind")
     if type(doc["enabled"]) is not bool:
-        raise ValueError("Expected boolean flow settings")
+        raise ValueError("Expected boolean blueprint settings")
     if as_drop and kind == "process":
         kind = "drop"
     doc.update(id=identifier, name=unique_name(con, workflows.valid_name(doc.get("name"))),
@@ -168,7 +168,7 @@ def set_default(con, identifier, enabled):
     key = next((key for key, doc in failure_catalog(con).items() if doc["id"] == identifier), None)
     if key is None:
         if any(doc["id"]==identifier for doc in workflows.flow_catalog(con).values()):
-            raise ValueError("Flow not a failure flow.")
+            raise ValueError("This blueprint is not a failure handler.")
         raise workflows.Missing("Flow not found.")
     if enabled:
         con.execute("UPDATE failure_flows SET is_default=0 WHERE is_default=1 AND id!=?", (key,))

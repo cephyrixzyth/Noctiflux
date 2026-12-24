@@ -100,7 +100,7 @@ def queue_bundle(con, plans, *, record_inline=False):
         if name:
             doc = files[name.lower()]
             if len(node["ports"])!=len(doc["outputs"]):
-                raise ValueError(f"Reopen the flow to update the outputs for {name}")
+                raise ValueError(f"Reopen the blueprint to update the outputs for {name}")
     known = task_scripts.shared_modules(con)
     modules = {}
     sources = {doc["code"] for doc in files.values() if not doc.get("language")}

@@ -101,7 +101,7 @@ def validate(step):
     if step.get("action") == "NativeTag":
         model = step.get("model")
         if not isinstance(model,dict) or not file_properties.supports(file_properties.TAG,model):
-            raise ValueError("Invalid failure flow tags")
+            raise ValueError("Invalid failure handler tags")
         return
     if step.get("action") == "NativeSetVariable":
         model = step.get("model")
@@ -198,7 +198,7 @@ def authored_output_links(links, count):
                 selected.setdefault(port, None)
             break
         if not isinstance(link, dict):
-            raise ValueError("Invalid failure flow connection")
+            raise ValueError("Invalid failure handler connection")
         port = link.get("output", 0)
         if type(port) is int and 1 <= port <= count:
             selected.setdefault(port, link)
@@ -213,7 +213,7 @@ def compile_handler(doc, *, node_order=None, authored=False):
     for part in parts:
         uid = part.get("id") if isinstance(part, dict) else None
         if not isinstance(uid, str) or not uid or uid in nodes:
-            raise ValueError("Failure flow nodes require unique identifiers")
+            raise ValueError("Failure handler nodes require unique identifiers")
         nodes[uid] = part
     starts = [part for part in parts if part.get("element") == "flow.failure_input"]
     if len(starts) != 1:
@@ -307,7 +307,7 @@ def compile_handler(doc, *, node_order=None, authored=False):
                 target = link.get("target") if isinstance(link,dict) else None
                 if (type(port) is not int or not 1 <= port <= count or port in edges[uid]
                         or not isinstance(target,str) or target not in nodes or link.get("input") != 1):
-                    raise ValueError("Invalid failure flow connection")
+                    raise ValueError("Invalid failure handler connection")
                 edges[uid][port] = target
                 order.add(target,uid)
     try:
@@ -317,7 +317,7 @@ def compile_handler(doc, *, node_order=None, authored=False):
     reached = {start}
     for uid in sorted_nodes:
         if uid not in reached:
-            raise ValueError("Disconnected failure flow nodes")
+            raise ValueError("Disconnected failure handler nodes")
         reached.update(edges[uid].values())
     positions = {uid:i for i,uid in enumerate(sorted_nodes[1:])}
     if node_order is not None:

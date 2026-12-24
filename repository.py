@@ -198,7 +198,7 @@ def webhook_action(con, obj):
 
 def package(con,source):
     if type(source) != int:
-        raise ValueError("Choose an existing flow")
+        raise ValueError("Choose an existing blueprint")
     name, encoded = graph.snapshot(con, source, portable=True)
     frozen = json.loads(encoded)
     scripts = frozen.pop("scriptBundle", {}) if isinstance(frozen, dict) else {}
@@ -386,7 +386,7 @@ def instantiate(con,obj):
     definitions=bundle["flows"]
     root=bundle["root"]
     if root not in definitions:
-        raise ValueError("Template entry flow is missing")
+        raise ValueError("Template entry blueprint is missing")
     native_ids = {}
     for definition in definitions.values():
         steps = definition["steps"]

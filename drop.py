@@ -349,7 +349,7 @@ def publish(con, obj):
         if type(mode) is not int or mode not in (0,1,2):
             raise ValueError("Choose List, Images or Thumbnails")
         if not con.execute("UPDATE drop_flows SET preview_mode=? WHERE flow=?", (mode,obj["flow"])).rowcount:
-            raise ValueError("Flow is no longer published")
+            raise ValueError("Blueprint is no longer published")
         return
     if obj.get("action") == "upload-limits":
         extensions, limit = obj.get("extensions"), obj.get("max_bytes")
@@ -360,15 +360,15 @@ def publish(con, obj):
             raise ValueError("Enter a nonnegative byte limit within the signed 64-bit range")
         if not con.execute("UPDATE drop_flows SET extensions=?,max_bytes=? WHERE flow=?",
                            (json.dumps(extensions) if extensions is not None else None,limit,obj["flow"])).rowcount:
-            raise ValueError("Flow is no longer published")
+            raise ValueError("Blueprint is no longer published")
         return
     if "action" in obj:
         return accounts.configure(con,obj)
     key = obj["flow"]
     if type(key) != int or type(obj["published"]) != bool:
-        raise ValueError("Choose a flow and publication state")
+        raise ValueError("Choose a blueprint and publication state")
     if not con.execute("SELECT 1 FROM flows WHERE id=?", (key,)).fetchone():
-        raise ValueError("Unknown flow")
+        raise ValueError("Unknown blueprint")
     if obj["published"]:
         graph.snapshot(con,key)
         encoded = con.execute("SELECT steps FROM flows WHERE id=?", (key,)).fetchone()[0]
@@ -491,14 +491,15 @@ def handler(db, data, wake):
             host = self.headers.get("Host", "").lower()
             if external and host == external.removeprefix("https://"):
                 return external
+            # The names this desk is known by. A container may publish the port under another number.
+            name, colon, number = host.rpartition(":")
+            if not colon or not number.isdecimal():
+                name, number = host, ""
+            if name not in ("127.0.0.1", "localhost") and name not in desk_gate.host_names():
+                return ""
             scheme = getattr(self.server, "scheme", "http")
-            listener_port = self.server.server_port
-            standard = listener_port == (443 if scheme == "https" else 80)
-            for address in ("127.0.0.1", "localhost"):
-                if host == f"{address}:{listener_port}" or (standard and host == address):
-                    suffix = f":{listener_port}" if not standard else ""
-                    return f"{scheme}://{address}{suffix}"
-            return ""
+            standard = "443" if scheme == "https" else "80"
+            return f"{scheme}://{name}" + (f":{number}" if number and number != standard else "")
 
         def allowed(self):
             origin = self.origin()
@@ -959,7 +960,7 @@ def handler(db, data, wake):
                         raise drop_multipart.Rejected("FileDrop is unavailable.", 404)
                     publication = con.execute("SELECT uid,extensions,max_bytes FROM drop_flows WHERE flow=?", (flow_id,)).fetchone()
                     if not publication or (publication_uid and publication[0] != publication_uid):
-                        raise ValueError("Flow is no longer published")
+                        raise ValueError("Blueprint is no longer published")
                     validate_upload(publication, name, size)
                     flow = graph.snapshot(con, flow_id)
                     fields = declared_fields(con, flow_id)

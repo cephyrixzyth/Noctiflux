@@ -169,7 +169,7 @@ def configure(con,obj):
         con.execute("UPDATE drop_policy SET purchase_url=?,purchase_popup=?",(url,popup))
     elif action=="price":
         if not con.execute("SELECT 1 FROM flows WHERE id=?",(obj["flow"],)).fetchone():
-            raise ValueError("Unknown flow")
+            raise ValueError("Unknown blueprint")
         set_price(con, obj["flow"], number(obj["cost"]))
     elif action=="user":
         if type(obj["enabled"]) is not bool:

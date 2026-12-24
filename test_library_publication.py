@@ -87,17 +87,27 @@ class ConditionalDeliveryTests(unittest.TestCase):
                 self.assertEqual((work/"output").read_bytes(),b"test")
         self.assertTrue(runner.should_deliver(["Copy file"],False))
 
-    def test_unconfigured_output_follows_error_connection(self):
+    def test_job_without_a_library_output_finishes_and_keeps_its_file(self):
+        source = self.root / "input"
+        source.write_bytes(b"fixture")
+        published = []
+        operations = list(graph.iterate(self.steps, lambda:"sample.mp3", lambda:source,
+                                        on_output=lambda:published.append(True)))
+        self.assertEqual(operations, [])
+        self.assertEqual(published, [True])
+
+    def test_blank_destination_follows_error_connection(self):
         self.steps["nodes"][1]["error"] = "recover"
         self.steps["nodes"].append({"id":"recover", "op":"Copy file", "next":None})
         source = self.root / "input"
         source.write_bytes(b"fixture")
         errors, published = [], []
         operations = list(graph.iterate(self.steps, lambda:"sample.mp3", lambda:source,
+                                        library_context={"LibraryOutput":{"OutputDestination":""}},
                                         on_error=lambda key, reason:errors.append((key, reason)),
                                         on_output=lambda:published.append(True)))
         self.assertEqual(operations, ["Copy file"])
-        self.assertEqual(errors, [("publish", "Library Output is not configured.")])
+        self.assertEqual(errors, [("publish", "Output Destination is not configured.")])
         self.assertEqual(published, [])
 
     def test_destination_preflight(self):

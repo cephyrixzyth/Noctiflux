@@ -608,10 +608,10 @@ def comic(src,dst,name,target,*,flatten=False,delete_non_pages=False,max_width=0
         if codec:
             from native_convert import image_helper, image_info, imagemagick
             dotnet, helper = image_helper()
-            use_image_sharp = helper.is_file() and Path(dotnet).is_file()
-            tool = None if use_image_sharp else imagemagick()
-            if not (use_image_sharp or tool or image_tools):
-                raise ValueError("Comic page conversion requires ImageSharp or ImageMagick")
+            use_helper = helper.is_file() and Path(dotnet).is_file()
+            tool = None if use_helper else imagemagick()
+            if not (use_helper or tool or image_tools):
+                raise ValueError("Comic page conversion requires the Noctiflux image helper or ImageMagick")
             suffix = "jpg" if codec.lower() in ("jpeg", "jpg") else codec.lower()
             if suffix in ("jpg","webp"):
                 traits = ["1 Page" if len(assets)==1 else f"{len(assets)} Pages",
@@ -645,7 +645,7 @@ def comic(src,dst,name,target,*,flatten=False,delete_non_pages=False,max_width=0
                             raise
                         except (OSError,ValueError,subprocess.SubprocessError):
                             output_page.unlink(missing_ok=True)
-                            if not use_image_sharp and not tool:
+                            if not use_helper and not tool:
                                 raise
                         else:
                             converted[item]=(target_name,output_page)
@@ -657,7 +657,7 @@ def comic(src,dst,name,target,*,flatten=False,delete_non_pages=False,max_width=0
                         target_size = comic_dimensions(width,height,max_width,max_height)
                         if target_size != (width,height):
                             size = target_size
-                    if use_image_sharp:
+                    if use_helper:
                         if suffix=="jpg" and quality==0:
                             raise ValueError("JPEG quality must be from 1 to 100")
                         args=[dotnet,str(helper),str(path),str(output_page),str(quality),suffix]

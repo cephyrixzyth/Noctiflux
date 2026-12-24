@@ -41,7 +41,7 @@ class OptimizedEncodeTests(unittest.TestCase):
             self.assertEqual(vmaf_executable(variables, str(encoder)), str(scorer))
             with self.assertRaisesRegex(ValueError, "FFmpeg does not exist"):
                 encoder_executable({"FFmpeg": str(root / "missing encoder")})
-            with patch("native_optimize.STATIC_VMAF_BINARIES", (str(root / "missing static"),)):
+            with patch("media_ops.STATIC_VMAF_BINARIES", (str(root / "missing static"),)):
                 self.assertEqual(vmaf_executable({}, str(encoder)), str(encoder))
 
     def test_vmaf_automatic_threads_follow_worker_overrides_and_custom_threads(self):
@@ -650,6 +650,24 @@ class OptimizedEncodeTests(unittest.TestCase):
                             "native_optimize.measure_candidate", return_value=(98, 1000)):
                         self.assertTrue(optimize(plan, model, {}))
                     self.assertEqual(track["opts"].get("profile"), expected)
+
+    @unittest.skipUnless(shutil.which("ffmpeg"), "Requires FFmpeg")
+    def test_scoring_keeps_the_same_frames_from_mp4_and_matroska(self):
+        from media_ops import scoring_rate
+
+        with tempfile.TemporaryDirectory() as directory:
+            source, copy = Path(directory, "source.mp4"), Path(directory, "copy.mkv")
+            subprocess.run(["ffmpeg", "-v", "error", "-f", "lavfi", "-i", "testsrc2=s=64x64:r=24:d=4",
+                            "-c:v", "mpeg4", str(source)], check=True)
+            subprocess.run(["ffmpeg", "-v", "error", "-i", str(source), "-c", "copy", str(copy)], check=True)
+            for fps in (6, 12):
+                kept = []
+                for video in (source, copy):
+                    listing = subprocess.check_output(["ffmpeg", "-v", "error", "-i", str(video), "-vf",
+                                                       ",".join(scoring_rate(fps)), "-f", "framemd5", "-"], text=True)
+                    kept.append([line.split(",")[-1] for line in listing.splitlines() if line[0] != "#"])
+                self.assertEqual(*kept)
+                self.assertGreaterEqual(len(kept[0]), 4 * fps - 1)
 
     @unittest.skipUnless(shutil.which("ffmpeg") and shutil.which("ffprobe"),"Requires FFmpeg")
     def test_real_vmaf_score_and_ports(self):

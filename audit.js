@@ -4,6 +4,7 @@
   const tags = (tag,text) => {const el=document.createElement(tag); if(text!==undefined)el.textContent=text; return el;};
   function button(text,call){const b=tags('button',text);b.type='button';b.onclick=call;return b;}
   const objectTypes = ['Flow','Library','Agent','Plugin','Task','Script','Webhook','Failure flow','Processing settings','Email settings','Scheduled report','Media connection','Authentication'];
+  const typeName = kind => ({Flow:'Blueprint','Failure flow':'Failure handler'})[kind] || kind;
   async function namedKey(text){
     const data=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(text));
     return Array.from(new Uint8Array(data),x=>x.toString(16).padStart(2,'0')).join('');
@@ -27,7 +28,7 @@
     const dialog=tags('dialog');dialog.style.width='min(740px,95vw)';
     dialog.append(tags('h2','Audit event '+data.id));
     const lines=[['Time (UTC)',data.stamp],['Action',data.action],['Operator',data.actor],['Operator type',data.operator_type],['Operator UID',data.operator_uid],['Role',data.actor_type],
-      ['IP address',data.ip],['Object type',data.kind],['Object ID',data.object_key],['Object UID',data.uid],['Flow revision',data.revision],['Revision UID',data.revision_uid],['Noctiflux record ID',data.source_row_id],['Route',data.parameters?.route],['Requested action',data.parameters?.operation],['Archived parameters',data.parameters?.archived]];
+      ['IP address',data.ip],['Object type',typeName(data.kind)],['Object ID',data.object_key],['Object UID',data.uid],['Blueprint revision',data.revision],['Revision UID',data.revision_uid],['Noctiflux record ID',data.source_row_id],['Route',data.parameters?.route],['Requested action',data.parameters?.operation],['Archived parameters',data.parameters?.archived]];
     const dl=tags('dl');
     for(const [k,v] of lines)if(v!==null && v!==undefined){dl.append(tags('dt',k),tags('dd',String(v)));}
     dialog.append(dl);
@@ -48,7 +49,7 @@
     const type=form.elements.type, object=form.elements.object;
     const older=button('Older events',()=>load(true)), close=button('Close',()=>dialog.close());
     dialog.append(older,close);document.body.append(dialog);dialog.showModal();dialog.onclose=()=>dialog.remove();
-    type.append(new Option('All types',''),...objectTypes.map(v=>new Option(v,v)));
+    type.append(new Option('All types',''),...objectTypes.map(v=>new Option(typeName(v),v)));
     form.elements.action.append(new Option('All actions',''),...['Created','Updated','Deleted','Discovered','Configuration observed','Removed','Registered','Signed in','Signed in (OIDC)','Sign-in failed','Sign-in blocked by lockout','Test email sent'].map(v=>new Option(v,v)));
     let next=null,uid=null,seq=0,objectSeq=0;
     async function objects(key=''){
@@ -77,7 +78,7 @@
         if(token!==seq||!dialog.isConnected)return;
         for(const e of data.events){
           const row=tags('div');row.className='item';
-          const desc=[e.stamp+' UTC',e.action,e.kind,e.object_key && e.object_key.length<25?'#'+e.object_key:null,e.actor].filter(Boolean).join(' · ');
+          const desc=[e.stamp+' UTC',e.action,typeName(e.kind),e.object_key && e.object_key.length<25?'#'+e.object_key:null,e.actor].filter(Boolean).join(' · ');
           row.append(button(desc,async()=>{
             try{viewDetails(await get('/audit/events/'+e.id),async(k,id)=>{
               uid=id;type.value=k;await objects();await load();
