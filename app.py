@@ -2079,7 +2079,7 @@ class Handler(BaseHTTPRequestHandler):
                                 library_lifecycle.reset(con, [item], log, delete=action=="delete")
                                 if action == "reset":
                                     scans = {item["library_uid"]}
-                    library_lifecycle.finish(con, DATA, wake, action, scans)
+                    library_lifecycle.finish(con, DATA, wake, action, scans, db=db)
                 if queue_rescan:
                     return self.reply({"requested": len(scans), "paused": paused})
                 return self.reply({"ok":True})
@@ -2297,6 +2297,30 @@ class Handler(BaseHTTPRequestHandler):
             self.reply({"error": str(exc)}, code=403)
         except (ValueError, TypeError, KeyError, AttributeError) as exc:
             self.reply({"error": str(exc)}, code=400)
+        except ConnectionError:
+            raise
+        except (sqlite3.Error, OSError) as exc:
+            logging.getLogger("server").exception("Could not complete %s", self.path)
+            locked = isinstance(exc, sqlite3.OperationalError) and "locked" in str(exc)
+            self.reply({"error": "The database is busy. Try again." if locked
+                        else "The server could not complete the request. See the server log."},
+                       code=503 if locked else 500)
+
+
+def watch_leases():
+    # A worker that vanished holds its job until its lease is cleared, also when no runner is asking for work.
+    while True:
+        time.sleep(15)
+        try:
+            with closing(db()) as con:
+                if not con.execute("SELECT 1 FROM leases WHERE expires<=? LIMIT 1", (time.time(),)).fetchone():
+                    continue
+                with con:
+                    con.execute("BEGIN IMMEDIATE")
+                    remote.reap(con)
+            wake.set()
+        except Exception:
+            logging.getLogger("server").exception("Could not release expired leases")
 
 
 if __name__ == "__main__" and "--copy-db" in sys.argv[1:]:
@@ -2421,6 +2445,7 @@ if __name__ == "__main__":
     Handler.library_detail_names = detail_names
     libraries.start(db, DATA, wake, detail_names=detail_names)
     refresh_runners()
+    threading.Thread(target=watch_leases, name="lease-watch", daemon=True).start()
     maintenance.start(db,server,remote.reap,wake)
     server_updates.start_monitor()
     resource_stop = threading.Event()

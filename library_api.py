@@ -145,11 +145,12 @@ def accept(body):
                 fields[wire + part.capitalize()] = rule[part]
     output = _group(body, "output", (*OUTPUT, "on_completion"))
     if output:
-        choice = output.get("on_completion", "keep")
-        if choice not in store.CLEANUP:
-            raise ValueError("Invalid library completion option")
-        fields["OutputOptions"] = {**{wire: output[key] for key, wire in OUTPUT.items() if key in output},
-                                   "OnCompletion": store.CLEANUP.index(choice)}
+        options = {wire: output[key] for key, wire in OUTPUT.items() if key in output}
+        if "on_completion" in output:
+            if output["on_completion"] not in store.CLEANUP:
+                raise ValueError("Invalid library completion option")
+            options["OnCompletion"] = store.CLEANUP.index(output["on_completion"])
+        fields["OutputOptions"] = options
     media = _group(body, "media", MEDIA)
     fields.update({wire: media[key] for key, wire in MEDIA.items() if key in media})
     return fields
@@ -261,7 +262,7 @@ def _change(handler, con, method, suffix, body, data, wake, db):
                 result, code = _shown(con, dict(item, enabled=enabled)), 200
         if action not in ("rescan", "reset", "delete"):
             libraries.rebuild_compact_savings(con)
-    library_lifecycle.finish(con, data, wake, action, scans, defer_busy_with=db if action == "rescan" else None)
+    library_lifecycle.finish(con, data, wake, action, scans, db=db)
     return handler.reply(result, code=code)
 
 

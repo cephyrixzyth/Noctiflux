@@ -338,7 +338,9 @@ def burn_subtitle_file(plan,burn,folder,*,execute=None):
 
 
 def burn_subtitle_filter(subtitle,start):
-    overlay="subtitles=filename="+str(subtitle)
+    # The path is read twice, as an option value and as part of a filter chain.
+    name=re.sub(r"([\\':])",r"\\\1",str(subtitle).replace(chr(92),"/") if os.name=="nt" else str(subtitle))
+    overlay="subtitles=filename="+re.sub(r"([\\'\[\],;])",r"\\\1",name)
     if start:
         return f"setpts=PTS+{start}/TB,{overlay},setpts=PTS-{start}/TB"
     return overlay

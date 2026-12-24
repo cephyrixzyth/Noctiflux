@@ -1,4 +1,5 @@
 """A deferred FFmpeg stream plan for supported builder elements."""
+import agent_workspace
 import child_process
 import copy
 import compute
@@ -1482,7 +1483,7 @@ def sync_subtitles(plan, model, log=None):
     languages = model.get("languages") or []
     selected = 0
     synchronized = 0
-    with tempfile.TemporaryDirectory(prefix="noctiflux-sync-") as folder:
+    with agent_workspace.scratch(plan.get("working_path", plan["path"])) as folder:
         active = {id(track) for track in plan["streams"] if track["kind"] == "subtitle"}
         for sub in list(plan["subtitle_order"]):
             if id(sub) not in active:
@@ -3024,7 +3025,7 @@ def extract_dovi(plan, model):
         options.append("--crop")
     if model.get("remove_hdr_ten_plus"):
         options.append("--drop-hdr10plus")
-    with tempfile.TemporaryDirectory(prefix="noctiflux-dovi-") as folder:
+    with agent_workspace.scratch(plan["path"]) as folder:
         source = Path(plan["path"])
         rpu = Path(folder, "original.rpu")
         try:
@@ -4137,6 +4138,11 @@ def _prepare(kind,model,path,name,variables,*,provenance=None,log=None,cancelled
                 log(f"Info: Setting GPU index to from variables: {index}")
         return 1,None
     plan=variables.get(STATE)
+    if (plan and plan.get("element_model") and plan.get("working_path") == str(path) != plan["path"]
+            and not Path(plan["path"]).exists()):
+        # An earlier FFmpeg Builder run replaced the file it read. Continue from what it wrote.
+        _prepare(START, {}, path, name, variables, log=log, require_video_info=True, original_name=original_name)
+        plan=variables.get(STATE)
     if not plan or plan.get("working_path",plan["path"])!=str(path):
         raise ValueError("Start the FFmpeg Builder for this working file first")
     if kind == DETECT_AUDIO_LANGUAGE:

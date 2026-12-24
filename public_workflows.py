@@ -715,6 +715,11 @@ def save_library(con, items, raw, *, partial=False, imported_schedule=None, impo
         obj["interval"] = fields["ScanInterval"]
     if "OutputOptions" in fields and fields["OutputOptions"] is not None:
         output = model_fields(fields["OutputOptions"], ("ReplaceOriginal", "OutputDestination", "AlwaysMove", "OnCompletion"))
+        if partial and existing:
+            output = {"ReplaceOriginal": existing.get("output_mode") == "replace",
+                      "OutputDestination": existing.get("destination"),
+                      "AlwaysMove": existing.get("unprocessed") == "move",
+                      "OnCompletion": CLEANUP.index(existing.get("completion", "keep")), **output}
         destination = output.get("OutputDestination") or ""
         replace = get_bool(output.get("ReplaceOriginal", False))
         cleanup = output.get("OnCompletion", 0)

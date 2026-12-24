@@ -3,7 +3,9 @@ from contextlib import contextmanager
 import os
 from pathlib import Path
 import subprocess
+from uuid import uuid4
 
+import child_process
 from file_properties import string_matches
 from native_variables import expand
 
@@ -68,7 +70,7 @@ def host_workspace(temp, host_root, runner_uid, local_root):
 
 
 def execute(model, variables, temp, log, *, runner_uid=None, local_root=None,
-            working=None, filename=None, workspace=None):
+            working=None, filename=None, workspace=None, cancelled=None):
     cli = os.environ.get("NOCTIFLUX_DOCKER_CLI")
     if not cli:
         raise ValueError("Docker Execute requires NOCTIFLUX_DOCKER_CLI on this worker")
@@ -91,6 +93,10 @@ def execute(model, variables, temp, log, *, runner_uid=None, local_root=None,
     log("Info: Image: " + image)
     log("Info: Command: " + command)
     args = ["run", "--rm"]
+    container = None
+    if cancelled:
+        container = "noctiflux-" + uuid4().hex
+        args.extend(["--name", container])
     for volume in model.get("volumes") or []:
         args.extend(["-v", volume["Key"].strip() + ":" + volume["Value"].strip()])
     host_root = os.environ.get("TempPathHost")
@@ -103,8 +109,18 @@ def execute(model, variables, temp, log, *, runner_uid=None, local_root=None,
         args.extend([image, *split_command(command)])
         for arg in args:
             log("Info: Arg: " + arg)
-        result = subprocess.run([cli, *args], stdin=subprocess.DEVNULL, capture_output=True,
-                                text=True, errors="replace")
+        try:
+            with child_process.watching(cancelled):
+                result = child_process.run([cli, *args], stdin=subprocess.DEVNULL, capture_output=True,
+                                           text=True, errors="replace")
+        except InterruptedError:
+            # Stopping the client leaves the container running.
+            if container:
+                try:
+                    subprocess.run([cli, "kill", container], stdin=subprocess.DEVNULL, capture_output=True, timeout=30)
+                except (OSError, subprocess.SubprocessError) as error:
+                    log(f"Warning: Could not stop the container {container}: {error}")
+            raise
     for port, term in enumerate(model.get("additional_outputs") or [], 2):
         pattern = expand(term, variables)
         if any(string_matches(pattern, stream) for stream in (result.stdout, result.stderr)):

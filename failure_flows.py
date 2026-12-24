@@ -25,6 +25,7 @@ import notification_delivery as outgoing
 BATCH_SIZE = 40
 handlers_ready = threading.Event()
 ACTION_LEASE_SECONDS = 3600
+ACTION_WORKERS = 3
 DEFERRED_READY = """r.status IN ('Request pending','Function pending')
     OR (r.status IN ('Request sending','Function running') AND s.wake<=?)"""
 SUSPENDED_ACTIONS = {
@@ -1528,7 +1529,15 @@ def snapshot(con,include_admin=False,*,documents=None):
                 runs=rows("SELECT id,job,handler,status,created FROM failure_runs ORDER BY id DESC LIMIT 100"))
 
 
+def release_interrupted_actions(con):
+    """Let actions that the previous server process left running continue now, not when their lease ends."""
+    con.execute("""UPDATE failure_sleeps SET wake=0 WHERE run IN
+        (SELECT id FROM failure_runs WHERE status IN ('Request sending','Function running'))""")
+
+
 def start(db, data):
+    with closing(db()) as con, con:
+        release_interrupted_actions(con)
     delivery_ready = threading.Event()
     action_ready = threading.Event()
 
@@ -1575,6 +1584,8 @@ def start(db, data):
             except Exception:
                 logging.exception("Failure action dispatch could not complete")
 
-    threading.Thread(target=deferred_actions,name="failure-actions",daemon=True).start()
+    # One slow script or request must not hold up the actions of other jobs.
+    for number in range(ACTION_WORKERS):
+        threading.Thread(target=deferred_actions,name=f"failure-actions-{number+1}",daemon=True).start()
     threading.Thread(target=deliver,name="failure-notifications",daemon=True).start()
     threading.Thread(target=run_handlers,name="failure-flows",daemon=True).start()

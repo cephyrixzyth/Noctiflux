@@ -165,6 +165,7 @@ The blueprint routes share saved blueprints and their revisions with the desk. E
 | `POST /api/blueprints/{id}/enable`, `/disable` | Switches it on or off. Disabled blueprints reject new submissions and are skipped during library scans. |
 | `POST /api/blueprints/{id}/rename` | Body `{"name": "..."}`. |
 | `POST /api/blueprints/{id}/copy` | Makes a copy with its own identifiers. Send `{"as_drop_form": true}` to copy a process blueprint as a published drop form. A copied drop form keeps its token cost, upload limits and result presentation. |
+| `POST /api/blueprints/{id}/unlock` | Let a blueprint that was saved with `"locked": true` be changed and deleted again. |
 | `POST /api/blueprints/{id}/default` | Body `{"default": true}` marks a failure blueprint as the default and clears the others. |
 | `DELETE /api/blueprints/{id}` | Deletes one. The Failures panel can recover a deleted failure blueprint. |
 | `POST /api/blueprints/delete` | Body `{"ids": [...]}` deletes several, all or none. Ids that are already gone are skipped. |
@@ -745,9 +746,11 @@ Noctiflux JSON status or log envelope can request `?format=noctiflux`.
 Running tasks stay in Processing while their workers stop. A cancellation
 request survives a Forge restart.
 
+A Forge task may run for as long as it reports progress. A task that reports nothing for 15 minutes, or for an hour in the case of speech, bitmap subtitles, VMAF and model downloads, is stopped. Finished tasks, their results and their logs are deleted after 30 days. Set `NOCTIFLUX_FORGE_TASK_DAYS` to another number of days, or to `0` to keep them.
+
 Forge Audio Normalization uses `rsgain` 3.6 and FFmpeg on the Forge host. The Docker build includes the scanner. For standalone Forge, install it on `PATH`, place it in `~/.local/share/noctiflux/tools`, or set `NOCTIFLUX_RSGAIN` to the executable. The task reads the uploaded track and uses a temporary FLAC when rsgain rejects the source container. [rsgain 3.6](https://github.com/complexlogic/rsgain/releases/tag/v3.6)
 
-Forge VMAF requires FFmpeg with the `libvmaf` filter. Use `NOCTIFLUX_FORGE_FFMPEG` to select the executable on the Forge host. A task thread setting of `0` uses the default VMAF thread count in **Forge → Service settings**. With that field empty, Forge uses `NOCTIFLUX_FORGE_VMAF_THREADS`, which defaults to one. A fresh task configuration defaults to one explicit VMAF thread. Supply a positive frame rate when submitting a queued VMAF task. A running Forge service can reuse a successful score for 24 hours when the uploaded video bytes and scoring options match.
+Forge VMAF requires FFmpeg with the `libvmaf` filter. Use `NOCTIFLUX_FORGE_FFMPEG` to select the executable on the Forge host. A task thread setting of `0` uses the default VMAF thread count in **Forge → Service settings**. With that field empty, Forge uses `NOCTIFLUX_FORGE_VMAF_THREADS`, which defaults to one. A fresh task configuration defaults to one explicit VMAF thread. Without a frame rate or pixel format, VMAF compares the frames as they are. A running Forge service can reuse a successful score for 24 hours when the uploaded video bytes and scoring options match.
 
 Queued Subtitle Sync keeps SRT, ASS and SSA in their original formats and reports timing from `ffsubsync`. A nonpositive offset uses the task's configured maximum. **Verbose debug output** writes the synchronized text to the Forge service log. The Docker build installs `ffsubsync` 0.5.1. For standalone Forge, set `NOCTIFLUX_FORGE_SUBSYNC_PYTHON` to a Python interpreter with `ffsubsync` installed, or make `ffsubsync` available on `PATH`. Silero also requires PyTorch and the Silero model.
 

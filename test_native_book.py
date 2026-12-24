@@ -346,8 +346,10 @@ with native_files.directory_fd(source.parent) as parent, native_files.directory_
                         with self.assertRaisesRegex(ValueError, "Destination changed"):
                             native_files.move_published(parent, source.name, expected, dest, target.name, None, None)
                         self.assertEqual(target.read_bytes(), b"operator replacement")
-                        held, = root.glob(".noctiflux-move-*/claimed")
-                        self.assertEqual(held.read_bytes(), b"verified archive")
+                        # The source goes back under its own name, unless a new file has taken it.
+                        held = list(root.glob(".noctiflux-move-*/claimed"))
+                        self.assertEqual(len(held), int(recreated))
+                        self.assertEqual((held or [source])[0].read_bytes(), b"verified archive")
                     else:
                         installed = native_files.move_published(parent, source.name, expected, dest, target.name, None, None)
                         self.assertEqual(installed, native_files.signature(target.stat()))

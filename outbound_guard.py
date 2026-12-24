@@ -15,11 +15,14 @@ import http.client
 import ipaddress
 import os
 import re
+import shutil
 import socket
 import time
 from urllib.parse import urlsplit
 from urllib.request import (HTTPDefaultErrorHandler, HTTPErrorProcessor, HTTPHandler, HTTPRedirectHandler,
                             HTTPSHandler, OpenerDirector, ProxyHandler, Request, UnknownHandler)
+
+import child_process
 
 NEVER = tuple(map(ipaddress.ip_network, (
     "169.254.0.0/16", "fe80::/10",                  # link-local, including most metadata services
@@ -159,6 +162,27 @@ def build_opener(redirects=CarefulRedirect, *, context=None):
                     HTTPDefaultErrorHandler(), redirects(), HTTPErrorProcessor()):
         opener.add_handler(handler)
     return opener
+
+
+def reason(error):
+    """Describe a failed request without the address, which can carry a token."""
+    if isinstance(error, http.client.HTTPException):
+        return "the address or the reply is not valid HTTP"
+    return str(error) or type(error).__name__
+
+
+def save(response, writer, *, limit=None, folder=None):
+    """Copy a reply to a file. Stops with the job, past ``limit`` bytes, or when ``folder`` runs out of space."""
+    total = 0
+    while chunk := response.read(1024 * 1024):
+        child_process.check_cancelled()
+        total += len(chunk)
+        if limit is not None and total > limit:
+            raise ValueError(f"The download is larger than {limit // 2**20} MB")
+        if folder is not None and shutil.disk_usage(folder).free < 2**30:
+            raise ValueError("Not enough free space for the download")
+        writer.write(chunk)
+    return total
 
 
 def urlopen(url, data=None, timeout=socket._GLOBAL_DEFAULT_TIMEOUT, *, context=None):

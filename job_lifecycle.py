@@ -678,7 +678,9 @@ def remove_source(con, key, data):
             else:
                 native_files.remove_verified(parent, raw.name, expected)
     except FileNotFoundError:
-        return False
+        # With its folder still there, the file is already gone. A missing folder may be an unmounted disk.
+        if not raw.parent.is_dir():
+            raise
     return True
 
 
@@ -728,6 +730,8 @@ def delete(con, data, keys, disk, log):
                     continue
                 if removed:
                     retire(con, key, log)
+                else:
+                    failed = True
     pending = reap(con, data)
     if disk and pending.intersection(keys):
         failed = True

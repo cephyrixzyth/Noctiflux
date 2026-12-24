@@ -11,8 +11,9 @@ import stat
 import subprocess
 import sys
 from concurrent.futures import ThreadPoolExecutor
-from contextlib import ExitStack, closing, contextmanager
+from contextlib import ExitStack, closing, contextmanager, suppress
 from datetime import datetime, timezone
+from functools import partial
 from tempfile import NamedTemporaryFile, TemporaryDirectory, TemporaryFile
 import threading
 import time
@@ -35,6 +36,8 @@ TASK_LOG_LIMIT = 256 * 1024
 GIB = 1024**3
 UPLOAD_GRACE = 3600
 UPLOAD_MAINTENANCE = 900
+TASK_DAYS = 30
+FINISH_RETRIES = (1, 3, 10)
 UPLOAD_PAGE_SIZE = 100
 TASK_PAGE_SIZE = 100
 RECENT_TASK_COUNT = 50
@@ -247,6 +250,24 @@ def initialize_schema(con):
     forge_db.task_index(con,"forge_occupying","kind"," WHERE occupying=1")
 
 
+def history_days():
+    try:
+        return max(0, int(os.environ.get("NOCTIFLUX_FORGE_TASK_DAYS", TASK_DAYS)))
+    except ValueError:
+        return TASK_DAYS
+
+
+def retry_database(action):
+    """Repeat a write that must not be lost while the database is busy or restarting."""
+    for wait in FINISH_RETRIES:
+        try:
+            return action()
+        except DATABASE_ERRORS:
+            LOG.warning("Forge could not update a task. Trying again in %s s", wait)
+            time.sleep(wait)
+    return action()
+
+
 class UploadCapacityError(ValueError):
     pass
 
@@ -315,6 +336,7 @@ class Store:
         self.upload_guard = threading.Lock()
         self.upload_reserved = 0
         self.upload_used = 0
+        self.executing = set()
         self.event_condition = threading.Condition()
         self.event_versions = {"tasks":0,"uploads":0}
         self.vmaf_scores = forge_vmaf.ScoreCache()
@@ -462,8 +484,42 @@ class Store:
             try:
                 with self.upload_guard:
                     self.maintain_uploads()
+                self.release_abandoned_tasks()
+                self.remove_old_tasks()
             except DATABASE_ERRORS + (OSError,):
-                LOG.exception("Forge upload maintenance failed")
+                LOG.exception("Forge maintenance failed")
+
+    def release_abandoned_tasks(self):
+        """Fail tasks marked as running that no worker holds, and free their slots."""
+        now = time.time()
+        with closing(self.connect()) as con, con:
+            forge_db.write_lock(con)
+            rows = con.execute("SELECT id FROM tasks WHERE (state='Running' OR occupying=1) AND started<?",
+                               (now-60,)).fetchall()
+            abandoned = [(key,) for key, in rows if key not in self.executing]
+            con.executemany("UPDATE tasks SET occupying=0 WHERE id=?", abandoned)
+            con.executemany(f"""UPDATE tasks SET state='Failed',result=NULL,cancel_requested=0,completed={now!r},
+                error='The Forge service could not record how this task ended' WHERE id=? AND state='Running'""", abandoned)
+        if abandoned:
+            self.changed.set()
+            self.notify("tasks")
+
+    def remove_old_tasks(self):
+        """Delete finished tasks, with their results and logs, after the configured number of days."""
+        days = history_days()
+        if not days:
+            return
+        with closing(self.connect()) as con, con:
+            forge_db.write_lock(con)
+            # The model list reads its download history from these rows.
+            old = con.execute("""SELECT id FROM tasks WHERE state IN ('Complete','Failed','Cancelled') AND occupying=0
+                AND kind<>? AND COALESCE(completed,created)<?""", (forge_models.TASK, time.time()-days*86400)).fetchall()
+            con.executemany("DELETE FROM tasks WHERE id=?", old)
+        for key, in old:
+            if CANONICAL_UUID.fullmatch(key):
+                (self.task_logs / (key + ".log")).unlink(missing_ok=True)
+        if old:
+            self.notify("tasks")
 
     @contextmanager
     def removing_uploads(self):
@@ -1145,14 +1201,21 @@ class Store:
             return row
 
     def execute_claimed(self, job):
+        def release():
+            with closing(self.connect()) as con, con:
+                con.execute("UPDATE tasks SET occupying=0 WHERE id=?", (job[0],))
+
+        self.executing.add(job[0])
         try:
             self.execute(*job)
         finally:
-            if job[1] == forge_models.TASK:
-                self.clean_model_stage(job[0])
-            with closing(self.connect()) as con, con:
-                con.execute("UPDATE tasks SET occupying=0 WHERE id=?", (job[0],))
-            self.changed.set()
+            try:
+                if job[1] == forge_models.TASK:
+                    self.clean_model_stage(job[0])
+                retry_database(release)
+            finally:
+                self.executing.discard(job[0])
+                self.changed.set()
 
     def work(self, index):
         while not self.stopping.is_set():
@@ -1230,6 +1293,7 @@ class Store:
 
     def execute(self, key, kind, parameters, settings):
         result, error = None, None
+        body = None
         bitmap = None
         vmaf_key = None
         cached = None
@@ -1262,11 +1326,22 @@ class Store:
                         result = json.dumps(payload)
         except (OSError, ValueError, TypeError, KeyError,*DATABASE_ERRORS) as problem:
             error = str(problem)[:500] or "Forge backend failed"
+        finished = retry_database(partial(self.record_outcome, key, kind, settings, result, error, body, bitmap,
+                                          interrupted, wire_log))
+        if finished is None:
+            return
+        if kind!=forge_models.TASK:
+            self.notify("tasks")
+        if vmaf_key is not None and cached is None and finished=="Complete":
+            self.vmaf_scores.store(vmaf_key, result)
+
+    def record_outcome(self, key, kind, settings, result, error, body, bitmap, interrupted, wire_log):
+        """Store how a task ended and return its state, or None when it is no longer this worker's to finish."""
         with closing(self.connect()) as con, con:
             forge_db.write_lock(con)
             row = con.execute("SELECT cancel_requested FROM tasks WHERE id=? AND state='Running'",(key,)).fetchone()
             if row is None or (interrupted and row[0] != CANCEL_TASK):
-                return
+                return None
             if row[0] == CANCEL_TASK:
                 result, error, outcome = None, "Operation cancelled", "Cancelled"
             else:
@@ -1296,11 +1371,7 @@ class Store:
                         message = f"Task {key} failed: {message}"
                 # Publish the final line before readers can observe the terminal state.
                 self.append_task_log(key,message)
-        if updated:
-            if kind!=forge_models.TASK:
-                self.notify("tasks")
-        if updated and vmaf_key is not None and cached is None and result is not None:
-            self.vmaf_scores.store(vmaf_key, result)
+        return outcome if updated else None
 
     def redact_task_log(self, text, settings):
         secrets = [os.getenv("NOCTIFLUX_COMPUTE_TOKEN","")]
@@ -1365,7 +1436,11 @@ class Store:
                   subprocess.Popen(command, stdin=subprocess.PIPE, stdout=output, stderr=stderr,
                                    env=environment, start_new_session=True) as proc):
                 long_task = kind in ("generatesubtitles","detectlanguage","imagesubtitleconverter","computevmaf",forge_models.TASK)
-                deadline = time.monotonic() + (3600 if long_task else 900)
+                # A task may run for as long as it reports progress.
+                patience = 3600 if long_task else 900
+                if kind == "generatesubtitles" and job["settings"].get("transcription_engine") == "whisper-asr":
+                    patience = max(patience, job["settings"].get("whisper_asr_timeout",60)*60 + 300)
+                deadline = time.monotonic() + patience
                 previous = None
                 tool_cancel_sent = False
                 close_job = None
@@ -1393,7 +1468,10 @@ class Store:
                             except BrokenPipeError:
                                 pass
                             tool_cancel_sent = True
-                        previous = self.record_progress(key,progress_path,previous)
+                        current = self.record_progress(key,progress_path,previous)
+                        if current != previous:
+                            deadline = time.monotonic() + patience
+                            previous = current
                         self.stopping.wait(.15)
                 finally:
                     try:
@@ -1425,9 +1503,11 @@ class Store:
         return json.loads(raw)
 
     def record_progress(self, key, path, previous):
-        if not path.exists():
+        try:
+            current = path.read_text()
+        except (FileNotFoundError, PermissionError):
+            # Windows refuses a read while the task replaces the file.
             return previous
-        current = path.read_text()
         if current!=previous:
             with closing(self.connect()) as con, con:
                 changed = con.execute("UPDATE tasks SET progress=? WHERE id=? AND state='Running'",
@@ -1718,7 +1798,9 @@ if __name__ == "__main__":
         if unit!="cues":
             state["unit"] = unit
         new_path.write_text(json.dumps(state))
-        new_path.replace(progress_path)
+        with suppress(PermissionError):
+            # Windows refuses to replace the file while the service reads it. The next update follows.
+            new_path.replace(progress_path)
 
     def write_log_frame(frame):
         with log_writer:

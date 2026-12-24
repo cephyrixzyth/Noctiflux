@@ -1269,8 +1269,13 @@ class _FlowElementLimit(Exception):
 
 class _FlowElementBudget:
     def __init__(self, maximum):
+        self.maximum = maximum
         self.remaining = max(30, maximum)
         self.per_flow = min(maximum * 2, 300)
+
+    def fresh(self):
+        """A full allowance for one item of a loop. The number of items is finite, the steps of one item may not be."""
+        return _FlowElementBudget(self.maximum)
 
     def visit(self):
         if self.remaining == 0:
@@ -1842,10 +1847,8 @@ def _iterate(steps, get_name, get_path, variables, definitions, original_name, o
             continue
         if node.get("native") == SUBFLOW_OUTPUT:
             part = native_parts.get(key, {})
-            label = part.get("name") or part.get("element") or ""
-            digit = re.search(r"[0-9]$", label)
-            output = node["model"].get("output", int(digit.group()) if digit else 0)
-            return output
+            numbered = re.search(r"_([0-9]+)$", part.get("element") or "")
+            return node["model"].get("output", int(numbered[1]) if numbered else 1)
         native_kind = node.get("native")
         subflow_uid = subflow_reference(native_kind)
         if subflow_uid:
@@ -2239,6 +2242,8 @@ def run_iterator(node, child, variables, definitions, parent_path, parent_name, 
         if observe_child is not on_node:
             local.pop(_REPORT_NATIVE_TITLE, None)
         local.update(IterationIndex=index, IterationTotal=total)
+        if budget := variables.get(_FLOW_ELEMENT_BUDGET):
+            local[_FLOW_ELEMENT_BUDGET] = budget.fresh()
         local.pop(_WORKING_IDENTITY, None)
         local.pop(_WORKING_REFERENCE, None)
         local.pop(native_files.PUBLISHED_WORKING, None)
@@ -2374,9 +2379,7 @@ def run_iterator(node, child, variables, definitions, parent_path, parent_name, 
                     info(active_part, "Element", None)
                     info(active_part, item_key, None)
             if result not in (0, 1):
-                # The pinned Folder Iterator logs the result wrapper. List Iterator logs its value.
-                reported = "Noctiflux.Scripting.Result`1[System.Int32]" if is_folder else result
-                raise ValueError(f"Unexpected result from {noun}: {reported}")
+                raise ValueError(f"Unexpected result from {noun}: {result}")
         if progress:
             fraction = c_float(index / total).value
             progress(node["id"], c_float(fraction * 100).value)
@@ -3161,7 +3164,8 @@ def _run_native(node, name, path, original, original_name, source_name, variable
                     variables[ACCESS]("set-thumbnail",None,base64.b64encode(image).decode("ascii"))
             except (OSError,ValueError,RuntimeError,subprocess.TimeoutExpired) as error:
                 log("Warning: Failed to download poster: "+str(error))
-        port=native_arr.execute(kind,node["model"],variables,target,on_poster=poster)
+        port=native_arr.execute(kind,node["model"],variables,target,on_poster=poster,
+                                 log=lambda message: variables[_LOG] and variables[_LOG](node["id"],message))
         if port==1 and kind==native_arr.RADARR_LOOKUP:
             from file_properties import ACCESS
             store=variables.get(ACCESS)
@@ -3170,16 +3174,19 @@ def _run_native(node, name, path, original, original_name, source_name, variable
                 year=variables["movie.year"]
                 store("set-display-name",None,f"{title} ({year})" if int(year)>0 else title)
     elif kind in (native_plex.UPDATER,native_plex.ANALYZE):
-        port=native_plex.execute(kind,node["model"],variables["file.path"],_FOLDER_INPUT_SIZE in variables and path==original)
+        port=native_plex.execute(kind,node["model"],variables["file.path"],_FOLDER_INPUT_SIZE in variables and path==original,
+                                 log=lambda message: variables[_LOG] and variables[_LOG](node["id"],message))
     elif kind == native_executor.KIND:
         port = native_executor.execute(node["model"], variables, Path(original).parent.resolve(),
-                                       lambda message: variables[_LOG] and variables[_LOG](node["id"], message))
+                                       lambda message: variables[_LOG] and variables[_LOG](node["id"], message),
+                                       variables.get(_CANCELLED))
     elif kind == native_docker.KIND:
         temp = Path(original).parent.resolve()
         port = native_docker.execute(node["model"], variables, temp,
                                      lambda message: variables[_LOG] and variables[_LOG](node["id"], message),
                                      runner_uid=variables[_RUN_IDENTITIES]["RunnerUid"],
-                                     working=path, filename=name, workspace=variables[_RUN_WORKSPACE])
+                                     working=path, filename=name, workspace=variables[_RUN_WORKSPACE],
+                                     cancelled=variables.get(_CANCELLED))
     elif kind == native_anilist.KIND:
         working=variables["file.path"]
         target=original_name if working==str(path) else working
@@ -3210,7 +3217,8 @@ def _run_native(node, name, path, original, original_name, source_name, variable
                                 (lambda message:variables[_LOG](node["id"],message)) if variables[_LOG] else None)
     elif kind in (native_jellyfin.KIND,native_jellyfin.EMBY):
         port=native_jellyfin.update(node["model"],variables["file.path"],
-                                  is_directory=_FOLDER_INPUT_SIZE in variables and path==original,kind=kind)
+                                  is_directory=_FOLDER_INPUT_SIZE in variables and path==original,kind=kind,
+                                  log=lambda message: variables[_LOG] and variables[_LOG](node["id"],message))
     elif kind == native_email.KIND:
         port = native_email.execute(node["model"],variables)
     elif kind in (APPRISE,DISCORD,GOTIFY,PUSHBULLET,PUSHOVER,TELEGRAM):

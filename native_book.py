@@ -1,4 +1,5 @@
 """Book input, comic pages and Calibre conversions used by the shipped seed flows."""
+import agent_workspace
 import child_process
 import ctypes
 import ctypes.util
@@ -363,6 +364,19 @@ def unpack_limits():
             int(os.environ.get("NOCTIFLUX_UNPACK_MAX_FILES", "100000")))
 
 
+def member_name(raw, *, exact=False):
+    """The text of an archive member's name. ``exact`` keeps bytes that are not UTF-8 for a file system."""
+    if raw is None:
+        raise ValueError("An archive member has no readable name")
+    if exact:
+        return os.fsdecode(raw)
+    try:
+        return raw.decode("utf-8")
+    except UnicodeDecodeError:
+        # Older ZIP programs stored names in the DOS character set.
+        return raw.decode("cp437")
+
+
 def unpack_comic(source,temp,*,archive_files=False, report_incomplete=False):
     assets=[]
     seen=set()
@@ -384,7 +398,7 @@ def unpack_comic(source,temp,*,archive_files=False, report_incomplete=False):
                 continue
             if not stat.S_ISREG(lib.archive_entry_filetype(entry)) or lib.archive_entry_hardlink(entry):
                 continue
-            name=asset_name(os.fsdecode(lib.archive_entry_pathname(entry)))
+            name=asset_name(member_name(lib.archive_entry_pathname(entry), exact=archive_files))
             if name in seen:
                 raise ValueError("Comic has duplicate member names")
             seen.add(name)
@@ -562,7 +576,7 @@ def pdf_page_assets(source, staging, image_tools=None):
 def comic_dimensions(width,height,max_width,max_height):
     if not max_width and not max_height:
         return width,height
-    scale = max(width/max_width if max_width else 0,height/max_height if max_height else 0)
+    scale = max(1,width/max_width if max_width else 0,height/max_height if max_height else 0)
     return round(width/scale),round(height/scale)
 
 
@@ -699,7 +713,7 @@ def extract_comic(source, name, destination, *, archive_files=False, image_tools
     extension = Path(name).suffix.lower().lstrip(".")
     if not archive_files and extension not in COMIC_FORMATS:
         raise ValueError("Unsupported comic format for extraction")
-    with tempfile.TemporaryDirectory() as directory, ExitStack() as stack:
+    with agent_workspace.scratch(source) as directory, ExitStack() as stack:
         base = stack.enter_context(directory_fd(root))
         target = descend(base, prefix, stack, create=True)[-1]
         staging = Path(directory)
@@ -751,7 +765,8 @@ def write_comic_info(src, dst, xml, archived_at=None):
 
 
 def comic_info_plan(path, source_name, name, model, log=None):
-    xml, filename = comic_metadata(source_name, model.get("issue_digits", 0), log=log)
+    xml, filename = comic_metadata(source_name, model.get("issue_digits", 0),
+                                   publisher=model.get("publisher", False), log=log)
     present = comic_has_info(path)
     rename = model.get("rename_file", False)
     if present and not rename:
@@ -783,11 +798,12 @@ def comic_issue(text):
     return None, text
 
 
-def comic_metadata(source_name, issue_digits=0, *, log=None):
+def comic_metadata(source_name, issue_digits=0, *, publisher=False, log=None):
     path = PurePosixPath(str(source_name).replace(chr(92), "/"))
-    series = path.parent.name
-    if series.lower() in ("annuals", "specials"):
-        series = path.parent.parent.name
+    folder = path.parent
+    if folder.name.lower() in ("annuals", "specials"):
+        folder = folder.parent
+    series = folder.name
     series = series or path.stem.split(" - ", 1)[0]
     volume = year[0][1:-1] if (year := re.search(r"\((?:19|20)[0-9]{2}\)", series)) else None
     tags = re.findall(r"\[(.*?)\]", path.name)
@@ -831,7 +847,8 @@ def comic_metadata(source_name, issue_digits=0, *, log=None):
 
     # The archive serializer uses these fields in order and omits unset values.
     fields = {"Title": title, "Series": series, "Number": number, "Count": count,
-              "Volume": volume, "Tags": ",".join(tags) if tags else None}
+              "Volume": volume, "Publisher": (folder.parent.name or None) if publisher else None,
+              "Tags": ",".join(tags) if tags else None}
     root = ET.Element("ComicInfo", xmlns="http://www.w3.org/2001/XMLSchema")
     for key, value in fields.items():
         if value is not None:
@@ -916,7 +933,7 @@ def create_zip(path, name, model, variables, provenance, working_output=None, *,
     archive_path = root.joinpath(*folders,filename)
     if current and str(archive_path) in (str(path),variables.get("file.original.path")):
         raise ValueError("ZIP destination overlaps its input")
-    with tempfile.TemporaryDirectory() as tmp, ExitStack() as stack:
+    with agent_workspace.scratch(path) as tmp, ExitStack() as stack:
         output = Path(working_output) if working_output is not None else Path(tmp)/"output.zip"
         with _BasicZipFile(output,"w",zipfile.ZIP_DEFLATED) as archive:
             def add_file(reader, member, metadata=None):
@@ -1002,7 +1019,7 @@ def create_seven_zip(path, name, model, variables, provenance):
     options = "7zip:compression="+codec
     if level>1:
         options += ",7zip:compression-level="+str(level-1)
-    with tempfile.TemporaryDirectory() as tmp, ExitStack() as stack:
+    with agent_workspace.scratch(path) as tmp, ExitStack() as stack:
         staging=Path(tmp)/"input"
         staging.mkdir()
         shutil.copyfile(path,staging/name)
