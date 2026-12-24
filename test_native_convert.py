@@ -269,7 +269,7 @@ class SeededConversionTests(unittest.TestCase):
         helper = Path(os.environ.get("NOCTIFLUX_IMAGE_ENCODER",
                                     Path.home()/".local/share/noctiflux/tools/image-encoder/ImageEncoder.dll"))
         if not helper.is_file():
-            self.skipTest("ImageSharp helper is required for rotation")
+            self.skipTest("The image helper is required for rotation")
         for angle, filters in [(0, "null"), (90, "transpose=clock"),
                                (180, "hflip,vflip"), (270, "transpose=cclock")]:
             with self.subTest(angle=angle):
@@ -287,25 +287,42 @@ class SeededConversionTests(unittest.TestCase):
                 dimensions = (48, 64) if angle in (90, 270) else (64, 48)
                 self.assertEqual((stream["width"], stream["height"]), dimensions)
 
-    def test_default_resize_uses_imagesharp_with_imagemagick_installed(self):
+    def test_resize_follows_the_chosen_mode_without_imagemagick(self):
         dotnet, helper = native.image_helper()
         if not helper.is_file() or not Path(dotnet).is_file():
-            self.skipTest("ImageSharp helper is required for resizing")
-        expected = self.root / "imagesharp.png"
-        subprocess.run([dotnet, str(helper), str(self.png), str(expected), "100", "png", "resize:22:7"],
-                       check=True, capture_output=True)
-        model = {"width": {"Value": 22}, "height": {"Value": 7}, "mode": 4, "format": "Png"}
-        port, operation = native.prepare(native.RESIZE, model, self.png, self.png.name, {})
-        self.assertEqual(port, 1)
-        output = self.root / "resized.png"
-        with patch.object(native, "imagemagick", side_effect=AssertionError("Unconfigured ImageMagick selected")):
-            self.assertEqual(apply(operation, self.png, output, self.png.name), "source.png")
-        self.assertEqual(output.read_bytes(), expected.read_bytes())
+            self.skipTest("The image helper is required for resizing")
+        # The source is 64x48. Fill, contain, cover, pad, shrink only, fill at least.
+        for mode, sizes in ((1, {(22, 7)}), (2, {(9, 7)}), (3, {(22, 7)}), (4, {(22, 7)}),
+                            (5, {(9, 7)}), (6, {(22, 16), (22, 17)})):
+            with self.subTest(mode=mode):
+                model = {"width": {"Value": 22}, "height": {"Value": 7}, "mode": mode, "format": "Png"}
+                port, operation = native.prepare(native.RESIZE, model, self.png, self.png.name, {})
+                self.assertEqual(port, 1)
+                output = self.root / f"resized-{mode}.png"
+                with patch.object(native, "imagemagick", side_effect=AssertionError("Unconfigured ImageMagick selected")):
+                    self.assertEqual(apply(operation, self.png, output, self.png.name), "source.png")
+                stream = native.probe(output)["streams"][0]
+                self.assertIn((stream["width"], stream["height"]), sizes)
+                if mode == 4:
+                    pixels = subprocess.check_output(["ffmpeg", "-v", "error", "-i", str(output), "-pix_fmt", "rgb24",
+                                                      "-f", "rawvideo", "pipe:1"])
+                    self.assertEqual(pixels[:3], b"\0\0\0")
+
+    def test_image_helper_refuses_what_is_not_a_picture(self):
+        dotnet, helper = native.image_helper()
+        if not helper.is_file() or not Path(dotnet).is_file():
+            self.skipTest("The image helper is required")
+        vector = self.root / "vector.png"
+        vector.write_text('<svg xmlns="http://www.w3.org/2000/svg" width="9" height="9"/>')
+        for arguments in (["identify", str(vector)], [str(vector), str(self.root / "out.png"), "90", "png"]):
+            result = subprocess.run([dotnet, str(helper), *arguments], capture_output=True, text=True)
+            self.assertEqual(result.returncode, 1)
+            self.assertIn("supported format", result.stderr)
 
     def test_image_file_uses_exif_capture_date_and_working_extension(self):
         import struct
         if not native.image_helper()[1].is_file():
-            self.skipTest("ImageSharp metadata helper required")
+            self.skipTest("The image helper is required")
         photo = self.root/"photo.jpeg"
         subprocess.run(["ffmpeg","-v","error","-i",str(self.png),str(photo)],check=True)
         jpeg = photo.read_bytes()

@@ -230,6 +230,9 @@ def setup(con):
         );
         CREATE TABLE IF NOT EXISTS library_output_policy(job TEXT PRIMARY KEY, policy TEXT NOT NULL);
         CREATE TABLE IF NOT EXISTS library_output_paths(job TEXT PRIMARY KEY, path TEXT NOT NULL);
+        CREATE TABLE IF NOT EXISTS library_own_outputs(job TEXT PRIMARY KEY, path TEXT NOT NULL);
+        CREATE TRIGGER IF NOT EXISTS remove_library_own_output AFTER DELETE ON jobs
+        BEGIN DELETE FROM library_own_outputs WHERE job=OLD.id; END;
         CREATE TRIGGER IF NOT EXISTS remove_library_output_path AFTER DELETE ON jobs
         BEGIN DELETE FROM library_output_paths WHERE job=OLD.id; END;
         CREATE TRIGGER IF NOT EXISTS reset_library_output_path AFTER UPDATE OF status ON jobs
@@ -404,6 +407,8 @@ def workflow_library_context(con, key, fallback_name, *, global_variables=None):
                     "OutputDestination": options.get("destination") or "",
                     "AlwaysMove": options.get("unprocessed") == "move",
                     "OnCompletion": {"keep":0, "delete_file":1, "delete_folder":2}[options.get("completion", "keep")],
+                    "Collision": options.get("collision", "skip"), "OwnOutputs": own_outputs(con, key),
+                    "KeepFolders": options.get("output_mode") == "new_location",
                 }
             extensions = options.get("extensions") or []
             context["LibraryExtensions"] = {
@@ -1408,14 +1413,23 @@ def scanning_paused(con):
         AND (paused<>0 OR paused_until>?)""", (time.time(),)).fetchone())
 
 
+def own_outputs(con, key):
+    """Where an earlier run of this job, or of another job for the same source file, put its output."""
+    return sorted({path for path, in con.execute("""SELECT o.path FROM library_own_outputs o
+        WHERE o.job=? OR o.job IN (SELECT earlier.job FROM job_sources mine
+            JOIN job_sources earlier ON earlier.path=mine.path WHERE mine.job=?)""", (key, key))})
+
+
 def queued_output_options(con, key):
-    row = con.execute("""SELECT p.policy,d.destination FROM library_output_policy p
+    row = con.execute("""SELECT p.policy,d.destination,d.collision FROM library_output_policy p
                          JOIN library_delivery d ON d.job_id=p.job WHERE p.job=?""", (key,)).fetchone()
     if not row:
         return {}
-    policy, destination = json.loads(row[0]), row[1]
+    policy, destination, collision = json.loads(row[0]), row[1], row[2]
     return {
         "LibraryOutput": {
+            "Collision": collision, "OwnOutputs": own_outputs(con, key),
+            "KeepFolders": policy["output_mode"] == "new_location",
             "ReplaceOriginal": policy["output_mode"] == "replace",
             "OutputDestination": destination,
             "AlwaysMove": policy["unprocessed"] == "move",
@@ -1810,6 +1824,9 @@ def remember_live_output(con, key, path, facts):
 
 def remember_output_path(con, key, path, *, live_facts=None):
     con.execute("""INSERT INTO library_output_paths VALUES(?,?)
+                   ON CONFLICT(job) DO UPDATE SET path=excluded.path""", (key, path))
+    # Queueing the job again clears its recorded path, but the file there is still its own to replace.
+    con.execute("""INSERT INTO library_own_outputs(job,path) VALUES(?,?)
                    ON CONFLICT(job) DO UPDATE SET path=excluded.path""", (key, path))
     if live_facts is not None:
         remember_live_output(con, key, path, live_facts)

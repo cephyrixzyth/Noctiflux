@@ -82,7 +82,7 @@ def create(model, path, original, variables, log):
             try:
                 ConvertOperation(RESIZE, settings).run(frame, output, frame.name)
             except (ValueError, OSError, RuntimeError):
-                log("Info: Failed to resize using ImageMagick, falling back to ImageSharp")
+                log("Info: Failed to resize using ImageMagick, falling back to the Noctiflux image helper")
         if not output.is_file():
             result = child_process.run([dotnet,str(helper),str(frame),str(output),"100","png",f"resize:{width}:{height}"],capture_output=True)
             if result.returncode:

@@ -1,21 +1,63 @@
 using System;
 using System.Linq;
-using SixLabors.ImageSharp.Processing;
-using SixLabors.ImageSharp;
-using SixLabors.ImageSharp.Formats.Jpeg;
-using SixLabors.ImageSharp.Formats.Png;
-using SixLabors.ImageSharp.Formats.Webp;
+using System.IO;
+using ImageMagick;
+
+// Pictures come from strangers, so the format is decided here from the first bytes. ImageMagick is never
+// left to guess one: it also reads scripts, documents and addresses.
+static MagickFormat Format(byte[] data)
+{
+    bool Starts(string text, int at = 0) =>
+        data.Length >= at + text.Length && data.AsSpan(at, text.Length).SequenceEqual(System.Text.Encoding.Latin1.GetBytes(text));
+    if (Starts("\u00FF\u00D8\u00FF")) return MagickFormat.Jpeg;
+    if (Starts("\u0089PNG\r\n\u001A\n")) return MagickFormat.Png;
+    if (Starts("GIF87a") || Starts("GIF89a")) return MagickFormat.Gif;
+    if (Starts("RIFF") && Starts("WEBP", 8)) return MagickFormat.WebP;
+    if (Starts("II*\0") || Starts("MM\0*")) return MagickFormat.Tiff;
+    if (Starts("qoif")) return MagickFormat.Qoi;
+    if (Starts("BM") && data.Length >= 26) return MagickFormat.Bmp;
+    if (data.Length > 6 && Starts("\0\0\u0001\0") && data[4] > 0) return MagickFormat.Ico;
+    if (Starts("ftyp", 4))
+    {
+        foreach (var brand in new[] { "heic", "heix", "hevc", "hevx", "mif1" })
+            if (Starts(brand, 8)) return MagickFormat.Heic;
+        if (Starts("avif", 8)) return MagickFormat.Avif;
+    }
+    if (data.Length > 3 && data[0] == 'P' && data[1] >= '1' && data[1] <= '6' && data[2] <= ' ')
+        return ((data[1] - '1') % 3) switch { 0 => MagickFormat.Pbm, 1 => MagickFormat.Pgm, _ => MagickFormat.Ppm };
+    // TGA has no signature, only a header whose fields have to make sense together.
+    if (data.Length > 18 && data[1] <= 1 && data[2] is 1 or 2 or 3 or 9 or 10 or 11 && data[16] is 8 or 15 or 16 or 24 or 32
+        && data[12] + data[13] > 0 && data[14] + data[15] > 0) return MagickFormat.Tga;
+    throw new InvalidDataException("This is not a picture in a supported format");
+}
+
+static byte[] Everything(Stream stream)
+{
+    using var copy = new MemoryStream();
+    stream.CopyTo(copy);
+    return copy.ToArray();
+}
+
+static MagickReadSettings Reading(byte[] data) => new() { Format = Format(data) };
+
+// The names the server compares against: the usual format name, or the codec inside HEIC and AVIF.
+static string Name(MagickFormat format) => format switch
+{
+    MagickFormat.Heic => "hevc",
+    MagickFormat.Avif => "av1",
+    MagickFormat.Pgm or MagickFormat.Ppm => "pbm",
+    _ => format.ToString().ToLowerInvariant()
+};
 
 if (args.Length == 2 && args[0] == "darkness")
 {
-    using var frame = Image.Load<SixLabors.ImageSharp.PixelFormats.Rgb24>(args[1]);
+    var data = File.ReadAllBytes(args[1]);
+    using var frame = new MagickImage(data, Reading(data));
+    frame.Alpha(AlphaOption.Off);
+    using var pixels = frame.GetPixels();
+    var values = pixels.ToByteArray(PixelMapping.RGB);
     long brightness = 0;
-    frame.ProcessPixelRows(rows =>
-    {
-        for (var y = 0; y < rows.Height; y++)
-            foreach (var pixel in rows.GetRowSpan(y))
-                brightness += (pixel.R + pixel.G + pixel.B) / 3;
-    });
+    for (var i = 0; i < values.Length; i += 3) brightness += (values[i] + values[i + 1] + values[i + 2]) / 3;
     double average = (double)brightness / ((long)frame.Width * frame.Height);
     Console.Write((int)((255 - average) / 255 * 100));
     return 0;
@@ -169,27 +211,29 @@ if (args.Length == 1 && (args[0] == "log-image" || args[0] == "thumbnail"))
     try
     {
         using var input = Console.OpenStandardInput();
-        using var preview = Image.Load(input);
+        var data = Everything(input);
+        using var preview = new MagickImage(data, Reading(data));
         bool thumbnail = args[0] == "thumbnail";
-        var size = new Size(640, 480);
+        var size = new MagickGeometry(640, 480);
         if (thumbnail)
         {
             double scale = Math.Max(preview.Width / 250.0, preview.Height / 250.0);
-            size = new Size((int)Math.Round(preview.Width / scale),
-                            (int)Math.Round(preview.Height / scale));
+            size = new MagickGeometry(Math.Max(1, (uint)Math.Round(preview.Width / scale)),
+                                      Math.Max(1, (uint)Math.Round(preview.Height / scale))) { IgnoreAspectRatio = true };
         }
-        if (!thumbnail || preview.Size != size)
-            preview.Mutate(context => context.Resize(new ResizeOptions
-            {
-                Mode = ResizeMode.Max,
-                Size = size
-            }));
+        preview.Resize(size);
+        if (thumbnail) preview.Quality = 70;
+        else
+        {
+            preview.BackgroundColor = MagickColors.Black;
+            preview.Alpha(AlphaOption.Remove);
+            preview.Quality = 75;
+        }
         using var output = Console.OpenStandardOutput();
-        if (thumbnail) preview.SaveAsWebp(output, new WebpEncoder { Quality = 70 });
-        else preview.SaveAsJpeg(output);
+        output.Write(preview.ToByteArray(thumbnail ? MagickFormat.WebP : MagickFormat.Jpeg));
         return 0;
     }
-    catch (Exception error) when (error is UnknownImageFormatException or InvalidImageContentException)
+    catch (Exception error) when (error is InvalidDataException or MagickException)
     {
         Console.Error.Write(error.Message);
         return 1;
@@ -201,66 +245,104 @@ if (args.Length == 1 && args[0] == "is-image")
     try
     {
         using var input = Console.OpenStandardInput();
-        var info = Image.Identify(input);
-        return info.Width > 0 && info.Height > 0 ? 0 : 1;
+        var data = Everything(input);
+        using var picture = new MagickImage();
+        picture.Ping(data, Reading(data));
+        return picture.Width > 0 && picture.Height > 0 ? 0 : 1;
     }
-    catch (UnknownImageFormatException) { return 1; }
-    catch (InvalidImageContentException) { return 1; }
+    catch (Exception error) when (error is InvalidDataException or MagickException) { return 1; }
 }
 
 if (args.Length == 2 && args[0] == "identify")
 {
-    var info = Image.Identify(args[1]);
-    Console.WriteLine(info.Width);
-    Console.WriteLine(info.Height);
-    Console.WriteLine(info.Metadata.DecodedImageFormat.Name);
-    var exif = info.Metadata.ExifProfile;
-    if (exif != null && exif.TryGetValue(SixLabors.ImageSharp.Metadata.Profiles.Exif.ExifTag.DateTimeOriginal, out var tag))
+    try
     {
-        var raw = tag.Value;
+        var data = File.ReadAllBytes(args[1]);
+        using var picture = new MagickImage();
+        picture.Ping(data, Reading(data));
+        Console.WriteLine(picture.Width);
+        Console.WriteLine(picture.Height);
+        Console.WriteLine(Name(Format(data)));
+        var raw = picture.GetExifProfile()?.GetValue(ExifTag.DateTimeOriginal)?.Value?.TrimEnd('\0');
         if (DateTime.TryParse(raw, out var date) || DateTime.TryParseExact(raw,
             new[] { "yyyy:MM:dd HH:mm:ss", "yyyy-MM-dd HH:mm:ss" },
             System.Globalization.CultureInfo.InvariantCulture, System.Globalization.DateTimeStyles.None, out date))
             Console.WriteLine(date.ToString("yyyy-MM-ddTHH:mm:ss", System.Globalization.CultureInfo.InvariantCulture));
+        return 0;
     }
-    return 0;
+    catch (Exception error) when (error is InvalidDataException or MagickException)
+    {
+        Console.Error.Write(error.Message);
+        return 1;
+    }
 }
 
 if ((args.Length < 3 || args.Length > 5) || !int.TryParse(args[2], out int quality) || quality < 0 || quality > 100)
     return 2;
-using Image image = Image.Load(args[0]);
-if (args.Length == 5)
+try
 {
-    switch (args[4])
+    var data = File.ReadAllBytes(args[0]);
+    var name = args.Length == 3 ? "jpg" : args[3];
+    if (name == "source") name = Name(Format(data));
+    if (name == "jpeg") name = "jpg";
+    MagickFormat? target = name switch
     {
-        case "vertical": image.Mutate(op => op.Flip(FlipMode.Vertical)); break;
-        case "horizontal": image.Mutate(op => op.Flip(FlipMode.Horizontal)); break;
-        case string rotation when int.TryParse(rotation, out int degrees):
-            image.Mutate(op => op.Rotate((float)degrees));
-            break;
-        case string resize when resize.StartsWith("resize:", StringComparison.Ordinal):
-            var parts = resize.Split(':');
-            if (parts.Length != 3 || !int.TryParse(parts[1], out var width)
-                || !int.TryParse(parts[2], out var height)) return 2;
-            image.Mutate(op => op.Resize(width,height));
-            break;
-        default: return 2;
+        "jpg" => MagickFormat.Jpeg, "png" => MagickFormat.Png, "webp" => MagickFormat.WebP, "gif" => MagickFormat.Gif,
+        "bmp" => MagickFormat.Bmp, "tiff" => MagickFormat.Tiff, "tga" => MagickFormat.Tga, "pbm" => MagickFormat.Ppm,
+        "qoi" => MagickFormat.Qoi, _ => null
+    };
+    if (target == null)
+    {
+        Console.Error.Write("Pictures cannot be saved as " + name);
+        return 2;
     }
+    using var frames = new MagickImageCollection(data, Reading(data));
+    // Only these formats hold several frames; anything else keeps the first.
+    if (target is MagickFormat.Gif or MagickFormat.WebP or MagickFormat.Tiff)
+    {
+        if (frames.Count > 1 && target != MagickFormat.Tiff) frames.Coalesce();
+    }
+    else while (frames.Count > 1) frames.RemoveAt(frames.Count - 1);
+    foreach (var image in frames)
+    {
+        image.BackgroundColor = target is MagickFormat.Jpeg or MagickFormat.Ppm ? MagickColors.Black : MagickColors.Transparent;
+        if (args.Length == 5)
+        {
+            switch (args[4])
+            {
+                case "vertical": image.Flip(); break;
+                case "horizontal": image.Flop(); break;
+                case string rotation when int.TryParse(rotation, out int degrees):
+                    image.Rotate(degrees);
+                    image.ResetPage();
+                    break;
+                case string resize when resize.StartsWith("resize:", StringComparison.Ordinal):
+                    var parts = resize.Split(':');
+                    if (parts.Length != 4 || !int.TryParse(parts[3], out var mode) || !uint.TryParse(parts[1], out var width) || !uint.TryParse(parts[2], out var height)
+                        || width + height == 0) return 2;
+                    // A missing side follows from the shape of the picture.
+                    if (width == 0) width = Math.Max(1, (uint)Math.Round((double)image.Width * height / image.Height));
+                    if (height == 0) height = Math.Max(1, (uint)Math.Round((double)image.Height * width / image.Width));
+                    // The modes of the Resize Image element: 2 contain, 3 cover, 4 pad, 5 shrink only, 6 fill at least, others stretch.
+                    image.Resize(new MagickGeometry(width, height)
+                    {
+                        IgnoreAspectRatio = mode is < 2 or > 6, FillArea = mode is 3 or 6, Greater = mode == 5
+                    });
+                    if (mode is 3 or 4) image.Extent(width, height, Gravity.Center, mode == 4 ? MagickColors.Black : image.BackgroundColor);
+                    image.ResetPage();
+                    break;
+                default: return 2;
+            }
+        }
+        if (target is MagickFormat.Jpeg or MagickFormat.Ppm) image.Alpha(AlphaOption.Remove);
+        if (target is MagickFormat.Jpeg or MagickFormat.WebP) image.Quality = (uint)Math.Max(1, quality);
+    }
+    File.WriteAllBytes(args[1], frames.ToByteArray(target.Value));
+    Console.WriteLine(name);
+    return 0;
 }
-var format = args.Length == 3 ? "jpg" : args[3];
-if (format == "source") format = image.Metadata.DecodedImageFormat.Name.ToLowerInvariant();
-if (format == "jpeg") format = "jpg";
-switch (format)
+catch (Exception error) when (error is InvalidDataException or MagickException)
 {
-    case "jpg": image.Save(args[1], new JpegEncoder { Quality = quality }); break;
-    case "webp": image.Save(args[1], new WebpEncoder { Quality = quality }); break;
-    case "png": image.Save(args[1], new PngEncoder()); break;
-    default:
-        var destination = image.Configuration.ImageFormatsManager.ImageFormats.FirstOrDefault(
-            f => f.Name.Equals(format,StringComparison.OrdinalIgnoreCase));
-        if (destination == null) return 2;
-        image.Save(args[1],image.Configuration.ImageFormatsManager.GetEncoder(destination));
-        break;
+    Console.Error.Write(error.Message);
+    return 1;
 }
-Console.WriteLine(format);
-return 0;

@@ -363,9 +363,17 @@ def retire_published_file(parent, path, handle, signature):
         os.fsync(parent)
 
 
+class OutputExists(ValueError):
+    """Another file already has the output's name and the library is set to skip delivery then."""
+
+    def __init__(self, path):
+        super().__init__(f"Skipped existing output {path}")
+
+
 def run_local_node(working, original, name, variables, facts, *, options, renamed, fallback,
                      original_working, part):
-    from libraries import delivery_lock, destination_dir, matches_stage, publish_delivery_stage, save_receipt, stage_delivery
+    from libraries import (delivery_lock, destination_dir, matches_stage, publish_delivery_stage, remove_delivery_stage,
+                           save_receipt, stage_delivery)
 
     linked_folder = bool(facts and facts.get("folder_root_link"))
     folder_source = bool(facts and facts.get("input_type") == "folder")
@@ -416,6 +424,8 @@ def run_local_node(working, original, name, variables, facts, *, options, rename
             base, folders = fs.absolute(destination), ()
         if rename_path:
             folders = (*folders, *rename_path.parent.parts)
+        elif options.get("KeepFolders"):
+            folders = (*folders, *source_parts[:-1])
     target = base.joinpath(*folders, filename)
     job = Path(original).parent
     publication = variables.get(fs.PUBLISHED_WORKING)
@@ -455,6 +465,9 @@ def run_local_node(working, original, name, variables, facts, *, options, rename
     receipt = job / (".inline-library-output-" + hashlib.sha256(identity.encode()).hexdigest() + ".json")
     with delivery_lock(receipt.with_suffix(".lock")), ExitStack() as stack:
         record = json.loads(receipt.read_bytes()) if receipt.exists() else {}
+        if record.get("candidate"):
+            filename = record["candidate"]
+            target = target.with_name(filename)
 
         def persist():
             save_receipt(receipt, record)
@@ -516,14 +529,33 @@ def run_local_node(working, original, name, variables, facts, *, options, rename
                 dest_parent = stack.enter_context(library_inputs.parent_directory(target.parent))
         else:
             dest_parent = stack.enter_context(destination_dir(base, str(Path(*folders))))
+            # An output of this same source may be replaced. Any other file with that name is not ours to overwrite.
+            collision = None if replacing else options.get("Collision")
+            own = options.get("OwnOutputs", ())
             if not record:
+                if collision == "skip" and str(target) not in own and os.path.lexists(target):
+                    raise OutputExists(target)
                 stage_delivery(dest_parent, working, filename, checkpoint)
-            if not matches_stage(dest_parent, filename, record):
+            while not matches_stage(dest_parent, filename, record):
                 if record.get("published"):
                     raise ValueError("Published output changed since its checkpoint")
                 if folder_source and not (already_removed and previous):
                     verify_folder_original(facts)
-                publish_delivery_stage(dest_parent, record, replace=True)
+                try:
+                    publish_delivery_stage(dest_parent, record, replace=collision is None or str(target) in own)
+                except FileExistsError:
+                    if collision != "unique":
+                        remove_delivery_stage(dest_parent, record)
+                        receipt.unlink()
+                        raise OutputExists(target) from None
+                    record["index"] += 1
+                    wanted = rename_path.name if rename_path else source.name
+                    stem = Path(wanted).with_suffix(Path(name).suffix) if Path(wanted).suffix else Path(wanted)
+                    filename = record["candidate"] = f"{stem.stem} ({record['index']}){stem.suffix}"
+                    target = target.with_name(filename)
+                    persist()
+            if collision is not None:
+                remove_delivery_stage(dest_parent, record)
 
         with library_inputs.open_file(dest_parent, filename, record.get("published"),
                                       exclusive_writer=True) as result, working.open("rb") as snapshot:
@@ -1069,9 +1101,12 @@ def publish_terminal_handoff(con, key, output, name, handoff, *, tagged_original
                 report_published_output(con, key, str(source), name)
             return name, None
     generation, = con.execute("SELECT generation FROM library_delivery WHERE job_id=?", (key,)).fetchone()
-    path, signature, removed, _ = run_local_node(
-        output, initial, name, {}, facts, options=options, renamed=handoff["rename"],
-        fallback=False, original_working=handoff["original"], part=f"terminal:{generation}:{handoff['part']}")
+    try:
+        path, signature, removed, _ = run_local_node(
+            output, initial, name, {}, facts, options=options, renamed=handoff["rename"],
+            fallback=False, original_working=handoff["original"], part=f"terminal:{generation}:{handoff['part']}")
+    except OutputExists as skipped:
+        return name, str(skipped)
     report_published_output(con, key, str(path), path.name, local_result=output)
     if removed and not options["ReplaceOriginal"] and options["OnCompletion"] == 2:
         try:

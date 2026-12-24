@@ -2816,7 +2816,9 @@ def _run_native(node, name, path, original, original_name, source_name, variable
             else:
                 destination = variable("libraryoutputpath")
                 if destination is None:
-                    fail_output("Library Output is not configured.")
+                    # Uploads, added jobs and libraries that deliver after the run have no output of their own here.
+                    log_output("Info: The finished file is kept with this job and copied to the library's output folder if one is set")
+                    return 1
                 options = {"OutputDestination":str(destination)}
         from native_variables import expand
         pattern = None if flux_enabled else variable("renamepattern")
@@ -2860,7 +2862,7 @@ def _run_native(node, name, path, original, original_name, source_name, variable
         def publish_local():
             if absolute_rename:
                 fail_output("Rename pattern must be relative to the library output destination")
-            from library_output import prune_after_move, run_local_node
+            from library_output import OutputExists, prune_after_move, run_local_node
 
             source_facts = provenance
             if item_source:
@@ -2868,9 +2870,14 @@ def _run_native(node, name, path, original, original_name, source_name, variable
                                 else native_files.provenance(*item_source, with_siblings=False))
                 variables[_ITERATOR_OUTPUT_SOURCE] = source_facts
             original_working = variables[_ORIGINAL_WORKING] if item_source or options.get("ReplaceOriginal") else is_original
-            destination, signature, removed, receipt = run_local_node(
-                path, original, name, variables, source_facts, options=options, renamed=renamed,
-                fallback=uses_fallback, original_working=original_working, part=node["id"])
+            try:
+                destination, signature, removed, receipt = run_local_node(
+                    path, original, name, variables, source_facts, options=options, renamed=renamed,
+                    fallback=uses_fallback, original_working=original_working, part=node["id"])
+            except OutputExists as skipped:
+                log_output(f"Warning: {skipped}. The original stays where it is and the result is kept with this job")
+                variables[_SKIP_LIBRARY_DELIVERY] = True
+                return
             moved(destination)
             if on_name:
                 on_name(destination.name)

@@ -11,6 +11,25 @@ RUN case "$TARGETARCH" in \
     esac \
     && dotnet publish ForgeEasyOcr.csproj -c Release -r "$rid" --self-contained false -p:UseAppHost=false -o /ocr-helper
 
+FROM --platform=$BUILDPLATFORM mcr.microsoft.com/dotnet/sdk:10.0-noble@sha256:bef136a371963aaa46ec97882845ef6f54dec15728bb4b128b1c2a400ffbc9b4 AS media-helper-build
+
+ARG TARGETARCH
+WORKDIR /src
+COPY audio_tagger ./audio_tagger
+COPY desktop_image ./desktop_image
+COPY html_parser ./html_parser
+COPY image_encoder ./image_encoder
+COPY pdf_reader ./pdf_reader
+RUN case "$TARGETARCH" in \
+      amd64) rid=linux-x64 ;; \
+      arm64) rid=linux-arm64 ;; \
+      *) printf 'Unsupported helper architecture %s\n' "$TARGETARCH" >&2; exit 1 ;; \
+    esac \
+    && for helper in audio_tagger desktop_image html_parser image_encoder pdf_reader; do \
+      dotnet publish "$helper"/*.csproj -c Release -r "$rid" --self-contained false -p:UseAppHost=false \
+        -o "/helpers/$helper" || exit 1; \
+    done
+
 FROM python:3.13-slim-bookworm AS ocr-data-build
 
 RUN apt-get update && apt-get install -y --no-install-recommends binutils ca-certificates libarchive-tools \
@@ -57,14 +76,15 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
 FROM python:3.13-slim-bookworm
 
 RUN apt-get update && apt-get install -y --no-install-recommends \
-    bash bzip2 ca-certificates curl ffmpeg file imagemagick libarchive13 libcurl4 libebur128-1 libfmt9 libgif7 \
-    libicu72 libinih1 libjpeg62-turbo libmagic1 libopenjp2-7 libpng16-16 libpq5 libssl3 libtiff6 libwebp7 \
+    bash bzip2 ca-certificates curl ffmpeg file imagemagick libarchive13 libarchive-tools libcurl4 libebur128-1 libfmt9 libgif7 \
+    libicu72 libimage-exiftool-perl libinih1 libjpeg-turbo-progs libjpeg62-turbo libmagic1 libopenjp2-7 libpng16-16 libpq5 libssl3 libtiff6 libwebp7 \
     libwebpdemux2 libwebpmux3 \
-    libstdc++6 libtag1v5 nodejs unzip xz-utils zip \
+    libstdc++6 libtag1v5 mkvtoolnix nodejs poppler-utils unzip xz-utils zip \
     && rm -rf /var/lib/apt/lists/*
 COPY --from=scanner-build /tmp/rsgain-build/rsgain /usr/local/bin/rsgain
 COPY --from=scanner-build /tmp/rsgain-3.6/LICENSE /usr/local/share/doc/rsgain/LICENSE
 COPY --from=ocr-dotnet-runtime /usr/share/dotnet /usr/share/dotnet
+COPY --from=media-helper-build /helpers /opt/noctiflux/helpers
 COPY --from=ocr-helper-build /ocr-helper /opt/noctiflux/forge-ocr/easyocr
 COPY --from=ocr-native-build /opt/noctiflux/forge-ocr/bin/tesseract /usr/local/bin/tesseract
 COPY --from=ocr-native-build /opt/noctiflux/forge-ocr/lib/libleptonica.so* /opt/noctiflux/forge-ocr/lib/
@@ -87,11 +107,6 @@ RUN pip install --no-cache-dir -r requirements-oidc.txt -r requirements-docker-m
 COPY *.py *.html *.js *.mjs *.json ./
 COPY webhook_vendor ./webhook_vendor
 COPY task_parser/published ./task_parser/published
-COPY audio_tagger ./audio_tagger
-COPY desktop_image ./desktop_image
-COPY html_parser ./html_parser
-COPY image_encoder ./image_encoder
-COPY pdf_reader ./pdf_reader
 COPY subtitle_language_data ./subtitle_language_data
 COPY forge_language_helper/published ./forge_language_helper/published
 COPY forge_ocr_helper/published ./forge_ocr_helper/published
@@ -101,6 +116,11 @@ ENV NOCTIFLUX_DATA=/data \
     NOCTIFLUX_LISTEN=0.0.0.0 \
     NOCTIFLUX_MOD_STATE=/var/lib/noctiflux-mods \
     DOTNET_RUNNING_IN_CONTAINER=true \
+    NOCTIFLUX_AUDIO_TAGGER=/opt/noctiflux/helpers/audio_tagger/AudioTagger.dll \
+    NOCTIFLUX_DESKTOP_IMAGE=/opt/noctiflux/helpers/desktop_image/DesktopImage.dll \
+    NOCTIFLUX_HTML_PARSER=/opt/noctiflux/helpers/html_parser/HtmlParser.dll \
+    NOCTIFLUX_IMAGE_ENCODER=/opt/noctiflux/helpers/image_encoder/ImageEncoder.dll \
+    NOCTIFLUX_PDF_READER=/opt/noctiflux/helpers/pdf_reader/PdfReader.dll \
     NOCTIFLUX_FORGE_OCR_BUNDLED_DICTIONARIES=/opt/noctiflux/forge-ocr/data/dictionaries \
     NOCTIFLUX_FORGE_EASYOCR_HELPER=/opt/noctiflux/forge-ocr/easyocr/ForgeEasyOcr.dll \
     TESSDATA_PREFIX=/opt/noctiflux/forge-ocr/data/tessdata \

@@ -86,7 +86,7 @@ class OutputPolicies(unittest.TestCase):
 
         publication = publish(first)
         moved = Path(publication["path"])
-        self.assertEqual(moved, self.out / "track.flac")
+        self.assertEqual(moved, self.out / "Album/track.flac")
         self.assertEqual(moved.read_bytes(), result)
         self.assertEqual(self.src.read_bytes(), b"original audio")
         self.assertEqual(publish(first), publication)
@@ -99,6 +99,37 @@ class OutputPolicies(unittest.TestCase):
         self.assertEqual(successor.read_bytes(), result)
         self.assertFalse(moved.exists())
         self.assertEqual(self.src.read_bytes(), b"original audio")
+
+    def deliver_step(self, key, output, contents, part="library-output"):
+        output.write_bytes(contents)
+        return library_output.publish_terminal_handoff(self.con, key, output, "track.flac",
+                                                       dict(part=part, original=False, rename=""))
+
+    def test_deliver_step_leaves_a_file_of_the_same_name_alone(self):
+        key, output, _ = self.queue(completion="delete_file")
+        other = self.out / "Album/track.flac"
+        other.parent.mkdir()
+        other.write_bytes(b"from another album")
+        name, message = self.deliver_step(key, output, b"new")
+        self.assertEqual((name, message), ("track.flac", f"Skipped existing output {other}"))
+        self.assertEqual(other.read_bytes(), b"from another album")
+        self.assertEqual(self.src.read_bytes(), b"original audio")
+        self.assertEqual(list(other.parent.iterdir()), [other])
+
+    def test_deliver_step_numbers_a_taken_name_and_replaces_its_own_output(self):
+        key, output, _ = self.queue(collision="unique")
+        other = self.out / "Album/track.flac"
+        other.parent.mkdir()
+        other.write_bytes(b"from another album")
+        numbered = other.with_name("track (1).flac")
+        for contents in (b"first run", b"first run"):
+            self.assertEqual(self.deliver_step(key, output, contents), (numbered.name, f"Saved output to {numbered}"))
+        self.con.execute("UPDATE jobs SET status='Queued' WHERE id=?", (key,))
+        libraries.reset_delivery(self.con, key)
+        self.assertEqual(self.deliver_step(key, output, b"second run")[0], numbered.name)
+        self.assertEqual(numbered.read_bytes(), b"second run")
+        self.assertEqual(other.read_bytes(), b"from another album")
+        self.assertEqual(sorted(other.parent.iterdir()), [numbered, other])
 
     def test_remote_library_output_uses_current_file_server_allowlist(self):
         import file_server_settings
@@ -307,7 +338,7 @@ class OutputPolicies(unittest.TestCase):
         output.write_bytes(b"new")
         with self.assertRaisesRegex(ValueError,"changed"):
             libraries.deliver(self.con,key,output,"track.flac")
-        self.assertFalse(list(self.out.iterdir()))
+        self.assertFalse(list(other.parent.iterdir()))
         self.assertEqual(self.src.read_bytes(),b"someone edited this")
 
     def test_unprocessed_leave_and_move(self):
