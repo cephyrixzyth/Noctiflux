@@ -23,7 +23,6 @@ from native_collation import culture_day_month, culture_number, culture_sort_key
 import native_email
 from native_media import NAMED_VIDEO_RESOLUTIONS, duration_ticks, named_video_resolution
 import reporting
-import report_transfer_order
 from reporting import SERVER_CALENDAR_PERIOD
 
 
@@ -205,12 +204,10 @@ def filter_options(con):
 
     registered = {name: uid or agent_guid(name) for name, uid in con.execute("SELECT name,uid FROM nodes")}
     agents = {uid: name for name, uid in registered.items() if uid}
-    reports = con.execute("""SELECT r.agent,json_extract(h.document,'$.agentUid') FROM report_jobs r
-        LEFT JOIN native_job_history h ON h.job=r.job
-        WHERE r.agent IS NOT NULL AND r.agent!=''
-        UNION SELECT agent,NULL FROM report_schedules WHERE agent IS NOT NULL AND agent!=''""")
-    for name, stored_uid in reports:
-        uid = stored_uid or registered.get(name) or agent_guid(name)
+    reports = con.execute("""SELECT agent FROM report_jobs WHERE agent IS NOT NULL AND agent!=''
+        UNION SELECT agent FROM report_schedules WHERE agent IS NOT NULL AND agent!=''""")
+    for name, in reports:
+        uid = registered.get(name) or agent_guid(name)
         if uid:
             agents.setdefault(uid, name)
     libraries = {uid: name for name, uid in con.execute(
@@ -447,21 +444,19 @@ def processing_trend_data(con, period, bounds, since, due, *, by_agent=False, ro
 
 
 def completed_report_period(con, since, due, filters, *, include_agent=False, agent=None, period_id=None,
-                            include_attempt=False, signed_sizes=False):
+                            signed_sizes=False):
     selection, parameters = reporting.file_filter(con, filters)
     finish, bounds = reporting.report_time_window(con, since, due, period_id)
     agent_column = ",r.agent" if include_agent else ""
-    attempt = "r.attempt" if include_attempt else "NULL"
     input_size = "COALESCE(r.input_bytes,-1)" if signed_sizes else "r.input_bytes"
     output_size = "COALESCE(r.output_bytes,-1)" if signed_sizes else "r.output_bytes"
     started, reported_finished = "r.started", "r.finished"
     started_epoch = "unixepoch(r.started)"
     elapsed = "unixepoch(r.finished)-unixepoch(r.started)"
-    # The transfer order uses the stored finishing timestamp as its key.
     period = f"""WITH period AS (
         SELECT j.id,j.rowid AS file_order,j.name,{input_size} AS input_bytes,{output_size} AS output_bytes,
                {started} AS started,{started_epoch} AS started_epoch,
-               {attempt} AS attempt,r.finished,{reported_finished} AS reported_finished,
+               r.finished,{reported_finished} AS reported_finished,
                {input_size}-{output_size} AS saved,
                CASE WHEN {started}<={reported_finished} THEN {elapsed} END AS seconds{agent_column}
         FROM jobs j JOIN report_jobs r ON j.id=r.job
@@ -473,20 +468,16 @@ def completed_report_period(con, since, due, filters, *, include_agent=False, ag
     return period, bounds
 
 
-def processing_breakdown_rows(con, period, bounds, ranks, by_agent, by_library, *, precise=False,
+def processing_breakdown_rows(con, period, bounds, by_agent, by_library, *, precise=False,
                               calendar_labels=False):
     agent = "p.agent" if by_agent else "NULL"
     library = "l.uid" if by_library else "NULL"
     clock = ",p.started,p.reported_finished" if precise else ""
     join = "LEFT JOIN report_library l ON l.job=p.id" if by_library else ""
     if by_library and calendar_labels:
-        library = "COALESCE(json_extract(h.document,'$.libraryName'),l.name,'')"
-        join += " LEFT JOIN native_job_history h ON h.job=p.id"
-    rows = con.execute(period + f"""SELECT p.id,p.attempt,p.finished,p.started_epoch,{agent},
+        library = "COALESCE(l.name,'')"
+    return con.execute(period + f"""SELECT p.started_epoch,{agent},
             p.input_bytes,p.seconds{clock},{library} FROM period p {join} ORDER BY p.file_order""", bounds).fetchall()
-    if not ranks:
-        return rows
-    return report_transfer_order.apply_positions(rows, lambda row: ranks.get(row[:3]))
 
 
 def preview_file_size(value):
@@ -511,14 +502,12 @@ def preview_duration(ticks):
     return f"{amount} millisecond" + ("s" if amount != 1 else "")
 
 
-def preview_processing_rankings(con, period, bounds, positions):
+def preview_processing_rankings(con, period, bounds):
     from public_files import date_ticks
 
-    rows = con.execute(period + """SELECT p.id,p.attempt,p.finished,p.name,p.started,p.reported_finished,p.seconds,
+    rows = con.execute(period + """SELECT p.name,p.started,p.reported_finished,p.seconds,
         p.input_bytes,p.output_bytes
         FROM period p ORDER BY p.file_order""", bounds)
-    if positions:
-        rows = report_transfer_order.apply_positions(rows, lambda row: positions.get(row[:3]))
     largest, savings, slowest = [], [], []
     count = total = longest = 0
     shortest = None
@@ -530,7 +519,7 @@ def preview_processing_rankings(con, period, bounds, positions):
         else:
             heappushpop(ranked, entry)
 
-    for index, (_, _, _, name, started, finished, seconds, original, final) in enumerate(rows):
+    for index, (name, started, finished, seconds, original, final) in enumerate(rows):
         retain(largest, original, index, name)
         if original >= final:
             retain(savings, original - final, index, name)
@@ -553,12 +542,8 @@ def processing_summary(con, since, due, charts=None, agent=None, *, filters=None
     breakdown = (filters or {}).get("breakdown", ())
     by_agent = "agents" in breakdown
     by_library = "libraries" in breakdown
-    ranks = (report_transfer_order.processing_positions(con, since, due, period_id,
-                                                        (filters or {}).get("libraries", ()))
-             if by_agent or by_library or show_no_data else {})
     period, bounds = completed_report_period(con, since, due, filters, include_agent=by_agent, agent=agent,
-                                             period_id=period_id, signed_sizes=show_no_data,
-                                             include_attempt=bool(ranks) and not isinstance(con, sqlite3.Connection))
+                                             period_id=period_id, signed_sizes=show_no_data)
     stats = con.execute(period + """SELECT count(*),sum(input_bytes),avg(input_bytes),
         sum(saved),count(seconds),sum(seconds),min(seconds),avg(seconds),max(seconds) FROM period""", bounds).fetchone()
     if show_no_data and not stats[0]:
@@ -583,7 +568,7 @@ def processing_summary(con, since, due, charts=None, agent=None, *, filters=None
     if agent:
         lines.insert(1, f"Agent: {agent}")
     if show_no_data:
-        (count, total, shortest, average, longest), ranked = preview_processing_rankings(con, period, bounds, ranks)
+        (count, total, shortest, average, longest), ranked = preview_processing_rankings(con, period, bounds)
         if count:
             lines.extend(["", f"Processing time across {count} timed files", f"Total: {preview_duration(total)}   "
                           f"Shortest: {preview_duration(shortest)}   Average: {preview_duration(average)}   "
@@ -592,10 +577,10 @@ def processing_summary(con, since, due, charts=None, agent=None, *, filters=None
         lines.extend(["", f"Processing time across {stats[4]} timed files (seconds)",
                       f"Total: {measure(stats[5])}   Shortest: {measure(stats[6])}   "
                       f"Average: {measure(stats[7])}   Longest: {measure(stats[8])}"])
-    ordered = (processing_breakdown_rows(con, period, bounds, ranks, by_agent, by_library, precise=show_no_data)
+    ordered = (processing_breakdown_rows(con, period, bounds, by_agent, by_library, precise=show_no_data)
                if by_agent or by_library else None)
     first, last, series = processing_trend_data(con, period, bounds, since, due, by_agent=by_agent,
-                                               rows=None if ordered is None else (row[3:-1] for row in ordered),
+                                               rows=None if ordered is None else (row[:-1] for row in ordered),
                                                precise=show_no_data, period_id=period_id, hourly_buckets=True)
     if series:
         hourly = isinstance(first, datetime)
@@ -642,12 +627,9 @@ def scheduled_processing_summary(con, since, until, filters, *, agent=None):
     filters = filters or {}
     by_agent = bool(filters.get("agents")) or "agents" in filters.get("breakdown", ())
     by_library = bool(filters.get("libraries")) or "libraries" in filters.get("breakdown", ())
-    ranks = report_transfer_order.processing_positions(con, since, until, SERVER_CALENDAR_PERIOD,
-                                                       filters.get("libraries", ()))
     period, bounds = completed_report_period(
         con, since, until, filters, include_agent=by_agent, agent=agent, signed_sizes=True,
         period_id=SERVER_CALENDAR_PERIOD,
-        include_attempt=bool(ranks) and not isinstance(con, sqlite3.Connection),
     )
     count, size, average, saved = con.execute(period + """SELECT count(*),sum(input_bytes),avg(input_bytes),
         sum(saved) FROM period""", bounds).fetchone()
@@ -657,7 +639,7 @@ def scheduled_processing_summary(con, since, until, filters, *, agent=None):
     finish, failed_bounds = reporting.report_time_window(con, since, until, SERVER_CALENDAR_PERIOD)
     failed, = con.execute(f"""SELECT count(*) FROM jobs j JOIN report_jobs r ON j.id=r.job
         WHERE j.status='Failed' AND {finish}""", failed_bounds).fetchone()
-    (timed, total, shortest, average_time, longest), rankings = preview_processing_rankings(con, period, bounds, ranks)
+    (timed, total, shortest, average_time, longest), rankings = preview_processing_rankings(con, period, bounds)
     metrics = [
         ("period", "Period", library_savings_period(since, until, None)),
         ("files", "Total Files", culture_number(count)),
@@ -682,18 +664,18 @@ def scheduled_processing_summary(con, since, until, filters, *, agent=None):
                     (("Largest Files", "Size"), ("Biggest Savings", "Savings"), ("Longest Running", "Time")),
                     rankings, strict=True)]
 
-    ordered = (processing_breakdown_rows(con, period, bounds, ranks, by_agent, by_library, precise=True,
+    ordered = (processing_breakdown_rows(con, period, bounds, by_agent, by_library, precise=True,
                                          calendar_labels=True)
                if by_agent or by_library else None)
     first, last, series = processing_trend_data(con, period, bounds, since, until, by_agent=by_agent,
-                                               rows=None if ordered is None else (row[3:-1] for row in ordered),
+                                               rows=None if ordered is None else (row[:-1] for row in ordered),
                                                precise=True, period_id="rolling", hourly_buckets=True,
                                                agent_label=calendar_agent_name)
     trends = report_charts.processing_trends(series, first, last) if series else []
     if by_library:
         library_counts = Counter()
         library_sizes = Counter()
-        for _, _, _, _, _, size, _, _, _, library in ordered:
+        for _, _, size, _, _, _, library in ordered:
             library_counts[library] += 1
             library_sizes[library] += size
         libraries = [(name, total, library_sizes[name]) for name, total in library_counts.items()]
@@ -880,22 +862,16 @@ def scheduled_files_processed(con, since, until, filters):
     from public_files import TICKS_PER_SECOND, date_ticks
 
     subject = "Noctiflux files processed"
-    external = not isinstance(con, sqlite3.Connection)
     period, bounds = completed_report_period(con, since, until, filters, include_agent=True,
-                                             period_id=SERVER_CALENDAR_PERIOD,
-                                             include_attempt=external, signed_sizes=True)
-    rows = con.execute(period + """SELECT id,attempt,finished,name,agent,started,input_bytes,started_epoch,reported_finished
+                                             period_id=SERVER_CALENDAR_PERIOD, signed_sizes=True)
+    rows = con.execute(period + """SELECT name,agent,started,input_bytes,started_epoch,reported_finished
         FROM period ORDER BY file_order""", bounds).fetchall()
     if not rows:
         return subject, "", [], None
 
-    positions = report_transfer_order.processing_positions(con, since, until, SERVER_CALENDAR_PERIOD,
-                                                           (filters or {}).get("libraries", ()))
-    if positions:
-        rows = report_transfer_order.apply_positions(rows, lambda row: positions.get(row[:3]))
     agents = Counter()
     points, ranked = [], []
-    for _, _, _, name, agent, started, size, start_epoch, ended in rows:
+    for name, agent, started, size, start_epoch, ended in rows:
         seconds = int((date_ticks(ended) - date_ticks(started)) / TICKS_PER_SECOND) if started else 0
         builtin = agent in ("NoctifluxServer", "Local")
         agents[agent or ""] += 1
@@ -1004,40 +980,19 @@ def optimization_distribution(label, values):
 def optimization_rows(con, since, due, filters, period_id, *, detailed=False, display_names=False):
     selection, parameters = optimization_filter(con, filters)
     finish, bounds = reporting.report_time_window(con, since, due, period_id, inclusive_end=False)
-    transferred = report_transfer_order.positions(con, since, due, period_id)
-    attempt = "r.attempt" if transferred else "NULL"
     name = "j.name"
     display_join = ""
     if display_names:
-        name = "COALESCE(NULLIF(display.name,''),json_extract(h.document,'$.name'),j.name)"
+        name = "COALESCE(NULLIF(display.name,''),j.name)"
         display_join = "LEFT JOIN file_display_names display ON display.job=j.id"
     order = "j.name COLLATE NOCASE,j.rowid" if detailed and not display_names else "j.rowid"
-    rows = con.execute(f"""SELECT j.id,{name},r.agent,r.optimization,r.input_bytes,r.output_bytes,
+    return con.execute(f"""SELECT j.id,{name},r.agent,r.optimization,r.input_bytes,r.output_bytes,
             CASE WHEN r.finished>=r.started THEN (unixepoch(r.finished)-unixepoch(r.started))/60.0 END,
-            CASE WHEN r.input_bytes>0 THEN 100.0*(r.input_bytes-r.output_bytes)/r.input_bytes END,
-            CAST(json_extract(h.document,'$.optimizationSourcePosition') AS BIGINT),{attempt},r.finished
-        FROM jobs j JOIN report_jobs r ON r.job=j.id LEFT JOIN native_job_history h ON h.job=j.id
+            CASE WHEN r.input_bytes>0 THEN 100.0*(r.input_bytes-r.output_bytes)/r.input_bytes END
+        FROM jobs j JOIN report_jobs r ON r.job=j.id
         {display_join}
         WHERE j.status='Complete' AND r.optimization IS NOT NULL
-        AND {finish}{selection} ORDER BY {order}""", (*bounds,*parameters))
-    # Preserve the source order within equal names in details and within
-    # ranking ties in the summary. Native rows keep their local positions.
-    records = rows.fetchall()
-    groups = {}
-    placements = {}
-    for row in records:
-        job_id, source = row[0], row[-3]
-        order = transferred.get((job_id, row[-2], row[-1]))
-        if order is None and source is None:
-            continue
-        tied_name = row[1] if detailed else None
-        if display_names and tied_name is not None:
-            tied_name = invariant_lower(tied_name)
-        group = tied_name, order is not None
-        placements[job_id] = group
-        groups.setdefault(group, []).append((source if order is None else order, row))
-    imported = {group: iter(sorted(items, key=lambda item: item[0])) for group, items in groups.items()}
-    return (next(imported[placements[row[0]]])[1] if row[0] in placements else row for row in records)
+        AND {finish}{selection} ORDER BY {order}""", (*bounds,*parameters)).fetchall()
 
 
 def optimization_report(con,since,due,kind,charts,*,filters=None,show_no_data=False,period_id=None,file_links=None):
@@ -1050,7 +1005,7 @@ def optimization_report(con,since,due,kind,charts,*,filters=None,show_no_data=Fa
     details = []
     detail_headings = {}
     count = 0
-    for job_id,name,agent,raw,original_size,final_size,minutes,saved,_,_,_ in rows:
+    for job_id,name,agent,raw,original_size,final_size,minutes,saved in rows:
         count += 1
         sample=json.loads(raw)
         values={"Encoding value":sample.get("Quality",sample.get("quality")),
@@ -1335,25 +1290,17 @@ def file_report_rows(con, since, due, filters, period_id, *, calendar=False):
     library = "l.name"
     original, final = "r.input_bytes", "r.output_bytes"
     order = "filename COLLATE NOCASE,id"
-    source_position = "NULL"
     if calendar:
         period_id = SERVER_CALENDAR_PERIOD
-        library = "COALESCE(json_extract(h.document,'$.libraryName'),l.name)"
-        original = """COALESCE(r.input_bytes,
-            CAST(json_extract(h.document,'$.unmeasuredOriginalBytes') AS BIGINT),-1)"""
-        final = """COALESCE(r.output_bytes,
-            CAST(json_extract(h.document,'$.unmeasuredFinalBytes') AS BIGINT),-1)"""
-        source_position = "COALESCE(CAST(json_extract(h.document,'$.processingSourcePosition') AS BIGINT),j.rowid)"
-        order = "filename,source_position,id"
+        original, final = "COALESCE(r.input_bytes,-1)", "COALESCE(r.output_bytes,-1)"
+        order = "filename,file_order,id"
     finish, bounds = reporting.report_time_window(con, since, due, period_id)
     return con.execute(f"""WITH file_rows AS (
-        SELECT j.id,{source_position} AS source_position,
-               coalesce(json_extract(h.document,'$.name'),s.path,j.name) AS filename,
+        SELECT j.id,j.rowid AS file_order,coalesce(s.path,j.name) AS filename,
                j.flow,r.agent,{library} AS library,r.finished,{original} AS input_bytes,{final} AS output_bytes
         FROM jobs j JOIN report_jobs r ON r.job=j.id
         LEFT JOIN job_sources s ON s.job=j.id
         LEFT JOIN report_library l ON l.job=j.id
-        LEFT JOIN native_job_history h ON h.job=j.id
         WHERE j.status='Complete' AND {finish}{selection}
     ) SELECT filename,flow,agent,library,finished,input_bytes,output_bytes
     FROM file_rows ORDER BY {order}""", (*bounds, *parameters))
@@ -1421,24 +1368,14 @@ def stream_report_counts(con, since, due, field, selected_direction, filters, pe
     selection, parameters = reporting.file_filter(con, filters)
     finish, bounds = reporting.report_time_window(con, since, due, period_id)
     counts = {}
-    ranks = report_transfer_order.processing_positions(con, since, due, period_id,
-                                                        (filters or {}).get("libraries", ()))
-    attempt = "NULL" if isinstance(con, sqlite3.Connection) else "r.attempt"
-    rows = con.execute(f"""SELECT j.id,{attempt},r.finished,r.input_media,r.output_media,h.document,w.original,w.final
+    rows = con.execute(f"""SELECT r.input_media,r.output_media,w.original,w.final
         FROM report_jobs r JOIN jobs j ON j.id=r.job
-        LEFT JOIN native_job_history h ON h.job=j.id
         LEFT JOIN file_workflow_metadata w ON w.job=j.id
         WHERE j.status='Complete' AND {finish}{selection}
         ORDER BY r.rowid""",
         (*bounds,*parameters))
-    if ranks:
-        rows = report_transfer_order.apply_positions(rows, lambda row: ranks.get(row[:3]))
-    for _, _, _, input_media, output_media, archived, original, final in rows:
-        if archived:
-            metadata = json.loads(archived)
-            original, final = metadata.get("originalMetadata"), metadata.get("finalMetadata")
-        else:
-            original, final = (json.loads(raw) if raw else None for raw in (original, final))
+    for input_media, output_media, original, final in rows:
+        original, final = (json.loads(raw) if raw else None for raw in (original, final))
         for direction, metadata, raw in (("Input",original,input_media),("Output",final,output_media)):
             if selected_direction not in ("both",direction.lower()):
                 continue

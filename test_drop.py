@@ -193,23 +193,12 @@ class DropHTTPTests(unittest.TestCase):
         self.assertEqual(download(cookies[1])[0], 401)
         with closing(db()) as con, con:
             con.execute("UPDATE library_output_paths SET path=? WHERE job=?", (str(upload.path), job.hex))
-            drop_retention.retain_failed_source(con, upload)
-        self.assertEqual(download(cookies[0]),
-                         (200, "attachment; filename*=UTF-8''Source%20file.txt", b"Original fixture"))
-        with closing(db()) as con, con:
-            con.execute("UPDATE jobs SET status='Queued' WHERE id=?", (job.hex,))
-            con.execute("DELETE FROM library_output_paths WHERE job=?", (job.hex,))
         self.assertEqual(download(cookies[0]),
                          (200, "attachment; filename*=UTF-8''Source%20file.txt", b"Original fixture"))
         self.assertEqual(download(cookies[1])[0], 401)
         replacement = upload.path.with_name("replacement.txt")
         replacement.write_bytes(b"Replacement fixture")
         replacement.replace(upload.path)
-        self.assertEqual(download(cookies[0])[0], 404)
-        with closing(db()) as con, con:
-            other_file = root / "guest-only.txt"
-            other_file.write_bytes(b"Unrelated content")
-            drop_retention.retain_failed_reported_path(con, job.hex, str(other_file))
         self.assertEqual(download(cookies[0])[0], 404)
         with closing(db()) as con, con:
             con.execute("DELETE FROM drop_submissions WHERE job=?", (job.hex,))
@@ -228,26 +217,24 @@ class DropHTTPTests(unittest.TestCase):
         drop.setup(con)
         drop.publish(con, {"flow":1, "published":True})
         publication, = con.execute("SELECT uid FROM drop_flows").fetchone()
-        resize, document, expired, archived, failed = (uuid4().hex for _ in range(5))
+        resize, document, expired, failed = (uuid4().hex for _ in range(4))
 
-        older = [uuid4().hex for _ in range(7)]
+        older = [uuid4().hex for _ in range(8)]
         cases = [(key, "Earlier file", "Failed", "", False) for key in older] + [
                  (resize, "Source.dat", "Complete", "Result.png", True),
                  (document, "Document.png", "Complete", "Result.txt", True),
                  (expired, "Expired.png", "Complete", "Expired.png", False),
-                 (archived, "Restored.png", "Complete", "", False),
                  (failed, "Failed.png", "Failed", "", False)]
         for key, name, status, result, output_written in cases:
             con.execute("INSERT INTO jobs VALUES(?,?,'Preview fixture',?,?)", (key,name,status,result))
             con.execute("INSERT INTO drop_owners VALUES(?,'fixture-owner',0)", (key,))
-            digest = drop.drop_credits.ARCHIVED_RECEIPT_PREFIX + key if key == archived else key
-            con.execute("INSERT INTO drop_submissions(digest,job,flow_uid) VALUES(?,?,?)", (digest,key,publication))
+            con.execute("INSERT INTO drop_submissions(digest,job,flow_uid) VALUES(?,?,?)", (key,key,publication))
             if output_written or status == "Failed":
                 (root / key).mkdir()
                 filename = "output" if output_written else "input"
                 (root / key / filename).write_bytes(b"Fixture bytes")
         con.executemany("INSERT INTO file_thumbnails VALUES(?,?)",
-                        [(expired,b"Native WebP"), (archived,b"Restored WebP"), (failed,b"Historical WebP")])
+                        [(expired,b"Native WebP"), (resize,b"Result WebP"), (failed,b"Historical WebP")])
 
         def history(mode):
             drop.publish(con, {"action":"preview-mode", "flow":1, "mode":mode})
@@ -265,10 +252,8 @@ class DropHTTPTests(unittest.TestCase):
         self.assertEqual(len(thumbnails), 10)
         self.assertNotIn(older[0], thumbnails)
         self.assertIn(older[1], thumbnails)
-        self.assertTrue(thumbnails[archived]["thumbnail_available"])
-        self.assertFalse(thumbnails[archived]["output_available"])
-        self.assertIn(f'src="/thumbnail/{archived}"', drop.drop_events.row(thumbnails[archived]))
-        self.assertNotIn(f'href="/download/{archived}"', drop.drop_events.row(thumbnails[archived]))
+        self.assertTrue(thumbnails[resize]["thumbnail_available"])
+        self.assertIn(f'src="/thumbnail/{resize}"', drop.drop_events.row(thumbnails[resize]))
         self.assertFalse(thumbnails[failed]["thumbnail_available"])
         self.assertNotIn("<img", drop.drop_events.row(thumbnails[failed]))
         self.assertNotIn("<img", drop.drop_events.row(history(0)[resize]))

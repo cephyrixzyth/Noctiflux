@@ -462,10 +462,6 @@ class JavaScriptWorkingFile:
                                   windows_mapped_server_path)
 
         operation = message.get("operation")
-        if operation == "has-plugin-null":
-            from task_scripts import TerminalFlowScriptError
-
-            raise TerminalFlowScriptError("Object reference not set to an instance of an object.")
         if operation == "file-exists":
             supplied = message.get("path")
             if not supplied:

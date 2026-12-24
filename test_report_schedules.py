@@ -372,13 +372,12 @@ class ScheduledReports(unittest.TestCase):
             self.assertIn("Files processed: 0",empty)
             self.assertIn("Average input bytes: Unknown",empty)
 
-    def test_split_charts_follow_source_order_and_rank_bytes_independently(self):
+    def test_split_charts_follow_file_order_and_rank_bytes_independently(self):
         with closing(sqlite3.connect(":memory:")) as con:
             con.executescript("""
                 CREATE TABLE jobs(id,name,status);
                 CREATE TABLE report_jobs(job,agent,started,finished,input_bytes,output_bytes);
                 CREATE TABLE report_library(job,uid,name);
-                CREATE TABLE native_job_history(job,document);
                 INSERT INTO jobs VALUES('x','first','Complete'),('a','second','Complete');
                 INSERT INTO report_jobs VALUES
                 ('x','West','2027-01-02 12:00:00','2027-01-02 12:01:00',500,400),
@@ -397,11 +396,6 @@ class ScheduledReports(unittest.TestCase):
             self.assertEqual([series["label"] for series in trend["series"]], ["West", "East"])
             self.assertEqual(pie["points"], [("West library", 1), ("East library", 1)])
             self.assertEqual(bars["points"], [("East library", 1000), ("West library", 500)])
-            con.executemany("INSERT INTO native_job_history VALUES(?,?)", (
-                ("x", '{"processingSourcePosition": 2}'), ("a", '{"processingSourcePosition": 1}')))
-            trend, _, _, pie, _ = plots()
-            self.assertEqual([series["label"] for series in trend["series"]], ["East", "West"])
-            self.assertEqual(pie["points"], [("East library", 1), ("West library", 1)])
             con.execute("UPDATE report_jobs SET finished='2027-01-03 00:00:00' WHERE job=3")
             inclusive = report_schedules.processing_summary(con,start,start+86400)
             self.assertIn("Files processed: 2",inclusive)
@@ -457,11 +451,9 @@ class ScheduledReports(unittest.TestCase):
             con.executescript("""
                 CREATE TABLE jobs(id,name,status);
                 CREATE TABLE report_jobs(job,agent,started,finished,input_bytes,output_bytes,optimization);
-                CREATE TABLE native_job_history(job,document);
                 CREATE TABLE file_display_names(job,name);
                 INSERT INTO jobs VALUES('a','input','Complete'),('b','another','Complete'),('c','failed','Failed');
                 INSERT INTO file_display_names VALUES('a','Zebra & Co');
-                INSERT INTO native_job_history VALUES('b','{"name":"/original/ant.mkv"}');
                 INSERT INTO report_jobs VALUES
                     ('a','West',NULL,'2027-01-02 01:01:00',10000,30000,
                      '{"Forced":true,"Vmaf":95.1236,"Encoder":"test","Quality":15.25,
@@ -480,7 +472,7 @@ class ScheduledReports(unittest.TestCase):
         self.assertEqual(label, "Files")
         self.assertEqual(columns, report_schedules.OPTIMIZED_FILES_COLUMNS)
         self.assertEqual(records, [
-            ("/original/ant.mkv", "", "b", "False", "0.000", "", "0.000", "", "0",
+            ("another", "", "b", "False", "0.000", "", "0.000", "", "0",
              "-25", "0", "25", "0.000", "∞", "00:00:00.0000123"),
             ("Zebra & Co", "West", "a", "True", "95.124", "test", "15.250", "4K", "3",
              "-20,000", "10,000", "30,000", "50.000", "300.0%", "00:02:00.1234567"),
@@ -492,11 +484,8 @@ class ScheduledReports(unittest.TestCase):
             con.executescript("""
                 CREATE TABLE jobs(id,name,status);
                 CREATE TABLE report_jobs(job,agent,started,finished,input_bytes,output_bytes,optimization);
-                CREATE TABLE native_job_history(job,document);
                 CREATE TABLE file_display_names(job,name);
                 INSERT INTO jobs VALUES('b','earlier','Complete'),('a','later','Complete');
-                INSERT INTO native_job_history VALUES('b','{"optimizationSourcePosition":2}'),
-                                                     ('a','{"optimizationSourcePosition":1}');
                 INSERT INTO report_jobs VALUES
                     ('b',NULL,NULL,'2027-01-02 01:01:00',1000,421,
                      '{"Quality":17.25,"Vmaf":94.25,"Evaluations":4,"Time":"01:02:03.1234567"}'),
@@ -511,8 +500,8 @@ class ScheduledReports(unittest.TestCase):
         _, headers, rows = report["sections"][0]
         self.assertEqual(headers, ("Name", "Result", "Percent", "Time"))
         self.assertEqual(rows, [
-            ("later", "17.2 / 94.2 / 4", "0.0 % / 32.1 %", "1:02"),
             ("earlier", "17.2 / 94.2 / 4", "0.0 % / 42.1 %", "62:03"),
+            ("later", "17.2 / 94.2 / 4", "0.0 % / 32.1 %", "1:02"),
         ])
         self.assertEqual(report["section_metrics"]["Lowest Times"][-1], ("time-longest", "Longest Time", "2:03"))
 
@@ -547,19 +536,16 @@ class ScheduledReports(unittest.TestCase):
                         WHERE {clause} ORDER BY r.id
                     """, values).fetchall(), [(1,), (2,), (3,)])
 
-    def test_calendar_files_preserves_source_fields_and_the_whole_second_cutoff(self):
+    def test_calendar_files_marks_unmeasured_sizes_and_uses_the_whole_second_cutoff(self):
         with closing(sqlite3.connect(":memory:")) as con:
             con.executescript(("""
                 CREATE TABLE jobs(id,name,flow,status);
                 CREATE TABLE report_jobs(job,agent,finished,input_bytes,output_bytes);
                 CREATE TABLE job_sources(job,path);
                 CREATE TABLE report_library(job,name);
-                CREATE TABLE native_job_history(job,document);
                 INSERT INTO jobs VALUES('a','alpha','','Complete'),('b','Alpha','Flow','Complete'),
                                        ('c','late','Flow','Complete');
-                INSERT INTO native_job_history VALUES
-                    ('a','{"libraryName":"","unmeasuredOriginalBytes":-2}'),
-                    ('b','{"name":"Alpha","libraryName":"Imported label","unmeasuredFinalBytes":-1}');
+                INSERT INTO report_library VALUES('b','Stored label');
                 INSERT INTO report_jobs VALUES
                     ('a',NULL,'2027-01-02 23:59:59',NULL,20),
                     ('b','NoctifluxServer','2027-01-02 00:00:00',30000,NULL),
@@ -571,8 +557,8 @@ class ScheduledReports(unittest.TestCase):
             report_schedules.files_report(con, since, since + 86400, old_rows)
             _, body, _, empty = report_schedules.scheduled_files(con, since + 86400, since + 172800, None)
         self.assertEqual(table, ("Files", report_schedules.CALENDAR_FILE_COLUMNS, [
-            ("Alpha", "NoctifluxServer", "Imported label", "Flow", "30,000", "-1", "-0.0%"),
-            ("alpha", "", "", "", "-2", "20", "-1,000.0%"),
+            ("Alpha", "NoctifluxServer", "Stored label", "Flow", "30,000", "-1", "-0.0%"),
+            ("alpha", "", "", "", "-1", "20", "-2,000.0%"),
         ]))
         self.assertTrue(all(row[1] == "Internal Agent" for row in old_rows if row[0] != "late"))
         self.assertEqual((body, empty), ("", None))
@@ -608,14 +594,12 @@ class ScheduledReports(unittest.TestCase):
                 CREATE TABLE jobs(id,name,status);
                 CREATE TABLE report_jobs(job,agent,started,finished,input_bytes,output_bytes);
                 CREATE TABLE report_library(job,uid,name);
-                CREATE TABLE native_job_history(job,document);
                 INSERT INTO jobs VALUES('a','first','Complete'),('b','second','Complete'),('c','third','Complete');
                 INSERT INTO report_jobs VALUES
                     ('a','NoctifluxServer','2027-01-02 13:00:00','2027-01-02 13:00:10',1000,800),
                     ('b','Local','2027-01-02 13:00:00','2027-01-02 13:00:20',2000,1600),
                     ('c','Local','2027-01-02 13:00:00','2027-01-02 13:00:30',3000,2400);
-                INSERT INTO report_library VALUES('a','one','North'),('b','two','South'),('c','three','Different');
-                INSERT INTO native_job_history VALUES('c','{"libraryName":"North"}');
+                INSERT INTO report_library VALUES('a','one','North'),('b','two','South'),('c','three','North');
             """))
             start = int(datetime(2027, 1, 2, tzinfo=timezone.utc).timestamp())
             selections = {"agents": ["local", "internal"], "libraries": ["one", "two", "three"]}
@@ -748,7 +732,6 @@ class ScheduledReports(unittest.TestCase):
             with closing(db()) as con, con:
                 report_schedules.setup(con)
                 con.execute("CREATE TABLE jobs(id TEXT PRIMARY KEY, name TEXT, flow TEXT, status TEXT)")
-                con.execute("CREATE TABLE native_job_history(job TEXT PRIMARY KEY, document TEXT)")
                 reporting.setup(con, Path(folder))
                 records = [
                     ("video", "1970-01-01 00:00:00", media("matroska,webm", stream("video", "av1"),
@@ -756,7 +739,7 @@ class ScheduledReports(unittest.TestCase):
                     ("cover", "1970-01-01 00:05:00", media("mp3", stream("video", "mjpeg", attached_picture=True),
                        stream("audio", "mp3"))),
                     ("image", "1970-01-01 01:00:00", media("png_pipe", stream("video", "png"))),
-                    ("imported", "1970-01-01 01:00:00", None),
+                    ("blank", "1970-01-01 01:00:00", media("matroska", stream("audio", None))),
                     ("unmeasured", "1970-01-01 01:00:00", None),
                     ("later", "1970-01-02 00:00:00", media("ogg", stream("audio", "vorbis"))),
                 ]
@@ -766,9 +749,6 @@ class ScheduledReports(unittest.TestCase):
                     con.execute("UPDATE report_jobs SET queued=?,input_media=? WHERE job=?", (stamp, metadata, key))
                 con.execute("UPDATE jobs SET status='Queued' WHERE id='cover'")
                 con.execute("UPDATE report_jobs SET input_media=? WHERE job='cover'", (records[1][2],))
-                con.execute("INSERT INTO native_job_history VALUES('imported',?)", (json.dumps(
-                    {"additional": {"MediaFileInfo": {"Audio": {"Codec": None}}}}),))
-                con.execute("UPDATE report_file_detection SET detected='1970-01-02 00:00:00' WHERE job='imported'")
                 self.assertEqual(reporting.detected_file_types(con,0,86400),{
                     "totalFiles": 5,
                     "video": [{"codec": "av1", "count": 1}],
@@ -882,7 +862,6 @@ class ScheduledReports(unittest.TestCase):
             con.executescript("""
                 CREATE TABLE jobs(id,name,status,flow);
                 CREATE TABLE report_jobs(job,agent,started,finished,input_bytes,output_bytes,optimization);
-                CREATE TABLE native_job_history(job,document);
                 CREATE TABLE job_sources(job,path);
                 CREATE TABLE report_library(job,uid,name);
             """)
@@ -1014,7 +993,6 @@ class ScheduledReports(unittest.TestCase):
                 CREATE TABLE jobs(id,name,status);
                 CREATE TABLE report_jobs(job,queued,finished,attempt,input_media,output_media);
                 CREATE TABLE report_file_detection(job,detected);
-                CREATE TABLE native_job_history(job,document);
                 CREATE TABLE file_workflow_metadata(job,original,final);
                 CREATE TABLE node_results(job,attempt,node_name,node_uid);
                 CREATE TABLE report_elements(job,attempt,element,visits);
@@ -1025,11 +1003,11 @@ class ScheduledReports(unittest.TestCase):
                 (1, late, cutoff, "h264", "eng"),
                 (2, cutoff, late, "vp9", "deu"),
             ):
-                con.execute("INSERT INTO report_jobs VALUES(?,?,?,1,NULL,NULL)", (job, created, finished))
-                document = {"originalMetadata": {"Video Codec": codec, "Audio Language": language,
-                                                "Audio 2 Language": "spa"},
-                            "additional": {"MediaFileInfo": {"Video": {"Codec": codec}}}}
-                con.execute("INSERT INTO native_job_history VALUES(?,?)", (job, json.dumps(document)))
+                measured = json.dumps({"streams": [{"kind": "video", "codec": codec}]})
+                con.execute("INSERT INTO report_jobs VALUES(?,?,?,1,?,NULL)", (job, created, finished, measured))
+                con.execute("INSERT INTO report_file_detection VALUES(?,?)", (job, created))
+                metadata = {"Video Codec": codec, "Audio Language": language, "Audio 2 Language": "spa"}
+                con.execute("INSERT INTO file_workflow_metadata VALUES(?,?,NULL)", (job, json.dumps(metadata)))
             pending = json.dumps({"streams": [{"kind": "video", "codec": "av1"}]})
             con.execute("INSERT INTO report_jobs VALUES(3,?,NULL,1,?,NULL)", (late, pending))
             con.execute("INSERT INTO report_file_detection VALUES(3,?)", (cutoff,))
@@ -1056,14 +1034,13 @@ class ScheduledReports(unittest.TestCase):
                     self.assertIn("First element: 1", elements)
                     self.assertNotIn("Late element", elements)
 
-    def test_optimization_duration_uses_native_history_ticks(self):
+    def test_optimization_duration_uses_stored_ticks(self):
         start = int(datetime(2027, 1, 2, tzinfo=timezone.utc).timestamp())
         sample = {"Time": 2_000_000_000, "EstimatedSizePercent": 65, "Forced": True}
         with closing(sqlite3.connect(":memory:")) as con:
             con.executescript("""
                 CREATE TABLE jobs(id,name,status);
                 CREATE TABLE report_jobs(job,agent,started,finished,input_bytes,output_bytes,optimization);
-                CREATE TABLE native_job_history(job,document);
                 INSERT INTO jobs VALUES(1,'imported.mkv','Complete');
             """)
             con.execute("""INSERT INTO report_jobs VALUES(1,'Fixture','2027-01-02 11:01:00',
@@ -1088,7 +1065,6 @@ class ScheduledReports(unittest.TestCase):
             con.executescript("""
                 CREATE TABLE jobs(id,name,status);
                 CREATE TABLE report_jobs(job,agent,started,finished,input_bytes,output_bytes,optimization);
-                CREATE TABLE native_job_history(job,document);
             """)
             insertion_order = [5, 1, 7, 3, 2, 0, 4, 6]
             for index in insertion_order:
@@ -1113,15 +1089,7 @@ class ScheduledReports(unittest.TestCase):
             self.assertEqual([row[0] for row in high[2]], [f"file-{i}" for i in range(7, 1, -1)])
             for _, _, rows in tables["sections"][2:]:
                 self.assertEqual([row[0] for row in rows], [f"file-{i}" for i in insertion_order[:6]])
-            con.executemany("INSERT INTO native_job_history VALUES(?,?)", [
-                (job, json.dumps({"optimizationSourcePosition": position}))
-                for job, position in ((5, 3_000_000_002), (2, 3_000_000_001), (6, 3_000_000_000))
-            ])
-            _, _, _, ranked = report_schedules.on_demand(con, {
-                "report": "optimize-summary", "since": start, "until": start + 86400,
-            })
-            for _, _, rows in ranked["sections"][2:]:
-                self.assertEqual([row[0] for row in rows], [f"file-{i}" for i in [6, 1, 7, 3, 2, 0]])
+            ranked = tables
             self.assertEqual(low[2][0], ("file-0", "13.00", "94.25", "3.00", "3.33", "62.50", "75.00"))
             self.assertIn("file-0 | 13.00 | 94.25 | 3.00 | 3.33 | 62.50 | 75.00", message)
             links = []
@@ -1144,7 +1112,7 @@ class ScheduledReports(unittest.TestCase):
             self.assertEqual(with_links, report_schedules.on_demand(con, detail))
             self.assertEqual({link["id"] for link in links}, set(insertion_order))
             self.assertEqual(len(links), 8)
-            self.assertEqual([link["id"] for link in links if link["id"] in (5, 6)], [6, 5])
+            self.assertEqual([link["id"] for link in links if link["id"] in (5, 6)], [5, 6])
             self.assertEqual([link["id"] for link in links if link["id"] in (1, 7)], [1, 7])
             for link in links:
                 label = with_links[1][link["start"]:link["start"] + link["length"]]
@@ -1160,7 +1128,6 @@ class ScheduledReports(unittest.TestCase):
             con.executescript("""
                 CREATE TABLE jobs(id,name,status);
                 CREATE TABLE report_jobs(job,agent,started,finished,input_bytes,output_bytes,optimization);
-                CREATE TABLE native_job_history(job,document);
             """)
             for name,sample in (("native-hd",standard),("stored-HD",imported),("portrait",portrait)):
                 con.execute("INSERT INTO jobs VALUES(?,?,'Complete')",(name,name))
@@ -1193,7 +1160,6 @@ class ScheduledReports(unittest.TestCase):
             con.executescript("""
                 CREATE TABLE jobs(id,status);
                 CREATE TABLE report_jobs(job,finished,input_media,output_media);
-                CREATE TABLE native_job_history(job,document);
                 CREATE TABLE file_workflow_metadata(job,original,final);
                 INSERT INTO jobs VALUES(1,'Complete');
             """)
@@ -1354,7 +1320,6 @@ class ScheduledReports(unittest.TestCase):
             con.executescript("""
                 CREATE TABLE jobs(id,status);
                 CREATE TABLE report_jobs(job,finished,input_media,output_media);
-                CREATE TABLE native_job_history(job,document);
                 CREATE TABLE file_workflow_metadata(job,original,final);
                 INSERT INTO jobs VALUES(1,'Complete'),(2,'Failed');
             """)
@@ -1380,41 +1345,6 @@ class ScheduledReports(unittest.TestCase):
             con.execute("UPDATE file_workflow_metadata SET final='{}' WHERE job=1")
             fallback = report_schedules.stream_report(con,start,start+86400,"codecs","output")
             self.assertIn("probed: 1",fallback)
-
-    def test_media_reports_apply_source_order_to_eligible_rows(self):
-        import reporting
-
-        with closing(sqlite3.connect(":memory:")) as con:
-            con.executescript("""
-                CREATE TABLE jobs(id,status);
-                CREATE TABLE report_jobs(job,queued,finished,input_media,output_media);
-                CREATE TABLE native_job_history(job,document);
-                CREATE TABLE file_workflow_metadata(job,original,final);
-                CREATE TABLE report_file_detection(job,detected);
-            """)
-            stamp = "2027-01-02 12:00:00"
-            source = [("first", "Complete", 3), ("local", "Complete", None),
-                      ("last", "Complete", 1), ("failed", "Failed", 2)]
-            for codec, state, position in source:
-                con.execute("INSERT INTO jobs VALUES(?,?)", (codec, state))
-                media = json.dumps({"streams": [{"kind": "video", "codec": codec}]})
-                con.execute("INSERT INTO report_jobs VALUES(?,?,?,?,?)", (codec, stamp, stamp, media, None))
-                con.execute("INSERT INTO report_file_detection VALUES(?,?)", (codec, stamp))
-                if position is not None:
-                    native = {"detectionSourcePosition": position,
-                              "originalMetadata": {"Video Codec": codec},
-                              "additional": {"MediaFileInfo": {"Video": {"Codec": codec}}}}
-                    if state == "Complete":
-                        native["processingSourcePosition"] = position
-                    con.execute("INSERT INTO native_job_history VALUES(?,?)", (codec, json.dumps(native)))
-            since = int(datetime(2027, 1, 2, tzinfo=timezone.utc).timestamp())
-            due = since + 86400
-            text = report_schedules.stream_report(con, since, due, "codecs", "input")
-            self.assertIn("last: 1\nlocal: 1\nfirst: 1\n", text)
-            self.assertNotIn("failed", text)
-            detected = reporting.detected_file_types(con, since, due)
-            self.assertEqual(detected["totalFiles"], 4)
-            self.assertEqual([row["codec"] for row in detected["video"]], ["last", "local", "failed", "first"])
 
     def test_flow_element_report_uses_completed_latest_attempts(self):
         with closing(sqlite3.connect(":memory:")) as con:
@@ -1461,7 +1391,6 @@ class ScheduledReports(unittest.TestCase):
                     CREATE TABLE report_jobs(job,agent,finished,input_bytes,output_bytes,attempt);
                     CREATE TABLE job_sources(job,path);
                     CREATE TABLE report_library(job,uid,name);
-                    CREATE TABLE native_job_history(job,document);
                     INSERT INTO report_jobs VALUES(1,'West','1970-01-01 00:00:05',10,0,0);
                 """)
                 for kind in ("flow-element-execution","files"):

@@ -174,7 +174,7 @@ def validate(code, *, kind=1, require_entry=False, language=0):
             if diagnostic == "Illegal return statement" and line_number > 0:
                 statement = code.splitlines()[line_number - 1]
                 if re.match(r"^\s*return\b", statement):
-                    # The reference syntax check accepts return when it starts a source line.
+                    # A return that starts a source line is accepted at the top of a blueprint script.
                     validate(code)
                     return
             raise ValueError(f"Line {line_number}: {diagnostic}")
@@ -184,7 +184,7 @@ def validate(code, *, kind=1, require_entry=False, language=0):
 def run_engine(code, variables=None, status=None, *, mode="SystemTask",
                modules=None, parameters=None, flow=None, entry=False, script_parameters=None, cache_access=None,
                ffmpeg_args=None, parameter_names=None, dynamic_imports=False, retain_on_error=False,
-               variable_time_spans=None, working_file_access=None, file_property_access=None, flow_processes=None,
+               working_file_access=None, file_property_access=None, flow_processes=None,
                variable_access=None, notification_access=None, file_access=None, http_access=None,
                cancelled=None, on_log=None):
     from agent_workflow_services import script_cache
@@ -210,8 +210,6 @@ def run_engine(code, variables=None, status=None, *, mode="SystemTask",
         args["parameterNames"] = parameter_names
     if ffmpeg_args is not None:
         args["ffmpegArgs"] = ffmpeg_args
-    if variable_time_spans:
-        args["variableTimeSpans"] = variable_time_spans
     access = cache_access if cache_access is not None else script_cache
     handlers = {"cache": access}
     if notification_access is not None:
@@ -251,7 +249,7 @@ def run_engine(code, variables=None, status=None, *, mode="SystemTask",
 
 
 class TerminalFlowScriptError(ValueError):
-    """A managed Flow API error that ends the script."""
+    """A script API error that ends the script."""
 
 
 class FlowScriptKilled(InterruptedError):
@@ -521,7 +519,7 @@ def save(con, model, *, actor=None, address=None, unique=False, check_flow_entry
     parameters,outputs = script_documents.normalized_fields(model,kind)
     raw_uid = model.get("uid")
     if raw_uid is not None and not isinstance(raw_uid,str):
-        raise ValueError("Expected a GUID")
+        raise ValueError("Expected an id as text")
     uid = UUID(raw_uid) if raw_uid else UUID(int=0)
     uid = str(uid if uid.int and not unique else uuid4())
     metadata = {key:model.get(key) for key in ("description","help","author")}

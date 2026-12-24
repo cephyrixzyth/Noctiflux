@@ -97,7 +97,6 @@ def setup(con, *, failure_handlers=False):
                 con.execute(f"ALTER TABLE {table} ADD COLUMN {key} {declared}")
     setup_scripts(con)
     queue_controls.setup_pause(con)
-    setup_import_fields(con)
     for key, in con.execute("SELECT id FROM system_tasks WHERE uid IS NULL").fetchall():
         stamp = utc_now()
         con.execute("UPDATE system_tasks SET uid=?,created=?,modified=? WHERE id=?", (str(uuid4()),stamp,stamp,key))
@@ -120,11 +119,6 @@ def setup(con, *, failure_handlers=False):
     with con:
         con.execute("""UPDATE task_runs SET status='Failed', detail='Server restarted during execution',
                        finished=CURRENT_TIMESTAMP WHERE status IN ('Running','Reserved')""")
-
-
-def setup_import_fields(con):
-    if not any(column[1]=="source_last_run" for column in con.execute("PRAGMA table_info(system_tasks)")):
-        con.execute("ALTER TABLE system_tasks ADD COLUMN source_last_run TEXT")
 
 
 def utc_now():
@@ -442,20 +436,19 @@ def tick(con, now=None, *, data=None, db=None):
     now = now or datetime.now(timezone.utc)
     with con:
         con.execute("BEGIN IMMEDIATE")
-        for key,name,action,library,raw,script,source_run in con.execute("""
-                SELECT id,name,action,library,schedule,script,source_last_run FROM system_tasks WHERE enabled<>0 AND trigger='Schedule'
+        for key,name,action,library,raw,script in con.execute("""
+                SELECT id,name,action,library,schedule,script FROM system_tasks WHERE enabled<>0 AND trigger='Schedule'
         """):
             config = json.loads(raw)
             try:
                 slot = active_slot(config,now)
-                due = slot and (not source_run or active_slot(config,datetime.fromisoformat(source_run))!=slot)
             except (KeyError, TypeError, ValueError, OSError) as error:
                 # One unusable schedule must not hold up the others.
                 if (key,raw) not in _unusable_schedules:
                     _unusable_schedules.add((key,raw))
                     logging.error("Task %s has an unusable schedule: %r", name, error)
                 continue
-            if due:
+            if slot:
                 con.execute("""INSERT OR IGNORE INTO task_runs(task,name,action,library,cause,slot,script)
                     VALUES(?,?,?,?,'Schedule',?,?)""", (key,name,action,library,slot,script))
     changed = False

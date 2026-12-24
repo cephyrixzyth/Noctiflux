@@ -983,8 +983,6 @@ def record_report_transfer_clock(source, dest, entries):
 
 
 def write_postgres(source, dest, entries, *, restore=None, seed_owner=None):
-    from report_transfer_order import TABLE as report_order_table
-
     transaction = PostgresConnection(dest)
     transaction.execute("BEGIN IMMEDIATE")
     if restore is not None:
@@ -1004,10 +1002,6 @@ def write_postgres(source, dest, entries, *, restore=None, seed_owner=None):
         definition = layout(source, table)
         _, _, indexes, rowid, names = definition
         create_table(dest, table, ddl, definition)
-        # Building these indexes before the transfer gives PostgreSQL the
-        # same cold statistics as a newly migrated source report catalog.
-        if table == report_order_table:
-            create_indexes(source, dest, table, indexes)
         read = read_statement(table, names, rowid)
         with dest.cursor() as cursor, cursor.copy(
                 f"COPY {identifier(table)} ({projection(names)}) FROM STDIN") as transfer:
@@ -1016,8 +1010,7 @@ def write_postgres(source, dest, entries, *, restore=None, seed_owner=None):
         with dest.cursor(name="hf_verify_rows") as verify:
             verify.execute(read)
             counts[table] = verify_rows(source.execute(read), verify, table)
-        if table != report_order_table:
-            create_indexes(source, dest, table, indexes)
+        create_indexes(source, dest, table, indexes)
         sequence = max(source.execute(f"SELECT max({identifier(rowid)}) FROM {identifier(table)}").fetchone()[0] or 0,
                        sequences.get(table, 0))
         if sequence > 0:
@@ -1052,10 +1045,7 @@ def sqlite_snapshot(path):
 def prepare(config, path, *, seed_owner=None):
     reject_mysql(config)
     with sqlite_snapshot(path) as (source, entries):
-        from report_transfer_order import prepare as prepare_report_order
-
         credential_store.validate(source)
-        entries = prepare_report_order(source, entries, "postgres")
         with postgres(config, read_only=False) as dest:
             return write_postgres(source, dest, entries, seed_owner=seed_owner)
 

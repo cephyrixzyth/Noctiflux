@@ -1910,27 +1910,6 @@ class PublicWorkflowTests(SignedRequests, unittest.TestCase):
             publication.unlink()
             publication.symlink_to(workspace / "output")
             self.assertEqual(self.send("GET", route)[:2], (200, b"original png"))
-            import drop_retention
-
-            with self.con:
-                upload = drop_retention.OwnedUpload.create(self.data, job.hex, owner.hex, relative)
-                drop_retention.retain_failed_source(self.con, upload)
-            self.assertEqual(self.send("POST", "/api/files/reprocess", {"ids": [str(job)]}), (204, b""))
-            code, queued = self.send("GET", f"/api/files/{job}")
-            self.assertEqual((code, queued["status"], queued["failure"], queued["output_path"]),
-                             (200, "queued", None, str(upload.path)))
-            source_header = f"attachment; filename={stored}.png; filename*=UTF-8''{stored}.png"
-            self.assertEqual(self.send("GET", route), (200, b"original png", source_header))
-            unavailable = self.data / "agent-only.jpg"
-            unavailable.write_bytes(b"Unrelated content")
-            with self.con:
-                self.con.execute("UPDATE jobs SET status='Failed' WHERE id=?", (job.hex,))
-                drop_retention.retain_failed_reported_path(self.con, job.hex, str(unavailable))
-            self.assertEqual(self.send("POST", "/api/files/reprocess", {"ids": [str(job)]}), (204, b""))
-            code, queued = self.send("GET", f"/api/files/{job}")
-            self.assertEqual((code, queued["status"], queued["failure"], queued["output_path"]),
-                             (200, "queued", None, str(unavailable)))
-            self.assertEqual(self.send("GET", route)[:2], (200, b"original png"))
 
     def test_signed_published_file_uses_verified_output_then_original(self):
         import libraries
@@ -3348,7 +3327,7 @@ class PublicWorkflowTests(SignedRequests, unittest.TestCase):
 
         source = """
 function Script(Branch, Text, Count, Flag, Choices, Optional) {
-    if (Optional !== null || Array.isArray(Choices) || Choices.Length !== 2 ||
+    if (Optional !== null || !Array.isArray(Choices) || Choices.length !== 2 || 'Length' in Choices ||
         Choices.map(value => value).join(',') !== '{Probe},second') return job.fail('Arguments had the wrong shape');
     if (Branch === 'saved' && Text === 'expanded-ready {Missing}' && Count === '03' && Flag === 'TRUE') return 1;
     if (Branch === 'override' && Text === 'literal-{Probe}' && Count === 0 && Flag === false) return 0;
@@ -3630,9 +3609,9 @@ return 0;
 
         script_code = """
 const file = vars.get("file");
-return typeof file.id === 'object' &&
-       file.id.ToString('N').length === 32 &&
-       vars.get("library.id").ToString() === file.library.id.ToString() &&
+return typeof file.id === 'string' &&
+       file.id.length === 36 &&
+       vars.get("library.id") === file.library.id &&
        vars.get("library.name") === 'Manually Added' &&
        vars.get("library.path") === null && vars.get("library.enabled") === false &&
        file.status === 'done' &&

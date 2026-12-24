@@ -1,5 +1,4 @@
 """Task management on the existing scheduler and history."""
-from datetime import datetime
 import json
 from uuid import UUID
 
@@ -15,7 +14,7 @@ MIN_DATE = database_date(None)
 
 
 def catalog(con):
-    columns = ("id","uid","name","enabled","trigger","action","library","schedule","script","library_filter","created","modified","source_last_run")
+    columns = ("id","uid","name","enabled","trigger","action","library","schedule","script","library_filter","created","modified")
     rows = con.execute(f"SELECT {','.join(columns)} FROM system_tasks ORDER BY name COLLATE NOCASE,id")
     return [dict(zip(columns,row)) for row in rows]
 
@@ -60,9 +59,6 @@ def history(con,key,*,include_script_logs=True):
 
 def document(con,record,refs):
     last_run,runs = history(con,record["id"])
-    source_run = record.get("source_last_run")
-    if source_run and (last_run==MIN_DATE or datetime.fromisoformat(source_run)>datetime.fromisoformat(last_run)):
-        last_run = source_run
     selected = json.loads(record["library_filter"])
     if not selected and record["library"]:
         selected = [uid for uid,(key,_) in refs.items() if key==record["library"]]

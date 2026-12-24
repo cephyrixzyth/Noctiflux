@@ -189,8 +189,8 @@ try {
       try{ctx.setProp(ctx.global,'__noctifluxHelperRequest',bridge)}finally{bridge.dispose()}
     }
     if(input.mode==="FlowScript"){
-      const newGuid=ctx.newFunction('NewGuid',()=>ctx.newString(randomUUID()));
-      try{ctx.setProp(ctx.global,'__noctifluxNewGuid',newGuid)}finally{newGuid.dispose()}
+      const newId=ctx.newFunction('newId',()=>ctx.newString(randomUUID()));
+      try{ctx.setProp(ctx.global,'__noctifluxNewId',newId)}finally{newId.dispose()}
     }
     if(cacheChannel && input.mode==="FlowScript"){
       if(input.streamFlowLog===true){
@@ -239,14 +239,14 @@ try {
     const runtimeModule="noctiflux:flow-runtime";
     setSharedLoader(modules,prepare,scopeSetup ? runtimeModule : null,()=>runtimeSource);
     const hasFFmpeg=Array.isArray(input.ffmpegArgs);
-    const args=named ? "" : systemScript ? hostName+",log,vars" : hostName+(hasFFmpeg?",FFmpeg":"")+",log,job,vars";
+    const args=named ? "" : systemScript ? hostName+",log,vars" : hostName+(hasFFmpeg?",ffmpeg":"")+",log,job,vars";
     const end=named ? `return Script(${parameterNames.join(",")});` : input.entry ? "return Script;" : hasFFmpeg ? "return 1;" : "";
     const run=`function(${args}){\n${prepare(input.code)}\n${end}\n}`;
     const setup=`
   const payload=JSON.parse(${JSON.stringify(JSON.stringify(guestInput))});
   const scope=globalThis;
   const stringify=JSON.stringify;
-  const serialize=value=>stringify(value,(_key,item)=>timeSpans.get(item)?.text??item);
+  const serialize=stringify;
   const textValue=String;
   const numeric=Number;
   const arrayFrom=Array.from;
@@ -303,8 +303,8 @@ try {
     }
     return [values,leaf];
   }
-  const variableKeys=new Set(payload.flow.VariableKeys??Object.keys(payload.variables));
-  const rawVariables=Object.assign(Object.create(null),payload.flow.VariableAliases);
+  const variableKeys=new Set(payload.flow.variable_keys??Object.keys(payload.variables));
+  const rawVariables=Object.assign(Object.create(null),payload.flow.variable_aliases);
   const variableStore=${input.mode === "FlowScript" || input.retainOnError === true} ? new Proxy(payload.variables,{
     get(values,key,receiver){
       if(typeof key!=="string" || !key.includes(".") || Object.hasOwn(values,key))
@@ -341,14 +341,19 @@ try {
   }) : payload.variables;
   const parameters=Object.assign(Object.create(null),payload.scriptParameters);
   let failure="";
-  const working={...payload.flow};
+  const {plugin_names,tool_paths,processor_count,cpu_threads_override,variable_keys,variable_aliases,
+    workflow_metadata,task_file_event,...facts}=payload.flow;
+  // The host answers a working-file change under these keys.
+  const working={WorkingFile:facts.working_file,WorkingFileName:facts.working_file_name,
+    WorkingFileSize:facts.working_file_size,LastValidWorkingFileSize:facts.last_valid_working_file_size,
+    IsDirectory:facts.is_directory,OriginalIsDirectory:facts.original_is_directory};
   const workingRequest=scope.__noctifluxWorkingFileRequest;
   const variableRequest=scope.__noctifluxVariableRequest;
   const propertyRequest=scope.__noctifluxFilePropertyRequest;
-  const newGuid=scope.__noctifluxNewGuid;
+  const newId=scope.__noctifluxNewId;
   const processRequest=scope.__noctifluxFlowProcessRequest;
   delete scope.__noctifluxFlowProcessRequest;
-  delete scope.__noctifluxNewGuid;
+  delete scope.__noctifluxNewId;
   delete scope.__noctifluxWorkingFileRequest;
   delete scope.__noctifluxVariableRequest;
   delete scope.__noctifluxFilePropertyRequest;
@@ -356,7 +361,10 @@ try {
   function requestFlowValue(bridge,request,encode=stringify){
     if(terminalFlowError!==null)throw GuestError(terminalFlowError);
     const response=parse(bridge(encode(request),log));
-    if(response.terminal===true)terminalFlowError=response.error;
+    if(response.terminal===true){
+      terminalFlowError=response.error;
+      try{terminalMetadata=parse(stringify(workflowMetadata()))}catch{}
+    }
     if(response.error)throw GuestError(response.error);
     return response.value;
   }
@@ -364,110 +372,84 @@ try {
     const {variables, operationResult, ...file}=requestFlowValue(workingRequest,request);
     Object.assign(working,file);
     for(const [key,value] of Object.entries(variables||{}))variableStore[key]=value;
-    return operationResult;
+    return operationResult ? {ok:!operationResult.IsFailed,error:operationResult.Error??null} : undefined;
   }
   function changeWorkingFile(operation,path,keepPrevious){
     return updateWorkingFile({operation,path,keepPrevious});
-  }
-  function singleArgument(args){
-    if(args.length!==1)throw GuestTypeError("No public methods with the specified arguments were found.");
-    return args[0];
   }
   const metaTextFields=new Set(["metaid","title","subtitle","rating","overview","originallanguage",
                                 "poster","backgroundimage","logoimage"]);
   const metaArrayFields=new Set(["creators","genres","tags"]);
   const metaIntegers=new Set(["seasonnumber","episodenumber","lastepisodenumber"]);
   const metaTypes=new Map([["movie",0],["tv",1],["music",2]]);
-  const managedBindingError=()=>new GuestTypeError("No public methods with the specified arguments were found.");
-  const managedText=value=>typeof value==="boolean" ? (value?"True":"False") : textValue(value);
-  function managedInt32(value){
-    if(typeof value==="string" && !/^[+-]?\\d+$/.test(value.trim()))throw managedBindingError();
-    if(!["number","string","boolean"].includes(typeof value))throw managedBindingError();
-    const number=numeric(value);
-    const floor=Math.floor(number);
-    const rounded=number-floor===0.5 ? (floor%2===0?floor:floor+1) : Math.round(number);
-    if(!Number.isInteger(rounded) || rounded< -2147483648 || rounded>2147483647)throw managedBindingError();
-    return rounded;
+  function integer(value,subject){
+    const number=typeof value==="string" && value.trim() ? numeric(value) : value;
+    if(typeof number!=="number" || !Number.isFinite(number))throw GuestTypeError("Expected "+subject+" as a number");
+    return Math.round(number);
   }
-  function recordStatistic(args,average){
-    if(args.length!==2)throw managedBindingError();
-    const [name,value]=args;
+  function recordStatistic(name,value,average){
     const series=name==null?"":textValue(name);
-    const bucket=average?managedInt32(value):(value==null?"":textValue(value));
+    const bucket=average?integer(value,"the value"):(value==null?"":textValue(value));
     if(!series.trim() || (typeof bucket==="string" && !bucket.trim()))return null;
     return requestFlowValue(propertyRequest,{action:average?"record-average":"record-running-total",
       name:series,value:bucket});
   }
   function metaDate(value){
-    if(typeof value!=="string" && !(value instanceof Date))throw managedBindingError();
-    try{
-      const localIso=typeof value==="string" && /^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}(?::\\d{2}(?:\\.\\d{1,7})?)?$/.test(value);
-      const input=localIso?value+"Z":value;
-      const date=new Date(input).toISOString().replace(/(\\.\\d*?[1-9])0+Z$/,'$1Z').replace(/\\.000Z$/,'Z');
-      const hasZone=typeof value!=="string" || /(?:Z|[+-]\\d{2}:?\\d{2})$/i.test(value);
-      return hasZone?date:date.slice(0,-1);
-    }catch(error){throw managedBindingError()}
+    if(value instanceof Date && !Number.isNaN(value.getTime()))return value.toISOString();
+    if(typeof value==="string" && !Number.isNaN(Date.parse(value)))return value;
+    throw GuestTypeError("Expected release_date as a date");
   }
   function metaArray(value){
-    if(!Array.isArray(value))throw managedBindingError();
-    return arrayFrom(value,item=>item==null?null:managedText(item));
+    if(!Array.isArray(value))throw GuestTypeError("Expected a list");
+    return arrayFrom(value,item=>item==null?null:textValue(item));
   }
   function metaCast(value){
-    if(!Array.isArray(value))throw managedBindingError();
+    if(!Array.isArray(value))throw GuestTypeError("Expected cast as a list");
     return arrayFrom(value,member=>{
       if(member==null)return null;
-      if(typeof member!=="object" || Array.isArray(member))throw managedBindingError();
+      if(typeof member!=="object" || Array.isArray(member))throw GuestTypeError("Expected each cast member as an object");
       const fields=Object.fromEntries(Object.entries(member).map(([key,item])=>[key.toLowerCase(),item]));
-      const field=(name,fallback)=>fields[name]==null ? fallback : managedText(fields[name]);
+      const field=(name,fallback)=>fields[name]==null ? fallback : textValue(fields[name]);
       return {actor:field("actor",""),role:field("role",""),photo:field("photo",null)};
     });
   }
-  function setMetaReference(args){
-    const [metaId,metaIdAdditional,metadata]=args;
-    if(args.length!==3 || (metadata!=null && (typeof metadata!=="object" || Array.isArray(metadata))))
-      throw managedBindingError();
-    if(metaId==null || metadata==null)return null;
-    const uid=managedText(metaId);
+  function setMetaReference(id,additionalId,metadata){
+    if(metadata!=null && (typeof metadata!=="object" || Array.isArray(metadata)))
+      throw GuestTypeError("Expected an object of metadata");
+    if(id==null || metadata==null)return null;
+    const uid=textValue(id);
     if(!uid.trim())return null;
 
     const fields=Object.create(null);
     for(const [key,value] of Object.entries(metadata)){
       if(value==null)continue;
-      const field=key.toLowerCase();
-      if(metaTextFields.has(field))fields[field]=managedText(value);
+      const field=key.toLowerCase().replaceAll("_","");
+      if(metaTextFields.has(field))fields[field]=textValue(value);
       else if(metaArrayFields.has(field))fields[field]=metaArray(value);
-      else if(metaIntegers.has(field))fields[field]=managedInt32(value);
+      else if(metaIntegers.has(field))fields[field]=integer(value,key);
       else if(field==="type"){
         const label=typeof value==="string"?value.trim().toLowerCase():null;
-        fields[field]=metaTypes.has(label)?metaTypes.get(label):managedInt32(value);
+        fields[field]=metaTypes.has(label)?metaTypes.get(label):integer(value,key);
       }else if(field==="releasedate")fields[field]=metaDate(value);
       else if(field==="duration"){
-        const span=timeSpans.get(value);
-        if(!span)throw managedBindingError();
-        fields[field]=span.text;
+        if(typeof value!=="number" || !Number.isFinite(value))throw GuestTypeError("Expected duration as a number of seconds");
+        fields[field]=value;
       }else if(field==="cast")fields[field]=metaCast(value);
     }
     return requestFlowValue(propertyRequest,{action:"set-script-meta-reference",
-      value:{metaId:uid,metaIdAdditional:metaIdAdditional==null?"":managedText(metaIdAdditional),metadata:fields}});
+      value:{metaId:uid,metaIdAdditional:additionalId==null?"":textValue(additionalId),metadata:fields}});
   }
   function scriptStringList(values){
     const names=values.length===1 && Array.isArray(values[0]) ? values[0] : values;
     return Array.from(names,name=>name==null?null:textValue(name));
   }
-  function recordStepInfo(strict,args){
-    const [name,value,steps,expiry]=args;
-    const expirySpan=timeSpans.get(expiry);
-    if(strict && (args.length!==4 || (expiry!=null && !expirySpan)))
-      throw GuestTypeError("No public methods with the specified arguments were found.");
-    if(steps===null)throw GuestError("Unable to convert null to 'System.Int32'");
-    const expiryType=expiry!=null && !expirySpan
-      ? ({string:"System.String",number:"System.Double",boolean:"System.Boolean"}[typeof expiry]??"System.Object") : null;
-    const stepCount=numeric(steps===undefined?0:steps);
-    const floor=Math.floor(stepCount);
-    const rounded=stepCount-floor===0.5 ? (floor%2===0?floor:floor+1) : Math.round(stepCount);
-    const span=timeSpans.get(value);
-    const request={action:'step-info',name:name==null?null:textValue(name),value:span?value.TotalSeconds:value,
-                   timeSpan:!!span,steps:rounded,expiryType,expiry:expirySpan ? expiry.TotalSeconds : null};
+  function recordStepInfo(name,value,steps=0,expiry=null){
+    if(name==null)throw GuestTypeError("Expected a name");
+    const count=Math.round(numeric(steps));
+    if(!Number.isFinite(count))throw GuestTypeError("Expected steps as a number");
+    if(expiry!=null && (typeof expiry!=="number" || !Number.isFinite(expiry)))
+      throw GuestTypeError("Expected expiry as a number of seconds");
+    const request={action:'step-info',name:textValue(name),value,steps:count,expiry:expiry??null};
     return propertyRequest ? requestFlowValue(propertyRequest,request) : null;
   }
   function runProcess(options){
@@ -499,47 +481,38 @@ try {
       throw error;
     }
   }
-  const runnerUid=payload.flow.RunnerUid;
-  const runnerIdentity=runnerUid==null?null:Object.freeze({
-    toString:()=>runnerUid, ToString:()=>runnerUid, valueOf:()=>runnerUid, toJSON:()=>runnerUid
-  });
-  const {PluginNames,ConfiguredToolPaths,ProcessorCount,CpuThreadsOverride,VariableKeys,VariableAliases,
-    WorkflowMetadata,...flowFields}=payload.flow;
   const backslash=String.fromCharCode(92);
   const invalidFilenameCharacter=char=>char==="/" || char.charCodeAt(0)===0 ||
-    (flowFields.IsWindows && (char.charCodeAt(0)<32 || '<>:"|?*'.includes(char) || char===backslash));
+    (facts.is_windows && (char.charCodeAt(0)<32 || '<>:"|?*'.includes(char) || char===backslash));
   function safeFilename(value){
     if(value==null)return "";
     const raw=textValue(value).replaceAll(":"," - ");
     return [...raw].filter(char=>char!=='"' && !invalidFilenameCharacter(char)).join("").replace(/\\s{2,}/g," ").trim();
   }
   function safeName(value){
-    if(value==null){
-      if(workingRequest)return requestFlowValue(workingRequest,{operation:"has-plugin-null"});
-      throw GuestError("Object reference not set to an instance of an object.");
-    }
+    if(value==null)throw GuestTypeError("Expected a name");
     const raw=textValue(value);
     const hasSlash=raw.includes("/");
     const hasBackslash=raw.includes(backslash);
-    const separator=hasSlash===hasBackslash ? (flowFields.IsWindows?backslash:"/") : (hasSlash?"/":backslash);
+    const separator=hasSlash===hasBackslash ? (facts.is_windows?backslash:"/") : (hasSlash?"/":backslash);
     const index=raw.lastIndexOf(separator);
     let directory=index<0?"":raw.slice(0,index);
     let name=raw.slice(index+1);
     const clean=char=>invalidFilenameCharacter(char)?(char===":"?" - ":""):char;
-    if(flowFields.IsWindows){
+    if(facts.is_windows){
       const colon=value=>value.replaceAll(" : "," - ").replaceAll(": "," - ");
       directory=colon(directory);
       name=colon(name);
     }
     name=[...name].map(clean).join("");
-    directory=[...directory].map(char=>char===(flowFields.IsWindows?backslash:"/")?char:clean(char)).join("")
+    directory=[...directory].map(char=>char===(facts.is_windows?backslash:"/")?char:clean(char)).join("")
       .replace(/^([a-z]) - /i,"$1:");
     const outputSeparator=directory.includes(backslash)?backslash:"/";
     if(directory.endsWith(outputSeparator))directory=directory.slice(0,-1);
     return directory+outputSeparator+name;
   }
   function getCpuThreads(){
-    if(CpuThreadsOverride!==undefined)return CpuThreadsOverride;
+    if(cpu_threads_override!==undefined)return cpu_threads_override;
     const key=Object.keys(variableStore).find(name=>name.toLowerCase()==="cputhreads");
     const value=variableStore[key];
     if(typeof value==="number")return Math.trunc(value);
@@ -547,7 +520,7 @@ try {
       const text=value.trim().replaceAll(",","");
       if(/^[+-]?(?:\\d+(?:\\.\\d*)?|\\.\\d+)(?:e[+-]?\\d+)?$/i.test(text))return Math.trunc(Number(text));
     }
-    return (ProcessorCount??1)===1?6:ProcessorCount;
+    return (processor_count??1)===1?6:processor_count;
   }
   function logContains(value){
     const pattern=value==null?"":textValue(value).trim();
@@ -560,15 +533,12 @@ try {
     try{return new RegExp(expression.slice(1,-1),"i").test(response)!==negate}
     catch{return negate}
   }
-  const toolPaths=Object.assign(Object.create(null),ConfiguredToolPaths);
+  const toolPaths=Object.assign(Object.create(null),tool_paths);
   for(const [key,value] of Object.entries(variableStore)){
     if(typeof value==="string")toolPaths[key.toLowerCase()]=value;
   }
   function getToolPath(name){
-    if(name==null){
-      if(workingRequest)return requestFlowValue(workingRequest,{operation:"has-plugin-null"});
-      throw GuestError("Object reference not set to an instance of an object.");
-    }
+    if(name==null)return null;
     const key=textValue(name).toLowerCase();
     const match=Object.keys(variableStore).find(variable=>variable.toLowerCase()===key);
     const local=match===undefined?null:variableStore[match];
@@ -586,7 +556,7 @@ try {
   }
   function updateFlowVariables(value){
     if(value==null)return null;
-    if(typeof value!=="object" || Array.isArray(value))throw managedBindingError();
+    if(typeof value!=="object" || Array.isArray(value))throw GuestTypeError("Expected an object of variables");
     for(const [key,item] of Object.entries(value)){
       if(item==null){
         if(variableKeys.has(key))delete variableStore[key];
@@ -594,35 +564,19 @@ try {
     }
     return null;
   }
-  function variableFlag(value){
-    if(typeof value==="boolean" || typeof value==="number")return Boolean(value);
-    if(typeof value==="string"){
-      const lower=value.trim().toLowerCase();
-      if(lower==="true" || lower==="false")return lower==="true";
-    }
-    throw managedBindingError();
+  function replaceVariables(value,stripMissing=false){
+    const text=value==null?"":textValue(value);
+    return requestFlowValue(variableRequest,{text,stripMissing:Boolean(stripMissing),variables:variableStore,rawVariables});
   }
-  function replaceVariables(args){
-    if(args.length<1 || args.length>2)throw managedBindingError();
-    const text=args[0]==null?"":textValue(args[0]);
-    const stripMissing=args.length===2?variableFlag(args[1]):false;
-    return requestFlowValue(variableRequest,{text,stripMissing,variables:variableStore,rawVariables,
-                                              variableTimeSpans:timeSpanPaths()},serialize);
-  }
-  function matchesVariable(args){
-    if(args.length!==2)throw managedBindingError();
-    const [name,value]=args;
+  function matchesVariable(name,value){
     const text=value==null?"":textValue(value);
     if(!text.trim()){
       append("INFO","Input not set, does not match anything");
       return false;
     }
-    if(name==null){
-      terminalFlowError="Object reference not set to an instance of an object.";
-      throw GuestError(terminalFlowError);
-    }
+    if(name==null)throw GuestTypeError("Expected a variable name");
     const variable=getVariable(name);
-    const match=typeof variable==="string"?variable:ConfiguredToolPaths?.[textValue(name).toLowerCase()];
+    const match=typeof variable==="string"?variable:tool_paths?.[textValue(name).toLowerCase()];
     if(!match){
       append("WARN","Variable not found: "+textValue(name));
       return false;
@@ -637,321 +591,120 @@ try {
     }
     return false;
   }
-  const guidValues=new WeakMap();
-  const emptyGuid="00000000-0000-0000-0000-000000000000";
-  function parseGuid(value){
-    if(value==null)throw GuestError("Value cannot be null. (Parameter 'input')");
-    let body=textValue(value).trim().toLowerCase();
-    if(body.startsWith("{") && body.endsWith("}") && body.includes(",")){
-      const pieces=body.replaceAll("{","").replaceAll("}","").split(",").map(piece=>piece.trim());
-      const widths=[8,4,4,2,2,2,2,2,2,2,2];
-      if(pieces.length===widths.length && pieces.every((part,index)=>/^0x[0-9a-f]+$/.test(part) && part.length<=widths[index]+2))
-        body=pieces.map((part,index)=>part.slice(2).padStart(widths[index],"0")).join("");
-    }else if((body.startsWith("{") && body.endsWith("}")) || (body.startsWith("(") && body.endsWith(")"))){
-      body=body.slice(1,-1);
-    }
-    if(/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(body))return body;
-    if(/^[0-9a-f]{32}$/.test(body))return [body.slice(0,8),body.slice(8,12),body.slice(12,16),body.slice(16,20),body.slice(20)].join("-");
-    throw GuestError("Unrecognized Guid format.");
-  }
-  const GuidType=class Guid {
-    constructor(...args){
-      if(args.length>1)throw managedBindingError();
-      guidValues.set(this,args.length ? parseGuid(args[0]) : emptyGuid);
-      Object.freeze(this);
-    }
-    static Parse(value){return new Guid(value)}
-    static NewGuid(){return new Guid(newGuid())}
-    ToString(format){
-      const value=guidValues.get(this);
-      switch(format==null?"d":textValue(format).toLowerCase()||"d"){
-        case "d":return value;
-        case "n":return value.replaceAll("-","");
-        case "b":return "{"+value+"}";
-        case "p":return "("+value+")";
-        case "x":{
-          const [a,b,c,d,e]=value.split("-");
-          const bytes=(d+e).match(/[0-9a-f]{2}/g).map(part=>"0x"+part).join(",");
-          return "{0x"+a+",0x"+b+",0x"+c+",{"+bytes+"}}";
-        }
-        default:throw GuestError("Format string can be only 'D', 'N', 'P', 'B', or 'X'.");
-      }
-    }
-    toString(){return this.ToString()}
-    Equals(other){return guidValues.has(other) && guidValues.get(this)===guidValues.get(other)}
-  };
-  Object.defineProperty(GuidType,"Empty",{value:new GuidType()});
-  Object.freeze(GuidType.prototype);
-  Object.freeze(GuidType);
   if(payload.mode==="SystemTask" && payload.flow.task_file_event){
     const file=variableStore.file;
     const library=variableStore.library;
-    function restoreGuids(record,fields){
-      for(const field of fields){
-        const value=record?.[field];
-        if(typeof value==="string" && /^[0-9a-f-]{36}$/i.test(value))
-          record[field]=new GuidType(value);
-      }
-    }
     function restoreDates(record,fields){
       for(const field of fields){
         const value=record?.[field];
         if(typeof value==="string")record[field]=new Date(value);
       }
     }
-    restoreGuids(file,["id","run_on"]);
-    restoreGuids(library,["id"]);
-    for(const name of ["worker","blueprint","library"])restoreGuids(file?.[name],["id"]);
     restoreDates(file,["started","finished","created","modified","hold_until","source_created","source_modified"]);
     restoreDates(library,["created","modified"]);
     restoreDates(library?.scan,["last"]);
   }
-  function setTagsByUid(args){
-    if(args.length!==2)throw managedBindingError();
-    const [tags,mode]=args;
-    const replace=variableFlag(mode);
-    if(tags==null){
-      terminalFlowError="Value cannot be null. (Parameter 'source')";
-      throw GuestError(terminalFlowError);
-    }
-    if(!Array.isArray(tags) || !tags.every(value=>guidValues.has(value)))throw managedBindingError();
-    return requestFlowValue(propertyRequest,{action:replace?"replace-tags-by-uid":"append-tags-by-uid",
-                                            value:tags.map(value=>guidValues.get(value))});
+  function setTagsByUid(tags,replace=false){
+    if(!Array.isArray(tags) || !tags.every(value=>typeof value==="string"))
+      throw GuestTypeError("Expected a list of tag ids");
+    return requestFlowValue(propertyRequest,{action:replace?"replace-tags-by-uid":"append-tags-by-uid",value:[...tags]});
   }
-  const metadataDictionaries=new WeakSet();
-  function assertFlowActive(){
-    if(terminalFlowError!==null)throw GuestError(terminalFlowError);
-  }
-  function metadataDictionary(data,order){
-    if(data==null)return null;
-    const store=Object.assign(Object.create(null),data);
-    const keys=order ? [...order] : Object.keys(store);
-    const slots=new Map(keys.map((key,index)=>[key,index]));
-    const vacant=[];
-    const names=()=>keys.filter(key=>key!==null);
-    const values=()=>names().map(key=>store[key]);
-    function dictionaryKey(key){
-      assertFlowActive();
-      if(key==null){
-        terminalFlowError="Value cannot be null. (Parameter 'key')";
-        throw GuestError(terminalFlowError);
-      }
-      return textValue(key);
-    }
-    function remember(key){
-      if(typeof key!=="string" || slots.has(key))return;
-      const index=vacant.length ? vacant.pop() : keys.length;
-      keys[index]=key;
-      slots.set(key,index);
-    }
-    function remove(key){
-      if(!Reflect.deleteProperty(store,key))return false;
-      if(slots.has(key)){
-        const index=slots.get(key);
-        keys[index]=null;
-        vacant.push(index);
-        slots.delete(key);
-      }
-      return true;
-    }
-    function collection(items){
-      return Object.defineProperties({},{
-        Count:{get:()=>slots.size,enumerable:true},
-        length:{get:()=>slots.size},
-        [Symbol.iterator]:{value:function*(){yield* items()}},
-        toJSON:{value:()=>Array(slots.size).fill(null)}
-      });
-    }
-    const api={
-      ContainsKey:key=>Object.hasOwn(store,dictionaryKey(key)),
-      Add:(key,value)=>{
-        const name=dictionaryKey(key);
-        if(Object.hasOwn(store,name)){
-          terminalFlowError="An item with the same key has already been added. Key: "+name;
-          throw GuestError(terminalFlowError);
-        }
-        store[name]=value??null;
-        remember(name);
-        return null;
-      },
-      Remove:key=>{
-        const name=dictionaryKey(key);
-        return Object.hasOwn(store,name) && remove(name);
-      },
-      Clear:()=>{
-        assertFlowActive();
-        for(const key of names())remove(key);
-        keys.length=vacant.length=0;
-        return null;
-      }
-    };
-    const keysView=collection(names), valuesView=collection(values);
-    const dictionary=new Proxy(store,{
-      get(values,key){
-        if(Object.hasOwn(values,key))return values[key];
-        if(key==="Count")return slots.size;
-        if(key==="Keys")return keysView;
-        if(key==="Values")return valuesView;
-        return Object.hasOwn(api,key)?api[key]:undefined;
-      },
-      set(values,key,value){
-        assertFlowActive();
-        if(!Reflect.set(values,key,value??null))return false;
-        remember(key);
-        return true;
-      },
-      defineProperty(values,key,descriptor){
-        assertFlowActive();
-        if(!Reflect.defineProperty(values,key,descriptor))return false;
-        remember(key);
-        return true;
-      },
-      deleteProperty(_values,key){assertFlowActive();return remove(key)},
-      ownKeys(values){return [...names(), ...Object.getOwnPropertySymbols(values)]}
-    });
-    metadataDictionaries.add(dictionary);
-    return dictionary;
-  }
-  let originalMetadata=metadataDictionary(WorkflowMetadata?.original,WorkflowMetadata?.originalKeys);
-  let currentMetadata=WorkflowMetadata?.same ? originalMetadata :
-    metadataDictionary(WorkflowMetadata?.current,WorkflowMetadata?.currentKeys);
+  // Metadata is a plain object. Passing one back to set_metadata keeps it the same object in the next step.
+  let terminalMetadata=null;
+  let originalMetadata=workflow_metadata?.original??null;
+  let currentMetadata=workflow_metadata?.same ? originalMetadata : workflow_metadata?.current??null;
   function setMetadata(value){
-    assertFlowActive();
-    if(value!=null && (typeof value!=="object" || Array.isArray(value) || guidValues.has(value) || value instanceof Date))
-      throw managedBindingError();
-    let document=null;
-    if(value!=null)
-      document=metadataDictionaries.has(value) ? value : metadataDictionary(parse(serialize(value)));
+    if(value!=null && (typeof value!=="object" || Array.isArray(value) || value instanceof Date))
+      throw GuestTypeError("Expected an object of metadata");
+    let document=value??null;
+    if(document!==null && document!==originalMetadata && document!==currentMetadata)document=parse(stringify(document));
     if(originalMetadata===null)originalMetadata=document;
     else currentMetadata=document;
-    return null;
   }
   function workflowMetadata(){
     return {original:originalMetadata,current:currentMetadata,same:originalMetadata!==null && originalMetadata===currentMetadata,
             originalKeys:originalMetadata && Object.keys(originalMetadata),currentKeys:currentMetadata && Object.keys(currentMetadata)};
   }
   const normalizedPlugin=name=>textValue(name).toLowerCase().replace(/[^a-z]/g,'');
-  const availablePlugins=new Set((PluginNames||['Basic']).map(normalizedPlugin));
-  const jobHost=Object.freeze({...flowFields,
-    Run:runProcess,
-    GetToolPath:getToolPath,
-    get OriginalMetadata(){return originalMetadata},
-    get Metadata(){return currentMetadata},
-    SetMetadata:(...args)=>setMetadata(singleArgument(args)),
-    GetVariable:(...args)=>getVariable(singleArgument(args)),
-    UpdateVariables:(...args)=>updateFlowVariables(singleArgument(args)),
-    MatchesVariable:(...args)=>matchesVariable(args),
-    ...(variableRequest ? {ReplaceVariables:(...args)=>replaceVariables(args)} : {}),
-    GetSafeFilename:(...args)=>safeFilename(singleArgument(args)),
-    GetSafeName:(...args)=>safeName(singleArgument(args)),
-    GetCpuThreads:(...args)=>{
-      if(args.length)throw managedBindingError();
-      return getCpuThreads();
-    },
-    AdditionalInfoRecorder:(...args)=>recordStepInfo(false,args),
-    RecordAdditionalInfo:(...args)=>recordStepInfo(true,args),
-    RunnerUid:runnerIdentity,
-    HasPlugin:name=>{
-      if(name!=null)return availablePlugins.has(normalizedPlugin(name));
-      return workingRequest ? requestFlowValue(workingRequest,{operation:"has-plugin-null"}) : false;
-    },
-    get WorkingFile(){return working.WorkingFile},
-    get WorkingFileName(){return working.WorkingFileName},
-    get WorkingFileSize(){return working.WorkingFileSize},
-    get LastValidWorkingFileSize(){return working.LastValidWorkingFileSize},
-    get IsDirectory(){return working.IsDirectory},
-    get OriginalIsDirectory(){return working.OriginalIsDirectory},
-    ...(newGuid ? {NewGuid:newGuid} : {}),
+  const availablePlugins=new Set((plugin_names||['Basic']).map(normalizedPlugin));
+  const text=value=>value==null?null:textValue(value);
+  const jobApi=Object.freeze({...facts,
+    run:runProcess,
+    get_tool_path:getToolPath,
+    get original_metadata(){return originalMetadata},
+    get metadata(){return currentMetadata},
+    set_metadata:setMetadata,
+    get_variable:getVariable,
+    update_variables:updateFlowVariables,
+    matches_variable:matchesVariable,
+    ...(variableRequest ? {replace_variables:replaceVariables} : {}),
+    get_safe_filename:safeFilename,
+    get_safe_name:safeName,
+    get_cpu_threads:()=>getCpuThreads(),
+    record_additional_info:recordStepInfo,
+    has_plugin:name=>name!=null && availablePlugins.has(normalizedPlugin(name)),
+    get working_file(){return working.WorkingFile},
+    get working_file_name(){return working.WorkingFileName},
+    get working_file_size(){return working.WorkingFileSize},
+    get last_valid_working_file_size(){return working.LastValidWorkingFileSize},
+    get is_directory(){return working.IsDirectory},
+    get original_is_directory(){return working.OriginalIsDirectory},
+    ...(newId ? {new_id:()=>newId()} : {}),
     ...(workingRequest ? {
-      FileExists:(...args)=>{
-        const path=singleArgument(args);
-        return requestFlowValue(workingRequest,{operation:"file-exists",path:path==null?null:textValue(path)});
-      },
-      CopyFile:(...args)=>{
-        if(args.length<2 || args.length>3)throw managedBindingError();
-        const [source,path]=args;
-        const setWorking=args.length===3?variableFlag(args[2]):false;
-        return updateWorkingFile({operation:"copy-file",source:source==null?null:textValue(source),
-                                  path:path==null?null:textValue(path),setWorking});
-      },
-      HasThumbnailBeenSet:(...args)=>{
-        if(args.length)throw managedBindingError();
-        return requestFlowValue(workingRequest,{operation:"has-thumbnail"});
-      },
-      LogContains:(...args)=>logContains(singleArgument(args)),
-      LogImage:(...args)=>{
-        const path=singleArgument(args);
-        return requestFlowValue(workingRequest,{operation:"log-image",path:path==null?null:textValue(path)});
-      },
-      SetWorkingFile:(path,keepPrevious=false)=>changeWorkingFile("select",path,keepPrevious),
-      ResetWorkingFile:()=>changeWorkingFile("reset"),
-      MoveFile:path=>changeWorkingFile("move-file",path==null?null:textValue(path)),
-      SetThumbnail:path=>requestFlowValue(workingRequest,{
-        operation:"set-thumbnail",path:path==null?null:textValue(path)}),
-      DownloadFile:url=>requestFlowValue(workingRequest,{
-        operation:"download-file",url:url==null?null:textValue(url)}),
-      MapPath:path=>requestFlowValue(workingRequest,{
-        operation:"map-path",path:path==null?"":textValue(path)}),
-      UnMapPath:path=>requestFlowValue(workingRequest,{
-        operation:"unmap-path",path:path==null?"":textValue(path)}),
-      CreateDirectoryIfNotExists:path=>requestFlowValue(workingRequest,{
-        operation:"create-directory",path:path==null?null:textValue(path)}),
-      GetDirectorySize:path=>requestFlowValue(workingRequest,{
-        operation:"directory-size",path:path==null?null:textValue(path)}),
-      CopyToTemp:path=>requestFlowValue(workingRequest,{
-        operation:"copy-to-temp",path:path==null?working.WorkingFile:textValue(path)})
+      file_exists:path=>requestFlowValue(workingRequest,{operation:"file-exists",path:text(path)}),
+      copy_file:(source,path,setWorking=false)=>updateWorkingFile({operation:"copy-file",source:text(source),
+        path:text(path),setWorking:Boolean(setWorking)}),
+      has_thumbnail_been_set:()=>requestFlowValue(workingRequest,{operation:"has-thumbnail"}),
+      log_contains:logContains,
+      log_image:path=>requestFlowValue(workingRequest,{operation:"log-image",path:text(path)}),
+      set_working_file:(path,keepPrevious=false)=>{changeWorkingFile("select",path,keepPrevious)},
+      reset_working_file:()=>{changeWorkingFile("reset")},
+      move_file:path=>changeWorkingFile("move-file",text(path)),
+      set_thumbnail:path=>requestFlowValue(workingRequest,{operation:"set-thumbnail",path:text(path)}),
+      download_file:url=>requestFlowValue(workingRequest,{operation:"download-file",url:text(url)}),
+      map_path:path=>requestFlowValue(workingRequest,{operation:"map-path",path:text(path)??""}),
+      un_map_path:path=>requestFlowValue(workingRequest,{operation:"unmap-path",path:text(path)??""}),
+      create_directory_if_not_exists:path=>requestFlowValue(workingRequest,{operation:"create-directory",path:text(path)}),
+      get_directory_size:path=>requestFlowValue(workingRequest,{operation:"directory-size",path:text(path)}),
+      copy_to_temp:path=>requestFlowValue(workingRequest,{operation:"copy-to-temp",path:text(path)??working.WorkingFile})
     } : {}),
     ...(propertyRequest ? {
-      GetProperty:name=>requestFlowValue(propertyRequest,{action:'get',name:name==null?null:textValue(name)}),
-      SetMetaReference:(...args)=>setMetaReference(args),
-      RecordStatisticRunningTotals:(...args)=>recordStatistic(args,false),
-      RecordStatisticAverage:(...args)=>recordStatistic(args,true),
-      SetDisplayName:(...args)=>{
-        const value=singleArgument(args);
-        const name=value==null?null:textValue(value);
+      get_property:name=>{
+        if(name==null)throw GuestTypeError("Expected a property name");
+        return requestFlowValue(propertyRequest,{action:'get',name:textValue(name)});
+      },
+      set_meta_reference:setMetaReference,
+      record_statistic_running_totals:(name,value)=>recordStatistic(name,value,false),
+      record_statistic_average:(name,value)=>recordStatistic(name,value,true),
+      set_display_name:value=>{
+        const name=text(value);
         requestFlowValue(propertyRequest,{action:'set-display-name',value:name});
         append("INFO","Updating display name to : "+(name??"null"));
-        return null;
       },
-      SetMimeType:(...args)=>{
-        const value=singleArgument(args);
-        return requestFlowValue(propertyRequest,{action:'set-output-mime',value:value==null?null:textValue(value)});
-      },
-      SetTraits:(...args)=>{
-        const value=singleArgument(args);
-        if(value!=null && !Array.isArray(value))
-          throw GuestTypeError("No public methods with the specified arguments were found.");
+      set_mime_type:value=>requestFlowValue(propertyRequest,{action:'set-output-mime',value:text(value)}),
+      set_traits:value=>{
+        if(value!=null && !Array.isArray(value))throw GuestTypeError("Expected a list of traits");
         const traits=value==null?[]:scriptStringList([value]);
         requestFlowValue(propertyRequest,{action:'set-traits',value:traits});
         append("INFO","Setting file traits: "+traits.join(", "));
-        return null;
       },
-      AddTags:(...names)=>requestFlowValue(propertyRequest,{action:'append-tags-by-name',value:scriptStringList(names)}),
-      SetTags:(...names)=>requestFlowValue(propertyRequest,{action:'set-tags-by-name',value:scriptStringList(names)}),
-      SetTagsByUid:(...args)=>setTagsByUid(args),
-      SetOriginalSize:value=>{
+      add_tags:(...names)=>requestFlowValue(propertyRequest,{action:'append-tags-by-name',value:scriptStringList(names)}),
+      set_tags:(...names)=>requestFlowValue(propertyRequest,{action:'set-tags-by-name',value:scriptStringList(names)}),
+      set_tags_by_uid:setTagsByUid,
+      set_original_size:value=>{
         const supported=['boolean','number','string'].includes(typeof value);
         const size=requestFlowValue(propertyRequest,{action:'set-original-size',value:supported?value:null});
         append('INFO','Setting original size: '+size);
-        return null;
       },
-      SetProperty:(...args)=>{
-        if(args.length<2)throw new TypeError('SetProperty requires a name and value');
-        const [name,value]=args;
-        return requestFlowValue(propertyRequest,{action:'set',
-          name:name==null?'':textValue(name),value:value==null?null:textValue(value)});
+      set_property:(name,value)=>{
+        if(value===undefined)throw GuestTypeError("set_property needs a name and a value");
+        return requestFlowValue(propertyRequest,{action:'set',name:text(name)??'',value:text(value)});
       }
     } : {}),
-    Fail:reason=>{failure=textValue(reason);return -1},
-    GetParameter:key=>parameters[key],
-    SetParameter:(key,value)=>{parameters[key]=value}
+    fail:reason=>{failure=textValue(reason);return -1},
+    get_parameter:key=>parameters[key],
+    set_parameter:(key,value)=>{parameters[key]=value}
   });
-  const jobApi={};
-  for(const key of Object.keys(jobHost)){
-    const name=key.replace(/([a-z0-9])([A-Z])/g,"$1_$2").replace(/([A-Z]+)([A-Z][a-z])/g,"$1_$2").toLowerCase();
-    Object.defineProperty(jobApi,name,{get:()=>jobHost[key],enumerable:true});
-  }
-  Object.freeze(jobApi);
   const storedVariable=name=>textValue(name);
   const varsApi=Object.freeze({
     get:name=>{
@@ -969,248 +722,15 @@ try {
     remove:name=>delete variableStore[storedVariable(name)],
     names:()=>Object.keys(variableStore)
   });
-  function checkedIndex(index,length,subject){
-    const position=numeric(index);
-    if(!Number.isInteger(position)||position<0||position>=length)throw RangeError(subject+" index out of range");
-    return position;
-  }
   function argumentList(list){
-    if(list==null)return null;
-    if(!Array.isArray(list))throw TypeError("FFmpeg.Args must be a list");
-    const text=value=>value==null?null:String(value);
-    const values=Array.from(list,text);
-    Object.defineProperties(values,{
-      Count:{get:()=>values.length},
-      Add:{value:value=>{values.push(text(value));return null}},
-      AddRange:{value:list=>{for(const value of Array.from(list,text))values.push(value);return null}},
-      Insert:{value:(index,value)=>{values.splice(checkedIndex(index,values.length+1,"FFmpeg argument"),0,text(value));return null}},
-      IndexOf:{value:value=>values.indexOf(text(value))},
-      Contains:{value:value=>values.includes(text(value))},
-      Remove:{value:value=>{
-        const index=values.indexOf(text(value));
-        if(index<0)return false;
-        values.splice(index,1);
-        return true;
-      }},
-      RemoveAt:{value:index=>{values.splice(checkedIndex(index,values.length,"FFmpeg argument"),1);return null}},
-      Clear:{value:()=>{values.length=0;return null}}
-    });
-    return values;
+    if(!Array.isArray(list))throw GuestTypeError("ffmpeg.args must be a list");
+    return list;
   }
-  const timeSpans=new WeakMap();
-  const minSpanTicks=-9223372036854775808n, maxSpanTicks=9223372036854775807n;
-  let hasTimeSpans=false;
-  function builderDuration(text){
-    if(typeof text!=="string")return text;
-    const parts=/^(-)?(?:(\\d+)\\.)?(\\d{2}):(\\d{2}):(\\d{2})(?:\\.(\\d{1,7}))?$/.exec(text);
-    if(!parts)return text;
-    const seconds=BigInt(parts[2]||0)*86400n+BigInt(parts[3])*3600n+BigInt(parts[4])*60n+BigInt(parts[5]);
-    const ticks=seconds*10000000n+BigInt((parts[6]||"").padEnd(7,"0"));
-    return timeSpan(parts[1]?-ticks:ticks);
-  }
-  function customSpanFormat(format,days,hours,minutes,seconds,fraction){
-    const chunks={d:[days,8],h:[hours,2],m:[minutes,2],s:[seconds,2]};
-    const escape=String.fromCharCode(92);
-    const invalid=()=>new GuestError("Input string was not in a correct format");
-    let text="";
-    for(let i=0;i<format.length;){
-      let token=format[i++];
-      if(token===escape){
-        if(i===format.length)throw invalid();
-        text+=format[i++];
-        continue;
-      }
-      if(token==="'" || token==='"'){
-        while(i<format.length && format[i]!==token){
-          if(format[i]===escape && ++i===format.length)throw invalid();
-          text+=format[i++];
-        }
-        if(format[i++]!==token)throw invalid();
-        continue;
-      }
-      let count=1;
-      if(token==="%"){
-        token=format[i++];
-      }else{
-        while(format[i]===token){i++;count++}
-      }
-      if(Object.hasOwn(chunks,token) && count<=chunks[token][1]){
-        text+=chunks[token][0].padStart(count,"0");
-      }else if((token==="f" || token==="F") && count<=7){
-        const digits=fraction.slice(0,count);
-        text+=token==="F"?digits.replace(/0+$/,""):digits;
-      }else{
-        throw invalid();
-      }
-    }
-    return text;
-  }
-  function timeSpan(ticks){
-    if(ticks<minSpanTicks || ticks>maxSpanTicks)throw RangeError("TimeSpan is outside the supported range");
-    const abs=ticks<0n?-ticks:ticks;
-    const sign=ticks<0n?"-":"";
-    const days=String(abs/864000000000n), hours=String(abs/36000000000n%24n);
-    const minutes=String(abs/600000000n%60n), seconds=String(abs/10000000n%60n);
-    const fraction=String(abs%10000000n).padStart(7,"0");
-    const tail=minutes.padStart(2,"0")+":"+seconds.padStart(2,"0");
-    const clock=hours.padStart(2,"0")+":"+tail;
-    const frac=abs%10000000n?"."+fraction:"";
-    const canonical=sign+(days==="0"?"":days+".")+clock+frac;
-    function formatSpan(format){
-      if(format==null || format==="" || ["c","t","T"].includes(format))return canonical;
-      if(format==="g"){
-        const shortFraction=fraction.replace(/0+$/,"");
-        return sign+(days==="0"?"":days+":")+hours+":"+tail+(shortFraction?"."+shortFraction:"");
-      }
-      if(format==="G")return sign+days+":"+clock+"."+fraction;
-      if(typeof format!=="string" || format.length===1)throw new GuestError("Input string was not in a correct format");
-      return customSpanFormat(format,days,hours,minutes,seconds,fraction);
-    }
-    function operand(value){
-      const other=timeSpans.get(value)?.ticks;
-      if(other===undefined)throw GuestTypeError("Expected a TimeSpan");
-      return other;
-    }
-    function scaled(value){
-      if(!Number.isFinite(value))throw RangeError("TimeSpan is outside the supported range");
-      const low=Math.floor(value), delta=value-low;
-      const rounded=delta===0.5 ? (low%2===0?low:low+1) : Math.round(value);
-      return timeSpan(rounded===Number(maxSpanTicks)?maxSpanTicks:BigInt(rounded));
-    }
-    const raw=Number(ticks);
-    const span={
-      Ticks:raw, Days:Number(ticks/864000000000n), Hours:Number(ticks/36000000000n%24n),
-      Milliseconds:Number(ticks/10000n%1000n), Microseconds:Number(ticks/10n%1000n),
-      Nanoseconds:Number(ticks%10n*100n), Minutes:Number(ticks/600000000n%60n), Seconds:Number(ticks/10000000n%60n),
-      TotalDays:raw/864000000000, TotalHours:raw/36000000000, TotalMilliseconds:raw/10000,
-      TotalMicroseconds:raw/10, TotalNanoseconds:raw*100, TotalMinutes:raw/600000000, TotalSeconds:raw/10000000,
-      Add:value=>timeSpan(ticks+operand(value)),
-      Subtract:value=>timeSpan(ticks-operand(value)),
-      Duration:()=>timeSpan(abs),
-      Negate:()=>timeSpan(-ticks),
-      Multiply:value=>scaled(raw*numeric(value)),
-      Divide:value=>timeSpans.has(value)?raw/Number(operand(value)):scaled(raw/numeric(value)),
-      CompareTo:value=>{
-        if(value==null)return 1;
-        const other=operand(value);
-        return ticks===other?0:(ticks<other?-1:1);
-      },
-      Equals:value=>ticks===timeSpans.get(value)?.ticks,
-      ToString:formatSpan
-    };
-    for(const [name,value] of Object.entries(span)){
-      const alias=name[0].toLowerCase()+name.slice(1);
-      if(alias!==name)Object.defineProperty(span,alias,{value});
-    }
-    Object.freeze(span);
-    timeSpans.set(span,{ticks,text:canonical});
-    hasTimeSpans=true;
-    return span;
-  }
-  for(const path of payload.variableTimeSpans??[]){
-    let values=payload.variables;
-    for(const key of path.slice(0,-1))values=values?.[key];
-    const key=path[path.length-1];
-    if(values && Object.hasOwn(values,key))values[key]=builderDuration(values[key]);
-  }
-  function videoList(values){
-    const sourceMembers=new WeakSet(values.filter(value=>value!==null));
-    function cast(value){
-      if(value===null || sourceMembers.has(value))return value;
-      throw GuestTypeError("Expected an item from the video metadata collection");
-    }
-    const list=Object.create(Array.prototype,{
-      length:{get:()=>values.length},
-      Count:{get:()=>values.length},
-      Add:{value:value=>{values.push(cast(value))}},
-      AddRange:{value:items=>{values.push(...Array.from(items,cast))}},
-      Clear:{value:()=>{values.length=0}},
-      Contains:{value:value=>values.includes(value)},
-      IndexOf:{value:value=>values.indexOf(value)},
-      Insert:{value:(index,value)=>{values.splice(checkedIndex(index,values.length+1,"Video metadata"),0,cast(value))}},
-      Remove:{value:value=>{
-        const index=values.indexOf(value);
-        if(index<0)return false;
-        values.splice(index,1);
-        return true;
-      }},
-      RemoveAt:{value:index=>{values.splice(checkedIndex(index,values.length,"Video metadata"),1)}},
-      toJSON:{value:()=>values}
-    });
-    const indexKey=key=>typeof key==="string" && /^(0|[1-9]\\d*)$/.test(key);
-    return new Proxy(list,{
-      get:(target,key,receiver)=>indexKey(key)?values[key]:Reflect.get(target,key,receiver),
-      has:(target,key)=>indexKey(key)?Object.hasOwn(values,key):Reflect.has(target,key),
-      set:(target,key,value,receiver)=>{
-        if(!indexKey(key))return Reflect.set(target,key,value,receiver);
-        values[checkedIndex(key,values.length,"Video metadata")]=cast(value);
-        return true;
-      },
-      ownKeys:target=>Reflect.ownKeys(target).concat(Object.keys(values)),
-      getOwnPropertyDescriptor:(target,key)=>indexKey(key)
-        ? Object.getOwnPropertyDescriptor(values,key) : Reflect.getOwnPropertyDescriptor(target,key)
-    });
-  }
-  const videoInfo=payload.variables?.vi?.VideoInfo;
-  if(videoInfo && typeof videoInfo==="object"){
-    for(const field of ["VideoStreams","AudioStreams","SubtitleStreams","Chapters","Attachments"]){
-      if(Array.isArray(videoInfo[field]) && videoInfo[field].every(item=>item===null || typeof item==="object")){
-        videoInfo[field]=videoList(videoInfo[field]);
-      }
-    }
-  }
-  function timeSpanPaths(){
-    const paths=[];
-    if(!hasTimeSpans)return paths;
-    const parents=new Set();
-    function collect(value,path){
-      if(!value || typeof value!=="object" || parents.has(value) || path.length>=32)return;
-      if(timeSpans.has(value)){paths.push(path);return}
-      parents.add(value);
-      for(const key of Object.keys(value))collect(value[key],[...path,key]);
-      parents.delete(value);
-    }
-    collect(variableStore,[]);
-    return paths;
-  }
-  const builder=payload.variables?.FfmpegBuilderModel;
-  if(builder && typeof builder==="object" && !Array.isArray(builder)){
-    if(Array.isArray(builder.CustomParameters))builder.CustomParameters=argumentList(builder.CustomParameters);
-    for(const duration of ["CutDuration","StartTime"]){
-      if(Object.hasOwn(builder,duration))builder[duration]=builderDuration(builder[duration]);
-    }
-    for(const kind of ["VideoStreams","AudioStreams"]){
-      for(const stream of builder.VideoInfo?.[kind]??[]){
-        if(Object.hasOwn(stream,"Duration"))stream.Duration=builderDuration(stream.Duration);
-      }
-      for(const track of builder[kind]??[]){
-        if(track.Stream && Object.hasOwn(track.Stream,"Duration"))track.Stream.Duration=builderDuration(track.Stream.Duration);
-      }
-    }
-    for(const chapter of builder.VideoInfo?.Chapters??[]){
-      chapter.Start=builderDuration(chapter.Start);chapter.End=builderDuration(chapter.End);
-    }
-  }
-  const initialArgs=${hasFFmpeg}?argumentList(payload.ffmpegArgs):undefined;
+  const initialArgs=${hasFFmpeg}?[...payload.ffmpegArgs]:undefined;
   let args=initialArgs;
-  const hookEnvironment=Object.defineProperty({},"Args",{
-    get:()=>args, set:value=>{args=argumentList(value)}
+  const hookEnvironment=Object.defineProperty({},"args",{
+    get:()=>args, set:value=>{args=argumentList(value)}, enumerable:true
   });
-  function scriptArgument(value){
-    if(!Array.isArray(value))return value;
-    const view=Object.create(Array.prototype);
-    Object.defineProperties(view,{
-      length:{get:()=>value.length,set:size=>{
-        if(numeric(size)!==value.length)throw GuestTypeError("The script parameter array has a fixed length");
-      }},
-      Length:{value:value.length},
-      toJSON:{value:()=>arrayFrom(view)}
-    });
-    value.forEach((item,index)=>Object.defineProperty(view,index,{
-      value:scriptArgument(item),writable:true,enumerable:true
-    }));
-    return Object.preventExtensions(view);
-  }
   if(${scopeSetup}){
     const define=Object.defineProperty;
     const describe=Object.getOwnPropertyDescriptor;
@@ -1219,7 +739,7 @@ try {
       if(!existing || existing.configurable)define(scope,name,{value,writable:true,enumerable:true,configurable:true});
       else if(existing.writable)define(scope,name,{value});
     }
-    const values=payload.parameters.map(scriptArgument);
+    const values=payload.parameters;
     bind("log",logApi);
     bind("vars",varsApi);
     bind(${JSON.stringify(hostName)},hostApi);
@@ -1227,18 +747,18 @@ try {
     if(!${systemScript}){
       bind("job",jobApi);
     }
-    if(${hasFFmpeg})bind("FFmpeg",hookEnvironment);
+    if(${hasFFmpeg})bind("ffmpeg",hookEnvironment);
   }
   function report(error){
     const result={ok:false,error:textValue(terminalFlowError??error).slice(0,2000),log,
-                  workflowMetadata:workflowMetadata()};
+                  workflowMetadata:terminalMetadata??workflowMetadata()};
     if(payload.mode==="SystemTask"){
       result.taskErrorMessage=textValue(error instanceof GuestError ? error.message : error).slice(0,2000);
       if(error instanceof GuestReferenceError)result.taskErrorType="ReferenceError";
     }
     if(terminalFlowError===null && ${input.retainOnError === true}){
       try{
-        const captured=serialize({...result,variables:variableStore,rawVariables,variableTimeSpans:timeSpanPaths(),parameters,failure});
+        const captured=serialize({...result,variables:variableStore,rawVariables,parameters,failure});
         if(captured.length<=1048576)return captured;
       }catch{}
     }
@@ -1257,12 +777,13 @@ try {
       if(${systemScript} && value instanceof GuestPromise)value=true;
       if(!${systemScript} && value && typeof value.then==="function")throw GuestError("Promise results are unsupported");
       if(payload.mode==="AgentPreflight")return serialize({ok:true,value:value!==false,log});
-      const changed=${hasFFmpeg} && args?.length>0 && args.join(" ")!==initialArgs.join(" ");
+      // Edits made in the list itself apply quietly. A list that replaces it counts as a change unless it is empty.
+      const changed=${hasFFmpeg} && args.length>0 && args.join(" ")!==initialArgs.join(" ");
       const ffmpegArgs=${hasFFmpeg}?arrayFrom(changed?args:initialArgs,arg=>{
         if(arg==null)throw GuestTypeError("Missing FFmpeg argument");
         return textValue(arg);
       }):undefined;
-      const output=serialize({ok:true,value:value??null,log,variables:variableStore,rawVariables,variableTimeSpans:timeSpanPaths(),
+      const output=serialize({ok:true,value:value??null,log,variables:variableStore,rawVariables,
         parameters,failure,workflowMetadata:workflowMetadata(),taskScalar,
         ...(${hasFFmpeg}?{ffmpegArgs,changed}:{})});
       if(output.length>1048576)throw GuestError("Script result exceeds 1 MiB");
@@ -1273,7 +794,7 @@ try {
     try{
       const result=${systemScript} ? run(hostApi,logApi,varsApi)
         : run(hostApi,...(${hasFFmpeg}?[hookEnvironment]:[]),logApi,jobApi,varsApi);
-      const value=payload.entry && !${named} ? result(...payload.parameters.map(scriptArgument)) : result;
+      const value=payload.entry && !${named} ? result(...payload.parameters) : result;
       return ${dynamic} ? () => finish(value) : finish(value);
     }catch(error){return ${dynamic} ? () => report(error) : report(error)}
   }`;
