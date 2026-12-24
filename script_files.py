@@ -40,8 +40,11 @@ def requested(value):
     return path
 
 
-def locate(roots, data, value, *, changing=False):
-    """Answer the real location of a path a script named, or refuse it."""
+def locate(roots, data, value, *, changing=False, entry=False):
+    """Answer the real location of a path a script named, or refuse it.
+
+    With ``entry`` a link named last is answered itself instead of what it points to, so moving or
+    removing the link leaves the file behind it alone."""
     path = requested(value)
     if not roots:
         raise ValueError("No folder is open to this script")
@@ -49,10 +52,14 @@ def locate(roots, data, value, *, changing=False):
         path = roots[0] / path
     # Links are followed before the check, so a link that leaves the library is refused.
     real = Path(os.path.realpath(path))
+    if entry and path.is_symlink():
+        real = Path(os.path.realpath(path.parent)) / path.name
     inside = [root for root in roots if real == root or real.is_relative_to(root)]
     if not inside or (data is not None and (real == data or real.is_relative_to(data))):
         raise ValueError(OUTSIDE)
-    if changing and ((data is not None and data.is_relative_to(real)) or any(root.is_relative_to(real) for root in roots)):
+    target = Path(os.path.realpath(path))
+    if changing and any(place is not None and (place.is_relative_to(real) or place.is_relative_to(target))
+                        for place in (data, *roots)):
         raise ValueError("Cannot change a folder that is open to scripts itself")
     return real
 
@@ -146,13 +153,14 @@ def remove(path, recursive):
 
 
 def transfer(operation, source, target, overwrite):
-    if not source.exists():
+    linked = source.is_symlink()
+    if not linked and not source.exists():
         raise ValueError(f"Not found: {source}")
     if target.exists() and not overwrite:
         raise ValueError(f"Already exists: {target}")
     if not target.parent.is_dir():
         raise ValueError(f"Folder not found: {target.parent}")
-    if source.is_dir():
+    if source.is_dir() and not linked:
         if target == source or target.is_relative_to(source):
             raise ValueError("Cannot place a folder inside itself")
         if target.exists():
@@ -219,7 +227,8 @@ def run(db, data, payload, *, deadline=None, roots=None):
         roots = library_roots(db)
     data = None if data is None else Path(os.path.realpath(data))
     # Reading a library folder itself is allowed. Replacing or removing one is not.
-    path = locate(roots, data, payload.get("path"), changing=operation in ("move", "remove", "write_text", "write_bytes"))
+    path = locate(roots, data, payload.get("path"), changing=operation in ("move", "remove", "write_text", "write_bytes"),
+                  entry=operation in ("move", "remove"))
     try:
         if operation == "exists":
             return path.exists()

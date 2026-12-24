@@ -209,31 +209,9 @@ class Handler(BaseHTTPRequestHandler):
             self.requestline = f"{self.command} {FORGE_OIDC_CALLBACK} {self.request_version}"
         return super().log_request(code, size)
 
-    def parse_request(self):
-        if not super().parse_request():
-            return False
-        if (self.command!="GET" and forge_service.task_log_path(self.path.partition("?")[0])
-                and forge_service.wire_request(self.command,self.path)):
-            self.close_connection = True
-            if self.authorized():
-                self.send_response(405)
-                self.send_header("Allow","GET")
-                self.end_headers()
-            return False
-        return True
-
     def authorized(self):
         worker_key = getattr(self.server, "forge_worker_key", None)
         token, revision = worker_key.snapshot() if worker_key else (os.environ.get("NOCTIFLUX_COMPUTE_TOKEN",""), None)
-        if forge_service.wire_request(self.command, self.path):
-            supplied = self.headers.get("x-api-key", "")
-            if not token or not hmac.compare_digest(supplied.encode(), token.encode()):
-                self.data_reply(b"Unauthorized: Invalid API key", None, 401)
-                return False
-            if not self.headers.get("x-agent-name", "").strip():
-                self.data_reply(b"Unauthorized: Missing x-agent-name header", None, 401)
-                return False
-            return True
         supplied, expected = self.headers.get("Authorization",""), "Bearer "+token
         path = self.path.partition("?")[0]
         console = self.command == "GET" and path == "/sse"

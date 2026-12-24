@@ -74,8 +74,9 @@ def execute(kind,model,path,is_directory,log=lambda message: None):
         context.verify_mode = ssl.CERT_NONE
         tls["context"] = context
     def request(route,method="GET"):
-        url=server+"/"+route.lstrip("/")+("&" if "?" in route else "?")+"X-Plex-Token="+quote(token,safe="")
-        with urlopen(Request(url,method=method),timeout=30,**tls) as response:
+        # Sent as a header: addresses end up in server and proxy logs.
+        headers={"X-Plex-Token":token.strip()}
+        with urlopen(Request(server+"/"+route.lstrip("/"),headers=headers,method=method),timeout=30,**tls) as response:
             return response.read()
     def matching_keys(route, depth, target):
         matches = []

@@ -56,6 +56,16 @@ class RequestTests(Workspace):
         self.assertEqual(native_web_request.form_content("user=bob&token=abc==&note=a%20b c&flag&pct=5%"),
                          b"user=bob&token=abc%3D%3D&note=a%20b+c&flag&pct=5%25")
 
+    def test_a_variable_stays_inside_its_form_field(self):
+        from native_web_request import expanded_form
+
+        values = {"title": "Tom & Jerry = C++ 100%20", "rest": "a=1&b=two words", "empty": ""}
+        self.assertEqual(expanded_form("name={title}&x=a%20b+c&{empty}", values),
+                         b"name=Tom+%26+Jerry+%3D+C%2B%2B+100%2520&x=a%20b+c")
+        self.assertEqual(expanded_form("{rest}&k-{title}=1=2", values),
+                         b"a=1&b=two+words&k-Tom+%26+Jerry+%3D+C%2B%2B+100%2520=1%3D2")
+        self.assertEqual(expanded_form("x={missing}", values), b"x=%7Bmissing%7D")
+
     def test_a_reply_is_read_up_to_a_limit(self):
         import io
         import native_web_request

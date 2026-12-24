@@ -78,7 +78,7 @@
                 'Blueprint revisions': 'earlier versions of blueprints'}],
             ['Access and extras', {
                 'API settings': 'let other programs use Noctiflux with a token',
-                'File Server': 'let agents read and write files on this server',
+                'File Server': 'let workers deliver finished files to folders on this server',
                 'Network access': 'which addresses may connect',
                 'Docker Mods': 'scripts that add tools to the container'}],
             ['Your account', {

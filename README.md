@@ -393,11 +393,11 @@ FileDrop renders the processing fields declared by a published blueprint. For a 
 
 `POST /submit` accepts raw file bytes and URL-encoded JSON options in `X-Fields`. Both routes validate options and apply any token surcharge. Values aimed at a node property are bound to the saved graph for that job. Docker and the Flux requirements include the multipart parser. For a standalone server that uses only FileDrop, install it with `python3 -m pip install python-multipart==0.0.34`. The portal uses the raw route when the parser is unavailable.
 
-To require hCaptcha for FileDrop registration, save the site ID and secret under **FileDrop → Portal accounts and tokens**. Clearing the site ID disables the challenge. For a portal served through a TLS reverse proxy, set `NOCTIFLUX_DROP_PUBLIC_ORIGIN` to its HTTPS origin and preserve the public `Host` header when proxying to the FileDrop port. Use the portal hostname configured for the hCaptcha site. · [hCaptcha integration](https://docs.hcaptcha.com/)
+To require hCaptcha for FileDrop registration, save the site ID and secret under **FileDrop → Portal accounts and tokens**. Clearing the site ID disables the challenge. For a portal served through a TLS reverse proxy, set `NOCTIFLUX_DROP_PUBLIC_ORIGIN` to its HTTPS origin and preserve the public `Host` header when proxying to the FileDrop port. Use the portal hostname configured for the hCaptcha site. [hCaptcha integration](https://docs.hcaptcha.com/)
 
 FileDrop can also terminate TLS itself. Place a PKCS#12 file containing the certificate, private key and any intermediate chain in `certificates/filedrop.pfx` under the Noctiflux data directory, then restart the server. Use a PKCS#12 file with an empty password. The certificate and the configured FileDrop port determine the listener, and the desk opens the HTTPS portal. For an externally named portal, set `NOCTIFLUX_DROP_PUBLIC_ORIGIN` to match the browser origin. Install `requirements-oidc.txt` for the native TLS dependency. Docker installs already include it.
 
-On a container without a certificate, Noctiflux generates and keeps a self-signed identity unless `NOCTIFLUX_DROP_PUBLIC_ORIGIN` is configured for a TLS reverse proxy. In that case the existing proxy-facing HTTP listener is used until a native identity is installed. A non-container startup without a certificate retains HTTP. The portal also answers on the host names in `NOCTIFLUX_DESK_ORIGINS`, so a desk opened at `http://tower:8787` has its portal at `https://tower:8788`. A malformed installed identity makes startup fail with the certificate path. Full data archives include an identity stored as a regular file under the data directory. Restore checks the identity and sets private file permissions. Use `NOCTIFLUX_DROP_PORT=19201` to select the reference port.
+On a container without a certificate, Noctiflux generates and keeps a self-signed identity unless `NOCTIFLUX_DROP_PUBLIC_ORIGIN` is configured for a TLS reverse proxy. In that case the existing proxy-facing HTTP listener is used until a native identity is installed. A non-container startup without a certificate retains HTTP. The portal also answers on the host names in `NOCTIFLUX_DESK_ORIGINS`, so a desk opened at `http://tower:8787` has its portal at `https://tower:8788`. A malformed installed identity makes startup fail with the certificate path. Full data archives include an identity stored as a regular file under the data directory. Restore checks the identity and sets private file permissions. Use `NOCTIFLUX_DROP_PORT=19201` to choose another port.
 
 In the same panel, set the session length in minutes or turn FileDrop off. The default session length is 30 minutes. An authenticated request after a session's midpoint renews a still-valid sign-in. Turning off FileDrop closes the portal to visitors while processing continues for jobs already queued.
 
@@ -423,13 +423,11 @@ The hourly FileDrop worker expires account-owned uploads and managed output copi
 
 Send `POST /api/system/pause` with `{"minutes": 15}` to hold new work for fifteen minutes, or with no body to hold it until `POST /api/system/resume`. Add `"cancel_running": true` to stop work already running. `GET /api/system/pause` answers `paused` and `until`. The deadline survives a server restart. Enable **Scan while paused** in Queue to keep watching libraries while job claims are held.
 
-## Server and processing-node logs
-
 ## Server maintenance
 
 Open **Server maintenance** to check the installed version, refresh update availability, or restart. Signed clients can call `GET /api/system/update` and `POST /api/system/restart`. A restart holds new claims, waits for active local and polling jobs, requeues expired leases, and restarts with the same data and settings. Queued jobs can resume when the server returns.
 
-Set `NOCTIFLUX_RELEASE_MANIFEST` before launch to a local JSON file or an HTTPS URL serving a document such as `{"version":"0.2.6"}`. Release discovery compares numeric version components with the version in the installed `release.json`. The desk can check immediately. A **Server update available** task runs once per newly observed version and receives `Version` and `CurrentVersion` as script variables.
+Set `NOCTIFLUX_RELEASE_MANIFEST` before launch to a local JSON file or an HTTPS URL serving a document such as `{"version":"1.2.0"}`. Release discovery compares numeric version components with the version in the installed `release.json`. The desk can check immediately. A **Server update available** task runs once per newly observed version and receives `Version` and `CurrentVersion` as script variables.
 
 Choose **Stable** or **Latest** under **Update channel**. Set `NOCTIFLUX_RELEASE_MANIFEST_STABLE` to the stable feed and `NOCTIFLUX_RELEASE_MANIFEST_LATEST` to the feed that lists the newest release, including stable releases. Each setting accepts the same kind of local path or HTTPS URL. `NOCTIFLUX_RELEASE_MANIFEST` remains the fallback for either channel. Noctiflux saves the selection. A fresh installation uses the channel declared in its `release.json` and defaults to Stable for packages with no channel declaration.
 
@@ -476,32 +474,7 @@ address. For a TLS proxy, preserve the agent-facing Host header and forward
 HTTP and WebSocket traffic to the local server. Agent requests still
 require the configured token and follow the agent network access rules.
 
-The File Server checks for an average upload rate of at least 10 bytes
-per second after a five-minute grace period. If the rate falls below that
-minimum, the server closes the request with HTTP 408 and removes the
-temporary upload.
-
-Signed raw uploads return a diagnostic string after the finished file
-is published. The default response is plain text. Clients can request a
-JSON string through Accept. A request that provides the optional hash
-parameter verifies the SHA-256 checksum and returns JSON true on success.
-
-Known File Server routes return HTTP 503 when the service is disabled.
-Their messages can be requested as plain text or JSON strings.
-Unregistered File Server POST routes return an empty HTTP 404.
-
-File information uses fixed field names, including Name, Length
-and LastWriteTimeUtc. Metadata queries return UTF-8 JSON.
-
-File Server append-text removes surrounding whitespace and preserves
-line breaks inside the string. File and directory operations return
-the text or JSON response type for that operation.
-
-File Server downloads use a minimum response rate of 240 bytes per
-second and a five-second grace period. The server allows additional
-write time for queued bytes. If a download exceeds its write deadline,
-the server closes the response and keeps the source available for a
-new download or range request.
+**File Server** in the administrator menu decides whether workers may deliver finished files into watched libraries through this server. Turn it on and list any extra output folders. Watched libraries are always included.
 
 The signed download endpoint uses the first byte range in a valid list.
 It serves the complete file when the header is malformed or uses an
@@ -525,7 +498,7 @@ python3 batch.py --flow 1 --output ./results ./example.txt
 
 Batch outputs are saved under a job-specific directory. The agents use a Noctiflux-specific HTTP protocol. A lease heartbeat lets the server requeue abandoned work.
 
-Named JavaScript parameters can be overridden with a variable named `<part UUID>.<parameter name>`. When both the blueprint and the job define that key, the blueprint's value takes precedence. Named scripts expose their parameters and helpers before Shared modules load. Version 0.2.122 workers can also run standalone parameterless scripts. Server 0.2.124 also freezes dependencies reached through named, wildcard, and namespace re-exports in Shared scripts, including imports declared later in a module. Noctiflux workers need 0.2.125 or later for file-workflow JavaScript that imports Shared modules after declarations or uses paths relative to the Shared directory. Starting with 0.2.126, file-workflow JavaScript can also use relative dynamic imports such as `import("./Tools.js")`. Import callbacks run before the workflow continues. Use an integer return for a blueprint output or FFmpeg exit code. A computed import can select any Shared script in the queued snapshot, so original-agent approval covers the entire captured Shared catalog.
+Named JavaScript parameters can be overridden with a variable named `<part UUID>.<parameter name>`. When both the blueprint and the job define that key, the blueprint's value takes precedence. Named scripts expose their parameters and helpers before Shared modules load. The job keeps a copy of every Shared script its scripts import, including re-exports and relative dynamic imports such as `import("./Tools.js")`. Import callbacks run before the workflow continues. Use an integer return for a blueprint output or FFmpeg exit code. A computed import can select any Shared script in the queued snapshot, so the job then keeps the entire Shared catalog.
 
 ### Element plugins
 
@@ -623,7 +596,7 @@ From **Server maintenance → Database connection**, choose PostgreSQL and give 
 
 SQLite runs with a write-ahead log, so pages keep loading while a job writes. While the server runs, recent changes can be in `queue.sqlite-wal`, so do not copy `queue.sqlite` by itself; use the copy command below. If the data folder is on a network share or another file system that cannot hold such a log, set `NOCTIFLUX_SQLITE_JOURNAL=delete`.
 
-Tags and global variables merge by UID. When two independently created records share a name, they remain individually addressable by UID. Name lookup selects the existing destination record until it is renamed or deleted. Workflows can apply either tag by UID and receive the destination value for a same-name global variable.
+When two independently created records share a name, they remain individually addressable by UID. Name lookup selects the existing destination record until it is renamed or deleted. Workflows can apply either tag by UID and receive the destination value for a same-name global variable.
 
 Select **Restore** beside a saved archive or **Import backup** to upload a Noctiflux ZIP. Stop or finish active processing before starting the restore. Noctiflux validates the archive and restarts with the restored data. Sign in again with an account from the backup. Online snapshots replace the database and managed plugin directory and use any job files already present. Queued jobs whose stored inputs are missing become cancelled. A cold backup also restores the job inputs and outputs included in its archive.
 
@@ -654,7 +627,7 @@ New PostgreSQL copies install the durable job, reporting, task, FileDrop and con
 
 Set `NOCTIFLUX_SERVER_DATABASE` to the PostgreSQL connection for the main server preview. Start Noctiflux normally. A new data directory can initialize an empty schema. For an existing data directory, stop the server and use `server_database.py --restore` to transfer its SQLite database before switching. Keep the same data directory for job files and the credential key. The server holds a PostgreSQL lock while it owns the schema. The startup account needs permission to update the schema and its triggers.
 
-The **Backups** panel restores a saved snapshot or a full Noctiflux archive into the configured PostgreSQL schema through the normal restart blueprint. Noctiflux stages the archive locally and replaces its database tables in one transaction. The restore receipt distinguishes a committed restore from a rollback after an interruption. A full archive can also restore job files in the server data directory.
+The **Backups** panel restores a saved snapshot or a full Noctiflux archive into the configured PostgreSQL schema through the normal restart. Noctiflux stages the archive locally and replaces its database tables in one transaction. The restore receipt distinguishes a committed restore from a rollback after an interruption. A full archive can also restore job files in the server data directory.
 
 ## Processing notes
 
@@ -682,7 +655,7 @@ To send an individual batch through a server formula, use `python3 batch.py --se
 
 ## Forge compute service
 
-Set `NOCTIFLUX_COMPUTE_TOKEN` to a shared secret in the service environment and start `python3 compute.py --port 8790 --data /path/to/forge-data`. The service defaults to IPv4 loopback and keeps uploaded media and models in that directory. Use `--listen` or `NOCTIFLUX_COMPUTE_LISTEN` to select an IPv4 or IPv6 interface. Task receipts, settings, and provider profiles default to a local SQLite database. Fresh Forge databases start with two concurrent tasks. Existing databases keep the previous default of eight until configured. Use **Forge → Service settings** to change the limit without restarting. Starting the service with `--workers` explicitly sets and saves a limit from 1 to 32. For access outside a trusted network, use an HTTPS reverse proxy or a loopback tunnel.
+Set `NOCTIFLUX_COMPUTE_TOKEN` to a shared secret in the service environment and start `python3 compute.py --port 8790 --data /path/to/forge-data`. The service defaults to IPv4 loopback and keeps uploaded media and models in that directory. Use `--listen` or `NOCTIFLUX_COMPUTE_LISTEN` to select an IPv4 or IPv6 interface. Task receipts, settings, and provider profiles default to a local SQLite database. Fresh Forge databases start with two concurrent tasks. Use **Forge → Service settings** to change the limit without restarting. Starting the service with `--workers` explicitly sets and saves a limit from 1 to 32. For access outside a trusted network, use an HTTPS reverse proxy or a loopback tunnel.
 
 Add `--console` to open the standalone Forge console on the compute listener.
 Visit the compute URL and create its owner account using a password of at

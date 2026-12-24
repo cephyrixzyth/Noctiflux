@@ -2344,13 +2344,6 @@ async function editFileServer() {
         libraries.append(make('summary', 'Watched library directories'), list)
         form.append(libraries)
     }
-    const modes = {}
-    if (config.linux) {
-        for (const [key, title] of [['fileMode','File permissions'], ['folderMode','Folder permissions']]) {
-            modes[key] = control(title, 'input', {type:'text', inputMode:'numeric', pattern:'[0-7]{1,3}',
-                                                   value:String(config[key]), required:true})
-        }
-    }
     const status = make('p', '')
     status.setAttribute('role', 'status')
     const cancel = actionButton('Cancel', () => dialog.close())
@@ -2362,7 +2355,6 @@ async function editFileServer() {
         save.disabled = true
         try {
             const updated = {enabled:enabled.checked, paths:folders.value.split('\n').map(path=>path.trim()).filter(Boolean)}
-            for (const [key, field] of Object.entries(modes)) updated[key] = field.value
             await post('/file-server-settings', updated)
             dialog.close()
         } catch (error) {

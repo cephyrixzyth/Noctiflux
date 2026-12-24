@@ -55,15 +55,6 @@ NATIVE_TOOL_PID = "native-tool-pid"
 DATABASE_ERRORS = (sqlite3.Error, forge_db.DatabaseError)
 
 
-def task_log_path(path):
-    return re.fullmatch(r"/remote/task/[^/]+/log",path) is not None
-
-
-def wire_request(method, request_path):
-    # compute.py still asks; Forge has one protocol, so the answer is always no.
-    return False
-
-
 def page_boundary(cursor, error):
     if not isinstance(cursor,str) or len(cursor)>80:
         raise ValueError(error)
