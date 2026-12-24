@@ -31,7 +31,7 @@
   const form = dialog.querySelector("form");
   const nodeList = dialog.querySelector(".nodes");
   const error = dialog.querySelector("[role=alert]");
-  let ops = [], flows = [], nodes = [], start = "", serial = 0, editingId = null;
+  let ops = [], flows = [], nodes = [], start = "", serial = 0, editingId = null, editingVersion = null;
 
   const NS = "http://www.w3.org/2000/svg";
   const width = 170, height = 68, margin = 26;
@@ -260,15 +260,17 @@
     try {
       const res = await fetch("/flows", {
         method:"POST", headers:{"Content-Type":"application/json"},
-        body:JSON.stringify({...(editingId ? {id:editingId} : {}), name:form.elements.title.value, steps:{start,nodes}})
+        body:JSON.stringify({...(editingId ? {id:editingId, version:editingVersion} : {}), name:form.elements.title.value, steps:{start,nodes}})
       });
-      if (!res.ok) throw Error((await res.json()).error || "Could not save blueprint");
+      if (!res.ok) throw await refusal(res, "Could not save the blueprint");
       dialog.close();
+      refresh().catch(() => {});
     } catch (err) { error.textContent = err.message; }
     finally { e.submitter.disabled = false; }
   };
   window.editGraph = flow => {
     editingId = flow.id;
+    editingVersion = flow.version;
     nodes = structuredClone(flow.steps.nodes);
     start = flow.steps.start;
     selected = start;

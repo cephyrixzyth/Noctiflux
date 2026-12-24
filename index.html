@@ -139,16 +139,23 @@ h1{font:600 26px "Space Grotesk",Inter,"Segoe UI",system-ui,sans-serif;letter-sp
 h2{font:600 16px "Space Grotesk",Inter,"Segoe UI",system-ui,sans-serif;letter-spacing:0;margin:0 0 14px}
 section,dialog{border-radius:12px;padding:20px}
 input,select,button,textarea{border-radius:8px;padding:7px 11px}
-button.hot{color:#1A1405}
+button.hot{color:#1A1405}a.button{border-radius:8px;padding:7px 11px}
 label{font-size:13px}
 :focus-visible{outline:2px solid #6FD3F5;outline-offset:1px}
 #desk .row{flex-wrap:wrap;justify-content:flex-start;margin-bottom:10px}#desk .row h2{flex:1 0 100%;margin-bottom:6px}
 .row{justify-content:flex-start;flex-wrap:wrap}.row>h2{margin-right:auto}
 main label:has(>input[type=checkbox]){display:flex;align-items:center;gap:8px}main label>input[type=checkbox]{width:auto;margin:0}
 main details{margin:10px 0;padding:10px 12px;border:1px solid #2B4263;border-radius:8px}main details>summary{cursor:pointer;font-weight:600}
+main>section,main>.grid{scroll-margin-top:200px}
+dialog label:has(>input[type=checkbox]){display:flex;align-items:center;gap:8px}dialog label>input[type=checkbox]{width:auto;flex:none;margin:0}
+dialog button,dialog a.button{margin:0 6px 6px 0}.manual-dialog button{margin:0}
+dialog fieldset{border:1px solid #2B4263;border-radius:8px}
+#error:not(:empty){position:sticky;bottom:12px;z-index:3;margin:14px 0 0;padding:10px 14px;background:#3A1E22;border:1px solid #FF9E8A;border-radius:8px}
+dialog>.dialog-error{color:#FF9E8A}
+.queue-more{margin-top:12px}
 main section>button{margin:0 6px 6px 0}main section>h2+*{margin-top:0}main section{margin-bottom:18px}
 main table{border-collapse:collapse;width:100%}main th,main td{text-align:left;padding:7px 10px;border-bottom:1px solid #2B4263}main th{color:#9DB2CC;font-weight:600;font-size:12px;text-transform:uppercase;letter-spacing:.05em}
-@media(max-width:760px){#rail{position:static;width:auto;border-right:0;border-bottom:1px solid #2B4263}body>main{margin-left:0;padding:8px 14px 30px}}
+@media(max-width:760px){#rail{position:static;width:auto;border-right:0;border-bottom:1px solid #2B4263;padding:8px}#rail nav,#identity{flex-direction:row;overflow-x:auto}#rail nav a,#identity button,#identity a{width:auto;flex:none;white-space:nowrap}#identity{align-items:center;margin-top:6px;padding-top:6px}#identity::before{padding:0 6px 0 12px}body>main{margin-left:0;padding:8px 14px 30px}}
 </style>
 <header>Noctiflux</header><div id="rail"><nav aria-label="Workspace"></nav><div id="identity"></div></div><main><h1 id="viewTitle">Desk</h1><div class="grid" id="desk"><section><h2>Run a blueprint</h2><form id="run"><label id="fileLabel">Input file<input id="file" type="file" required></label><label id="urlLabel" hidden>Input URL<input id="sourceUrl" type="url" placeholder="https://example.org/file"></label><label>Blueprint<select id="pick"></select></label><button class="hot">Queue file</button></form></section><section><div class="row"><h2>Blueprints</h2><button id="create">Linear blueprint</button><button id="graphCreate">Branching blueprint</button><a class="button" href="/blueprints/editor#new:process">New blueprint in the editor</a><a class="button" href="/blueprints/editor#new:module">New module</a><button id="restoreDefaults">Restore defaults</button></div><label>Show<select id="flowGroup"></select></label><label hidden>Filter by tag<select id="flowTag"></select></label><div id="library"></div><label>Import a blueprint<input type="file" id="importFlow" accept=".json"></label></section></div><div id="libraries"></div><section id="queue"><div class="row manual-queue-heading"><h2>Processing queue</h2><div class="row"><button type="button" id="queueRescan" hidden>Rescan</button><button type="button" id="manualOpen" class="hot" hidden>Add jobs</button></div></div><p id="manualQueueStatus" role="status" hidden></p><p id="queueRescanStatus" role="status" hidden></p><div class="row"><button id="pause"></button><label>Local runners<input id="runners" type="number" min="0" max="100" step="1" required></label><label><input id="scanWhenPaused" type="checkbox"> Scan while paused</label></div><div id="nodeList"></div><div id="pluginAuditList"></div><div id="queueViewTabs" class="row queue-tabs" aria-label="File status" role="group">
   <button type="button" data-status="0" aria-pressed="true">Unprocessed <small aria-hidden="true">0</small></button>
@@ -257,14 +264,46 @@ const el=id=>document.getElementById(id)
 const make=(tag,value)=>{const node=document.createElement(tag);node.textContent=value;return node}
 let ops=[], flowKey='', deskAccess={}
 function item(title,detail){const node=make('div','');node.className='item';node.append(make('strong',title),make('small',detail));return node}
+// What a refused request says, for replies that carry a message and for those that do not.
+async function refusal(res,fallback){
+ if(res.status===401){
+  // Reloading shows the sign-in page. An open dialog may hold unsaved text, so it is left alone.
+  if(refresh.shown&&!document.querySelector('dialog[open]'))location.reload()
+  return Error('Your session has ended. Sign in again.')
+ }
+ const reply=await res.json().catch(()=>null)
+ if(reply?.error)return Error(reply.error)
+ return Error(res.status===403?'Your account is not allowed to do this.':fallback||'Request failed ('+res.status+')')
+}
+// Redraw a list only when its rows changed, and leave keyboard focus on the same control.
+function redraw(host,rows,draw,also=''){
+ const signature=JSON.stringify([rows,also])
+ if(redraw.drawn.get(host)===signature)return
+ redraw.drawn.set(host,signature)
+ const active=host.contains(document.activeElement)?document.activeElement:null
+ const row=active?.closest('[data-row]')
+ const position=row?[...row.querySelectorAll('button,a,input')].indexOf(active):-1
+ host.replaceChildren(...draw())
+ if(position<0)return
+ const again=host.querySelector('[data-row="'+CSS.escape(row.dataset.row)+'"]')
+ const controls=again?[...again.querySelectorAll('button,a,input')]:[]
+ const same=controls[position]?.textContent===active.textContent?controls[position]:controls.find(control=>control.tagName===active.tagName&&control.textContent===active.textContent)
+ same?.focus({preventScroll:true})
+}
+redraw.drawn=new WeakMap()
 async function refresh(){
+ const turn=refresh.sent=(refresh.sent||0)+1
  const query=queueViews.query()
  // The report history is large, so it is fetched only while the Reports page is open, every 30 seconds.
  const wantReports=location.hash==='#reports'&&Date.now()-(refresh.reportsAt||0)>=30000
- const res=await fetch('/api'+query+(wantReports?(query?'&':'?')+'reports=1':''))
- if(!res.ok)throw Error((await res.json().catch(()=>null))?.error||'Could not load the processing desk')
+ const res=await fetch('/api'+query+(wantReports?'&reports=1':''))
+ if(!res.ok)throw await refusal(res,'Could not load the processing desk')
  const data=await res.json()
- if(query!==queueViews.query())return
+ // A slower, older reply must not replace a newer one.
+ if(query!==queueViews.query()||turn<(refresh.shown||0))return
+ refresh.shown=turn
+ if(refresh.failed&&el('error').textContent===refresh.failed)el('error').textContent=''
+ refresh.failed=''
  if(wantReports)refresh.reportsAt=Date.now()
  const changedAccess=deskAccess.role!==data.role || JSON.stringify(deskAccess.permissions)!==JSON.stringify(data.permissions)
  deskAccess=data
@@ -272,27 +311,27 @@ async function refresh(){
  loadAgentResources()
  el('run').closest('section').hidden=!consoleArea(data,'Files')
  el('library').closest('section').hidden=!consoleArea(data,'Flows')
- const runnable={...data,flows:data.flows.filter(f=>!f.compatibilityError&&(f.originalAgent||f.pluginHost||!f.steps.nativeDraft))}
- window.failureGotoTargets=data.failureTargets||[]
+ const runnable={...data,flows:data.flows.filter(f=>!f.compatibilityError&&!f.steps.nativeDraft)}
  ops=data.ops;window.auditDesk(data);identityControls(data);window.renderRepository(runnable);window.renderTasks(data);window.renderFailures(data);window.renderWebhooks(data);window.renderDropAdmin(runnable);window.renderReports(data);window.renderGraph(runnable);window.renderLibraries(runnable);updateSettings(data.settings);window.auditReferences(data)
  const nextFlowKey=JSON.stringify([data.flows,data.deletedFlows,data.formulas,data.role,data.permissions,data.queueFlows])
  if(nextFlowKey!==flowKey){
-  window.nativeSubflows=data.flows.filter(f=>f.steps.blueprint?.Type===2);flowKey=nextFlowKey;const selected=el('pick').value
+  flowKey=nextFlowKey;const selected=el('pick').value
   const choices=data.queueFlows || runnable.flows
-  el('pick').replaceChildren(...choices.map(f=>{const option=new Option(f.name,f.id);option.dataset.uid=f.steps?.blueprint?.Uid||'';option.dataset.url=String(f.url ?? !!f.steps?.blueprint?.steps?.some(p=>p.element==='web.input_url'));return option}))
+  el('pick').replaceChildren(...choices.map(f=>{const option=new Option(f.name,f.id);option.dataset.url=String(f.url ?? !!f.steps?.blueprint?.steps?.some(p=>p.element==='web.input_url'));return option}))
   if(choices.some(f=>String(f.id)===selected))el('pick').value=selected
   updateInputType()
   updateManualQueue(data,choices)
   renderFlowLibrary(data.flows,data.deletedFlows,data.role!=='viewer',data.formulas,data.role==='admin')
  }
- const focusedSelection=document.activeElement?.dataset.queueSelection
  const jobs=queueViews.apply(data)
  queueFileSelection.sync({...data,jobs})
- el('jobs').replaceChildren(...jobs.map(jobItem))
- if(focusedSelection)el('jobs').querySelector('[data-queue-selection="' + CSS.escape(focusedSelection) + '"]')?.focus({preventScroll:true})
- if(!jobs.length)el('jobs').append(make('small',queueViews.emptyMessage()))
+ if(!el('queue').hidden)redraw(el('jobs'),jobs,()=>jobs.length?jobs.map(jobItem):[make('small',queueViews.emptyMessage())],
+  [data.role,data.permissions,queueViews.emptyMessage(),queueFileSelection.selected()])
 }
-async function post(path,body){const res=await fetch(path,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});if(!res.ok)throw Error((await res.json()).error||'Request failed');await refresh();return res}
+async function post(path,body){const res=await fetch(path,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});if(!res.ok)throw await refusal(res)
+ // The change is saved by now: a failed reload is not a failed action, and the next poll repeats it.
+ await refresh().catch(()=>{})
+ return res}
 function step(){const n=make('div','');n.className='step';const s=make('select','');s.setAttribute('aria-label','Processing step');ops.forEach(op=>s.add(new Option(op)));const b=make('button','Remove');b.type='button';b.onclick=()=>n.remove();n.append(s,b);el('steps').append(n)}
 el('add').onclick=step;el('cancel').onclick=()=>el('editor').close()
 el('create').onclick=()=>{el('builder').reset();el('formError').textContent='';el('steps').replaceChildren();step();el('editor').showModal()}
@@ -303,7 +342,7 @@ function updateInputType(){
  el('urlLabel').hidden=!usesUrl;el('sourceUrl').required=usesUrl
 }
 el('pick').addEventListener('change',updateInputType)
-el('run').onsubmit=async e=>{e.preventDefault();const b=e.submitter;b.disabled=true;el('error').textContent='';try{const f=el('sourceUrl').required?new File([el('sourceUrl').value.trim()],'video.url',{type:'text/plain'}):el('file').files[0];const r=await fetch('/upload',{method:'POST',headers:{'Content-Type':'application/octet-stream','X-Flow':el('pick').value,'X-Filename':encodeURIComponent(f.name)},body:f});if(!r.ok)throw Error('Upload failed');await refresh();el('file').value='';el('sourceUrl').value=''}catch(x){el('error').textContent=x.message}finally{b.disabled=false}}
+el('run').onsubmit=async e=>{e.preventDefault();const b=e.submitter;b.disabled=true;el('error').textContent='';try{const f=el('sourceUrl').required?new File([el('sourceUrl').value.trim()],'video.url',{type:'text/plain'}):el('file').files[0];const r=await fetch('/upload',{method:'POST',headers:{'Content-Type':'application/octet-stream','X-Flow':el('pick').value,'X-Filename':encodeURIComponent(f.name)},body:f});if(!r.ok)throw await refusal(r,'Upload failed');await refresh().catch(()=>{});el('file').value='';el('sourceUrl').value=''}catch(x){el('error').textContent=x.message}finally{b.disabled=false}}
 const pages=[['desk','Desk'],['libraries','Libraries'],['queue','Queue'],['agentResources','Agents'],['reports','Reports'],['repository','Repository'],['tasks','Tasks'],['failures','Failures'],['webhooks','Webhooks'],['dropAdmin','Drop forms']]
 function navigate(){
  const required={desk:['Files','Flows'],libraries:['Libraries'],queue:['Files','Log','PauseProcessing'],
@@ -320,7 +359,9 @@ function navigate(){
   const a=make('a','Blueprint editor');a.href='/blueprints/editor';document.querySelector('nav').children[0]?.after(a)
  }
 }
-const load=()=>refresh().catch(x=>el('error').textContent=x.message)
+const load=()=>refresh().catch(x=>{refresh.failed=el('error').textContent=x.message})
+// The next poll waits for this one, so a slow server is not asked again while it is still answering.
+const poll=async()=>{await load();setTimeout(poll,2000)}
 navigate();bindAgentResources();window.addEventListener('hashchange',()=>{navigate();load()})
-load();setInterval(load,2000)
+poll()
 </script></html>

@@ -8,7 +8,7 @@ function saveFlowDownload(blob, name) {
 
 window.exportDefinition = async (flow, endpoint="/definition-export/") => {
   const response = await fetch(endpoint + flow.id + (endpoint === '/failure-export/' ? '/file' : ''));
-  if (!response.ok) throw Error((await response.json()).error || 'Export failed');
+  if (!response.ok) throw await refusal(response, 'Export failed');
   const blob = new Blob([JSON.stringify(await response.json(), null, 2)], {type:'application/json'});
   saveFlowDownload(blob, flow.name + '.blueprint.json');
 };
@@ -17,10 +17,7 @@ window.exportSelectedDefinitions = async ids => {
   const response = await fetch('/definition-export/selection', {
     method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({ids})
   });
-  if (!response.ok) {
-    const detail = await response.json().catch(() => ({}));
-    throw Error(detail.error || 'Export failed');
-  }
+  if (!response.ok) throw await refusal(response, 'Export failed');
   const encoded = response.headers.get('Content-Disposition')?.match(/filename\*=UTF-8''([^;]+)/i)?.[1];
   if (!encoded) throw Error('The export did not include a filename');
   saveFlowDownload(await response.blob(), decodeURIComponent(encoded));

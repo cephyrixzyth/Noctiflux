@@ -62,7 +62,7 @@
        if(!res.ok)throw Error(body.error||'Unable to export the current handler.')
        current=body
       }else{
-       const res=await fetch('/api')
+       const res=await fetch('/api?jobs=view')
        if(!res.ok)throw Error('Unable to load the current handler.')
        const active=(await res.json()).failures.flows.find(f=>f.id===flow.id)
        if(!active)throw Error('The handler was deleted.')

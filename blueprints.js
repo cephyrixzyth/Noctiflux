@@ -6,14 +6,17 @@ const el = (tag, props = {}, ...kids) => {
     node.append(...kids.filter(kid => kid !== null && kid !== undefined))
     return node
 }
-const state = {elements: new Map(), list: [], choices: {workers: [], libraries: []}, doc: null, selected: null, view: "canvas", dirty: false, problems: new Map()}
+const state = {elements: new Map(), list: [], choices: {workers: [], libraries: []}, doc: null, selected: null, view: "canvas", dirty: false, problems: new Map(), past: [], latest: "", saving: false}
 const FORMAT = "noctiflux.blueprint"
 
 async function call(method, path, body, extra = {}) {
     const reply = await fetch(path, {method, credentials: "same-origin",
         headers: body === undefined ? {} : {"Content-Type": "application/json", ...extra},
         body: body === undefined ? undefined : JSON.stringify(body)})
-    if (reply.status === 401) { location.href = "/"; throw new Error("Sign in first") }
+    if (reply.status === 401) {
+        if (state.dirty) throw new Error("Your session has ended. Sign in again in another tab, then save here.")
+        location.href = "/"; throw new Error("Sign in first")
+    }
     let data = null
     try { data = await reply.json() } catch { /* no body */ }
     if (!reply.ok) throw new Error(data && data.error || (reply.status === 403 ? "Your account may not change blueprints" : `Request failed (${reply.status})`))
@@ -21,7 +24,28 @@ async function call(method, path, body, extra = {}) {
 }
 
 function status(text, tone = "") { const pill = $("status"); pill.textContent = text; pill.className = "pill " + tone; pill.title = text }
-function touch() { state.dirty = true; status("Unsaved changes", "warn") }
+// Each change keeps the version before it, so it can be undone. Typing counts as one change until it pauses.
+function touch() {
+    const now = JSON.stringify(state.doc), time = Date.now()
+    if (now !== state.latest) {
+        const typing = window.event?.type === "input"
+        if (!typing || !state.typing || time - state.changed > 1000 || !state.past.length) { state.past.push(state.latest); if (state.past.length > 100) state.past.shift() }
+        state.latest = now; state.changed = time; state.typing = typing
+    }
+    $("undo").disabled = !state.past.length
+    state.dirty = true; status("Unsaved changes", "warn")
+}
+function undo() {
+    if (!state.past.length) return
+    const saved = {id: state.doc.id, revision: state.doc.revision}
+    state.doc = JSON.parse(state.past.pop()); state.typing = false
+    // The server's id and revision belong to the last save, not to the version being brought back.
+    for (const key of ["id", "revision"]) if (saved[key] === undefined) delete state.doc[key]; else state.doc[key] = saved[key]
+    state.latest = JSON.stringify(state.doc)
+    if (state.selected && !step(state.selected)) state.selected = null
+    $("undo").disabled = !state.past.length
+    state.dirty = true; status("Unsaved changes", "warn"); render()
+}
 function uuid() { return crypto.randomUUID() }
 
 // ----- document helpers
@@ -37,6 +61,17 @@ function title(item) {
 function outcomeText(item, name) { const known = kindOf(item); return (known && known.outcome_labels && known.outcome_labels[name]) || name }
 function outcomes(item) {
     const known = kindOf(item), names = known ? [...known.outcomes] : []
+    const settings = item.settings || {}
+    const chosen = item.element === "logic.matches" ? (settings.match_conditions || []).length + 1
+        : item.element === "docker.run" ? (settings.additional_outputs || []).length + 1
+        : known && known.settings.some(field => field.name === "outputs") && settings.outputs
+    if (Number.isInteger(chosen) && chosen > 0) {
+        // The step's own settings say how many outcomes it has. One that still has a route stays visible, so it can be removed.
+        const routed = Object.keys(item.routes || {}).map(key => names.includes(key) ? names.indexOf(key) + 1 : Number(key) || 0)
+        const count = Math.min(255, Math.max(chosen, ...routed))
+        while (names.length < count) names.push(String(names.length + 1))
+        return names.slice(0, count)
+    }
     const wanted = Number.isInteger(item.outcomes) ? item.outcomes : names.length
     for (const key of Object.keys(item.routes || {})) if (!names.includes(key) && /^\d+$/.test(key)) while (names.length < Number(key)) names.push(String(names.length + 1))
     while (names.length < wanted) names.push(String(names.length + 1))
@@ -289,7 +324,7 @@ function shown(field, settings) {
 function words(name) { const text = name.replace(/([a-z0-9])([A-Z])/g, "$1 $2").replace(/_/g, " "); return text.charAt(0).toUpperCase() + text.slice(1) }
 function control(item, field) {
     const settings = item.settings || (item.settings = {}), value = settings[field.name]
-    const set = next => { if (next === undefined) delete settings[field.name]; else settings[field.name] = next; touch(); if (state.view !== "canvas") render(); else drawFields(item) }
+    const set = next => { if (next === undefined) delete settings[field.name]; else settings[field.name] = next; touch(); if (state.view !== "canvas" || field.name === "outputs") render(); else drawFields(item) }
     const quiet = next => { if (next === undefined) delete settings[field.name]; else settings[field.name] = next; touch() }
     if (field.options) {
         const choice = el("select", {onchange: () => set(field.options[choice.selectedIndex - offset].value)}), offset = field.options.some(option => option.value === value) ? 0 : 1
@@ -330,7 +365,10 @@ function drawFields(item) {
     const settings = item.settings || {}, fields = known ? known.settings.filter(field => shown(field, settings)) : []
     const active = document.activeElement && document.activeElement.dataset ? document.activeElement.dataset.field : null
     host.replaceChildren(...fields.map(field => {
-        const input = control(item, field), flag = field.kind === "flag" && !field.options
+        const input = control(item, field)
+        // These lists decide how many outcomes the step has.
+        if (["match_conditions", "additional_outputs"].includes(field.name)) input.addEventListener("change", () => render())
+        const flag = field.kind === "flag" && !field.options
         const focus = input.matches("input,select,textarea") ? input : input.querySelector("input,textarea"); if (focus) focus.dataset.field = field.name
         return flag ? el("label", {className: "field flag"}, input, el("span", {}, el("span", {textContent: words(field.name), style: "font-weight:600"}), el("em", {textContent: field.help || "", style: "display:block;font-style:normal;color:var(--muted);font-size:12.5px"})))
             : el("label", {className: "field"}, el("span", {textContent: words(field.name)}), input, field.help ? el("em", {textContent: field.help}) : null)
@@ -351,7 +389,18 @@ function inputsPanel(doc, drop) {
         const kind = el("select", {onchange: () => { entry[key] = kinds[kind.selectedIndex][0]; touch(); drawInspector() }})
         kinds.forEach(([value, label]) => kind.append(el("option", {textContent: label, selected: value === current})))
         const parts = [text(entry, "name", "Name"), el("label", {className: "field"}, el("span", {textContent: "Kind"}), kind), text(entry, "help", "Help")]
-        if (drop) parts.push(text(entry, "variable", "Variable", "Name the steps read it by"))
+        if (drop) {
+            parts.push(text(entry, "variable", "Variable", "Name the steps read it by"))
+            const extra = (key, value) => { const data = {...entry.data}; if (value === undefined) delete data[key]; else data[key] = value
+                if (Object.keys(data).length) entry.data = data; else delete entry.data; touch() }
+            const whole = (key, label) => el("input", {type: "number", step: 1, placeholder: label, value: entry.data?.[key] ?? "",
+                oninput: event => extra(key, event.target.value === "" ? undefined : Math.trunc(Number(event.target.value)))})
+            if (current === "choice" || current === "radio") parts.push(el("label", {className: "field"}, el("span", {textContent: "Options"}), el("textarea", {rows: 3, placeholder: "One per line: Label, Label|value or Label|value|tokens",
+                value: (entry.data?.options || []).map(option => [option.name, ...(option.value !== option.name || option.tokens ? [option.value] : []), ...(option.tokens ? [option.tokens] : [])].join("|")).join("\n"),
+                oninput: event => { const options = event.target.value.split("\n").map(line => line.trim()).filter(Boolean).map(line => { const [name, value, tokens] = line.split("|").map(part => part.trim())
+                    return {name, value: value ?? name, ...(/^\d+$/.test(tokens || "") && Number(tokens) ? {tokens: Number(tokens)} : {})} }); extra("options", options.length ? options : undefined) }})))
+            if (current === "number" || current === "slider") parts.push(el("div", {className: "row"}, whole("min", "Min"), whole("max", "Max")))
+        }
         else {
             if (current === "choice") parts.push(el("label", {className: "field"}, el("span", {textContent: "Options"}), el("textarea", {rows: 3, placeholder: "One per line, or Label|value",
                 value: (entry.options || []).join("\n"), oninput: event => change(entry, "options", event.target.value.split("\n").map(line => line.trim()).filter(Boolean))})))
@@ -362,7 +411,7 @@ function inputsPanel(doc, drop) {
             else parts.push(el("label", {className: "field"}, el("span", {textContent: "Default"}), el("input", {type: current === "integer" || current === "slider" ? "number" : "text", value: entry.default ?? "",
                 oninput: event => change(entry, "default", event.target.value === "" ? undefined : current === "integer" || current === "slider" ? Number(event.target.value) : event.target.value)})))
         }
-        parts.push(el("button", {className: "quiet danger", textContent: "Remove input", onclick: () => { list.splice(position, 1); if (!list.length) delete doc[slot]; touch(); drawInspector() }}))
+        parts.push(el("button", {className: "quiet danger", textContent: drop ? "Remove field" : "Remove input", onclick: () => { list.splice(position, 1); if (!list.length) delete doc[slot]; touch(); drawInspector() }}))
         return el("div", {className: "input-row", style: "border-top:1px solid var(--line);padding-top:10px;margin-top:10px"}, ...parts)
     })
     return [el("h2", {textContent: drop ? "Form fields" : "Inputs"}),
@@ -414,6 +463,7 @@ function render() {
 }
 function show(doc) {
     state.doc = doc; doc.steps = doc.steps || []; state.selected = null; state.dirty = false; state.problems = new Map()
+    state.past = []; state.latest = JSON.stringify(doc); $("undo").disabled = true
     $("checks").replaceChildren(); history.replaceState(null, "", doc.id ? "#" + doc.id : "#")
     status(doc.id ? `Saved · revision ${doc.revision ?? 1}` : "New blueprint", doc.id ? "good" : ""); render()
     $("stage").scrollTo(0, 0)
@@ -434,14 +484,22 @@ async function load(id) {
     try { show(await call("GET", "/blueprints/" + encodeURIComponent(id))) } catch (error) { status(error.message, "bad") }
 }
 async function save() {
+    if (state.saving) return
     const found = showChecks(false)
     if (found.some(item => !item.id)) return status(found.find(item => !item.id).text, "bad")
-    status("Saving…")
+    status("Saving…"); state.saving = $("save").disabled = true
     try {
-        const selected = state.selected, saved = await call("POST", "/blueprints", state.doc,
+        const doc = state.doc, sent = JSON.stringify(doc), selected = state.selected, stage = $("stage"), place = [stage.scrollLeft, stage.scrollTop]
+        const saved = await call("POST", "/blueprints", state.doc,
             state.doc.id && Number.isInteger(state.doc.revision) ? {"X-Blueprint-Revision": String(state.doc.revision)} : {})
-        show(saved); if (selected && step(selected)) select(selected)
-    } catch (error) { status(error.message, "bad") }
+        if (state.doc.id !== doc.id) return // another blueprint was opened meanwhile
+        if (JSON.stringify(state.doc) !== sent) {
+            // Something changed while the save was on its way: keep it, on top of the revision just saved.
+            state.doc.id = saved.id; state.doc.revision = saved.revision
+            state.latest = JSON.stringify(state.doc); history.replaceState(null, "", "#" + saved.id); $("remove").disabled = false
+            status("Saved · newer changes not saved yet", "warn")
+        } else { show(saved); if (selected && step(selected)) select(selected); stage.scrollTo(...place) }
+    } catch (error) { status(error.message, "bad") } finally { state.saving = $("save").disabled = false }
 }
 async function start() {
     canvasEvents()
@@ -468,6 +526,7 @@ async function start() {
         } catch (error) { status(error.message, "bad") }
     })
     $("tidy").addEventListener("click", tidy)
+    $("undo").addEventListener("click", undo)
     $("check").addEventListener("click", async () => {
         const found = showChecks(true)
         status(found.length ? `${found.length} thing${found.length === 1 ? "" : "s"} to look at` : "Checks passed", found.length ? "warn" : "good"); render()
@@ -479,7 +538,7 @@ async function start() {
         } catch (error) { $("checks").replaceChildren(el("div", {textContent: "• " + error.message})); status("1 thing to look at", "warn") }
     })
     $("name").addEventListener("input", event => { state.doc.name = event.target.value; touch() })
-    $("kind").addEventListener("change", event => { state.doc.kind = event.target.value; touch() })
+    $("kind").addEventListener("change", event => { state.doc.kind = event.target.value; touch(); render() })
     $("enabled").addEventListener("change", event => { state.doc.enabled = event.target.checked; touch() })
     $("tabs").addEventListener("click", event => { const view = event.target.dataset && event.target.dataset.view; if (view) { state.view = view; render() } })
     $("export").addEventListener("click", () => {
@@ -503,8 +562,15 @@ async function start() {
     })
     addEventListener("keydown", event => {
         if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "s") { event.preventDefault(); save(); return }
+        const typing = event.target.closest?.("input:not([type=checkbox]),textarea")
+        if ((event.ctrlKey || event.metaKey) && !event.shiftKey && event.key.toLowerCase() === "z" && !typing) { event.preventDefault(); undo(); return }
         if (event.key === "Escape") $("list").hidden = true
-        if ((event.key === "Delete" || event.key === "Backspace") && state.selected && !event.target.closest("input,textarea,select")) { event.preventDefault(); removeStep(state.selected) }
+        if ((event.key === "Delete" || event.key === "Backspace") && state.selected && (event.target === document.body || event.target.closest?.("#stage")) && !event.target.closest("input,textarea,select")) { event.preventDefault(); removeStep(state.selected) }
+    })
+    addEventListener("hashchange", async () => {
+        const id = location.hash.slice(1)
+        if (!id || id === state.doc.id) return
+        if (leave()) await load(id); else history.replaceState(null, "", state.doc.id ? "#" + state.doc.id : "#")
     })
     addEventListener("click", event => { if (!event.target.closest("#list,#open")) $("list").hidden = true })
     addEventListener("beforeunload", event => { if (state.dirty) event.preventDefault() })

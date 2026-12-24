@@ -422,8 +422,7 @@ async function editBackups() {
             row.append(make('h3', `${item.kind} · ${date(item.created)}`),
                 make('p', [item.format ? item.format + ' ' + item.version : item.version || 'Version unavailable',
                     size + ' MiB', quantity(counts.files, 'file record'),
-                    quantity(counts.flows, 'flow'), counts.libraries === 1 ? '1 library' : counts.libraries + ' libraries',
-                    quantity(counts.plugins, 'plugin')].join(' · ')),
+                    quantity(counts.flows, 'blueprint'), counts.libraries === 1 ? '1 library' : counts.libraries + ' libraries'].join(' · ')),
                 download, ' ', restore, ' ', remove)
             results.append(row)
         }

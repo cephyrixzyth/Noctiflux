@@ -108,5 +108,26 @@ class BlueprintTests(unittest.TestCase):
                          {"destination_path": "{library.path}/{file.stem}", "additional_files": ["{file.size}"]})
         self.assertEqual(blueprint.decode(saved)["steps"][-1]["settings"], doc["steps"][-1]["settings"])
 
+    def test_settings_decide_how_many_outcomes_a_step_has(self):
+        entry = {"key": "{file.name}", "value": "clip"}
+        for element, settings, count in (
+                ("logic.if_text", {"outputs": 4, "variable": "kind", "options": ["a", "b", "c"]}, 4),
+                ("logic.random", {"outputs": 5}, 5),
+                ("function.javascript", {"outputs": 3, "code": "return 3;"}, 3),
+                ("logic.matches", {"match_conditions": [entry, entry]}, 3),
+                ("docker.run", {"image": "tool", "additional_outputs": ["other"]}, 2)):
+            # The count kept from an earlier save must not win over the settings.
+            for earlier in ({}, {"outcomes": 9}):
+                with self.subTest(element=element, earlier=earlier):
+                    doc = blueprint.decode({"format": "noctiflux.blueprint", "name": "Outcomes", "steps": [
+                        {"id": "3f0c5f0e-6a3c-4d53-9d0a-0b7f7a3f1c01", "element": "file.input",
+                         "routes": {"Done": "3f0c5f0e-6a3c-4d53-9d0a-0b7f7a3f1c02"}},
+                        {"id": "3f0c5f0e-6a3c-4d53-9d0a-0b7f7a3f1c02", "element": element, "settings": settings,
+                         "routes": {str(count): "3f0c5f0e-6a3c-4d53-9d0a-0b7f7a3f1c03"}, **earlier},
+                        {"id": "3f0c5f0e-6a3c-4d53-9d0a-0b7f7a3f1c03", "element": "flow.complete"}]})
+                    self.assertEqual(doc["steps"][1]["outputs"], count)
+                    self.assertFalse(compiled(doc).get("nativeDraft"), compiled(doc).get("diagnostics"))
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -401,11 +401,16 @@
         if (!host) return;
         if (!mounted) { mount(host); mounted = true; }
         byId('lib-rescan-all').hidden = !consoleArea(data,'Libraries',data.role === 'admin');
-        const list = byId('lib-list');
-        list.replaceChildren();
+        // Only what a row shows: the choices behind a blueprint or formula name count too.
+        redraw(byId('lib-list'), data.libraries || [], () => rows(data),
+            [data.role, data.permissions, flowChoices(data).map(f => [f.id, f.name]), (data.libraryFormulas || data.formulas || []).map(f => [f.uid, f.name])]);
+    };
+    function rows(data) {
+        const list = document.createDocumentFragment();
         for (const lib of data.libraries || []) {
             const row = document.createElement('div');
             row.className = 'item';
+            row.dataset.row = lib.id;
             const title = document.createElement('strong');
             title.textContent = lib.name;
             const summary = document.createElement('small');
@@ -421,6 +426,7 @@
             }));
             list.append(row);
         }
-        if (!list.children.length) list.textContent = 'No watched folders yet.';
-    };
+        if (!list.children.length) list.append('No watched folders yet.');
+        return [...list.childNodes];
+    }
 })();

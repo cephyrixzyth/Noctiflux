@@ -27,7 +27,7 @@
     controls.style.cssText='display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:12px'
     const filter = (name, type) => {
       const label = tag('label', name), field = tag(type)
-      label.append(field); controls.append(label); field.addEventListener('input', update)
+      label.append(field); controls.append(label); field.addEventListener('input', ()=>update())
       return field
     }
     const search = filter('Filename', 'input'), state = filter('Status', 'select')
@@ -327,8 +327,9 @@
     details.append(pie,table)
     return details
   }
-  function update() {
+  function update(keep=false) {
     const {search,state,flow,days,metrics,breakdown} = views
+    const open=new Set(keep===true?[...breakdown.querySelectorAll('details[open]>summary')].map(summary=>summary.textContent):[])
     const term=search.value.toLocaleLowerCase(), cutoff=Date.now()-Number(days.value)*86400000
     const from=views.finishedFrom.valueAsNumber, through=views.finishedThrough.valueAsNumber
     views.finishedThrough.min=views.finishedFrom.value
@@ -464,7 +465,10 @@
       }
       if(resolutions.size)breakdown.append(tag('li','Resolution (jobs) · '+[...resolutions].sort((a,b)=>b[1]-a[1]).map(([k,v])=>k+' ('+v+')').join(', ')))
     } else breakdown.append(tag('li', 'No measured '+(views.side.value==='input_media'?'input':'output')+' media in this selection.'))
-    views.page=0;drawPage()
+    for(const detail of breakdown.querySelectorAll('details'))if(open.has(detail.querySelector('summary')?.textContent))detail.open=true
+    // New records must not send a reader back to the first page.
+    views.page=keep===true?Math.min(views.page||0,Math.max(0,Math.ceil(fileRows().length/15)-1)):0
+    drawPage()
   }
   function fileRows(){
     return views.fileView.value==='files'?matching.filter(job=>['Complete','Failed'].includes(job.status))
@@ -1117,6 +1121,6 @@
     options(views.state,[...new Set(records.map(r=>r.status))].sort(),'Every status')
     options(views.agent,[...new Set(records.map(r=>r.agent).filter(Boolean))].sort(),'All agents')
     options(views.flow,[...new Set(records.map(r=>r.flow))].sort(),'Every blueprint')
-    update()
+    update(true)
   }
 })()
