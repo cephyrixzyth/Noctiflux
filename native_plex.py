@@ -3,11 +3,12 @@ import json
 import ssl
 import unicodedata
 import media_connections
+from http.client import HTTPException
 from urllib.parse import quote
 from urllib.request import Request
 from xml.etree import ElementTree
 
-from outbound_guard import urlopen
+from outbound_guard import reason, urlopen
 
 UPDATER="plex.refresh"
 ANALYZE="plex.analyze"
@@ -55,10 +56,11 @@ def select_section(sections, directory):
     return best
 
 
-def execute(kind,model,path,is_directory):
+def execute(kind,model,path,is_directory,log=lambda message: None):
     server, token, mappings = media_connections.resolve("Plex", model)
     server = server.strip().rstrip("/")
     if not server.startswith(("http://","https://")) or not token.strip():
+        log("Warning: Plex needs a server address and an access token")
         return 2
     normalized=path.replace(chr(92),"/")
     directory=path if is_directory else normalized.rpartition("/")[0]
@@ -90,13 +92,15 @@ def execute(kind,model,path,is_directory):
                             matches.append(item.get("ratingKey"))
                 elif item.get("key") and depth < 10:
                     matches.extend(matching_keys(item["key"], depth + 1, target))
-        except (OSError, ValueError, AttributeError, TypeError, ElementTree.ParseError):
+        except (OSError, HTTPException, ValueError, AttributeError, TypeError, ElementTree.ParseError) as error:
+            log("Warning: Could not read a Plex library: " + reason(error))
             return []
         return matches
     try:
         sections=container(request("library/sections")).get("Directory") or []
         section = select_section(sections, directory)
         if section is None:
+            log("Info: No Plex library contains " + directory)
             return 2
         route = "library/sections/" + quote(str(section.get("key") or ""), safe="")
         if kind==UPDATER:
@@ -105,8 +109,11 @@ def execute(kind,model,path,is_directory):
             target = (directory + "/" + normalized.rpartition("/")[2]).replace(chr(92), "/").casefold()
             keys = matching_keys(route+"/all?includeCollections=1&includeAdvanced=1", 0, target)
             key = keys[0] if keys else None
-            if not key:return 2
+            if not key:
+                log("Info: Plex does not list this file")
+                return 2
             request("library/metadata/"+quote(str(key),safe="")+"/analyze","PUT")
         return 1
-    except (OSError,ValueError,ElementTree.ParseError):
+    except (OSError,HTTPException,ValueError,ElementTree.ParseError) as error:
+        log("Warning: Could not reach Plex: " + reason(error))
         return 2

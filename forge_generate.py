@@ -3,6 +3,7 @@ import json
 import math
 import os
 from pathlib import Path
+import re
 import subprocess
 import sys
 
@@ -19,30 +20,38 @@ FILLERS = frozenset((
 ))
 
 
-def translate_line(text, source, target):
+CUE_HEADER = re.compile(r"^[0-9]+\n[0-9:,]+ --> [0-9:,]+$", re.M)
+
+
+def translate_lines(texts, source, target):
+    """Translate every line with one helper process. A line without a translation comes back as None."""
     from native_builder import original_language_codes
 
     if not target or not source or source == target:
-        return text
+        return texts
     source_code = original_language_codes(source)[1]
     target_code = original_language_codes(target)[1]
     configured = os.environ.get("NOCTIFLUX_FORGE_ARGOS_PYTHON")
     interpreter = Path(configured) if configured else subtitle_ops.TOOLS / "forge-argos/bin/python"
     if configured or interpreter.is_file():
+        # The Forge service limits the whole task.
         completed = subprocess.run(
-            [interpreter, Path(__file__).with_name("forge_argos.py")], timeout=600,
-            input=json.dumps([text, source_code, target_code]), capture_output=True, text=True,
+            [interpreter, Path(__file__).with_name("forge_argos.py")], timeout=86400,
+            input=json.dumps([texts, source_code, target_code]), capture_output=True, text=True,
         )
         if completed.returncode:
             raise ValueError("Argos subtitle translation failed")
         output = json.loads(completed.stdout)
         if "error" in output:
             raise ValueError(output["error"])
-        return output["translation"]
-    wrapped = subtitle_ops.srt([(0, 5, text)])
-    translated = subtitle_ops.translate_text(wrapped, source_code, target_code).strip()
-    body = " ".join(translated.split("\n\n")[0].splitlines()[2:]).strip()
-    return body or text
+        translations = output["translations"]
+    else:
+        wrapped = subtitle_ops.srt([(index, index + .5, " ".join(text.split())) for index, text in enumerate(texts)])
+        translated = subtitle_ops.translate_text(wrapped, source_code, target_code).strip()
+        translations = [" ".join(cue.split()) or None for cue in CUE_HEADER.split(translated)[1:]]
+    if len(translations) != len(texts):
+        raise ValueError("The subtitle translation returned a different number of lines")
+    return translations
 
 
 def track(lines, language, kind):
@@ -67,28 +76,39 @@ def track(lines, language, kind):
 def build_tracks(lines, classified, previous, target, full, forced, translator, *, task_log=None):
     from native_builder import original_language_codes
 
-    full_lines, forced_lines = [], []
-    translations = {}
-    translated_lines = 0
-    for (start, end, text), language in zip(lines, classified, strict=True):
+    spoken, waiting = [], {}
+    for (_, _, text), language in zip(lines, classified, strict=True):
         if language:
             previous = original_language_codes(language)[0]
-        if text.strip().strip(".!?\"'").casefold() in FILLERS or not previous or previous == target:
-            if full:
-                full_lines.append((start, end, text))
-            continue
-        key = text, previous, target
+        direct = (not text.strip() or text.strip().strip(".!?\"'").casefold() in FILLERS
+                  or not previous or previous == target)
+        spoken.append(None if direct else previous)
+        if not direct:
+            waiting.setdefault(previous, {})[text] = None
+    problem = None
+    for language, translations in waiting.items():
         try:
-            if key not in translations:
-                translations[key] = translator(*key)
-            translated = translations[key]
-        except (ValueError, OSError, subprocess.SubprocessError):
-            continue
-        translated_lines += 1
+            translations.update(zip(list(translations), translator(list(translations), language, target), strict=True))
+        except (ValueError, OSError, subprocess.SubprocessError) as error:
+            problem = problem or error
+            if task_log:
+                task_log(f"Could not translate the {language} lines: {error}")
+
+    full_lines, forced_lines = [], []
+    translated_lines = understood = 0
+    for (start, end, text), language in zip(lines, spoken, strict=True):
+        translated = waiting[language][text] if language else None
+        if translated:
+            translated_lines += 1
+        elif language is None:
+            understood += 1
         if full:
-            full_lines.append((start, end, translated))
-        if forced:
+            # An untranslated line still tells the viewer that someone speaks.
+            full_lines.append((start, end, translated or text))
+        if forced and translated:
             forced_lines.append((start, end, translated))
+    if problem and not translated_lines and not (full and understood):
+        raise ValueError(f"Could not translate the subtitles: {problem}")
     if task_log and translated_lines:
         task_log(f"Translated {translated_lines} non-target subtitle line(s) to {target}.")
     tracks = [value for value in (track(full_lines, target, "full"), track(forced_lines, target, "forced"))
@@ -138,7 +158,7 @@ def generate(audio, fields, data, settings, progress, *, task_log=None):
                     print("Detected segment language table:\n" + table, file=sys.stderr)
             if task_log:
                 task_log(f"Step 3: Building subtitle tracks for target language {requested_target}...")
-            return build_tracks(lines, classified, previous, target_code, full, forced, translate_line, task_log=task_log)
+            return build_tracks(lines, classified, previous, target_code, full, forced, translate_lines, task_log=task_log)
     except (OSError, ValueError, subprocess.SubprocessError) as error:
         if task_log:
             task_log(f"Failed to generate subtitles: {error}")

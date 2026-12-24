@@ -682,7 +682,8 @@ def start_backfill(db, data):
                 backfill(db,data)
                 return
             except sqlite3.OperationalError as exc:
-                if getattr(exc,"sqlite_errorcode",None) not in (sqlite3.SQLITE_BUSY, sqlite3.SQLITE_LOCKED):
+                # Extended codes such as SQLITE_BUSY_SNAPSHOT keep the plain code in the low byte.
+                if (getattr(exc,"sqlite_errorcode",None) or 0) & 0xFF not in (sqlite3.SQLITE_BUSY, sqlite3.SQLITE_LOCKED):
                     raise
                 time.sleep(1)
     worker = threading.Thread(target=run, name="report-migration", daemon=True)

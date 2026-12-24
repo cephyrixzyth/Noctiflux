@@ -625,7 +625,11 @@ def delete_working_file(path):
 
 @contextmanager
 def directory_fd(path):
-    parts = absolute(str(path)).parts[1:]
+    path = absolute(str(path))
+    if path in mappings().values():
+        # The operator chose this folder, so a link on the way to it is deliberate. Links below it are still refused.
+        path = Path(os.path.realpath(path))
+    parts = path.parts[1:]
     with ExitStack() as stack:
         fd = os.open("/",DIRECTORY)
         stack.callback(os.close,fd)

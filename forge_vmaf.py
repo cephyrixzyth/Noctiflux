@@ -36,8 +36,10 @@ class Request:
 
     def filter_graph(self, threads):
         size, model = ("3840x2160", "vmaf_4k_v0.6.1") if self.four_k else ("1920x1080", "vmaf_v0.6.1")
-        prepare = (f"fps={self.fps},scale={size}:flags=bicubic,format={self.pixel_format},"
-                   "setpts=PTS-STARTPTS,settb=AVTB")
+        prepare = ",".join([
+            *([f"fps={self.fps}"] if self.fps else []), f"scale={size}:flags=bicubic",
+            *([f"format={self.pixel_format}"] if self.pixel_format.strip() else []),
+            "setpts=PTS-STARTPTS,settb=AVTB"])
         return (f"[0:v]{prepare}[dist];[1:v]{prepare}[ref];"
                 f"[dist][ref]libvmaf=shortest=true:ts_sync_mode=nearest:n_threads={threads}:model=version={model}")
 
@@ -124,7 +126,7 @@ def measure(request, threads, progress=None, total=None, *, open_process=None, t
             [executable, "-hide_banner", *transcoded, *source, *outputs]))
     command = [executable, "-hide_banner", "-nostdin", *INPUT_OPTIONS, *transcoded, *INPUT_OPTIONS, *source, *outputs]
     try:
-        result = ffmpeg_with_progress(command, elapsed=observe, timeout=3600, stats_period=.25, error_tail=65536,
+        result = ffmpeg_with_progress(command, elapsed=observe, timeout=86400, stats_period=.25, error_tail=65536,
                                       stdout_chunk=stdout.extend, open_process=open_process)
     except (OSError, subprocess.TimeoutExpired):
         raise ValueError("Failed to compute VMAF") from None

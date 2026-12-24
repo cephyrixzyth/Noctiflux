@@ -1,4 +1,5 @@
 """Offline subtitle image recognition, transcription and text language identification."""
+import agent_workspace
 import child_process
 import json
 import os
@@ -24,8 +25,14 @@ def run(args):
     return proc.stdout
 
 
+def translation_models():
+    """The folder of installed subtitle translation models, with the other local tools."""
+    beside = Path(__file__).resolve().parent.parent / "tools/translation"
+    return beside if beside.is_dir() else TOOLS / "translation"
+
+
 def translate_text(text,source,target):
-    root = Path(__file__).resolve().parent.parent / "tools/translation"
+    root = translation_models()
     if not all(isinstance(code,str) and re.fullmatch("[a-z]{2,3}",code) for code in (source,target)):
         raise ValueError(f"No installed subtitle translation model for {source} to {target}")
     if not (root/f"{source}_{target}"/"model").is_dir():
@@ -240,7 +247,7 @@ def forced_speech(wav, transcript, target):
             target_code = original_language_codes(target)[1]
             if not all(re.fullmatch("[a-z]{2,3}",code) for code in (source_code,target_code)):
                 raise ValueError("Unsupported forced subtitle language")
-            models = Path(__file__).resolve().parent.parent / "tools/translation"
+            models = translation_models()
             via_english = (target_code != "en" and source_code != "en" and
                            not (models/f"{source_code}_{target_code}"/"model").is_dir() and
                            (models/f"en_{target_code}"/"model").is_dir())
@@ -338,7 +345,7 @@ def process(task,path,*,forced_language=None,recognizer=None):
         if path.stat().st_size > 16 * 1024**2:
             raise ValueError("Subtitle text exceeds 16 MiB")
         return identify(path.read_text(encoding="utf-8-sig"))
-    with tempfile.TemporaryDirectory() as directory:
+    with agent_workspace.scratch(path) as directory:
         root=Path(directory)
         if task=="subtitle-pgs":
             with path.open("rb") as f:raw=f.read(2)==b"PG"

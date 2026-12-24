@@ -35,6 +35,7 @@ import forge_service
 from forge_worker_key import WorkerKey
 
 MAX_BYTES = 16 * 1024**3
+STATUS_ATTEMPTS = 5
 CAPACITY = threading.BoundedSemaphore(2)
 EVENT_CLIENTS = threading.BoundedSemaphore(32)
 TASKS = {'loudness','vmaf','subtitle-translation','subtitle-sync'} | subtitle_ops.TASKS
@@ -888,21 +889,38 @@ def forge_request(config, task, options, paths, job, *, audio_as_flac=False):
     submitted = forge_call(config,"POST",f"/remote/task/{FORGE_TASKS[task]}?{query}",agent,
                            body=payload,optional=True,cancelled=cancelled)
     route = "/remote/task/"+str(UUID(submitted["id"]))
-    deadline = time.monotonic()+(3600 if task in ("subtitle-pgs","subtitle-speech","vmaf") else 600)
+    # Waiting in the queue and reported progress do not count against a task.
+    patience = 3900 if task in ("subtitle-pgs","subtitle-speech","vmaf") else 1200
+    deadline = time.monotonic()+patience
+    last_day = time.monotonic()+86400
+    seen = None
+    unanswered = 0
     try:
         while True:
             check_cancelled(cancelled)
-            if time.monotonic()>=deadline:
+            if time.monotonic()>=min(deadline,last_day):
                 raise TimeoutError("Forge task timed out")
-            status = forge_call(config,"GET",route+"?format=noctiflux",agent,cancelled=cancelled)
+            try:
+                status = forge_call(config,"GET",route+"?format=noctiflux",agent,cancelled=cancelled)
+                state = str(status["status"]).casefold()
+                unanswered = 0
+            except (ValueError,KeyError):
+                # The task may still be running. Give up only when the service stays silent.
+                unanswered += 1
+                if unanswered>=STATUS_ATTEMPTS:
+                    raise ValueError("Forge stopped answering") from None
+                time.sleep(unanswered)
+                continue
             check_cancelled(cancelled)
-            state = str(status["status"]).casefold()
+            if state in ("0","queued","pending") or status.get("progress")!=seen:
+                seen = status.get("progress")
+                deadline = time.monotonic()+patience
             if state in ("2","complete","completed","success","succeeded"):
                 break
             if state not in ("0","1","queued","running","processing","pending"):
                 break
             time.sleep(.3)
-    except (InterruptedError,TimeoutError):
+    except (InterruptedError,TimeoutError,ValueError):
         try:
             forge_call(config,"POST",route+"/cancel",agent,timeout=2)
         except ValueError:

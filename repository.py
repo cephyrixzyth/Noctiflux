@@ -475,8 +475,8 @@ def publish(con,obj,*,mime_type=None,verify_supplied_digest=True):
     name=text_name(obj["name"])
     row=con.execute("SELECT id FROM repository_items WHERE kind=? AND name=?",(kind,name)).fetchone()
     key=row[0] if row else con.execute(
-        "INSERT INTO repository_items(kind,name,resource_uid) VALUES(?,?,?)",
-        (kind,name,str(uuid.uuid4()) if kind=="resource" else None)).lastrowid
+        "INSERT INTO repository_items(kind,name,resource_uid) VALUES(?,?,?) RETURNING id",
+        (kind,name,str(uuid.uuid4()) if kind=="resource" else None)).fetchone()[0]
     current=con.execute("SELECT COALESCE(MAX(version),0) FROM repository_versions WHERE item=?",(key,)).fetchone()[0]
     if type(obj.get("expected"))!=int or obj["expected"]!=current:
         raise ValueError("Repository version changed. Refresh and retry.")

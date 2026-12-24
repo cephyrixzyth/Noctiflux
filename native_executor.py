@@ -6,8 +6,8 @@ import subprocess
 import queue
 import threading
 import time
-import signal
 
+import child_process
 from native_variables import expand
 
 KIND = "run.program"
@@ -26,6 +26,11 @@ def outputs(model):
 
 def process_arguments(text):
     """Split ProcessStartInfo.Arguments using double-quote and backslash rules."""
+    return [argument for argument, _, _ in argument_spans(text)]
+
+
+def argument_spans(text):
+    """Each argument with the start and end of the text it was read from."""
     result = []
     index = 0
     while index < len(text):
@@ -33,6 +38,7 @@ def process_arguments(text):
             index += 1
             continue
         argument = []
+        first = index
         quoted = False
         while index < len(text) and (quoted or text[index] not in " \t"):
             start = index
@@ -54,11 +60,32 @@ def process_arguments(text):
                 if index < len(text) and (quoted or text[index] not in " \t"):
                     argument.append(text[index])
                     index += 1
-        result.append("".join(argument))
+        result.append(("".join(argument), first, index))
     return result
 
 
-def capture(argv, cwd, timeout, log):
+def expanded_arguments(template, variables):
+    """Fill in variables and split the result into arguments.
+
+    A quoted argument is one argument whatever its variables hold, so a file name that contains
+    a quotation mark cannot add options. Text outside quotes may expand to several arguments.
+    """
+    result = []
+    position = 0
+    def unquoted(end):
+        result.extend(process_arguments(expand(template[position:end], variables, strip_missing=False)))
+
+    for argument, start, end in argument_spans(template):
+        if '"' not in template[start:end]:
+            continue
+        unquoted(start)
+        result.append(expand(argument, variables, strip_missing=False) if "{" in argument else argument)
+        position = end
+    unquoted(len(template))
+    return result
+
+
+def capture(argv, cwd, timeout, log, cancelled=None):
     events = queue.Queue()
     def read_lines(stream, channel):
         try:
@@ -74,6 +101,7 @@ def capture(argv, cwd, timeout, log):
     streams = [[], []]
     with subprocess.Popen(argv, cwd=cwd, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
                           stderr=subprocess.PIPE, text=True, errors="replace", start_new_session=True) as process:
+        process.own_group = True
         readers = [threading.Thread(target=read_lines, args=(stream, channel))
                    for channel, stream in enumerate((process.stdout, process.stderr))]
         for reader in readers:
@@ -82,10 +110,16 @@ def capture(argv, cwd, timeout, log):
             previous = None
             open_streams = 2
             while open_streams:
+                if cancelled and cancelled():
+                    raise InterruptedError("Processing cancelled")
                 wait = remaining()
                 if wait == 0:
                     raise subprocess.TimeoutExpired(argv, timeout)
-                channel, line = events.get(timeout=wait)
+                try:
+                    channel, line = events.get(timeout=child_process.POLL_SECONDS if wait is None
+                                               else min(wait, child_process.POLL_SECONDS))
+                except queue.Empty:
+                    continue
                 if line is None:
                     open_streams -= 1
                     continue
@@ -95,27 +129,26 @@ def capture(argv, cwd, timeout, log):
                     streams[channel].append(line + os.linesep)
                 previous = line
             code = process.wait(timeout=remaining())
-        except (queue.Empty, subprocess.TimeoutExpired):
-            try:
-                os.killpg(process.pid, signal.SIGKILL)
-            except ProcessLookupError:
-                pass
-            raise subprocess.TimeoutExpired(argv, timeout) from None
+        except BaseException:
+            child_process.stop(process)
+            raise
         finally:
             for reader in readers:
                 reader.join()
     return code, "".join(streams[0]), "".join(streams[1])
 
 
-def execute(model, variables, directory, log):
+def execute(model, variables, directory, log, cancelled=None):
     command = expand(model.get("file_name") or "", variables)
     tools = json.loads(os.environ.get("NOCTIFLUX_EXECUTOR_COMMANDS", "{}"))
     if not isinstance(tools, dict) or not isinstance(tools.get(command), str):
         raise ValueError(f"File Executor command is not configured on this worker: {command}")
-    arguments = expand(model.get("arguments") or "", variables, strip_missing=False)
+    arguments = expanded_arguments(model.get("arguments") or "", variables)
     cwd = expand(model.get("working_directory") or "", variables) or directory
     try:
-        code, stdout, stderr = capture([tools[command], *process_arguments(arguments)], cwd, model.get("timeout"), log)
+        code, stdout, stderr = capture([tools[command], *arguments], cwd, model.get("timeout"), log, cancelled)
+    except InterruptedError:
+        raise
     except (OSError, subprocess.TimeoutExpired) as error:
         log("Error: Process failed to complete")
         raise ValueError("Process failed to complete") from error

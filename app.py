@@ -63,6 +63,7 @@ import desk_claim
 import desk_gate
 import desk_tls
 import desk_visits
+import walkthrough
 import local_accounts
 import forms_recovery
 import forms_security
@@ -81,6 +82,7 @@ import script_documents
 import public_api
 import public_files
 import signed_search_order
+import sqlite_journal
 import public_tasks
 import docker_mods
 import docker_mod_api
@@ -222,13 +224,13 @@ def sync_startup_mods():
 
 
 def apply_startup_mods():
-    with closing(db()) as con:
-        enabled = docker_mods.on_server(con)
-    if enabled:
-        try:
+    try:
+        with closing(db()) as con:
+            enabled = docker_mods.on_server(con)
+        if enabled:
             docker_mods.reconcile(current_mods, log=logging.getLogger("docker_mods").warning)
-        except (OSError, ValueError, RuntimeError) as error:
-            logging.getLogger("docker_mods").error("%s", error)
+    except (OSError, ValueError, RuntimeError, sqlite3.Error) as error:
+        logging.getLogger("docker_mods").error("%s", error)
 
 
 def watch_mods():
@@ -313,6 +315,12 @@ def release_abandoned_job(slot, error):
     key = running_jobs.pop(slot, None)
     if key is None:
         return
+    # Without a database the job would stay "Running" until a restart, and this slot could not work anyway.
+    while not record_abandoned_job(slot, key, error):
+        time.sleep(5)
+
+
+def record_abandoned_job(slot, key, error):
     try:
         with closing(db()) as con, con:
             con.execute("BEGIN IMMEDIATE")
@@ -323,8 +331,12 @@ def release_abandoned_job(slot, error):
             elif con.execute("UPDATE jobs SET status='Cancelled',stage='' WHERE id=? AND status='Stopping'",
                              (key,)).rowcount:
                 event(con, key, "Cancelled")
+    except sqlite3.Error as failure:
+        logging.getLogger("server").warning("Could not release the job of local runner %s yet: %s", slot + 1, failure)
+        return False
     except Exception:
         logging.getLogger("server").exception("Could not release the job of local runner %s", slot + 1)
+    return True
 
 
 def finish_manual_run(data, job, attempt):
@@ -1120,6 +1132,8 @@ class Handler(BaseHTTPRequestHandler):
             if path == "/my-devices":
                 return self.reply(desk_visits.listing(con, self.actor[0], getattr(self, "desk_session", None), time.time()),
                                   headers={"Cache-Control": "no-store"})
+            if path == "/walkthrough":
+                return self.reply(walkthrough.state(con, *self.actor[:2]), headers={"Cache-Control": "no-store"})
             if self.path == "/sign-in-settings":
                 if self.actor[1]!="admin": return self.send_error(403)
                 return self.reply(forms_security.settings(con), headers={"Cache-Control":"no-store"})
@@ -1207,7 +1221,7 @@ class Handler(BaseHTTPRequestHandler):
                 return audit_log.handle(self,con)
             if self.path == "/":
                 return self.reply((ROOT / "index.html").read_bytes(), "text/html; charset=utf-8")
-            if self.path in ("/graph.js", "/audit.js", "/libraries.js", "/desk.js", "/formula_editor.js", "/reporting.js", "/drop.js","/tasks.js","/interchange.js","/repository.js","/drop_forms.js","/failure_flows.js","/webhooks.js","/docker_mods.js","/flux.js","/maintenance.js","/forge.js","/agent_resources.js"):
+            if self.path in ("/graph.js", "/audit.js", "/libraries.js", "/desk.js", "/formula_editor.js", "/reporting.js", "/drop.js","/tasks.js","/interchange.js","/repository.js","/drop_forms.js","/failure_flows.js","/webhooks.js","/docker_mods.js","/flux.js","/maintenance.js","/forge.js","/agent_resources.js","/walkthrough.js"):
                 return self.reply((ROOT / self.path[1:]).read_bytes(), "text/javascript")
             if path.startswith("/events/"):
                 key = unquote(path.removeprefix("/events/"))
@@ -1282,7 +1296,15 @@ class Handler(BaseHTTPRequestHandler):
                             flow["compatibilityError"] = str(error)
                 for flow in flows:
                     flow["in_use"]=flow["id"] in in_use
-                jobs = [dict(row) for row in con.execute("""
+                # The console asks for the rows of its current queue view; without that, every job is sent.
+                in_view, wanted = "", ()
+                if params.get("jobs") == "view":
+                    wanted = tuple(row["id"] for row in queue_view["rows"]) if queue_view else ()
+                    if len(wanted) > 10000:  # Databases cap the parameters of one statement.
+                        wanted = ()
+                    else:
+                        in_view = f"AND j.id IN ({','.join('?' * len(wanted)) or 'NULL'})"
+                jobs = [dict(row) for row in con.execute(f"""
                     SELECT j.id,j.name,j.flow,j.status,j.stage,
                         COALESCE(c.forced,0) AS forced, COALESCE(c.queue_order,0) AS queue_order,
                         COALESCE(c.priority,0)+COALESCE(l.library_priority,0) AS queue_priority,
@@ -1304,8 +1326,8 @@ class Handler(BaseHTTPRequestHandler):
                     LEFT JOIN library_queue q ON q.job_id=j.id
                     LEFT JOIN libraries l ON l.id=q.library_id
                     WHERE NOT EXISTS(SELECT 1 FROM replaced_library_jobs replaced WHERE replaced.job=j.id)
-                    ORDER BY j.rowid DESC
-                """, (time.time(),))]
+                    {in_view} ORDER BY j.rowid DESC
+                """, (time.time(), *wanted))]
                 for job in jobs:
                     if job["status"] == "Running":
                         percent, info, overall = reporting.step_details(job["id"], job["status"], job["stage"])
@@ -2051,7 +2073,7 @@ class Handler(BaseHTTPRequestHandler):
                                 library_lifecycle.reset(con, [item], log, delete=action=="delete")
                                 if action == "reset":
                                     scans = {item["library_uid"]}
-                    library_lifecycle.finish(con, DATA, wake, action, scans)
+                    library_lifecycle.finish(con, DATA, wake, action, scans, db=db)
                 if queue_rescan:
                     return self.reply({"requested": len(scans), "paused": paused})
                 return self.reply({"ok":True})
@@ -2208,6 +2230,8 @@ class Handler(BaseHTTPRequestHandler):
                     if ended:
                         audit_log.observed(con, "Authentication", self.actor[0], "Devices signed out", str(ended),
                                            *self.actor, self.client_address[0])
+                elif self.path == "/walkthrough":
+                    walkthrough.mark(con, *self.actor[:2], obj.get("seen"))
                 elif self.path == "/report-schedules":
                     report_schedules.configure(con,obj)
                 elif self.path == "/media-connections":
@@ -2269,6 +2293,30 @@ class Handler(BaseHTTPRequestHandler):
             self.reply({"error": str(exc)}, code=403)
         except (ValueError, TypeError, KeyError, AttributeError) as exc:
             self.reply({"error": str(exc)}, code=400)
+        except ConnectionError:
+            raise
+        except (sqlite3.Error, OSError) as exc:
+            logging.getLogger("server").exception("Could not complete %s", self.path)
+            locked = isinstance(exc, sqlite3.OperationalError) and "locked" in str(exc)
+            self.reply({"error": "The database is busy. Try again." if locked
+                        else "The server could not complete the request. See the server log."},
+                       code=503 if locked else 500)
+
+
+def watch_leases():
+    # A worker that vanished holds its job until its lease is cleared, also when no runner is asking for work.
+    while True:
+        time.sleep(15)
+        try:
+            with closing(db()) as con:
+                if not con.execute("SELECT 1 FROM leases WHERE expires<=? LIMIT 1", (time.time(),)).fetchone():
+                    continue
+                with con:
+                    con.execute("BEGIN IMMEDIATE")
+                    remote.reap(con)
+            wake.set()
+        except Exception:
+            logging.getLogger("server").exception("Could not release expired leases")
 
 
 if __name__ == "__main__" and "--copy-db" in sys.argv[1:]:
@@ -2317,6 +2365,7 @@ if __name__ == "__main__":
             else:
                 server_upgrade_backup.before_sqlite(DATA, startup_copy=pending_switch is None)
                 server_restore.initialize(DATA, setup, reserve_filedrop=reserve_filedrop)
+                resources.enter_context(sqlite_journal.keep_open(DATA / "queue.sqlite"))
             portal = drop.start(db, DATA, wake, reserved=reserved_filedrop)
             try:
                 if seed is not None:
@@ -2349,7 +2398,7 @@ if __name__ == "__main__":
                 code = error.args[0]
             logging.getLogger("server").warning("Database switch failed (%s, code %s, %s:%s). Restoring the prior provider.",
                                                 type(error).__name__, code, Path(trace.filename).name, trace.lineno)
-            failure_message = str(error) if isinstance(error, ValueError) and "no longer supported" in str(error) else None
+            failure_message = str(error) if isinstance(error, server_database.DatabaseUnavailable) else None
             server_database_switch.complete(DATA, pending_switch, False, failure_code=code,
                                             failure_message=failure_message)
             portal = open_runtime(configured)
@@ -2358,7 +2407,7 @@ if __name__ == "__main__":
     else:
         try:
             portal = open_runtime(configured)
-        except (OSError, ValueError) as error:
+        except (OSError, ValueError, sqlite3.Error) as error:
             server.server_close()
             guard.close()
             sys.exit(str(error))
@@ -2392,6 +2441,7 @@ if __name__ == "__main__":
     Handler.library_detail_names = detail_names
     libraries.start(db, DATA, wake, detail_names=detail_names)
     refresh_runners()
+    threading.Thread(target=watch_leases, name="lease-watch", daemon=True).start()
     maintenance.start(db,server,remote.reap,wake)
     server_updates.start_monitor()
     resource_stop = threading.Event()

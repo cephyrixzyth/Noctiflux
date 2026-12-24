@@ -3,6 +3,7 @@ import sqlite3
 import tempfile
 import unittest
 from concurrent.futures import ThreadPoolExecutor
+from contextlib import contextmanager
 from pathlib import Path
 from unittest.mock import patch
 
@@ -68,3 +69,43 @@ class DockerModsTests(unittest.TestCase):
                 docker_mods.reconcile(lambda: docker_mods.manifest(self.con))
                 self.assertEqual(trace.read_text().splitlines(),
                                  ["first:install", "second:install", "second:--uninstall", "first:--uninstall"])
+
+    @contextmanager
+    def container(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            with patch.dict(os.environ, {"TRACE": str(root / "trace"), "DOTNET_RUNNING_IN_CONTAINER": "true",
+                                         "NOCTIFLUX_MOD_STATE": str(root / "state")}):
+                yield root
+
+    def test_failed_uninstall_does_not_block_later_jobs(self):
+        code = '[ "$1" = --uninstall ] && exit 9\nprintf "%s\\n" "$NAME" >> "$TRACE"'
+        broken = self.save(name="broken", code=code.replace("$NAME", "broken"), enabled=True)
+        self.save(name="later", code=code.replace("$NAME", "later"), enabled=True)
+        with self.container() as root:
+            mods = docker_mods.manifest(self.con)
+            docker_mods.reconcile(lambda: mods[:1])
+            docker_mods.delete(self.con, {broken["uid"]}, self.actor, self.ip)
+            messages = []
+            for _ in range(2):
+                docker_mods.reconcile(lambda: docker_mods.manifest(self.con), messages.append)
+            self.assertEqual((root / "trace").read_text().splitlines(), ["broken", "later"])
+            self.assertEqual(sum("exited with status 9" in message for message in messages), 1)
+
+    def test_damaged_record_applies_enabled_mods_again(self):
+        self.save(name="tool", code='printf "tool\\n" >> "$TRACE"', enabled=True)
+        with self.container() as root:
+            for content in ("", "[]", '{"x":1}'):
+                (root / "state").mkdir(exist_ok=True)
+                (root / "state/installed.json").write_text(content)
+                docker_mods.reconcile(lambda: docker_mods.manifest(self.con))
+            docker_mods.reconcile(lambda: docker_mods.manifest(self.con))
+            self.assertEqual((root / "trace").read_text().splitlines(), ["tool"] * 3)
+
+    def test_unwritable_state_folder_only_matters_with_mods(self):
+        with self.container() as root:
+            (root / "state").write_text("not a folder")
+            docker_mods.reconcile(lambda: [])
+            self.save(name="tool", code="true", enabled=True)
+            with self.assertRaises(OSError):
+                docker_mods.reconcile(lambda: docker_mods.manifest(self.con))

@@ -6,7 +6,19 @@ function actionButton(title, run) {
     const button = document.createElement('button')
     button.textContent = title
     button.onclick = async () => {
-        try { await run() } catch (error) { el('error').textContent = error.message }
+        const dialog = button.closest('dialog')
+        const shown = dialog?.querySelector(':scope > .dialog-error')
+        if (shown) shown.textContent = ''
+        else if (!dialog) el('error').textContent = ''
+        try { await run() } catch (error) {
+            // The page behind an open dialog cannot be read, so the message goes where the button is.
+            if (!dialog?.open) return void (el('error').textContent = error.message)
+            const message = shown || make('p','')
+            message.className = 'dialog-error'
+            message.setAttribute('role','alert')
+            message.textContent = error.message
+            dialog.append(message)
+        }
     }
     return button
 }
@@ -328,7 +340,7 @@ function formatJobDetails(details) {
         }
     }
     if (details.steps?.length) {
-        lines.push('', 'Node execution history')
+        lines.push('', 'Step history')
         for (const result of details.steps) {
             const output = result.output == null ? 'No output' : 'Output '+result.output
             lines.push([result.name,result.element,result.step].filter(Boolean).join(' · ')+' · '+output+' · depth '+result.depth+' · '+(result.duration_ns/1e6).toFixed(2)+' ms')
@@ -601,8 +613,8 @@ const inputGroups=new Map([
 function flowGroup(flow){
     const doc=flow.steps.blueprint
     if(!doc)return 'File'
-    if(doc.kind==="module")return 'Subflows'
-    if(doc.kind==="drop")return 'FileDrop'
+    if(doc.kind==="module")return 'Modules'
+    if(doc.kind==="drop")return 'Drop forms'
     const input=doc.steps.find(p=>p.type==='source' || inputGroups.has(p.element))
     return inputGroups.get(input?.element)||'Other'
 }
@@ -656,7 +668,7 @@ const selectedFlowExports = new Set()
 function renderFlowLibrary(flows,deleted,canEdit,formulas,canPublish){
     const groups=el('flowGroup')
     const activeGroup=groups.value
-    const counts=new Map(['File','Web','Audio','Book','Image','Video','Subflows','FileDrop'].map(group=>[group,0]))
+    const counts=new Map(['File','Web','Audio','Book','Image','Video','Modules','Drop forms'].map(group=>[group,0]))
     for(const flow of flows){
         const group=flowGroup(flow)
         counts.set(group,(counts.get(group)||0)+1)
@@ -756,10 +768,10 @@ function renderFlowLibrary(flows,deleted,canEdit,formulas,canPublish){
     render()
 }
 function flowItem(flow,canEdit,canPublish) {
-    const detail = flow.originalAgent ? 'Noctiflux processing agent required'
-        : flow.compatibilityError ? 'Module unavailable'
-        : flow.steps.nativeDraft ? 'Noctiflux draft · '+flow.steps.blueprint.steps.length+' parts'
-        : Array.isArray(flow.steps) ? flow.steps.join(' → ') : flow.steps.nodes.length + ' connected nodes'
+    const count = (number,word) => number+' '+word+(number === 1 ? '' : 's')
+    const detail = flow.compatibilityError ? 'Module unavailable'
+        : flow.steps.nativeDraft ? 'Draft · '+count(flow.steps.blueprint.steps.length,'step')
+        : Array.isArray(flow.steps) ? flow.steps.join(' → ') : count((flow.steps.blueprint?.steps || flow.steps.nodes).length,'connected step')
     const row = item(flow.name, [detail,...flowTags(flow),...(flow.in_use?['In Use']:[])].join(" · "))
     row.id='saved-flow-'+flow.id
     row.tabIndex=-1
@@ -786,7 +798,7 @@ function flowItem(flow,canEdit,canPublish) {
         row.append(actionButton(enabled?'Disable blueprint':'Enable blueprint',
             ()=>post('/flows',{action:'flow-state',uid:doc.id,enabled:!enabled})))
     }
-    if(flow.steps.nativeDraft&&!flow.originalAgent) row.append(actionButton('Compatibility details',()=>showText(flow.name,flow.steps.diagnostics.join('\n'))))
+    if(flow.steps.nativeDraft) row.append(actionButton('Compatibility details',()=>showText(flow.name,flow.steps.diagnostics.join('\n'))))
     if(flow.compatibilityError) row.append(actionButton('Compatibility details',()=>showText(flow.name,flow.compatibilityError)))
     row.append(actionButton('Export', () => {
         const blob = new Blob([JSON.stringify({name:flow.name, steps:flow.steps}, null, 2)], {type:'application/json'})
@@ -795,7 +807,11 @@ function flowItem(flow,canEdit,canPublish) {
         link.download = flow.name + '.json'
         link.click()
         setTimeout(() => URL.revokeObjectURL(link.href), 1000)
-    }), actionButton('Export blueprint',()=>window.exportDefinition(flow)), actionButton('Edit definition', () => {
+    }))
+    // Only a blueprint, or a plain copy, can be written as a blueprint file.
+    if (doc || Array.isArray(flow.steps) && flow.steps.length === 1 && flow.steps[0] === 'Copy file')
+        row.append(actionButton('Export blueprint',()=>window.exportDefinition(flow)))
+    row.append(actionButton('Edit definition', () => {
         if (!Array.isArray(flow.steps) && !flow.steps.blueprint) return window.editGraph(flow)
         const modal = document.createElement('dialog')
         const name = document.createElement('input')
@@ -819,7 +835,9 @@ function flowItem(flow,canEdit,canPublish) {
         modal.showModal()
     }))
     if(consoleArea(deskAccess,'Revisions')) row.append(actionButton('History', async () => {
-        const rows = await (await fetch('/revisions/'+flow.id)).json()
+        const response = await fetch('/revisions/'+flow.id)
+        if (!response.ok) throw await refusal(response,'Could not load the revision history.')
+        const rows = await response.json()
         if(!rows.length) return showText(flow.name,'No earlier revisions.')
         const modal=document.createElement('dialog')
         const message=make('p','')
@@ -888,6 +906,7 @@ function jobItem(job) {
     const files = consoleArea(deskAccess,'Files')
     const state = job.hold_until ? 'On hold until '+new Date(job.hold_until*1000).toLocaleString() : job.queueStatus || job.status
     const row = item(job.display_name || job.name, [job.display_name && job.display_name!==job.name ? job.name : null,job.flow,state,job.stage].filter(Boolean).join(' · '))
+    row.dataset.row = job.id
     const choice = queueFileSelection.checkbox(job)
     if (job.forced && job.status==='Queued') {
         const forced = make('small','Force processing enabled')
@@ -996,7 +1015,6 @@ const queueFileSelection = (() => {
         const input = make('input','')
         input.type = 'checkbox'
         input.checked = selected.has(job.id)
-        input.dataset.queueSelection = job.id
         input.setAttribute('aria-label','Select ' + (job.display_name || job.name))
         input.onchange = () => {
             if (input.checked) selected.set(job.id,job)
@@ -1077,7 +1095,7 @@ const queueFileSelection = (() => {
             void refresh().catch(failure => { find('error').textContent = failure.message })
         }
     }
-    return {sync,checkbox}
+    return {sync,checkbox,selected:()=>[...selected.keys()]}
 })()
 
 const queueViews = (() => {
@@ -1097,14 +1115,20 @@ const queueViews = (() => {
     let searchMode = false
     let applied = {}
     let canRescan = false
+    const PAGE = 100
+    let shown = PAGE
+    const more = actionButton('Show more',()=>{ shown += PAGE; reload() })
+    more.className = 'queue-more'
+    more.hidden = true
+    field('jobs').after(more)
 
     function completedView() {
         return tab === '1' || tab === '4'
     }
 
     function query() {
-        if (field('queue').hidden && location.hash !== '#queue') return ''
-        return '?' + new URLSearchParams({queue:'1',status:tab,...applied}).toString()
+        if (field('queue').hidden && location.hash !== '#queue') return '?jobs=view'
+        return '?' + new URLSearchParams({jobs:'view',shown,queue:'1',status:tab,...applied}).toString()
     }
 
     function updateControls() {
@@ -1152,6 +1176,7 @@ const queueViews = (() => {
 
     for (const button of tabs) button.onclick = () => {
         tab = button.dataset.status
+        shown = PAGE
         if (applied.advanced === '1') applied = {}
         if (!completedView()) {
             for (const name of ['sortby','agent','flowname']) delete applied[name]
@@ -1179,10 +1204,12 @@ const queueViews = (() => {
     field('queueSearchClear').onclick = () => {
         form.reset()
         applied = {}
+        shown = PAGE
         reload()
     }
     form.onsubmit = event => {
         event.preventDefault()
+        shown = PAGE
         const text = field('queueSearchText').value.trim()
         try {
             applied = searchMode ? {advanced:'1',status:field('queueAdvancedStatus').value,
@@ -1213,6 +1240,8 @@ const queueViews = (() => {
         canRescan = consoleArea(data,'Files') && data.role !== 'viewer'
         updateControls()
         if (!state) return data.jobs
+        more.hidden = state.rows.length >= state.total
+        more.textContent = 'Show more ('+state.rows.length+' of '+state.total+')'
         updateChoices(library,state.libraries,'Any library','library')
         updateChoices(agent,state.agents,'Any agent','agent')
         updateChoices(flow,state.flows,'Any blueprint','flowname')
@@ -1361,7 +1390,7 @@ async function showMyDevices() {
 
 async function showSignInIdentity() {
     const response = await fetch('/oidc-identity', {cache:'no-store'})
-    if (!response.ok) return
+    if (!response.ok) throw await refusal(response,'Could not load these settings.')
     const identity = await response.json()
     const dialog = document.createElement('dialog')
     dialog.setAttribute('aria-label','Sign-in identity')
@@ -1420,6 +1449,12 @@ async function showPluginManager() {
     dialog.showModal()
 }
 
+function settingLabel(name) {
+    const words = name.replace(/([a-z])([A-Z])/g,'$1 $2').replaceAll('_',' ').toLowerCase()
+        .replace(/\b(url|api|id|smtp|ssl|tls)\b/g,word=>word.toUpperCase())
+    return words.charAt(0).toUpperCase()+words.slice(1)
+}
+
 async function editPluginSettings(filename) {
     const route = '/console-plugin-settings/'+encodeURIComponent(filename)
     const response = await fetch(route,{cache:'no-store'})
@@ -1442,7 +1477,7 @@ async function editPluginSettings(filename) {
     reset.type = 'button'
 
     for (const {name,kind,required} of model.fields) {
-        const label = name.replace(/([a-z])([A-Z])/g,'$1 $2').replace(/\bUrl\b/,'URL')
+        const label = settingLabel(name)
         if (kind === 'mapping') {
             const group = document.createElement('fieldset')
             const rows = document.createElement('div')
@@ -1599,7 +1634,7 @@ async function showServiceLogs() {
 
 async function editLoggingSettings() {
     const response = await fetch('/logging-settings',{cache:'no-store'})
-    if (!response.ok) return
+    if (!response.ok) throw await refusal(response,'Could not load these settings.')
     const configuration = await response.json()
     const dialog = document.createElement('dialog')
     dialog.setAttribute('aria-label','Logging settings')
@@ -1738,7 +1773,7 @@ async function editConsoleCatalog(kind) {
 
 async function editMediaConnections() {
     const response = await fetch('/media-connections')
-    if (!response.ok) return
+    if (!response.ok) throw await refusal(response,'Could not load these settings.')
     const configs = await response.json(), dialog = document.createElement('dialog')
     const service = document.createElement('select'), mappings = make('div',''), error = make('p','')
     for (const name of Object.keys(configs)) service.add(new Option(name,name))
@@ -1871,7 +1906,7 @@ async function editApiSettings() {
 
 async function editSignInSettings() {
     const response = await fetch('/sign-in-settings', {cache:'no-store'})
-    if (!response.ok) return
+    if (!response.ok) throw await refusal(response,'Could not load these settings.')
     const settings = await response.json()
     const dialog = document.createElement('dialog')
     dialog.setAttribute('aria-label','Sign-in settings')
@@ -1924,7 +1959,7 @@ const permissionLabels = {PauseProcessing:'Pause processing', DockerMods:'Docker
 
 async function editLocalAccounts() {
     const response = await fetch('/local-accounts', {cache:'no-store'})
-    if (!response.ok) return
+    if (!response.ok) throw await refusal(response,'Could not load these settings.')
     const state = await response.json()
     const dialog = document.createElement('dialog')
     dialog.setAttribute('aria-label','Local accounts')
@@ -2075,7 +2110,7 @@ function editLocalAccount(account, state, update, first = false) {
 
 async function editOpenIdSettings() {
     const response = await fetch('/oidc-settings', {cache:'no-store'})
-    if (!response.ok) return
+    if (!response.ok) throw await refusal(response,'Could not load these settings.')
     const settings = await response.json()
     const managed = new Set(settings.environmentManaged)
     const dialog = document.createElement('dialog')
@@ -2147,7 +2182,7 @@ async function editOpenIdSettings() {
 
 async function editRecoveryAddresses() {
     const response = await fetch('/recovery-emails', {cache:'no-store'})
-    if (!response.ok) return
+    if (!response.ok) throw await refusal(response,'Could not load these settings.')
     const accounts = await response.json()
     const dialog = document.createElement('dialog')
     dialog.setAttribute('aria-label','Recovery email addresses')
@@ -2236,7 +2271,7 @@ function editOwnPassword() {
 
 async function editEmailSettings() {
     const response=await fetch('/smtp-settings')
-    if (!response.ok) return
+    if (!response.ok) throw await refusal(response,'Could not load these settings.')
     const settings=await response.json(), dialog=document.createElement('dialog'), fields={}
     dialog.append(make('h2','Email settings'))
     for (const [key,title] of Object.entries({HOST:'SMTP server',PORT:'Port',SECURITY:'Security',USERNAME:'Username',PASSWORD:'Password',FROM_NAME:'Sender name',FROM:'Sender address'})) {
@@ -2339,7 +2374,9 @@ async function editFileServer() {
 }
 
 async function editAccessRules() {
-    const rules=await (await fetch('/access-rules')).json()
+    const response=await fetch('/access-rules')
+    if (!response.ok) throw await refusal(response,'Could not load the access rules.')
+    const rules=await response.json()
     const dialog=document.createElement('dialog'), fields={}
     dialog.append(make('h2','Network access'),make('p','Enter one allow or block rule per line followed by an IP address or CIDR. The first match wins. Empty lists allow all connections.'))
     for (const [scope,title] of [['console','Web console'],['agent','Remote services']]) {
@@ -2500,7 +2537,7 @@ async function editProcessingAgents() {
     document.body.append(dialog)
     dialog.showModal()
     try {
-        const [response, state] = await Promise.all([fetch('/agent-settings',{cache:'no-store'}),fetch('/api',{cache:'no-store'})])
+        const [response, state] = await Promise.all([fetch('/agent-settings',{cache:'no-store'}),fetch('/api?jobs=view',{cache:'no-store'})])
         if (!response.ok || !state.ok) throw Error('Could not load processing agents.')
         for (const script of (await state.json()).taskScripts.filter(script=>script.type===1))
             precheck.field.add(new Option(script.name,script.uid))

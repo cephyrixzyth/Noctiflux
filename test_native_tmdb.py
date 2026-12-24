@@ -52,14 +52,14 @@ class TMDBTests(unittest.TestCase):
         patcher=patch.object(tmdb,"BASE",f"http://127.0.0.1:{server.server_port}");patcher.start();self.addCleanup(patcher.stop)
         env=patch.dict(os.environ,{"NOCTIFLUX_TMDB_TOKEN":"fixture"});env.start();self.addCleanup(env.stop)
 
-    def test_movie_remote_errors_use_the_not_found_port(self):
+    def test_remote_errors_use_the_not_found_port(self):
         messages = []
         self.assertEqual(tmdb.evaluate(tmdb.MOVIE, {}, None, "Service Down.mkv", {}, log=messages.append), 2)
         self.assertIn("Error searching for movie 'Service Down': TMDB returned HTTP 503", messages[-1])
         self.assertEqual(tmdb.evaluate(tmdb.MOVIE, {}, None, "Fixture [tmdb-43].mkv", {}, log=messages.append), 2)
         self.assertIn("Error searching for movie by TMDB ID '43': TMDB returned HTTP 503", messages[-1])
-        with self.assertRaisesRegex(ValueError, "TMDB returned HTTP 503"):
-            tmdb.evaluate(tmdb.TV, {}, None, "Service Down S02E03.mkv", {}, log=messages.append)
+        self.assertEqual(tmdb.evaluate(tmdb.TV, {}, None, "Service Down S02E03.mkv", {}, log=messages.append), 2)
+        self.assertIn("Failed looking up show: TMDB returned HTTP 503", messages[-1])
         with patch.dict(os.environ, {"NOCTIFLUX_TMDB_TOKEN":"", "NOCTIFLUX_TMDB_API_KEY":""}):
             with self.assertRaisesRegex(ValueError, "Configure NOCTIFLUX_TMDB_TOKEN"):
                 tmdb.evaluate(tmdb.MOVIE, {}, None, "Service Down.mkv", {})
@@ -225,7 +225,7 @@ class TMDBTests(unittest.TestCase):
                    "guest_stars":[{"name":"Guest","character":"Reporter","order":25}],
                    "credits":{"cast":[{"name":"Series regular"}]}}
         doc = ET.fromstring(tmdb.nfo(("tv",show,[episode])))
-        self.assertEqual(doc.find("ratings/rating").attrib, {"namee":"themoviedb","max":"10"})
+        self.assertEqual(doc.find("ratings/rating").attrib, {"name":"themoviedb","max":"10"})
         self.assertEqual([doc.findtext(tag) for tag in ("credits","director","actor/name","actor/order")],
                          ["Story","Director","Guest","0"])
         self.assertFalse(any(doc.find(tag) is not None for tag in ("runtime","studio","thumb")))

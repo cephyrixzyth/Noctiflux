@@ -12,6 +12,7 @@ from tempfile import TemporaryDirectory
 
 
 UTC_TEXT = "to_char(statement_timestamp() AT TIME ZONE 'UTC','YYYY-MM-DD HH24:MI:SS')"
+UTC_TEXT_MILLISECONDS = "to_char(statement_timestamp() AT TIME ZONE 'UTC','YYYY-MM-DD HH24:MI:SS.MS')"
 UTC_MILLISECONDS = "CAST(FLOOR(extract(epoch FROM statement_timestamp()) * 1000) AS BIGINT)"
 RANDOM_ID = "replace(gen_random_uuid()::text,'-','')"
 TRIGGER = re.compile(

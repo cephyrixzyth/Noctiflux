@@ -25,6 +25,7 @@ SAVED_SCRIPT_TYPES = {language: kind for kind, language in SCRIPT_TYPES.items()}
 COMMAND_TYPES = {kind:language for language,kind in SAVED_SCRIPT_TYPES.items()}
 TOKEN = r"\{([a-zA-Z_][\w.]*)(?:\|([^{}]*))?\}"
 PLACEHOLDER = re.compile(r"(?<!\$)(?P<quoted>'" + TOKEN + r"')|(?<!\$)" + TOKEN)
+HEREDOC = re.compile(r"""(?<!<)<<(?!<)(-?)[ \t]*(?:'([^'\n]+)'|"([^"\n]+)"|([\w.-]+))""")
 SET_WORKING = "SETWORKINGFILE="
 CAPABILITY = "commandWorkflowScripts"
 HEADER = "X-Command-Workflow-Scripts"
@@ -166,6 +167,46 @@ def shell_environment():
     return {key: os.environ[key] for key in inherited if key in os.environ}
 
 
+def single_quoted(code, positions):
+    """The positions that fall inside single quotes, where a shell expands nothing."""
+    inside = set()
+    wanted = set(positions)
+    index, quote, pending = 0, None, []
+    while index < len(code):
+        character = code[index]
+        if quote == "'":
+            if index in wanted:
+                inside.add(index)
+            if character == "'":
+                quote = None
+        elif character == "\\":
+            index += 1
+        elif quote == '"':
+            if character == '"':
+                quote = None
+        elif character in "'\"":
+            quote = character
+        elif character == "#" and (index == 0 or code[index - 1] in " \t\n;&|()"):
+            while index + 1 < len(code) and code[index + 1] != "\n":
+                index += 1
+        elif here := HEREDOC.match(code, index):
+            pending.append((here[1], here[2] or here[3] or here[4]))
+            index = here.end() - 1
+        elif character == "\n" and pending:
+            for dash, word in pending:
+                while index + 1 < len(code):
+                    end = code.find("\n", index + 1)
+                    end = len(code) if end < 0 else end
+                    line = code[index + 1:end]
+                    index = end
+                    if (line.lstrip("\t") if dash else line) == word:
+                        break
+            pending = []
+            index -= index < len(code)
+        index += 1
+    return set() if quote == "'" else inside
+
+
 def execute(language, model, working_path, original_path, variables=None, *,
             source_name=None, log=None, cancelled=None, named=False, logical_working=False,
             validate_output=True):
@@ -197,8 +238,13 @@ def execute(language, model, working_path, original_path, variables=None, *,
         if language == 3:
             return "${env:" + name + "}"
         reference = "${" + name + "}"
+        if match.start() in quoted_places:
+            # Close the single quotes around the value, which a shell would otherwise print as text.
+            return "'\"" + reference + "\"'"
         return '"' + reference + '"' if quoted else reference
 
+    quoted_places = single_quoted(model["code"], [match.start() for match in PLACEHOLDER.finditer(model["code"])
+                                                  if match["quoted"] is None]) if language == 1 else ()
     code = PLACEHOLDER.sub(expand,model["code"])
     downloader = os.environ.get("NOCTIFLUX_YTDLP")
     if language == 1 and downloader:
@@ -240,8 +286,11 @@ def execute(language, model, working_path, original_path, variables=None, *,
     return port, None
 
 
+STEP_SECONDS = 86400
+
+
 def wait(process, cancelled):
-    deadline = time.monotonic() + 300
+    deadline = time.monotonic() + STEP_SECONDS
     while True:
         try:
             return process.wait(timeout=0.2)
@@ -249,7 +298,7 @@ def wait(process, cancelled):
             if cancelled and cancelled():
                 error = InterruptedError("Processing cancelled")
             elif time.monotonic() >= deadline:
-                error = ValueError("Shell step exceeded five minutes")
+                error = ValueError("Shell step exceeded one day")
             else:
                 continue
         stop_process(process)

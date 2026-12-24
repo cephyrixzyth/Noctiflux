@@ -56,6 +56,16 @@ class WorkerUpdateTests(unittest.TestCase):
             self.assertIsNone(self.updater.selected())
         self.assertEqual(entry.read_text(), 'print("Noctiflux worker 1.4.0")\n')
 
+    def test_a_release_that_does_not_start_is_not_fetched_again_at_once(self):
+        replies = [io.BytesIO(json.dumps(self.manifest).encode()), io.BytesIO(self.archive.read_bytes()),
+                   io.BytesIO(json.dumps(self.manifest).encode())]
+        with (patch.object(self.updater, "request", side_effect=replies) as sent,
+              patch.object(self.updater, "check_entry", side_effect=ValueError("could not start"))):
+            with self.assertRaisesRegex(ValueError, "could not start"):
+                self.updater.check()
+            self.assertIsNone(self.updater.check())
+        self.assertEqual(sent.call_count, 3)
+
     def test_release_publication_matches_the_running_server_version(self):
         (self.root / "worker-release.json").write_text(json.dumps(self.manifest))
         with patch.dict("os.environ", NOCTIFLUX_WORKER_RELEASE_DIR=str(self.root)):

@@ -8,7 +8,6 @@ import threading
 import time
 import unittest
 import zipfile
-from concurrent.futures import ThreadPoolExecutor
 from unittest.mock import Mock, patch
 from types import SimpleNamespace
 from contextlib import closing
@@ -109,7 +108,7 @@ class LibraryTest(unittest.TestCase):
                             self.assertEqual(archive.namelist(), ["Disc/", "Disc/track.txt"])
                             self.assertEqual(archive.read("Disc/track.txt"), payload)
 
-    def test_file_access_checks_handle_locks_and_capture_fresh_input_after_the_delay(self):
+    def test_file_access_checks_handle_locks_and_leave_a_fresh_file_until_it_settles(self):
         import fcntl
         import app
 
@@ -124,10 +123,6 @@ class LibraryTest(unittest.TestCase):
             for path in (shared, locked):
                 os.utime(path, (older, older))
 
-            def grow(_):
-                with fresh.open("ab") as output:
-                    output.write(b" grew")
-
             wake = threading.Event()
             with shared.open("rb") as share, locked.open("rb") as lock, patch.object(app, "DATA", data):
                 fcntl.flock(share, fcntl.LOCK_SH | fcntl.LOCK_NB)
@@ -140,167 +135,20 @@ class LibraryTest(unittest.TestCase):
                         libraries.create(con, settings)
                     options, = libraries.snapshot(con)
                     number = options["id"]
-                    with patch("libraries.time.sleep", side_effect=grow) as wait:
-                        libraries.scan(con, data, wake, number, watched, options, 1)
-                        wait.assert_called_once_with(2)
+                    libraries.scan(con, data, wake, number, watched, options, 1)
+                    self.assertEqual(con.execute("SELECT relative_path FROM library_files").fetchall(), [(shared.name,)])
+                    self.assertGreater(libraries.filesystem_candidate(con, data, wake, number, watched, options, 1, fresh), 0)
+                    fresh.write_bytes(b"fixture grew")
+                    os.utime(fresh, (older, older))
+                    libraries.scan(con, data, wake, number, watched, options, 1)
                     jobs = dict(con.execute("SELECT relative_path, job_id FROM library_files"))
                     self.assertEqual(set(jobs), {shared.name, fresh.name})
                     self.assertEqual(queued_bytes(data, jobs[fresh.name]), b"fixture grew")
                     with con:
                         libraries.create(con, dict(settings, id=number, skip_file_access_tests=True))
                     options, = libraries.snapshot(con)
-                    with patch("libraries.time.sleep") as wait:
-                        libraries.filesystem_candidate(con, data, wake, number, watched, options, 2, locked)
-                        wait.assert_not_called()
+                    libraries.filesystem_candidate(con, data, wake, number, watched, options, 2, locked)
                     self.assertEqual(con.execute("SELECT COUNT(*) FROM library_files").fetchone(), (3,))
-
-    def test_timed_size_check_captures_an_eligible_file_replaced_during_the_delay(self):
-        import app
-
-        with tempfile.TemporaryDirectory() as directory:
-            root = Path(directory).resolve()
-            watched, data = root / "watched", root / "data"
-            watched.mkdir()
-            eligible, filtered = (watched / name for name in ("eligible.txt", "filtered.txt"))
-            for path in (eligible, filtered):
-                path.write_bytes(b"original input")
-            replacement = b"new eligible input"
-            updates = iter(((eligible, replacement), (filtered, b"tiny")))
-
-            def replace_after_check(_):
-                path, body = next(updates)
-                staged = root / "replacement.txt"
-                staged.write_bytes(body)
-                staged.replace(path)
-
-            with patch.object(app, "DATA", data):
-                app.setup()
-                with closing(app.db()) as con:
-                    flow = con.execute("SELECT id FROM flows LIMIT 1").fetchone()[0]
-                    with con:
-                        libraries.create(con, dict(name="Size delay", path=str(watched), flow=flow, settle=0,
-                                                   file_access_interval=2, min_size=5,
-                                                   detection={"size": {"mode": "less", "lower": 16}}))
-                    options, = libraries.snapshot(con)
-                    with patch("libraries.time.sleep", side_effect=replace_after_check) as wait:
-                        libraries.scan(con, data, threading.Event(), options["id"], watched, options, 1)
-                    self.assertEqual([call.args for call in wait.call_args_list], [(2,), (2,)])
-                    (name, job, source), = con.execute("""SELECT f.relative_path,f.job_id,s.path
-                        FROM library_files f JOIN job_sources s ON s.job=f.job_id""").fetchall()
-                    self.assertEqual((name, source), (eligible.name, str(eligible)))
-                    self.assertEqual(queued_bytes(data, job), replacement)
-
-    def test_overlapping_periodic_scans_admit_once_per_timer(self):
-        import app
-        import library_events
-
-        with tempfile.TemporaryDirectory() as directory:
-            root = Path(directory).resolve()
-            watched, data = root / "watched", root / "data"
-            watched.mkdir()
-            source = watched / "input.txt"
-            source.write_bytes(b"original")
-            wake = threading.Event()
-            primary_finished = threading.Event()
-            worker = threading.local()
-            replacement = b"replacement captured by both timers"
-
-            def replace_source():
-                temporary = root / "replacement"
-                temporary.write_bytes(replacement)
-                temporary.replace(source)
-
-            started = threading.Barrier(2, action=replace_source)
-
-            def wait_for_source(seconds):
-                self.assertEqual(seconds, 8)
-                started.wait(timeout=10)
-                if worker.peer:
-                    self.assertTrue(primary_finished.wait(timeout=10))
-
-            def scan(peer):
-                worker.peer = peer
-                try:
-                    with closing(app.db()) as connection:
-                        admission = library_events.startup_scan_admission(options, peer)
-                        self.assertIsNotNone(admission)
-                        libraries.complete_scan(connection, data, wake, library, watched, options, revision, admission)
-                finally:
-                    if not peer:
-                        primary_finished.set()
-
-            with patch.object(app, "DATA", data):
-                app.setup()
-                with closing(app.db()) as con:
-                    flow, = con.execute("SELECT id FROM flows LIMIT 1").fetchone()
-                    with con, patch.object(library_events, "_registration_at", float("inf")):
-                        libraries.create(con, dict(name="Startup scan", path=str(watched), flow=flow, settle=0,
-                                                   file_access_interval=8, disable_filesystem_events=True))
-                    library, raw, revision = con.execute("SELECT id,options,revision FROM libraries").fetchone()
-                    options = json.loads(raw)
-                    with patch("libraries.time.sleep", side_effect=wait_for_source), ThreadPoolExecutor(2) as pool:
-                        list(pool.map(scan, (False, True)))
-                    libraries.scan(con, data, wake, library, watched, options, revision)
-                    queue = con.execute("SELECT job,path,source_times FROM job_sources").fetchall()
-                    self.assertEqual(len(queue), 2)
-                    self.assertEqual(con.execute("SELECT count(*) FROM library_files").fetchone(), (1,))
-                    self.assertEqual({json.loads(times)["_scan_admission"][1] for _, _, times in queue}, {False, True})
-                    for job, name, _ in queue:
-                        self.assertEqual(name, str(source))
-                        self.assertEqual(queued_bytes(data, job), replacement)
-
-    def test_periodic_scan_uses_its_own_completion_for_startup_registrations(self):
-        import library_events
-
-        with closing(sqlite3.connect(":memory:")) as con:
-            con.execute("""CREATE TABLE libraries (id, path, options, last_scan, revision, enabled, library_priority)""")
-            for id_, session in ((1, "current"), (2, "previous")):
-                options = {"interval": 16, "library_uid": f"library-{id_}", library_events.SCAN_REGISTRATION_FIELD: session}
-                con.execute("INSERT INTO libraries VALUES(?,?,?,100,1,1,0)", (id_, str(id_), json.dumps(options)))
-            completed = {}
-            with (patch.object(library_events, "_registration_session", "current"),
-                  patch.object(libraries.time, "time", return_value=105),
-                  patch.object(libraries, "complete_scan", return_value=105) as complete):
-                libraries.scan_pending(con, Path("/unused"), threading.Event(), respect_pause=False,
-                                       startup_completions=completed)
-                libraries.scan_pending(con, Path("/unused"), threading.Event(), respect_pause=False,
-                                       startup_completions=completed)
-            complete.assert_called_once()
-            self.assertEqual(complete.call_args.args[3], 1)
-            self.assertEqual(complete.call_args.args[-1], ("current", False))
-            self.assertEqual(completed, {(1, "library-1", 1): 105})
-
-    def test_startup_scan_timer_survives_disable_until_reenable(self):
-        import library_events
-
-        options = json.dumps({"library_uid": "library", "interval": 16,
-                              library_events.SCAN_REGISTRATION_FIELD: "startup-session"})
-        registration, disabled, enabled, removed = (Mock() for _ in range(4))
-        registration.execute.return_value.fetchall.return_value = [(1, options)]
-        disabled.execute.return_value.fetchone.return_value = ("/library", options, 2, False)
-        enabled.execute.return_value.fetchone.return_value = ("/library", options, 3, True)
-        removed.execute.return_value.fetchone.return_value = None
-        db = Mock(side_effect=(registration, disabled, enabled, removed))
-        clock = SimpleNamespace(now=105)
-        wake = threading.Event()
-        data = Path("/unused")
-
-        def advance(seconds):
-            clock.now += seconds
-
-        with (patch.object(library_events, "_registration_session", "startup-session"),
-              patch.object(libraries.time, "monotonic", side_effect=lambda: clock.now),
-              patch.object(libraries.time, "sleep", side_effect=advance),
-              patch.object(libraries.threading, "Thread") as thread,
-              patch.object(libraries, "scanning_paused", return_value=False),
-              patch.object(libraries, "complete_scan") as scan):
-            libraries.start_periodic_scan_peers(db, data, wake, register_at=110)
-            thread.call_args.kwargs["target"]()
-            peer = thread.call_args.kwargs
-            peer["target"](*peer["args"])
-        scan.assert_called_once_with(enabled, data, wake, 1, "/library", json.loads(options), 3,
-                                     ("startup-session", True))
-        self.assertEqual(db.call_count, 4)
 
     def test_skipped_access_check_records_unreadable_source_without_snapshot(self):
         import app
@@ -347,7 +195,7 @@ class LibraryTest(unittest.TestCase):
             "other-codec.mp4": b"hevc fixture bytes",
             "unrecognized.mp4": b"nonmedia fixture bytes",
         }
-        expected = {"included.mp4", "marked.mp4", "unrecognized.mp4"}
+        expected = {"included.mp4", "unrecognized.mp4"}
 
         def probe(path, *, pass_fds):
             fd, = pass_fds
@@ -389,26 +237,47 @@ class LibraryTest(unittest.TestCase):
                         for name, job in jobs.items():
                             self.assertEqual(queued_bytes(data, job), inputs[name])
 
-    def test_media_admission_uses_the_reference_scanners_active_fields(self):
+    def test_every_media_filter_decides_admission(self):
         import library_media
 
-        stored = library_media.settings({
-            "audio_codecs": ["MPEG1 Layer III"],
-            "audio_min_duration": 1,
-            "image_codecs": ["JPEG"],
-            "image_max_width": 100,
-            "image_max_height": 100,
-        }, {})
-        with patch.object(library_media, "measured") as probe:
-            self.assertTrue(library_media.allows(0, "short.m4a", "audio", stored))
-            probe.assert_not_called()
-            probe.return_value = {"status": "measured", "streams": [
-                {"kind": "video", "codec": "mjpeg", "width": 192, "height": 144}
-            ]}
-            self.assertTrue(library_media.allows(0, "large.jpg", "image", stored))
-            probe.return_value["streams"][0]["codec"] = "png"
-            self.assertFalse(library_media.allows(0, "small.png", "image", stored))
-        self.assertEqual((stored["audio_min_duration"], stored["image_max_width"]), (1, 100))
+        def video(**changes):
+            facts = dict(codec="h264", resolution=3, duration_seconds=600, width=1920, height=1080, already_processed=False)
+            return library_media.VideoFacts(**{**facts, **changes})
+
+        image, audio = library_media.ImageFacts, library_media.AudioFacts
+        cases = (
+            ("video", {"skip_already_processed": True}, video(), True),
+            ("video", {"skip_already_processed": True}, video(already_processed=True), False),
+            ("video", {}, video(already_processed=True), True),
+            ("audio", {"audio_codecs": ["FLAC"]}, audio("flac", 60), True),
+            ("audio", {"audio_codecs": ["MPEG1 Layer III"]}, audio("mp3", 60), True),
+            ("audio", {"audio_codecs": ["flac"]}, audio("mp3", 60), False),
+            ("audio", {"audio_min_duration": 2}, audio("mp3", 60), False),
+            ("audio", {"audio_min_duration": 2}, audio("mp3", None), True),
+            ("audio", {"audio_max_duration": 2}, audio("mp3", 180), False),
+            ("image", {"image_max_width": 100}, image("JPEG", 192, 80), False),
+            ("image", {"image_min_height": 100}, image("JPEG", 192, 80), False),
+            ("image", {"image_min_height": 100}, image("JPEG", 0, 0), True),
+            ("image", {"image_codecs": ["JPEG"]}, image("PNG", 10, 10), False),
+        )
+        for mode, chosen, facts, admitted in cases:
+            with self.subTest(mode=mode, chosen=chosen, facts=facts):
+                options = library_media.settings(chosen, {})
+                self.assertEqual(library_media.matches(facts, mode, options), admitted)
+        self.assertEqual(library_media.webp_dimensions(
+            b"RIFF" + (40).to_bytes(4, "little") + b"WEBPVP8L" + (20).to_bytes(4, "little")
+            + b"\x2f" + (99 | 49 << 14).to_bytes(4, "little") + bytes(20)), (100, 50))
+
+    def test_a_replaced_file_is_measured_again(self):
+        import library_media
+
+        library_media.clear_admission_cache()
+        self.addCleanup(library_media.clear_admission_cache)
+        reply = {"status": "measured", "duration_seconds": 60, "streams": [{"kind": "audio", "codec": "mp3"}]}
+        with patch.object(library_media, "measured", return_value=reply) as probe:
+            for version in ("first", "first", "second"):
+                library_media.inspect_media(0, ".mp3", "audio", cache_key=("/music/song.mp3", version))
+        self.assertEqual(probe.call_count, 2)
 
     def test_classic_path_rules_and_ignore_markers_gate_both_discovery_paths(self):
         import app
@@ -505,14 +374,17 @@ class LibraryTest(unittest.TestCase):
         import public_files
 
         cases = (
-            ("empty", {"size": 0, "initial_size": 0}, "Complete", True),
+            ("empty", {"size": 0, "initial_size": 0}, "Complete", False),
             ("empty-growing", {"size": 1, "initial_size": 0}, "Complete", True),
             ("empty-ignored", {"size": 0, "initial_size": 0, "ignore_file_size_changes": True}, "Complete", False),
             ("boundary", {"size": 1032}, "Complete", False),
             ("outside", {"size": 1033}, "Complete", True),
             ("ignored", {"size": 1420, "ignore_file_size_changes": True}, "Complete", False),
             ("download", {"size": 1000, "downloads_directory": True}, "Complete", True),
-            ("download-failed", {"size": 1500, "downloads_directory": True}, "Failed", False),
+            ("download-failed", {"size": 1500, "downloads_directory": True}, "Failed", True),
+            ("download-failed-unchanged", {"size": 1000, "downloads_directory": True}, "Failed", False),
+            ("cancelled", {"size": 1500}, "Cancelled", True),
+            ("running", {"size": 1500}, "Running", False),
             ("download-with-ignore", {"size": 1000, "downloads_directory": True,
                                       "ignore_file_size_changes": True}, "Complete", True),
         )
@@ -555,7 +427,7 @@ class LibraryTest(unittest.TestCase):
                                 self.assertEqual(len(queued_bytes(data, current)), size)
                                 public_files.process_file(con, data, wake, "127.0.0.1",
                                                           str(source), model["library_uid"])
-                                self.assertEqual(con.execute("SELECT status FROM jobs WHERE id=?", (prior,)).fetchone(), ("Complete",))
+                                self.assertEqual(con.execute("SELECT status FROM jobs WHERE id=?", (prior,)).fetchone(), (status,))
                                 with con:
                                     con.execute("DELETE FROM replaced_library_jobs WHERE job=?", (prior,))
                                     libraries.setup(con)
@@ -565,7 +437,7 @@ class LibraryTest(unittest.TestCase):
                                 libraries.scan(con, data, wake, number, folder, model, 1)
                                 self.assertEqual(con.execute("SELECT job_id FROM library_files WHERE library_id=?", (number,)).fetchone(), (current,))
 
-    def test_watcher_edits_use_saved_roots_on_next_start(self):
+    def test_watcher_follows_library_edits(self):
         import library_events
 
         with tempfile.TemporaryDirectory() as directory, closing(sqlite3.connect(":memory:")) as con:
@@ -581,7 +453,7 @@ class LibraryTest(unittest.TestCase):
                 con.execute("INSERT INTO libraries VALUES(?,?,?,1,?)", (library, str(folder), options, enabled))
 
             def watched(events):
-                return {path for _, _, path, _, _ in events.sync(con)}
+                return {path for _, _, path, _ in events.sync(con)}
 
             def event_loop():
                 observer = Mock(emitters=())
@@ -594,63 +466,16 @@ class LibraryTest(unittest.TestCase):
             self.assertEqual(watched(events), {original})
             save(1, "original-library", replacement)
             save(2, "eventless-library", eventless)
-            self.assertEqual(watched(events), {original})
-            self.assertEqual(watched(event_loop()), {replacement, eventless})
+            self.assertEqual(watched(events), {replacement, eventless})
 
             save(1, "original-library", original, disable_events=True)
-            self.assertEqual(watched(events), set())
+            self.assertEqual(watched(events), {eventless})
             save(1, "original-library", original)
-            self.assertEqual(watched(events), {original})
+            self.assertEqual(watched(events), {original, eventless})
             save(1, "original-library", original, enabled=False)
-            self.assertEqual(watched(events), set())
+            self.assertEqual(watched(events), {eventless})
             save(1, "new-library", replacement)
-            self.assertEqual(watched(events), {replacement})
-
-    def test_watcher_registration_uses_the_first_committed_model_even_between_polls(self):
-        import app
-        import library_events
-
-        with tempfile.TemporaryDirectory() as directory:
-            root = Path(directory).resolve()
-            data = root / "data"
-            data.mkdir()
-            paths = {name: root / name for name in ("control", "saved", "edited", "rapid", "original", "replacement")}
-            for path in paths.values():
-                path.mkdir()
-            with patch.object(app, "DATA", data):
-                app.setup()
-                with closing(app.db()) as con:
-                    flow = con.execute("SELECT id FROM flows LIMIT 1").fetchone()[0]
-
-                    def register(name, enabled=False):
-                        libraries.create(con, {"name": name, "path": str(paths[name]), "flow": flow, "enabled": enabled})
-                        return con.execute("SELECT id FROM libraries WHERE name=?", (name,)).fetchone()[0]
-
-                    def active_roots():
-                        observer = Mock(emitters=())
-                        observer.schedule.side_effect = lambda handler, path, *, recursive: Path(path)
-                        events = library_events.LibraryEvents(observer, root, threading.Event())
-                        return {path for _, _, path, _, _ in events.sync(con)}
-
-                    with con:
-                        register("control", enabled=True)
-                        saved = register("saved")
-                        edited = register("edited")
-                        original = register("original", enabled=True)
-                    with patch.object(library_events, "_registration_session", "current-server"):
-                        with con:
-                            rapid = register("rapid")
-                            libraries.set_enabled(con, rapid, True)
-                            libraries.set_enabled(con, saved, True)
-                            libraries.create(con, {"id": edited, "name": "edited", "path": str(paths["edited"]),
-                                                   "flow": flow, "enabled": False, "description": "still disabled"})
-                            libraries.set_enabled(con, edited, True)
-                            libraries.create(con, {"id": original, "name": "original", "path": str(paths["replacement"]),
-                                                   "flow": flow, "enabled": True})
-                        self.assertEqual(active_roots(), {paths["control"], paths["original"]})
-                        self.assertTrue(all(library_events.REGISTRATION_FIELD not in item for item in libraries.snapshot(con)))
-                    with patch.object(library_events, "_registration_session", "restarted-server"):
-                        self.assertEqual(active_roots(), {paths[name] for name in ("control", "saved", "edited", "rapid", "replacement")})
+            self.assertEqual(watched(events), {replacement, eventless})
 
     def test_attached_root_and_saved_root_keep_separate_inputs_with_the_same_name(self):
         import agents
@@ -690,7 +515,7 @@ class LibraryTest(unittest.TestCase):
                     events = library_events.LibraryEvents(observer, data, wake)
                     active = events.sync(con)
                     (key,) = active
-                    self.assertEqual(key[2], original)
+                    self.assertEqual(key[2], replacement)
                     current, revision = active[key]
                     for source in (previous, old, old):
                         libraries.filesystem_candidate(con, data, wake, library, original, current, revision, source)
@@ -713,196 +538,17 @@ class LibraryTest(unittest.TestCase):
                         self.assertEqual(queued_bytes(data, job), source.read_bytes())
                         self.assertEqual(libraries.tracked_source(con, jobs[source]).root, source.parent)
 
-                    with patch.object(library_events, "_registration_session", "next-server"):
-                        restarted = library_events.LibraryEvents(Mock(emitters=()), data, wake)
-                        self.assertEqual({key[2] for key in restarted.sync(con)}, {replacement})
                     self.assertEqual(con.execute("SELECT COUNT(*) FROM library_files").fetchone(), (3,))
 
-    def test_watcher_startup_registers_mutations_before_loading_persisted_models(self):
+    def test_one_watcher_starts(self):
         import library_events
 
-        with tempfile.TemporaryDirectory() as directory, closing(sqlite3.connect(":memory:")) as con:
-            root = Path(directory).resolve()
-            saved, early, late = (root / name for name in ("saved", "early", "late"))
-            for folder in (saved, early, late):
-                folder.mkdir()
-            con.execute("CREATE TABLE libraries (id, path, options, revision, enabled)")
-            con.execute("INSERT INTO libraries VALUES(1,?,'{}',1,1)", (str(saved),))
-            observer = Mock(emitters=())
-            observer.schedule.side_effect = lambda handler, path, *, recursive: Path(path)
-            events = library_events.LibraryEvents(observer, root, threading.Event())
-            clock = SimpleNamespace(now=4.0)
-
-            def active_roots():
-                return {folder for _, _, folder, _, _ in events.sync(con)}
-
-            with (patch.object(library_events, "_registration_at", 10.0),
-                  patch.object(library_events, "time", SimpleNamespace(monotonic=lambda: clock.now))):
-                self.assertEqual(active_roots(), set())
-                early_options = {}
-                library_events.retain_registration(early_options, early, True, ({}, early, False))
-                con.execute("INSERT INTO libraries VALUES(2,?,?,1,1)", (str(early), json.dumps(early_options)))
-                self.assertEqual(active_roots(), {early})
-                clock.now = 11.0
-                late_options = {}
-                library_events.retain_registration(late_options, late, True, ({}, late, False))
-                con.execute("INSERT INTO libraries VALUES(3,?,?,1,1)", (str(late), json.dumps(late_options)))
-                self.assertEqual(active_roots(), {early, saved})
-
-    def test_watcher_starts_the_overlap_peer_on_darwin_and_linux(self):
-        import library_events
-
-        for platform, roles in (("darwin", [False, True]), ("linux", [False, True]), ("win32", [False])):
-            with self.subTest(platform=platform):
-                observer, thread = Mock(), Mock()
-                with (patch.dict(sys.modules, {"watchdog.observers":SimpleNamespace(Observer=observer)}),
-                      patch.object(library_events.sys, "platform", platform),
-                      patch.object(library_events.threading, "Thread", thread),
-                      patch.object(library_events, "_registration_at", 0.0)):
-                    library_events.start(Mock(), Path("/unused"), Mock())
-                events = [call.kwargs["args"][0] for call in thread.call_args_list]
-                self.assertEqual([watcher.startup_peer for watcher in events], roles)
-                self.assertTrue(all(watcher.track_overlap == (len(roles) == 2) for watcher in events))
-                self.assertEqual(observer.call_count, len(roles))
-                self.assertEqual(thread.return_value.start.call_count, len(roles))
-
-    def test_only_early_registered_watcher_has_a_startup_peer(self):
-        import library_events
-
-        with tempfile.TemporaryDirectory() as directory, closing(sqlite3.connect(":memory:")) as con:
-            root = Path(directory).resolve()
-            con.execute("CREATE TABLE libraries (id, path, options, revision, enabled)")
-            clock = SimpleNamespace(now=4.0)
-
-            def register(number, name, *, save=True):
-                folder = root / name
-                folder.mkdir()
-                options = {}
-                if save:
-                    library_events.retain_registration(options, folder, True)
-                con.execute("INSERT INTO libraries VALUES(?,?,?,1,1)", (number, str(folder), json.dumps(options)))
-
-            observer = Mock(emitters=())
-            observer.schedule.side_effect = lambda handler, path, *, recursive: Path(path)
-            peer = library_events.LibraryEvents(observer, root, threading.Event(), track_overlap=True, startup_peer=True)
-            with (patch.object(library_events, "_registration_at", 10.0),
-                  patch.object(library_events, "time", SimpleNamespace(monotonic=lambda: clock.now))):
-                register(1, "early")
-                register(2, "persisted", save=False)
-                self.assertEqual(peer.sync(con), {})
-                clock.now = 11.0
-                register(3, "settled")
-                self.assertEqual({key[2].name for key in peer.sync(con)}, {"early"})
-                with patch.object(library_events, "_registration_session", "restarted-server"):
-                    self.assertEqual(peer.sync(con), {})
-
-    def test_overlapping_watcher_admission_requires_two_unseen_reads(self):
-        import app
-
-        with tempfile.TemporaryDirectory() as directory:
-            root = Path(directory).resolve()
-            watched, data = root / "watched", root / "data"
-            watched.mkdir()
-            racing, ordered, scanned = (watched / name for name in ("racing.txt", "ordered.txt", "scanned.txt"))
-            for source in (racing, ordered, scanned):
-                source.write_bytes(source.name.encode())
-            wake = threading.Event()
-            with patch.object(app, "DATA", data):
-                app.setup()
-                with closing(app.db()) as con:
-                    flow, = con.execute("SELECT id FROM flows LIMIT 1").fetchone()
-                    with con:
-                        libraries.create(con, dict(name="Watch", path=str(watched), flow=flow, settle=0,
-                                                   skip_file_access_tests=True))
-                    library, raw, revision = con.execute("SELECT id,options,revision FROM libraries").fetchone()
-                    options = json.loads(raw)
-
-                def arrive(source, lane):
-                    with closing(app.db()) as con:
-                        libraries.filesystem_candidate(con, data, wake, library, watched, options, revision, source,
-                                                       watcher_admission=("boot", lane))
-
-                barrier = threading.Barrier(2, timeout=8)
-                copy = libraries.shutil.copyfileobj
-
-                def after_unseen_read(src, target, *args, **kwargs):
-                    barrier.wait()
-                    copy(src, target, *args, **kwargs)
-
-                with patch.object(libraries.shutil, "copyfileobj", side_effect=after_unseen_read):
-                    with ThreadPoolExecutor(max_workers=2) as pool:
-                        first = pool.submit(arrive, racing, False)
-                        second = pool.submit(arrive, racing, True)
-                        first.result(timeout=12)
-                        second.result(timeout=12)
-
-                arrive(ordered, False)
-                arrive(ordered, True)
-                with closing(app.db()) as con:
-                    libraries.scan(con, data, wake, library, watched, options, revision)
-                arrive(scanned, False)
-                arrive(scanned, True)
-
-                with closing(app.db()) as con:
-                    rows = con.execute("SELECT q.job_id,s.relative,s.source_times FROM library_queue q "
-                                       "JOIN job_sources s ON s.job=q.job_id").fetchall()
-                    self.assertEqual(sorted(row[1] for row in rows), ["ordered.txt", "racing.txt", "racing.txt", "scanned.txt"])
-                    canonical = dict(con.execute("SELECT relative_path,job_id FROM library_files"))
-                    self.assertEqual(set(canonical), {source.name for source in (racing, ordered, scanned)})
-                    self.assertEqual({json.loads(raw)["_watcher_admission"][1] for _, name, raw in rows
-                                      if name == racing.name}, {False, True})
-                    for job, relative, _ in rows:
-                        self.assertEqual(queued_bytes(data, job), relative.encode())
-
-    def test_live_input_mode_edits_keep_the_registered_native_filter_until_restart(self):
-        import library_events
-
-        with tempfile.TemporaryDirectory() as directory, closing(sqlite3.connect(":memory:")) as con:
-            root = Path(directory).resolve()
-            folders_to_files = root / "folders-to-files"
-            files_to_folders = root / "files-to-folders"
-            folders_to_files.mkdir()
-            files_to_folders.mkdir()
-            con.execute("CREATE TABLE libraries (id, path, options, revision, enabled)")
-
-            def save(library, folder, initial_mode, saved_mode):
-                initial = {"input_type": initial_mode, "recursive": False}
-                library_events.retain_registration(initial, folder, True)
-                current = {"input_type": saved_mode, "recursive": True}
-                library_events.retain_registration(current, folder, True, (initial, folder, True))
-                con.execute("INSERT INTO libraries VALUES(?,?,?,2,1)", (library, str(folder), json.dumps(current)))
-
-            def active():
-                observer = Mock(emitters=())
-                observer.schedule.side_effect = lambda handler, path, *, recursive: Path(path)
-                events = library_events.LibraryEvents(observer, root, threading.Event())
-                return events.sync(con)
-
-            save(1, folders_to_files, "folder", "file")
-            save(2, files_to_folders, "file", "folder")
-            before_restart = active()
-            self.assertEqual({key[0]: (key[3:], options["input_type"]) for key, (options, _) in before_restart.items()},
-                             {1: ((True, True), "file"), 2: ((False, True), "folder")})
-
-            def delivered(keys):
-                observations = []
-
-                def record(key, path, *, changed):
-                    observations.append((key[0], path.relative_to(key[2]).as_posix()))
-
-                for key in keys:
-                    handler = library_events.WatchHandler(key, record)
-                    for name, is_directory in (("album", True), ("top.txt", False), ("nested/deep.txt", False)):
-                        target = key[2] / name
-                        handler.dispatch(SimpleNamespace(event_type="moved", is_directory=is_directory,
-                                                         src_path=str(target.with_suffix(".fftemp")), dest_path=str(target)))
-                return set(observations)
-
-            self.assertEqual(delivered(before_restart), {(1, "album"), (1, "top.txt"),
-                                                        (2, "top.txt"), (2, "nested/deep.txt")})
-            with patch.object(library_events, "_registration_session", "restarted-server"):
-                self.assertEqual(delivered(active()), {(1, "top.txt"), (1, "nested/deep.txt"),
-                                                       (2, "album"), (2, "top.txt")})
+        observer, thread = Mock(), Mock()
+        with (patch.dict(sys.modules, {"watchdog.observers":SimpleNamespace(Observer=observer)}),
+              patch.object(library_events.threading, "Thread", thread)):
+            library_events.start(Mock(), Path("/unused"), Mock())
+        observer.return_value.start.assert_called_once_with()
+        thread.return_value.start.assert_called_once_with()
 
     def test_filesystem_event_filters_and_suppression_leave_full_scan_available(self):
         import app
@@ -930,7 +576,7 @@ class LibraryTest(unittest.TestCase):
                                                "settle": 0, "schedule": [[] for _ in range(7)]})
                     library, raw, revision = con.execute("SELECT id,options,revision FROM libraries").fetchone()
                     options = json.loads(raw)
-                    key = library, options["library_uid"], watched, False, True
+                    key = library, options["library_uid"], watched, False
                     events = library_events.LibraryEvents(None, data, wake)
                     handler = library_events.WatchHandler(key, events.record)
                     active = {key: (options, revision)}
@@ -966,7 +612,7 @@ class LibraryTest(unittest.TestCase):
         import library_events
 
         watched = Path("/fixture/library")
-        key = 1, "library-uid", watched, False, True
+        key = 1, "library-uid", watched, False
         existing = watched / "arrival" / "existing.txt"
         moved = watched / "renamed" / "existing.txt"
         new_file = watched / "arrival" / "new.txt"
@@ -992,7 +638,7 @@ class LibraryTest(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory).resolve()
             watched = root / "library"
-            key = 1, "library-uid", watched, True, True
+            key = 1, "library-uid", watched, True
             recorded = []
             handler = library_events.WatchHandler(key, lambda _, path, *, changed: recorded.append((path, changed)))
 
@@ -1030,7 +676,7 @@ class LibraryTest(unittest.TestCase):
                                                "settle": 0, "schedule": [[] for _ in range(7)]})
                     library, raw, revision = con.execute("SELECT id,options,revision FROM libraries").fetchone()
                     options = json.loads(raw)
-                    key = library, options["library_uid"], watched, False, True
+                    key = library, options["library_uid"], watched, False
                     events = library_events.LibraryEvents(None, data, wake)
                     active = {key: (options, revision)}
                     clock = SimpleNamespace(now=1000)
@@ -1072,9 +718,9 @@ class LibraryTest(unittest.TestCase):
                         tick(56)
                         tick(66)
                         tick(76)
-                        self.assertNotIn("during.txt", input_bytes())
+                        tick(81)
+                        tick(86)
                     self.assertEqual(con.execute("SELECT last_scan FROM libraries").fetchone(), (0.0,))
-                    libraries.scan_pending(con, data, wake)
                     self.assertEqual(input_bytes()["during.txt"], b"changed again")
                     self.assertNotIn("removed.txt", input_bytes())
 
@@ -1110,7 +756,7 @@ class LibraryTest(unittest.TestCase):
                                     (time.time() + 60,))
                     library, raw, revision = con.execute("SELECT id,options,revision FROM libraries").fetchone()
                     options = json.loads(raw)
-                    key = library, options["library_uid"], watched, False, True
+                    key = library, options["library_uid"], watched, False
                     active = {key: (options, revision)}
                     events = library_events.LibraryEvents(None, data, wake)
                     clock = SimpleNamespace(now=1000)
@@ -1166,7 +812,7 @@ class LibraryTest(unittest.TestCase):
                                                "settle": 0, "skip_file_access_tests": True})
                     library, raw, revision = con.execute("SELECT id,options,revision FROM libraries").fetchone()
                     options = json.loads(raw)
-                    key = library, options["library_uid"], watched, False, True
+                    key = library, options["library_uid"], watched, False
                     active = {key: (options, revision)}
                     events = library_events.LibraryEvents(None, data, wake)
                     clock = SimpleNamespace(now=1000)

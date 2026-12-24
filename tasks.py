@@ -6,7 +6,6 @@ import json
 import logging
 from pathlib import Path
 import re
-import sqlite3
 import threading
 import time
 from uuid import UUID, uuid4, uuid5
@@ -430,6 +429,9 @@ def run_now(con,key,*,data=None,db=None,include_script_logs=True):
     return outcome
 
 
+_unusable_schedules = set()
+
+
 def tick(con, now=None, *, data=None, db=None):
     now = now or datetime.now(timezone.utc)
     with con:
@@ -438,7 +440,15 @@ def tick(con, now=None, *, data=None, db=None):
                 SELECT id,name,action,library,schedule,script FROM system_tasks WHERE enabled<>0 AND trigger='Schedule'
         """):
             config = json.loads(raw)
-            if slot := active_slot(config,now):
+            try:
+                slot = active_slot(config,now)
+            except (KeyError, TypeError, ValueError, OSError) as error:
+                # One unusable schedule must not hold up the others.
+                if (key,raw) not in _unusable_schedules:
+                    _unusable_schedules.add((key,raw))
+                    logging.error("Task %s has an unusable schedule: %r", name, error)
+                continue
+            if slot:
                 con.execute("""INSERT OR IGNORE INTO task_runs(task,name,action,library,cause,slot,script)
                     VALUES(?,?,?,?,'Schedule',?,?)""", (key,name,action,library,slot,script))
     changed = False

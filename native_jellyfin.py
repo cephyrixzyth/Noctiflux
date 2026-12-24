@@ -2,12 +2,13 @@
 import json
 import media_connections
 import re
+from http.client import HTTPException
 from urllib.error import HTTPError
 from urllib.parse import quote
 from urllib.request import Request
 
 from ordinal_case import ORDINAL_CASE
-from outbound_guard import urlopen
+from outbound_guard import reason, urlopen
 
 KIND="jellyfin.refresh"
 EMBY="emby.refresh"
@@ -62,7 +63,7 @@ def find_item(items,path,is_directory):
     return None
 
 
-def update(model,path,is_directory=False,kind=KIND):
+def update(model,path,is_directory=False,kind=KIND,log=lambda message: None):
     service="Emby" if kind==EMBY else "Jellyfin"
     server, token, pairs = media_connections.resolve(service, model)
     server = server.strip().rstrip("/")
@@ -97,12 +98,14 @@ def update(model,path,is_directory=False,kind=KIND):
                         return 2
                     request("Items/"+quote(entry["Id"],safe="")+"/Refresh?MetadataRefreshMode=FullRefresh",method="POST")
                     return 1
-        except (ValueError,OSError):
-            pass
+            log("Info: Emby does not list this file")
+        except (ValueError,OSError,HTTPException) as error:
+            log("Warning: Could not reach Emby: " + reason(error))
         return 2
     try:
         item=find_item(response_items(request(ITEMS)),path,is_directory)
-    except (ValueError,OSError):
+    except (ValueError,OSError,HTTPException) as error:
+        log("Warning: Could not search Jellyfin: " + reason(error))
         item=None
     try:
         if item is not None:
@@ -110,5 +113,6 @@ def update(model,path,is_directory=False,kind=KIND):
         else:
             request("Library/Media/Updated",json.dumps({"Updates":[{"Path":path,"UpdateType":"Modified"}]},separators=(",",":")).encode(),method="POST")
         return 1
-    except (OSError,ValueError):
+    except (OSError,ValueError,HTTPException) as error:
+        log("Warning: Could not reach Jellyfin: " + reason(error))
         return 2

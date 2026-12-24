@@ -88,8 +88,17 @@ def translate_cue(text, source, target):
     return " ".join(lines) or text
 
 
+def translate_one(text, source, target):
+    try:
+        return translate_cue(text, source, target)
+    except (ValueError, RuntimeError):
+        return None
+
+
 if __name__ == "__main__":
     try:
-        print(json.dumps({"translation":translate_cue(*json.load(sys.stdin))}))
+        cues, source_language, target_language = json.load(sys.stdin)
+        require_translation(source_language, target_language)
+        print(json.dumps({"translations":[translate_one(cue, source_language, target_language) for cue in cues]}))
     except (ValueError, OSError, RuntimeError, BadZipFile, KeyError) as error:
         print(json.dumps({"error":str(error)}))

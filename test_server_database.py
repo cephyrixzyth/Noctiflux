@@ -879,6 +879,52 @@ class ServerDatabaseTests(unittest.TestCase):
                     self.assertEqual(con.execute("SELECT '? %', CAST(? AS TEXT) /* ? % */", (value,)).fetchone(),
                                      ("? %", value))
 
+    def test_shared_statements_and_errors_match_sqlite(self):
+        from psycopg import connect as raw_connect
+
+        import drop
+        import formula_catalog
+        import repository
+
+        with tempfile.TemporaryDirectory() as folder, disposable_schema(PG) as pg, ExitStack() as guard:
+            connect = server_database.open_server(pg, Path(folder), guard)
+            with closing(connect()) as con, con:
+                con.execute("INSERT INTO users(name,role) VALUES('member','viewer')")
+                con.execute("INSERT INTO forms_recovery_emails VALUES('member','Member@example.test')")
+                # A bare "user" means the connected role to PostgreSQL.
+                self.assertEqual(con.execute("SELECT user FROM forms_recovery_emails WHERE user=?", ("member",)).fetchone(),
+                                 ("member",))
+                self.assertEqual(con.execute("SELECT 'the user' WHERE EXISTS(SELECT 1 FROM forms_recovery_emails "
+                                             "WHERE email=? COLLATE NOCASE)", ("member@EXAMPLE.test",)).fetchone(),
+                                 ("the user",))
+                for name in ("First", "Second"):
+                    drop.publish(con, {"action": "branding", "name": name, "heading": "Drop", "accent": "#112233",
+                                       "css": "", "home": name})
+                self.assertEqual(con.execute("SELECT name FROM portal_brand").fetchall(), [("Second",)])
+                self.assertEqual(con.execute("SELECT home FROM portal_content").fetchall(), [("Second",)])
+                formula = json.loads(con.execute("SELECT document FROM formulas").fetchone()[0])
+                self.assertEqual(formula_catalog.store_import(con, {**formula, "Name": "Renamed default"}), "formula")
+                repository.publish(con, {"action": "publish", "kind": "resource", "name": "note", "filename": "note.txt",
+                                         "contents": "aGk=", "expected": 0}, verify_supplied_digest=False)
+                created, = con.execute("SELECT created FROM repository_versions").fetchone()
+                self.assertRegex(created, r"\A\d{4}-\d\d-\d\d \d\d:\d\d:\d\d\.\d{3}\Z")
+                con.execute("INSERT INTO task_runs(task,name,action,cause,finished) VALUES(1,'t','a','c',CURRENT_TIMESTAMP)")
+                finished, = con.execute("SELECT finished FROM task_runs").fetchone()
+                self.assertRegex(finished, r"\A\d{4}-\d\d-\d\d \d\d:\d\d:\d\d\Z")
+            with closing(connect()) as con:
+                with self.assertRaises(sqlite3.IntegrityError), con:
+                    con.execute("INSERT INTO users(name,role) VALUES('member','viewer')")
+                with self.assertRaises(sqlite3.OperationalError) as wrong, con:
+                    con.execute("SELECT * FROM no_such_table")
+                self.assertEqual(wrong.exception.sqlite_errorcode, sqlite3.SQLITE_ERROR)
+                pid, = con.execute("SELECT pg_backend_pid()").fetchone()
+                with closing(raw_connect(PG, autocommit=True)) as other:
+                    other.execute("SELECT pg_terminate_backend(%s)", (pid,))
+                for attempt in (lambda: con.execute("SELECT 1"), con.commit, lambda: con.executemany("SELECT ?", [(1,)])):
+                    with self.assertRaises(sqlite3.OperationalError) as lost:
+                        attempt()
+                    self.assertEqual(lost.exception.sqlite_errorcode, sqlite3.SQLITE_BUSY)
+
     def test_transfer_rolls_back_created_relations_when_an_index_is_unsupported(self):
         with tempfile.TemporaryDirectory() as folder, disposable_schema(PG) as pg:
             path = Path(folder) / "queue.sqlite"

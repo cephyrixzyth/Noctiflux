@@ -1,4 +1,5 @@
 """Processing elements used by the seven seeded media conversions."""
+import agent_workspace
 import child_process
 import json
 import elements
@@ -17,11 +18,12 @@ import tempfile
 from collections import Counter
 from contextlib import ExitStack
 from functools import lru_cache
+from http.client import HTTPException
 from pathlib import Path
 
 import native_book
 import native_audiobook
-from outbound_guard import urlopen
+from outbound_guard import save, urlopen
 from media_ops import INPUT_OPTIONS, ffmpeg_affinity_options, ffmpeg_with_progress
 
 IMAGE_FILE="image.input"
@@ -1031,8 +1033,10 @@ def online_album_art(variables,picture):
         return False
     try:
         with urlopen(url,timeout=60) as reply, picture.open("wb") as out:
-            shutil.copyfileobj(reply,out)
-    except OSError:
+            save(reply,out,limit=64*2**20)
+    except InterruptedError:
+        raise
+    except (OSError,ValueError):
         return False
     return picture.stat().st_size>0
 
@@ -1398,7 +1402,7 @@ def remove_ads(model,path,name,variables,provenance,log):
         segments.append((previous_end, final_length))
     if not segments:
         return 2,None
-    staging = tempfile.TemporaryDirectory(prefix="noctiflux-comskip-")
+    staging = agent_workspace.scratch(path)
     folder = Path(staging.name)
     try:
         files = []
@@ -1682,7 +1686,7 @@ def video_has_errors(path, model, variables, log):
     separator = "-" * len(display)
     for line in (separator, display, separator):
         log("Info: " + line)
-    result = ffmpeg_with_progress(args, timeout=None)
+    result = ffmpeg_with_progress(args, timeout=None, cancelled=child_process.is_cancelled, error_tail=65536)
     diagnostic = result.stderr.decode("utf-8", errors="replace")
     if "error" in diagnostic.lower():
         log("Info: Errors detected in file")
@@ -1820,14 +1824,15 @@ def prepare(kind,model,path,name,variables,*,original=None,original_name=None,pr
                     raise ValueError("Invalid cover URL")
                 leaf = Path(parsed.path).name
                 target = Path(staging.name)/(leaf if leaf not in ("",".","..") else "cover")
-                result = child_process.run(["curl","--fail","--silent","--show-error","--location","--proto","=http,https",
-                                         "--proto-redir","=http,https","--max-time","60","--output",str(target),"--",url],
-                                        capture_output=True,timeout=65)
-                if result.returncode or not target.is_file():
-                    raise ValueError("Cover download failed")
+                with urlopen(url,timeout=60) as reply, target.open("wb") as out:
+                    save(reply,out,limit=64*2**20)
                 op.model["cover_art"] = str(target)
                 op.downloaded_art = staging
-            except (ValueError,OSError,subprocess.SubprocessError):
+            except InterruptedError:
+                staging.cleanup()
+                raise
+            except (ValueError,OSError,HTTPException) as error:
+                log(f"Warning: Could not download the cover: {error}")
                 staging.cleanup()
                 op.model.pop("cover_art")
                 if not op.model:
@@ -1920,7 +1925,7 @@ def prepare(kind,model,path,name,variables,*,original=None,original_name=None,pr
             root,parts=mapping(selected.replace(chr(92),"/"))
             if not parts:
                 raise ValueError("Expected an archive file")
-            with ExitStack() as stack, tempfile.TemporaryDirectory() as directory:
+            with ExitStack() as stack, agent_workspace.scratch(path) as directory:
                 base=stack.enter_context(directory_fd(root))
                 try:
                     parent=descend(base,parts[:-1],stack)[-1]

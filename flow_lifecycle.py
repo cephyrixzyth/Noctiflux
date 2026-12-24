@@ -162,25 +162,7 @@ def duplicate(con,key):
         doc.update(name=name,id=str(uuid4()))
         parts=doc.get("steps") or []
         ids={part["id"]:str(uuid4()) for part in parts if isinstance(part,dict) and isinstance(part.get("id"),str)}
-        for part in parts:
-            if not isinstance(part,dict) or not isinstance(part.get("id"),str):
-                continue
-            part["id"]=ids[part["id"]]
-            outputs=part.get("links")
-            links=list(outputs) if isinstance(outputs,list) else []
-            if part.get("error_link"):
-                links.append(part["error_link"])
-            for link in links:
-                if isinstance(link,dict) and isinstance(link.get("target"),str) and link["target"] in ids:
-                    link["target"]=ids[link["target"]]
-        properties=doc.get("properties")
-        fields=properties.get("fields") if isinstance(properties,dict) else None
-        for field in fields if isinstance(fields,list) else []:
-            path=field.get("fills") if isinstance(field,dict) else None
-            if isinstance(path,str):
-                prefix,dot,prop=path.partition(".")
-                if dot and prefix in ids:
-                    field["fills"]=ids[prefix]+dot+prop
+        interchange.rename_parts(doc,ids)
         steps=interchange.from_native(doc)["steps"]
     return create(con,name,json.dumps(steps))
 

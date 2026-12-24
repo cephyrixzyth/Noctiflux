@@ -5,7 +5,6 @@ from pathlib import Path
 from uuid import uuid4
 
 import job_lifecycle
-import library_events
 import libraries
 
 
@@ -26,20 +25,22 @@ def duplicate(con, items, source, name, path):
     now = datetime.now(timezone.utc).isoformat().replace("+00:00", "Z")
     identifier = str(uuid4())
     options.update(library_uid=identifier, native_dates={"created":now, "modified":now})
-    library_events.retain_registration(options, folder, source["enabled"])
     con.execute("""INSERT INTO libraries(name,path,flow_id,options,enabled,library_priority)
         SELECT ?,?,flow_id,?,enabled,library_priority FROM libraries WHERE id=?""",
         (name,str(folder),json.dumps(options),source["id"]))
     return next(item for item in libraries.snapshot(con) if item["library_uid"] == identifier)
 
 
-def finish(con, data, wake, action, scans, *, defer_busy_with=None):
+def finish(con, data, wake, action, scans, *, db=None):
     if data is None:
         return
     if action in ("reset", "delete"):
         job_lifecycle.reap(con, data)
     if scans and wake is not None:
-        libraries.scan_pending(con, data, wake, selected=scans, defer_busy_with=defer_busy_with)
+        if db is None:
+            libraries.scan_pending(con, data, wake, selected=scans)
+        else:
+            libraries.scan_soon(db, data, wake, scans)
 
 
 def jobs(con, library):
@@ -126,9 +127,8 @@ def migrate(con, data, library, path, update_output):
             (str(destination),key,str(old_root),key))
     stamp = datetime.now(timezone.utc).isoformat().replace("+00:00", "Z")
     created = library.get("native_dates", {}).get("created", "0001-01-01T00:00:00")
-    raw, enabled = con.execute("SELECT options,enabled FROM libraries WHERE id=?", (library["id"],)).fetchone()
+    raw, = con.execute("SELECT options FROM libraries WHERE id=?", (library["id"],)).fetchone()
     options = json.loads(raw)
-    library_events.retain_registration(options, destination, enabled, (options, old_root, enabled))
     libraries.rebase_tracking_paths(con, library["id"], old_root, destination, relocate=True)
     options["native_dates"] = {"created": created, "modified": stamp}
     con.execute("""UPDATE libraries SET path=?,revision=revision+1,last_scan=0,issue='',options=? WHERE id=?""",

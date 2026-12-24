@@ -316,13 +316,18 @@ def lookup(kind,model,source,variables,workspace=None,*,log=lambda message: None
         if direct is None:
             if not query:
                 return 2
-            match = find_show(query, lang, year[1] if year else None)
-            if not match:
-                return 2
-            mid = int(match["id"])
-        else:
-            mid = direct
-        details = fetch(f"/tv/{mid}", language=lang, append_to_response="credits,external_ids")
+        try:
+            if direct is None:
+                match = find_show(query, lang, year[1] if year else None)
+                if not match:
+                    return 2
+                mid = int(match["id"])
+            else:
+                mid = direct
+            details = fetch(f"/tv/{mid}", language=lang, append_to_response="credits,external_ids")
+        except TMDBRequestError as error:
+            log(f"Warning: Failed looking up show: {error}")
+            return 2
     if not details:
         return 2
     season=episode=None
@@ -330,7 +335,11 @@ def lookup(kind,model,source,variables,workspace=None,*,log=lambda message: None
     if ep:
         season=int(ep[1] or ep[3]);episode=int(ep[2] or ep[4]);last=int(ep[5] or episode)
         if not episode<=last<=episode+99:return 2
-        items=[fetch(f"/tv/{mid}/season/{season}/episode/{i}",language=lang,append_to_response="credits,external_ids") for i in range(episode,last+1)]
+        try:
+            items=[fetch(f"/tv/{mid}/season/{season}/episode/{i}",language=lang,append_to_response="credits,external_ids") for i in range(episode,last+1)]
+        except TMDBRequestError as error:
+            log(f"Warning: Failed looking up episode: {error}")
+            return 2
         if not all(items):return 2
     item=items[0]
     date=item.get("first_air_date" if kind == SHOW else "air_date" if ep else "release_date") or ""
@@ -452,8 +461,7 @@ def nfo(data, *, indent="    "):
         if not tv:
             write_crew()
         if (item.get("vote_count") or 0) > 0:
-            # The reference uses "namee" on episode ratings.
-            attrs = {"namee" if tv else "name":"themoviedb", "max":"10"}
+            attrs = {"name":"themoviedb", "max":"10"}
             rating = ET.SubElement(ET.SubElement(xml,"ratings"),"rating",attrs)
             average = item.get("vote_average")
             if isinstance(average, float) and average.is_integer():

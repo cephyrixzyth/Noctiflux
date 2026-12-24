@@ -20,6 +20,7 @@ import maintenance
 import server_backups
 import server_database
 import server_restore
+import sqlite_journal
 
 
 PROVIDERS = ("sqlite", "postgres")
@@ -192,14 +193,19 @@ def ensure_database(form, settings):
                 return
         except psycopg.OperationalError:
             try:
-                with psycopg.connect(dsn, **{**options, "dbname": "postgres"}, autocommit=True) as db:
+                maintenance_db = psycopg.connect(dsn, **{**options, "dbname": "postgres"}, autocommit=True)
+            except psycopg.Error:
+                raise server_database.DatabaseUnavailable("Could not connect to PostgreSQL with these settings.") from None
+            try:
+                with maintenance_db as db:
                     if db.execute("SELECT 1 FROM pg_database WHERE datname=%s", (form["name"],)).fetchone():
-                        raise ValueError("Could not connect to the PostgreSQL database")
+                        raise server_database.DatabaseUnavailable("Could not connect to the PostgreSQL database.")
                     db.execute(sql.SQL("CREATE DATABASE {}").format(sql.Identifier(form["name"])))
             except psycopg.errors.DuplicateDatabase:
                 return
             except psycopg.Error:
-                raise ValueError("Could not create the PostgreSQL database") from None
+                raise server_database.DatabaseUnavailable(
+                    "The PostgreSQL account may not create the database. Create an empty one first.") from None
 
 
 def seed_source(data, previous, temporary):
@@ -212,9 +218,8 @@ def seed_sqlite(data, previous, temporary):
     path = data / "queue.sqlite"
     snapshot = seed_source(data, previous, temporary)
     server_restore.sync_tree(snapshot.parent)
-    if os.path.lexists(path):
-        # A file left from before the first switch is out of date: keep it aside, never reuse it.
-        os.replace(path, data / f"queue.sqlite.before-switch-{int(time.time())}")
+    # A file left from before the first switch is out of date: keep it aside, never reuse it.
+    sqlite_journal.set_aside(path, data / f"queue.sqlite.before-switch-{int(time.time())}")
     # Same filesystem and an exclusive data lock protect the publication.
     os.replace(snapshot, path)
     server_restore.sync_directory(data)
@@ -250,6 +255,8 @@ class Seed:
             manifest = server_database.parse_manifest(db.execute(f"SELECT snapshot FROM {manifest_table}").fetchall())
             if manifest.pop("switch_seed", None) != self.owner:
                 raise ValueError("The copied database no longer belongs to this switch")
+            # If the server stops before the switch is recorded, the next start recognizes its own copy by this.
+            manifest["switch"] = self.request["id"]
             db.execute(f"UPDATE {manifest_table} SET snapshot=?", (json.dumps(manifest),))
 
 

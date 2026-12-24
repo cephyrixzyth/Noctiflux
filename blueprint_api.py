@@ -12,6 +12,7 @@ Under the blueprints root (``/blueprints`` in the console, ``/api/blueprints`` f
     POST   <id>/rename            {"name": ...}
     POST   <id>/copy              {"as_drop_form": true} to copy a process blueprint as a drop form
     POST   <id>/default           {"default": true|false}, failure blueprints only
+    POST   <id>/unlock            let a blueprint that was saved as locked be changed and deleted again
     GET    <id>/export            the blueprint as a file
     POST   export                 {"ids": [...]}: one file, or a ZIP of several
     POST   import                 a blueprint, or {"blueprint": ..., "as_drop_form": true}
@@ -30,7 +31,7 @@ import flow_packages
 import public_workflows as workflows
 
 LIMIT = 8 * 1024 * 1024
-ACTIONS = ("enable", "disable", "rename", "copy", "default")
+ACTIONS = ("enable", "disable", "rename", "copy", "default", "unlock")
 
 
 def saved_elements(con):
@@ -188,7 +189,7 @@ def change(con, handler, identifier, action, fields):
         workflows.signed_audit(con, handler, "/failures", "save")
         flow_packages.set_default(con, identifier, chosen)
         return flow_packages.failure_catalog(con)[key]
-    if previous["read_only"] and not (failure and action in ("enable", "disable")):
+    if previous["read_only"] and action != "unlock" and not (failure and action in ("enable", "disable")):
         raise ValueError("This blueprint is locked")
     workflows.signed_audit(con, handler, route, "save")
     doc = dict(previous)
@@ -200,6 +201,14 @@ def change(con, handler, identifier, action, fields):
             else:
                 doc = workflows.write_flow(con, key, doc, previous)
         return doc
+    if action == "unlock":
+        doc["read_only"] = False
+        if not previous["read_only"]:
+            return doc
+        if failure:
+            native_notifications.save_handler(con, key, workflows.flow_revision(doc, previous))
+            return doc
+        return workflows.write_flow(con, key, doc, previous)
     doc["enabled"] = action == "enable"
     if failure:
         con.execute("UPDATE failure_flows SET enabled=? WHERE id=?", (doc["enabled"], key))
@@ -207,10 +216,14 @@ def change(con, handler, identifier, action, fields):
     return workflows.write_flow(con, key, doc, previous)
 
 
+def named_ids(values):
+    if not isinstance(values, list) or not values or not all(isinstance(value, str) for value in values):
+        raise ValueError("Send the ids of one or more blueprints as a list")
+    return list(dict.fromkeys(str(UUID(value)) for value in values))
+
+
 def export(handler, con, identifiers):
-    if not isinstance(identifiers, list) or not identifiers:
-        raise ValueError("Name one or more blueprints to export")
-    wanted = {str(UUID(value)) for value in identifiers}
+    wanted = set(named_ids(identifiers))
     catalog, failures = documents(con)
     rows = [*catalog.values(), *failures.values()]
     selected = [doc for doc in rows if doc["id"] in wanted]
@@ -317,10 +330,10 @@ def serve(handler, con, suffix, body):
         if (method == "DELETE" and suffix) or (method == "POST" and suffix == "delete"):
             import failure_flows
             several = method == "POST"
-            wanted = (json.loads(body) if body else {}).get("ids") if several else [suffix]
-            if not isinstance(wanted, list):
-                raise ValueError("Name the blueprints to delete")
-            wanted = list(dict.fromkeys(str(UUID(value)) for value in wanted))
+            fields = json.loads(body) if several and body else {}
+            if not isinstance(fields, dict):
+                raise ValueError("Send a JSON object")
+            wanted = named_ids(fields.get("ids") if several else [suffix])
             removed = []
             with con:
                 con.execute("BEGIN IMMEDIATE")
