@@ -1488,7 +1488,7 @@ def selected_flow(con, identifier, *, missing_ok=False):
     except Missing:
         if missing_ok:
             return None
-        raise ValueError("Flow not found") from None
+        raise ValueError("Blueprint not found") from None
     return graph.snapshot(con, key)
 
 
@@ -1677,7 +1677,7 @@ def append_manually(con, data, ip, model):
         raise ValueError("Expected custom variables to be an object")
     flow = optional_guid(model.get("flowuid"))
     if not flow:
-        raise ValueError("Unknown flow")
+        raise ValueError("Unknown blueprint")
     target = manual_target(con, model.get("agentuid"))
     plan = selected_flow(con, flow)
     job_lifecycle.add_manual(con, data, paths, plan, target, variables,

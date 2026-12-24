@@ -676,7 +676,7 @@ def create(con, obj, *, activate_dispatch=None, retain_disabling_scan=False):
         identifier = str(uuid.UUID(flow.removeprefix("failure:")))
         flow = assign_failure_flow(con, identifier)
         if flow is None:
-            raise ValueError("Choose an existing Failure Flow")
+            raise ValueError("Choose an existing failure handler")
     formula = obj.get("formula") or (stored.get("formula") if not flow and obj.get("processor")!="flow" else None)
     if formula:
         plan = server_formulas.snapshot(con,formula)
@@ -692,7 +692,7 @@ def create(con, obj, *, activate_dispatch=None, retain_disabling_scan=False):
                 "SELECT 1 FROM flow_type_links WHERE flow=?", (flow,)).fetchone():
             plan = None
         else:
-            raise ValueError("Choose an existing flow")
+            raise ValueError("Choose an existing blueprint")
     priority = obj.get("priority", 0)
     if type(priority) is not int or not -(2**31) <= priority < 2**31:
         raise ValueError("Library priority must be a 32-bit integer")
@@ -1938,7 +1938,7 @@ def deliver_copy(con, key, output, result_name, formula_folder="", *, on_publish
     if not delivery:
         return None
     if not isinstance(result_name, str) or Path(result_name).name != result_name or result_name in ("", ".", ".."):
-        raise ValueError("Flow returned an invalid output filename")
+        raise ValueError("Blueprint returned an invalid output filename")
     root, sub, collision, generation = delivery
     if formula_folder:
         sub = str(Path(sub,formula_folder))

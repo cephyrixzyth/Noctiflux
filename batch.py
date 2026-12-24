@@ -107,7 +107,7 @@ def run(server, flow, files, dest, progress=print, client=None, *, formula=None,
         if not any(f["uid"] == formula and f.get("serverReady") for f in catalog.get("formulas",[])):
             raise ValueError("Supply a server-ready formula UUID from the processing desk")
     elif not configured and not any(str(f["id"]) == flow for f in catalog["flows"]):
-        raise ValueError("Supply a flow ID from the processing desk")
+        raise ValueError("Supply a blueprint ID from the processing desk")
     if configured:
         header, value = configured[0]
         processor = {header:quote(json.dumps(value))}

@@ -320,7 +320,7 @@ def access(con,job,action,name,value=None,*,data=None):
     if action == "set-flow-used":
         uid = str(uuid.UUID(name))
         if not isinstance(value,str) or not value.strip():
-            raise ValueError("Expected a flow name")
+            raise ValueError("Expected a blueprint name")
         con.execute("""INSERT INTO file_flow_used(job,uid,original_flow) SELECT id,?,flow FROM jobs WHERE id=?
                        ON CONFLICT(job) DO UPDATE SET uid=excluded.uid""",(uid,job))
         con.execute("UPDATE jobs SET flow=? WHERE id=?",(value,job))

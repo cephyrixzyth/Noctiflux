@@ -557,7 +557,7 @@ async function start() {
         } catch (error) { status(error.message, "bad") }
     })
     $("remove").addEventListener("click", async () => {
-        if (!state.doc.id || !confirm(`Delete "${state.doc.name}"? This cannot be undone.`)) return
+        if (!state.doc.id || !confirm(`Delete "${state.doc.name}"? You can recover it from Deleted blueprints on the desk.`)) return
         try { await call("DELETE", "/blueprints/" + encodeURIComponent(state.doc.id)); show(blank()); status("Deleted", "good") } catch (error) { status(error.message, "bad") }
     })
     addEventListener("keydown", event => {

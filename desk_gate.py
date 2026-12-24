@@ -117,6 +117,11 @@ def at_the_machine(handler):
     return parsed is not None and parsed.is_loopback
 
 
+def host_names():
+    """The host names in NOCTIFLUX_DESK_ORIGINS, without their ports."""
+    return {host if host.endswith("]") else re.sub(r":[0-9]+$", "", host) for host in ORIGINS}
+
+
 def origin_used(handler, port):
     """The desk origin matching this request's Host header, or None."""
     host = (handler.headers.get("Host") or "").lower()

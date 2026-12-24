@@ -8,7 +8,7 @@
     if(signature===choices)return
     choices=signature
     const title=document.createElement('h2');title.textContent='FileDrop'
-    const link=document.createElement('a');link.href=(data.drop.origin||'http://127.0.0.1:'+data.drop.port)+'/';link.textContent='Open submission portal';link.target='_blank';link.rel='noopener'
+    const link=document.createElement('a');link.href=(data.drop.origin||'http://127.0.0.1:'+data.drop.port).replace('//127.0.0.1','//'+location.hostname)+'/';link.textContent='Open submission portal';link.target='_blank';link.rel='noopener'
     root.replaceChildren(title,link)
     if(data.role!=="admin")return
     for(const f of data.flows){

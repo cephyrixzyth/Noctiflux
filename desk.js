@@ -664,6 +664,9 @@ function renderFormulas(host,formulas,canEdit){
     }
 }
 const selectedFlowExports = new Set()
+// Only a blueprint, or a plain copy, can be written as a blueprint file.
+const canExportBlueprint = flow => Boolean(flow.steps.blueprint)
+    || Array.isArray(flow.steps) && flow.steps.length === 1 && flow.steps[0] === 'Copy file'
 
 function renderFlowLibrary(flows,deleted,canEdit,formulas,canPublish){
     const groups=el('flowGroup')
@@ -695,7 +698,8 @@ function renderFlowLibrary(flows,deleted,canEdit,formulas,canPublish){
         }
         const visible=flows.filter(flow=>(!filter.value||flowTags(flow).includes(filter.value)) &&
             (!groups.value||(groups.value==='used'?flow.in_use:flowGroup(flow)===groups.value)))
-        const visibleIds = new Set(visible.map(flow => flow.id))
+        const exportable = visible.filter(canExportBlueprint)
+        const visibleIds = new Set(exportable.map(flow => flow.id))
         for (const id of selectedFlowExports) {
             if (!visibleIds.has(id)) selectedFlowExports.delete(id)
         }
@@ -719,8 +723,8 @@ function renderFlowLibrary(flows,deleted,canEdit,formulas,canPublish){
         })
         function updateSelection() {
             const count = selectedFlowExports.size
-            all.checked = count === visible.length && count > 0
-            all.indeterminate = count > 0 && count < visible.length
+            all.checked = count === exportable.length && count > 0
+            all.indeterminate = count > 0 && count < exportable.length
             exportButton.disabled = exporting || count === 0
         }
         all.onchange = () => {
@@ -733,9 +737,10 @@ function renderFlowLibrary(flows,deleted,canEdit,formulas,canPublish){
             updateSelection()
         }
         controls.append(label, exportButton)
-        controls.hidden = visible.length === 0
+        controls.hidden = exportable.length === 0
         const rows = visible.map(flow => {
             const row = flowItem(flow, canEdit, canPublish)
+            if (!canExportBlueprint(flow)) return row
             const choice = make('input', '')
             choice.type = 'checkbox'
             choice.className = 'flow-export-choice'
@@ -808,8 +813,7 @@ function flowItem(flow,canEdit,canPublish) {
         link.click()
         setTimeout(() => URL.revokeObjectURL(link.href), 1000)
     }))
-    // Only a blueprint, or a plain copy, can be written as a blueprint file.
-    if (doc || Array.isArray(flow.steps) && flow.steps.length === 1 && flow.steps[0] === 'Copy file')
+    if (canExportBlueprint(flow))
         row.append(actionButton('Export blueprint',()=>window.exportDefinition(flow)))
     row.append(actionButton('Edit definition', () => {
         if (!Array.isArray(flow.steps) && !flow.steps.blueprint) return window.editGraph(flow)

@@ -484,10 +484,10 @@ def compile_native(doc, extension_elements=None):
         from drop_fields import schema
         schema(doc)
     if not isinstance(doc.get("name"), str) or not doc["name"].strip():
-        raise ValueError("Expected a Noctiflux flow name")
+        raise ValueError("Expected a Noctiflux blueprint name")
     tags = doc.get("tags")
     if tags is not None and (not isinstance(tags,list) or not all(isinstance(tag,str) for tag in tags)):
-        raise ValueError("Flow tags must be a list of strings")
+        raise ValueError("Blueprint tags must be a list of strings")
     props = doc.get("properties", {})
     supported_properties = {"description", "author", "variables", "fields"}
     if doc["kind"] == "module":
@@ -506,7 +506,7 @@ def compile_native(doc, extension_elements=None):
         raise ValueError("Template fields must be a list of named fields")
     initial = props.get("variables")
     if initial is not None and not isinstance(initial,dict):
-        raise ValueError("Initial flow variables must be a JSON object")
+        raise ValueError("Initial blueprint variables must be a JSON object")
     parts = doc["steps"]
     extensions = extension_elements or {}
     if not parts:
@@ -651,7 +651,7 @@ def compile_native(doc, extension_elements=None):
         except (TypeError, ValueError) as exc:
             errors.append(f"{label}: {exc}")
     if errors:
-        raise ValueError("Cannot import Noctiflux flow. " + "; ".join(errors))
+        raise ValueError("Cannot import Noctiflux blueprint. " + "; ".join(errors))
     if len(starts) != 1:
         raise ValueError("Expected exactly one supported file input")
     steps = {"start": starts[0], "nodes": nodes}
@@ -755,7 +755,7 @@ def from_native(doc):
     if not isinstance(doc, dict) or doc.get("kind") not in ("process", "failure", "module", "drop") or not isinstance(doc.get("steps"), list):
         raise ValueError("Expected a Noctiflux definition with integer Type and a steps array")
     if not isinstance(doc.get("name"), str) or not doc["name"].strip():
-        raise ValueError("Expected a Noctiflux flow name")
+        raise ValueError("Expected a Noctiflux blueprint name")
     if not all(isinstance(part, dict) for part in doc["steps"]):
         raise ValueError("Every Noctiflux part must be an object")
     try:
@@ -787,7 +787,7 @@ def to_native(name, steps, *, namespace=None):
         return doc
     if isinstance(steps, list):
         if steps != ["Copy file"]:
-            raise ValueError("Only a single copy step can export as a pass-through Noctiflux file flow")
+            raise ValueError("Only a single copy step can export as a pass-through Noctiflux blueprint")
         steps = {"start": "copy", "nodes": [{"id": "copy", "op": "Copy file", "next": None}]}
     nodes = {n["id"]: n for n in steps["nodes"]}
     def part_uid(key):

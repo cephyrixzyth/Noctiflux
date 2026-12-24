@@ -338,7 +338,7 @@ class OutputPolicies(unittest.TestCase):
         output.write_bytes(b"new")
         with self.assertRaisesRegex(ValueError,"changed"):
             libraries.deliver(self.con,key,output,"track.flac")
-        self.assertFalse(list(other.parent.iterdir()))
+        self.assertFalse(list(self.out.iterdir()))
         self.assertEqual(self.src.read_bytes(),b"someone edited this")
 
     def test_unprocessed_leave_and_move(self):

@@ -443,7 +443,7 @@
         const response=await fetch('/api/rflow/'+encodeURIComponent(uid)+'/'+page+'?view=portal')
         if(response.redirected&&watching()){await refresh();return}
         if(!response.ok&&watching()&&uid===select.selectedOptions[0]?.dataset.uid)
-          throw Error('Could not load live status for this flow.')
+          throw Error('Could not load live status for this blueprint.')
       }).catch(error=>{
         if(watching())document.querySelector('#error').textContent=error.message
       })

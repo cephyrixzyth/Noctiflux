@@ -1322,7 +1322,7 @@ def files_report(con, since, due, table_rows=None, *, filters=None, period_id=No
             percentage = "∞" if final else "NaN"
         if table_rows is not None:
             table_rows.append((name, agent_name, library_name, flow or "", original_text, final_text, percentage))
-        lines.extend(["", name, " · ".join((agent_name, library_name, flow or "Unknown flow", f"{finished} UTC")),
+        lines.extend(["", name, " · ".join((agent_name, library_name, flow or "Unknown blueprint", f"{finished} UTC")),
                       f"Original bytes: {original_text}", f"Final bytes: {final_text}", f"Final size: {percentage}"])
     if len(lines) == 1:
         lines.append("No processed files during this period.")

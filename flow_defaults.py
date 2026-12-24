@@ -184,5 +184,5 @@ def restore(con, replace=False):
         last = workflows.write_flow(con,key,doc,previous,check_references=False)
         changed += 1
         if previous and previous["id"] != last["id"]:
-            raise flow_lifecycle.Conflict("Restoring a flow cannot change its saved identifier")
+            raise flow_lifecycle.Conflict("Restoring a blueprint cannot change its saved identifier")
     return changed
