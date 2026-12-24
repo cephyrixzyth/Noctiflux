@@ -237,7 +237,7 @@ Resources are versioned files kept at `/api/resources`:
 
 Each file can be up to 1 MiB. A blueprint can use `{resource.Name}` to read the local copy of the resource that the worker received when it claimed the job. Use letters, digits, or underscores in names you plan to reference in blueprint expressions.
 
-The signed script API accepts JavaScript script source with a metadata comment. Use `@name`, `@description`, `@author`, `@param`, and `@output` to supply the metadata. The save response includes the resolved `Name` and `Uid`. The code endpoint serves the source without the metadata comment. A saved JavaScript Blueprint script requires a declared `Script` function when the workflow runs. If the entry point is missing, the runner log reports the module load error and its generated line number. Script exceptions remain in the runner log. Saved JavaScript in a file workflow or a failure blueprint can call `job.set_working_file(path, dontDeletePrevious)` or `job.reset_working_file()`. The working path and size update inside the script and carry into the next workflow step. Use the runner workspace or a configured path mapping for physical selections. The file's failure reason records an explicit `job.fail` message, including one raised by a default failure blueprint. A connected handler error branch keeps its incoming failure context and can use variables assigned before the script failed. The runner log includes the handler diagnostic. Job details report the path and size of the current working file after a script failure or error-branch recovery. Update the server and Noctiflux workers together to use selected-file reporting on remote jobs. Signed exports package script metadata in a `.js` attachment. When importing a native script into Noctiflux, supply a filename extension for its language.
+The signed script API accepts JavaScript script source with a metadata comment. Use `@name`, `@description`, `@author`, `@param`, and `@output` to supply the metadata. The save response includes the resolved `Name` and `Uid`. The code endpoint serves the source without the metadata comment. A saved JavaScript Blueprint script requires a declared `Script` function when the workflow runs. If the entry point is missing, the runner log reports the module load error and its generated line number. Script exceptions remain in the runner log. Saved JavaScript in a file workflow or a failure blueprint can call `job.set_working_file(path, keep_previous)` or `job.reset_working_file()`. The working path and size update inside the script and carry into the next workflow step. Use the runner workspace or a configured path mapping for physical selections. The file's failure reason records an explicit `job.fail` message, including one raised by a default failure blueprint. A connected handler error branch keeps its incoming failure context and can use variables assigned before the script failed. The runner log includes the handler diagnostic. Job details report the path and size of the current working file after a script failure or error-branch recovery. Update the server and Noctiflux workers together to use selected-file reporting on remote jobs. Signed exports package script metadata in a `.js` attachment. When importing a native script into Noctiflux, supply a filename extension for its language.
 
 In a file workflow or failure blueprint, use `job.get_property(name)` and
 `job.set_property(name, value)` to read and write properties on the
@@ -270,8 +270,8 @@ with the processing worker's mappings. Use `job.has_plugin(name)` with
 the plugin's display name to check whether it is configured. The name
 comparison ignores case, spaces and punctuation.
 Use `job.move_file(destination)` to move the current working file and
-continue processing it under its new name. It returns a result with
-`Value`, `ValueOrDefault`, `Error`, and `IsFailed` properties. The
+continue processing it under its new name. It answers `{ok, error}`,
+as `job.copy_file` does. The
 destination can be inside the runner scratch directory, under an
 operator-configured path mapping, or relative to the runner's
 working directory.
@@ -288,13 +288,23 @@ Use `job.set_display_name(name)`, `job.set_mime_type(mime)`, and
 `job.set_traits(traits)` to update the current file record. A null
 display name or MIME type clears that override. Pass an empty array or null
 to clear all traits.
-Use `job.set_meta_reference(id, additionalId, metadata)` to associate
+Use `job.set_meta_reference(id, additional_id, metadata)` to associate
 media metadata with the file and publish it under the external ID.
 A missing ID or null metadata leaves the current reference in place.
+`metadata` is an object with any of `title`, `subtitle`, `rating`,
+`overview`, `original_language`, `poster`, `background_image`,
+`logo_image`, `creators`, `genres`, `tags`, `season_number`,
+`episode_number`, `last_episode_number`, `type` (`movie`, `tv` or
+`music`), `release_date`, `duration` and `cast` (a list of
+`{actor, role, photo}`).
 Use `job.record_statistic_running_totals(name, value)` for text buckets
 and `job.record_statistic_average(name, value)` for integer buckets.
 Query the series through the signed statistics API. Records written
 before a script fails remain available.
+A wrong argument raises an ordinary `TypeError`. A list a script
+receives, such as a multi-select parameter, is a plain array. An
+**Encode: Pre-run Script** also gets `ffmpeg.args`, the array of FFmpeg
+arguments: change it in place, or assign a new array.
 A duration held in a variable or in the encode builder's model reaches a
 script as a number of seconds, and a number written back is stored as
 that duration. `job.record_additional_info(name, value, steps, expiry)`
@@ -341,7 +351,7 @@ A task has `name`, `enabled`, `script`, `trigger` (`schedule`, `file_added`, `fi
 
 Under **Tasks → Scripts**, import or export a `.js` file. Blueprint scripts declare inputs and output labels in their comment headers and use `function Script(...)` as the entry point. Select a saved script from the native blueprint editor. Use **Function** for inline JavaScript. A saved Blueprint, Function, or System script can statically import helpers from `Shared/Name`. Queued blueprints carry the versions of their scripts and dependencies from submission.
 
-JavaScript scripts can check file existence and thumbnail state, match the runner log, sanitize filenames, and read the configured processing thread count. `job.copy_file` replaces the destination in an admitted worker path. Pass a third argument of `true` to select the copied file for processing. Scripts can also read or update variables by key, expand formatted placeholders, and match values against multiline entries or regular expressions. Use `job.log_image` to add a preview of a worker-accessible image to the job log. `job.set_metadata` shares original and current dictionaries with subsequent blueprint steps. Pass a list of tag ids as text to `job.set_tags_by_uid(ids, replace)` to assign known tags by id.
+JavaScript scripts can check file existence and thumbnail state, match the runner log, sanitize filenames, and read the configured processing thread count. `job.copy_file` replaces the destination in an admitted worker path. Pass a third argument of `true` to select the copied file for processing. Scripts can also read or update variables by key, expand formatted placeholders, and match values against multiline entries or regular expressions. Use `job.log_image` to add a preview of a worker-accessible image to the job log. `job.set_metadata(object)` shares the original and current metadata objects with subsequent blueprint steps. Pass a list of tag ids as text to `job.set_tags_by_uid(ids, replace)` to assign known tags by id.
 
 Manual and scheduled System JavaScript tasks record numeric and boolean
 returns. Other successful script completions record true. Returning
@@ -814,9 +824,9 @@ Under **Processing agents → Workspace and output files**, set **Temporary dire
 
 Linux publication supports separate octal modes for output files and folders. Blank mode fields use `644` for files and `755` for folders when permission changes are enabled. Enable **Change output owner on Linux** to use the publishing process's `PUID` and `PGID` values, with `nobody:nogroup` as the fallback. Noctiflux logs permission and ownership errors in the job history.
 
-Saved JavaScript workflows can pass an existing metadata dictionary back
-to job.set_metadata to share its state with the next step. Use iteration
-to read job.metadata.Keys and job.metadata.Values in dictionary order.
+`job.metadata` and `job.original_metadata` are plain objects: read and
+write their members directly, and use `Object.keys` to list them.
+Pass one of them back to `job.set_metadata` to share it with the next step.
 
 ### Dictionary-assisted OCR for Forge PGS subtitles
 

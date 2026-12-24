@@ -36,6 +36,31 @@ class ScriptNameTests(unittest.TestCase):
             " /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/.test(first)].join('|');")
         self.assertEqual(result["value"], "string|true|undefined|true")
 
+    def test_a_missing_name_is_a_plain_answer_or_a_type_error(self):
+        result, _ = self.run_code(
+            "const errors = [];"
+            "for (const call of [() => job.get_safe_name(null), () => job.matches_variable(null, 'x'),"
+            "                    () => job.update_variables(3), () => job.set_metadata('text')]) {"
+            "  try { call(); errors.push('none'); } catch (error) { errors.push(error.name + ':' + error.message); }"
+            "}"
+            "return [job.has_plugin(null), job.get_tool_path(null), job.get_safe_filename(null), ...errors].join('|');")
+        self.assertEqual(result["value"], "false|||TypeError:Expected a name|TypeError:Expected a variable name|"
+                                          "TypeError:Expected an object of variables|TypeError:Expected an object of metadata")
+
+    def test_copy_and_move_answer_ok_and_error(self):
+        def host(message):
+            failed = message["path"] == "missing"
+            return {"operationResult": {"Value": not failed, "ValueOrDefault": not failed,
+                                        "Error": "File does not exist" if failed else None, "IsFailed": failed}}
+
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder) / "sample.txt"
+            path.write_text("sample")
+            result = native_javascript.run_flow_code(
+                "return JSON.stringify([job.move_file('there'), job.copy_file('sample.txt', 'missing')]);",
+                {"file.path": str(path)}, str(path), str(path), lambda _: None, working_file_access=host)
+        self.assertEqual(result["value"], '[{"ok":true,"error":null},{"ok":false,"error":"File does not exist"}]')
+
     def test_vars_reads_and_writes_by_published_name(self):
         result, _ = self.run_code(
             "vars.set('made.here', 7); vars.set('file.name', 'renamed');"

@@ -237,7 +237,7 @@ return 1;
             self.assertEqual(sorted(calls),[(path,"Transcode","Movie|transcoder failed")
                                            for path in ("/disconnect","/rejected","/sent")])
             self.assertEqual(dict(db.execute("SELECT job,message FROM events WHERE message LIKE 'On failure · Info: %'")),{
-                "sent":"On failure · Info: Sent 200 1.2345678901234 System.Collections.Generic.List`1[System.Object]",
+                "sent":"On failure · Info: Sent 200 1.2345678901234 [1]",
                 "rejected":"On failure · Info: Rejected 422",
                 "disconnect":"On failure · Info: Offline",
                 "abandoned":"On failure · Info: Offline",
@@ -305,8 +305,8 @@ return 2.9;
             f.tick(db)
             self.assertEqual(dict(db.execute(
                 "SELECT job,message FROM events WHERE message LIKE 'Function fixture · Info: %'")),{
-                    "branch":"Function fixture · Info: branch.txt 1.2345678901234 System.Object[] 10",
-                    "error":"Function fixture · Info: error.txt 1.2345678901234 System.Object[] 10",
+                    "branch":"Function fixture · Info: branch.txt 1.2345678901234 [1,2] 10",
+                    "error":"Function fixture · Info: error.txt 1.2345678901234 [1,2] 10",
             })
             self.assertEqual(db.execute("SELECT DISTINCT status FROM failure_runs").fetchall(),[("Complete",)])
             self.assertEqual(db.execute("SELECT DISTINCT status,stage FROM jobs").fetchall(),

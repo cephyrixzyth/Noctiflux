@@ -333,7 +333,7 @@ class SystemTaskTests(unittest.TestCase):
             self.assertIsNotNone(child.process.poll())
             self.assertEqual(processes.running, {})
 
-    def test_script_metadata_reference_converts_managed_fields_and_ignores_empty_updates(self):
+    def test_script_metadata_reference_converts_fields_and_ignores_empty_updates(self):
         from pathlib import Path
         from tempfile import TemporaryDirectory
 
@@ -345,9 +345,9 @@ class SystemTaskTests(unittest.TestCase):
         code = """
             job.set_meta_reference(null, null, {title:"No id"});
             job.set_meta_reference("reference", null, {
-                Title:27, Rating:false, SeasonNumber:"3", EpisodeNumber:4.25, Type:"TV",
-                ReleaseDate:new Date("2024-01-11T18:23:42.150Z"),
-                Cast:[{actor:"Ada",Role:"Lead",Photo:"person.png"}]
+                title:27, rating:false, season_number:"3", episode_number:4.25, type:"TV",
+                release_date:new Date("2024-01-11T18:23:42.150Z"), duration:754,
+                cast:[{actor:"Ada",role:"Lead",photo:"person.png"}]
             });
             job.set_meta_reference("ignored", "ignored", null);
             try {
@@ -367,8 +367,8 @@ class SystemTaskTests(unittest.TestCase):
                          ("set-meta-reference",None,"reference",""))
         metadata = payload["metadata"]
         self.assertEqual([metadata[field] for field in
-                          ("title","rating","seasonNumber","episodeNumber","type","releaseDate")],
-                         ["27","False",3,4,1,"2024-01-11T18:23:42.15Z"])
+                          ("title","rating","seasonNumber","episodeNumber","type","releaseDate","duration")],
+                         ["27","false",3,4,1,"2024-01-11T18:23:42.150Z","00:12:34"])
         self.assertEqual(metadata["cast"], [{"actor":"Ada","role":"Lead","photo":"person.png"}])
         self.assertEqual(metadata["genres"], [])
 
@@ -440,7 +440,7 @@ class SystemTaskTests(unittest.TestCase):
             run_flow_code('''
                 job.set_metadata({Title:"source", Total:12});
                 job.set_metadata({Title:"current"});
-                job.original_metadata.Add("Tags", ["keep"]);
+                job.original_metadata.Tags = ["keep"];
                 return 1;
             ''', fields, path, path, lambda _:None)
             resumed = decode_fields(encode_fields(fields))
@@ -454,7 +454,7 @@ class SystemTaskTests(unittest.TestCase):
             ''', resumed, path, path, lambda _:None)
         self.assertEqual(viewed["value"], ["source",12,"keep","current"])
 
-    def test_workflow_metadata_dictionary_retains_managed_identity_and_key_order(self):
+    def test_workflow_metadata_is_a_plain_object_that_keeps_its_identity_and_key_order(self):
         from pathlib import Path
         from tempfile import TemporaryDirectory
 
@@ -466,29 +466,19 @@ class SystemTaskTests(unittest.TestCase):
             first = run_flow_code("""
                 job.set_metadata({Title:"first","Nested":{Name:"source"},Flag:true});
                 job.set_metadata(job.original_metadata);
-                const keys = job.metadata.Keys;
-                job.metadata.Add(7,undefined);
-                job.metadata.Remove("Nested");
-                job.metadata.Add("Replacement",17);
+                delete job.metadata.Nested;
+                job.metadata.Replacement = 17;
                 job.metadata.Title = "changed";
-                return [job.metadata===job.original_metadata, keys.length, [...keys], keys,
-                        Object.keys(job.metadata), job.original_metadata.Title, job.metadata["7"]];
+                return [job.metadata===job.original_metadata, typeof job.metadata.Add, Array.isArray(Object.keys(job.metadata)),
+                        Object.keys(job.metadata), job.original_metadata.Title, "Nested" in job.metadata];
             """, fields, path, path, lambda _:None)
-            error = "An item with the same key has already been added. Key: Title"
-            with self.assertRaisesRegex(ValueError, f"^{error}$"):
-                run_flow_code("""
-                    try { job.metadata.Add("Title","replacement"); } catch {}
-                    try { job.metadata.ContainsKey(null); } catch {}
-                    try { job.metadata.Title = "too late"; } catch {}
-                    return 1;
-                """, fields, path, path, lambda _:None)
             resumed = run_flow_code("""
                 return [job.original_metadata===job.metadata,job.metadata.Title,
-                        [...job.metadata.Keys],[...job.metadata.Values]];
+                        Object.keys(job.metadata),Object.values(job.metadata)];
             """, fields, path, path, lambda _:None)
-        order = ["Title", "Replacement", "Flag", "7"]
-        self.assertEqual(first["value"], [True,4,order,[None]*4,order,"changed",None])
-        self.assertEqual(resumed["value"], [True,"changed",order,["changed",17,True,None]])
+        order = ["Title", "Flag", "Replacement"]
+        self.assertEqual(first["value"], [True,"undefined",True,order,"changed",False])
+        self.assertEqual(resumed["value"], [True,"changed",order,["changed",True,17]])
 
     def test_flow_javascript_outlasts_the_task_deadline_and_stops_on_abort(self):
         from threading import Event

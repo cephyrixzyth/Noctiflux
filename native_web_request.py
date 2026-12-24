@@ -8,7 +8,7 @@ from urllib.parse import urlsplit
 from urllib.request import Request
 from uuid import uuid4
 
-from native_variables import Double, expand
+from native_variables import Double, expand, json_text
 from outbound_guard import urlopen
 
 KIND = "web.request"
@@ -53,12 +53,12 @@ def form_content(body):
 
 class ResponseArray(list):
     def __str__(self):
-        return "System.Collections.Generic.List`1[System.Object]"
+        return json_text(self)
 
 
 class ResponseObject(dict):
     def __str__(self):
-        return "System.Collections.Generic.Dictionary`2[System.String,System.Object]"
+        return json_text(self)
 
 
 def response_value(value):

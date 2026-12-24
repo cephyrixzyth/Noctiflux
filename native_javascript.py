@@ -17,7 +17,7 @@ from uuid import UUID
 # Seconds one web request from a blueprint script may take.
 HTTP_TIME = 100
 
-from native_variables import Double, FOLDER_VARIABLE_SCOPE, assign_workflow_value, expand, format_value, lookup, workflow_items
+from native_variables import Double, FOLDER_VARIABLE_SCOPE, assign_workflow_value, expand, format_value, json_text, lookup, workflow_items
 
 INLINE = "function.javascript"
 PARAMETER_CAPABILITY = "namedJavaScriptParameters"
@@ -176,12 +176,12 @@ def variable_tree(variables):
 
 class ScriptObject(dict):
     def __str__(self):
-        return "System.Dynamic.ExpandoObject"
+        return json_text(self)
 
 
 class ScriptArray(list):
     def __str__(self):
-        return "System.Object[]"
+        return json_text(self)
 
 
 def script_value(value):
@@ -267,9 +267,6 @@ def arguments(doc, model, variables, part_id):
         value = model.get(name)
         if isinstance(value, str) and value.strip():
             value = expand(value, variables, strip_missing=False)
-        elif isinstance(value, dict):
-            # The reference exposes a saved JSON object as its JsonElement kind.
-            value = {"ValueKind": 1}
         args.append(value)
     return args
 
@@ -384,7 +381,7 @@ def script_original_size(value):
     else:
         size = None
     if size is None or not -(2**63) <= size < 2**63:
-        raise ValueError("No public methods with the specified arguments were found.")
+        raise ValueError("Expected a size in bytes")
     return size
 
 PLATFORM_FLAGS = ("IsWindows", "IsLinux", "IsMac", "IsArm", "IsDocker")
@@ -525,16 +522,20 @@ def run_flow_code(code, variables, path, original, log, *, arguments=None, entry
                     RelativeFile=variables.get("libraryFile.RelativePath"), LibraryPath=variables.get("library.path"),
                     IsDirectory=Path(path).is_dir(),
                     **runner_platform()))
-    facts = {key:value for key,value in context.items() if key not in ("PathMappings", "SplitScratch")}
+    # The runner context keeps its own key names. A script reads them in lower case, as job.temp_path and the rest.
+    facts = {re.sub(r"(?<=[a-z0-9])(?=[A-Z])", "_", key).lower():value for key,value in context.items()
+             if key not in ("PathMappings", "SplitScratch", "PluginNames")}
     size = variables.get("file.size", 0)
     size, last_valid_size = variables.get(_WORKING_SIZES, (size, size if isinstance(size, (int, float)) and size > 1 else 0))
-    flow = dict(**facts, TempPathName=context["TempPath"].replace(chr(92), "/").rsplit("/", 1)[-1],
-                FileName=variables.get("file.original.path",str(original)),
-                WorkingFile=working_reference or (variables.get("file.path", str(path))
-                                                  if working_file_access else str(path)),
-                WorkingFileName=Path(working_reference).name if working_reference else variables.get("file.name",Path(path).name),
-                WorkingFileSize=0 if working_reference else size, LastValidWorkingFileSize=last_valid_size,
-                OriginalIsDirectory=_FOLDER_INPUT_SIZE in variables)
+    flow = dict(**facts, temp_path_name=context["TempPath"].replace(chr(92), "/").rsplit("/", 1)[-1],
+                file_name=variables.get("file.original.path",str(original)),
+                working_file=working_reference or (variables.get("file.path", str(path))
+                                                   if working_file_access else str(path)),
+                working_file_name=Path(working_reference).name if working_reference else variables.get("file.name",Path(path).name),
+                working_file_size=0 if working_reference else size, last_valid_working_file_size=last_valid_size,
+                original_is_directory=_FOLDER_INPUT_SIZE in variables)
+    if "PluginNames" in context:
+        flow["plugin_names"] = context["PluginNames"]
     from native_url import tool
 
     tool_paths = {}
@@ -543,28 +544,28 @@ def run_flow_code(code, variables, path, original, log, *, arguments=None, entry
             tool_paths[name] = tool("NOCTIFLUX_" + name.upper(), name)
         except ValueError:
             continue
-    flow["ConfiguredToolPaths"] = tool_paths
+    flow["tool_paths"] = tool_paths
     identities = variables.setdefault(_RUN_IDENTITIES, {})
     prior_metadata = metadata_payload(identities)
-    flow["WorkflowMetadata"] = {
+    flow["workflow_metadata"] = {
         **prior_metadata,
         **{name+"Keys":list(prior_metadata[name]) for name in ("original", "current")
            if prior_metadata[name] is not None},
     }
-    flow["VariableKeys"] = [name for name, _ in workflow_items(variables)]
-    parent_keys = {key[:index] for key in flow["VariableKeys"] for index, char in enumerate(key) if char == "."}
+    flow["variable_keys"] = [name for name, _ in workflow_items(variables)]
+    parent_keys = {key[:index] for key in flow["variable_keys"] for index, char in enumerate(key) if char == "."}
     aliases = {name:value for name,value in serializable({key:variables[key] for key in parent_keys & variables.keys()}).items()
                if value != lookup(tree, name)}
     if aliases:
-        flow["VariableAliases"] = aliases
-    flow["ProcessorCount"] = getattr(os, "process_cpu_count", os.cpu_count)() or 1
+        flow["variable_aliases"] = aliases
+    flow["processor_count"] = getattr(os, "process_cpu_count", os.cpu_count)() or 1
     override = os.environ.get("CPU_THREADS", "").strip()
     if re.fullmatch(r"[+-]?[0-9]{1,10}", override):
         threads = int(override)
         if -(2**31) <= threads < 2**31:
-            flow["CpuThreadsOverride"] = threads
+            flow["cpu_threads_override"] = threads
     if working_directory is not None:
-        flow["IsDirectory"] = working_directory
+        flow["is_directory"] = working_directory
     properties = variables.get(ACCESS)
     def cache_access(message):
         return properties("script-cache", None, message)
@@ -605,8 +606,6 @@ def run_flow_code(code, variables, path, original, log, *, arguments=None, entry
             properties(action, None, size)
             amount, unit = format_value(size, "size").split(" ", 1)
             return f"{Decimal(amount):.2f} {unit}"
-        if action == "get" and name is None:
-            raise ValueError("Value cannot be null. (Parameter 'key')")
         if action not in ("get", "set") or not isinstance(name, str):
             raise ValueError("Invalid property request")
         if not name or (action == "set" and not name.strip()):

@@ -3327,7 +3327,7 @@ class PublicWorkflowTests(SignedRequests, unittest.TestCase):
 
         source = """
 function Script(Branch, Text, Count, Flag, Choices, Optional) {
-    if (Optional !== null || Array.isArray(Choices) || Choices.Length !== 2 ||
+    if (Optional !== null || !Array.isArray(Choices) || Choices.length !== 2 || 'Length' in Choices ||
         Choices.map(value => value).join(',') !== '{Probe},second') return job.fail('Arguments had the wrong shape');
     if (Branch === 'saved' && Text === 'expanded-ready {Missing}' && Count === '03' && Flag === 'TRUE') return 1;
     if (Branch === 'override' && Text === 'literal-{Probe}' && Count === 0 && Flag === false) return 0;

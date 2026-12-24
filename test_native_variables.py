@@ -54,7 +54,7 @@ class VariableFlowTests(unittest.TestCase):
         node = "history: [Noctiflux.Shared.Models.ExecutedNode]\n"
         self.assertEqual(nv.log_variables(state, True), prefix + "data.number: 1\nnull\n" + node + "text: end\n")
         self.assertEqual(nv.log_variables(state, False), prefix + "data: [[number, 1], [nil, ], "
-                         "[last, System.Collections.Generic.Dictionary`2[System.String,System.Object]]]\n"
+                         "[last, {}]]\n"
                          + node + "text: end  \n")
 
     def test_if_string_reference_cases(self):

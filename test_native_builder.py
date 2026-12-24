@@ -344,17 +344,17 @@ class BuilderTests(unittest.TestCase):
         self.state[ACCESS] = lambda action, _, message: script_cache(message) if action == "script-cache" else None
         cases = (
             ("in-place", """
-              const index=FFmpeg.Args.indexOf('title=after');
-              if (index<0 || FFmpeg.Args.Count!==FFmpeg.Args.length) return -1;
-              FFmpeg.Args.AddRange(['temporary-a','temporary-b']);
-              FFmpeg.Args.RemoveAt(FFmpeg.Args.IndexOf('temporary-a'));
-              if (!FFmpeg.Args.Remove('temporary-b') || FFmpeg.Args.Contains('temporary-a')) return -1;
-              FFmpeg.Args[index]='title=edited';
+              const index=ffmpeg.args.indexOf('title=after');
+              if (index<0 || !Array.isArray(ffmpeg.args) || 'Add' in ffmpeg.args || typeof FFmpeg!=='undefined') return -1;
+              ffmpeg.args.push('temporary-a','temporary-b');
+              ffmpeg.args.splice(ffmpeg.args.indexOf('temporary-a'),2);
+              if (ffmpeg.args.includes('temporary-b')) return -1;
+              ffmpeg.args[index]='title=edited';
               vars.set("HookSeen", job.working_file_name);
               cache.set(vars.get("HookKey"),'saved');
             """, "edited", 1),
-            ("replacement", "FFmpeg.Args=Array.from(FFmpeg.Args,a=>a==='title=after'?'title=new':a); return 0;", "new", 0),
-            ("fallback", "FFmpeg.Args=[];", "after", 1),
+            ("replacement", "ffmpeg.args=ffmpeg.args.map(a=>a==='title=after'?'title=new':a); return 0;", "new", 0),
+            ("fallback", "ffmpeg.args=[];", "after", 1),
             ("negative", "log.info('before failure'); return -1;", None, -1),
             ("exception", "log.info('before failure'); throw Error('hook fixture');", None, -1),
         )

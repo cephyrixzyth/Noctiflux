@@ -174,7 +174,7 @@ def validate(code, *, kind=1, require_entry=False, language=0):
             if diagnostic == "Illegal return statement" and line_number > 0:
                 statement = code.splitlines()[line_number - 1]
                 if re.match(r"^\s*return\b", statement):
-                    # The reference syntax check accepts return when it starts a source line.
+                    # A return that starts a source line is accepted at the top of a blueprint script.
                     validate(code)
                     return
             raise ValueError(f"Line {line_number}: {diagnostic}")
@@ -249,7 +249,7 @@ def run_engine(code, variables=None, status=None, *, mode="SystemTask",
 
 
 class TerminalFlowScriptError(ValueError):
-    """A managed Flow API error that ends the script."""
+    """A script API error that ends the script."""
 
 
 class FlowScriptKilled(InterruptedError):
@@ -519,7 +519,7 @@ def save(con, model, *, actor=None, address=None, unique=False, check_flow_entry
     parameters,outputs = script_documents.normalized_fields(model,kind)
     raw_uid = model.get("uid")
     if raw_uid is not None and not isinstance(raw_uid,str):
-        raise ValueError("Expected a GUID")
+        raise ValueError("Expected an id as text")
     uid = UUID(raw_uid) if raw_uid else UUID(int=0)
     uid = str(uid if uid.int and not unique else uuid4())
     metadata = {key:model.get(key) for key in ("description","help","author")}

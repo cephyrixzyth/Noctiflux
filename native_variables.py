@@ -1,4 +1,5 @@
 """Basic variable assignment and existence decisions."""
+import json
 from datetime import datetime, timedelta
 from decimal import Decimal, InvalidOperation, ROUND_HALF_UP
 import math
@@ -398,14 +399,27 @@ def variable_text(value):
     if type(value) is float:
         return str(Double(value))
     if isinstance(value, (bytes, bytearray)):
-        return "System.Byte[]"
+        return f"{len(value)} bytes"
     if isinstance(value, ExecutedNode):
         return str(value)
-    if isinstance(value,dict):
-        return "System.Collections.Generic.Dictionary`2[System.String,System.Object]"
-    if isinstance(value,list):
-        return "System.Object[]"
+    if isinstance(value, (dict, list)):
+        return json_text(value)
     return str(value)
+
+
+def json_text(value):
+    """A list or an object as text, the way a script would print it."""
+    def plain(part):
+        if isinstance(part, dict):
+            return {str(key): plain(item) for key, item in part.items()}
+        if isinstance(part, (list, tuple)):
+            return [plain(item) for item in part]
+        # A whole number prints without a fraction, as it does in a script.
+        if isinstance(part, float) and part.is_integer() and abs(part) < 2**53:
+            return int(part)
+        return part
+
+    return json.dumps(plain(value), ensure_ascii=False, separators=(",", ":"), default=str)
 
 
 
