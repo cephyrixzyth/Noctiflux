@@ -6,6 +6,7 @@ import console_permissions
 import desk_claim
 import desk_gate
 import desk_visits
+import walkthrough
 import forms_security
 import oidc_login
 import getpass
@@ -115,6 +116,7 @@ def setup(con):
     oidc_login.setup(con)
     console_sessions.retire_with(con, "sessions")
     desk_visits.setup(con)
+    walkthrough.setup(con)
     initial_account(con)
 
 

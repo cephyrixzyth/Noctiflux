@@ -63,6 +63,7 @@ import desk_claim
 import desk_gate
 import desk_tls
 import desk_visits
+import walkthrough
 import local_accounts
 import forms_recovery
 import forms_security
@@ -1135,6 +1136,8 @@ class Handler(BaseHTTPRequestHandler):
             if path == "/my-devices":
                 return self.reply(desk_visits.listing(con, self.actor[0], getattr(self, "desk_session", None), time.time()),
                                   headers={"Cache-Control": "no-store"})
+            if path == "/walkthrough":
+                return self.reply(walkthrough.state(con, *self.actor[:2]), headers={"Cache-Control": "no-store"})
             if self.path == "/sign-in-settings":
                 if self.actor[1]!="admin": return self.send_error(403)
                 return self.reply(forms_security.settings(con), headers={"Cache-Control":"no-store"})
@@ -1222,7 +1225,7 @@ class Handler(BaseHTTPRequestHandler):
                 return audit_log.handle(self,con)
             if self.path == "/":
                 return self.reply((ROOT / "index.html").read_bytes(), "text/html; charset=utf-8")
-            if self.path in ("/graph.js", "/audit.js", "/libraries.js", "/desk.js", "/formula_editor.js", "/reporting.js", "/drop.js","/tasks.js","/interchange.js","/repository.js","/drop_forms.js","/failure_flows.js","/webhooks.js","/docker_mods.js","/flux.js","/maintenance.js","/forge.js","/agent_resources.js"):
+            if self.path in ("/graph.js", "/audit.js", "/libraries.js", "/desk.js", "/formula_editor.js", "/reporting.js", "/drop.js","/tasks.js","/interchange.js","/repository.js","/drop_forms.js","/failure_flows.js","/webhooks.js","/docker_mods.js","/flux.js","/maintenance.js","/forge.js","/agent_resources.js","/walkthrough.js"):
                 return self.reply((ROOT / self.path[1:]).read_bytes(), "text/javascript")
             if path.startswith("/events/"):
                 key = unquote(path.removeprefix("/events/"))
@@ -2236,6 +2239,8 @@ class Handler(BaseHTTPRequestHandler):
                     if ended:
                         audit_log.observed(con, "Authentication", self.actor[0], "Devices signed out", str(ended),
                                            *self.actor, self.client_address[0])
+                elif self.path == "/walkthrough":
+                    walkthrough.mark(con, *self.actor[:2], obj.get("seen"))
                 elif self.path == "/report-schedules":
                     report_schedules.configure(con,obj)
                 elif self.path == "/media-connections":
