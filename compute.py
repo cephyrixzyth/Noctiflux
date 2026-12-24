@@ -23,7 +23,7 @@ import time
 from urllib.parse import quote, urlencode
 from uuid import UUID
 
-from media_ops import INPUT_OPTIONS, ffmpeg_with_progress
+from media_ops import INPUT_OPTIONS, ffmpeg_with_progress, scoring_ffmpeg, scoring_rate
 from native_plugins import kill_process_group
 import subtitle_ops
 import forge_catalog
@@ -53,8 +53,8 @@ class ForgeRouteUnavailable(ValueError):
     pass
 
 
-def log_of(cmd, *, progress=None, total=None, timeout=600):
-    args = ["ffmpeg","-nostdin","-hide_banner","-nostats",*cmd]
+def log_of(cmd, *, progress=None, total=None, timeout=600, tool="ffmpeg"):
+    args = [tool,"-nostdin","-hide_banner","-nostats",*cmd]
     if progress:
         completed = 0
         progress(0,total,"seconds")
@@ -107,7 +107,7 @@ def loudnorm_filter(target):
 
 def vmaf_filter(fps, threads, four_k, pixel_format, *, reference_index=None, reference_filters=""):
     size, model = ("3840x2160", "vmaf_4k_v0.6.1") if four_k else ("1920x1080", "vmaf_v0.6.1")
-    filters = [f"fps={fps}"] if fps else []
+    filters = scoring_rate(fps)
     filters.append(f"scale={size}:flags=bicubic")
     if pixel_format:
         filters.append(f"format={pixel_format}")
@@ -170,7 +170,7 @@ def measure(task,options,files,*,progress=None):
                            reference_index=index if "index" in options else None, reference_filters=crop)
         text=log_of([*INPUT_OPTIONS,"-i",str(files[1]),"-ss",seconds(options.get("seek",0)),*clip,
                      *INPUT_OPTIONS,"-i",str(files[0]),"-filter_complex",expr,"-an","-sn","-f","null","-"],
-                    progress=progress,total=total,timeout=3600 if progress else 600)
+                    progress=progress,total=total,timeout=3600 if progress else 600,tool=scoring_ffmpeg("ffmpeg"))
         score=re.search(r"VMAF score:\s*([\d.]+)",text)
         if not score:raise ValueError("Missing quality score")
         return {"score":float(score[1])}

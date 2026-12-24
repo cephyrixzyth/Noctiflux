@@ -73,6 +73,8 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     && cmake -S /tmp/rsgain-3.6 -B /tmp/rsgain-build -DCMAKE_BUILD_TYPE=Release \
     && cmake --build /tmp/rsgain-build --parallel 2
 
+FROM mwader/static-ffmpeg:7.1@sha256:a8090df5f5608daef387e1b2e93b98aaacb4d92153ad904e7d715c725724fca4 AS vmaf-ffmpeg
+
 FROM python:3.13-slim-bookworm
 
 RUN apt-get update && apt-get install -y --no-install-recommends \
@@ -84,6 +86,8 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
 COPY --from=scanner-build /tmp/rsgain-build/rsgain /usr/local/bin/rsgain
 COPY --from=scanner-build /tmp/rsgain-3.6/LICENSE /usr/local/share/doc/rsgain/LICENSE
 COPY --from=ocr-dotnet-runtime /usr/share/dotnet /usr/share/dotnet
+# Debian's FFmpeg has no libvmaf filter. This one is used only to score video quality.
+COPY --from=vmaf-ffmpeg /ffmpeg /opt/ffmpeg-static/bin/ffmpeg
 COPY --from=media-helper-build /helpers /opt/noctiflux/helpers
 COPY --from=ocr-helper-build /ocr-helper /opt/noctiflux/forge-ocr/easyocr
 COPY --from=ocr-native-build /opt/noctiflux/forge-ocr/bin/tesseract /usr/local/bin/tesseract
