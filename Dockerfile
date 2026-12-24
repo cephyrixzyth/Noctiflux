@@ -78,7 +78,7 @@ FROM mwader/static-ffmpeg:7.1@sha256:a8090df5f5608daef387e1b2e93b98aaacb4d92153a
 FROM python:3.13-slim-bookworm
 
 RUN apt-get update && apt-get install -y --no-install-recommends \
-    bash bzip2 ca-certificates curl ffmpeg file imagemagick libarchive13 libarchive-tools libcurl4 libebur128-1 libfmt9 libgif7 \
+    bash bzip2 calibre ca-certificates curl ffmpeg file imagemagick libarchive13 libarchive-tools libcurl4 libebur128-1 libfmt9 libgif7 \
     libicu72 libimage-exiftool-perl libinih1 libjpeg-turbo-progs libjpeg62-turbo libmagic1 libopenjp2-7 libpng16-16 libpq5 libssl3 libtiff6 libwebp7 \
     libwebpdemux2 libwebpmux3 \
     libstdc++6 libtag1v5 mkvtoolnix nodejs poppler-utils unzip xz-utils zip \
