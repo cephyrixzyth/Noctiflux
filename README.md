@@ -4,6 +4,8 @@ Noctiflux processes files for you. It watches folders, runs each new file throug
 
 The console has a desk for running and managing blueprints, watched libraries, a queue, reports, scheduled tasks, webhooks, drop forms for outside submissions, and processing agents on other machines.
 
+The first time an account opens the console, a walkthrough offers to show every page it can use. Administrators are also shown the settings. The Blueprint editor has its own short tour. **Skip the tour** closes it for good, and **Walkthrough** in the side menu or the editor starts it again.
+
 ## Blueprints
 
 Open **Blueprint editor** in the console (`/blueprints/editor`). The editor shows one blueprint three ways:

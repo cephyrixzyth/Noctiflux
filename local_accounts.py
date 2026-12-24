@@ -7,6 +7,7 @@ import auth
 import console_permissions
 import forms_recovery
 import oidc_login
+import walkthrough
 
 
 def list_accounts(con):
@@ -69,6 +70,7 @@ def remove_account(con, name, actor, ip):
     con.execute("DELETE FROM oidc_links WHERE user=?", (name,))
     con.execute("DELETE FROM forms_recovery_emails WHERE user=?", (name,))
     con.execute("DELETE FROM users WHERE name=?", (name,))
+    walkthrough.forget(con, name)
     audit_log.observed(con, "Local account", name, "Removed", "Account", *actor, ip)
     return {}
 
@@ -133,6 +135,7 @@ def save_account(con, data, actor, ip):
             con.execute("UPDATE users SET name=? WHERE name=?", (name, original))
             con.execute("UPDATE forms_recovery_emails SET user=? WHERE user=?", (name, original))
             con.execute("UPDATE oidc_links SET user=? WHERE user=?", (name, original))
+            walkthrough.rename(con, original, name)
             con.execute("UPDATE audit_objects SET object_key=? WHERE kind='Local account' AND object_key=?",
                         (name, original))
         if role != previous_role:
