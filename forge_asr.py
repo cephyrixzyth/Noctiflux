@@ -68,25 +68,19 @@ def upload(parts, operation, options, audio, timeout):
         conn.close()
 
 
-def detected_language(parts, audio, timeout, *, task_log=None):
+def detected_language(parts, audio, timeout):
     try:
         status, payload = upload(parts, "detect-language", {"encode":"false"}, audio, timeout)
         if not 200 <= status < 300:
-            if task_log:
-                task_log(f"Whisper ASR: language detection failed ({status}): {payload[:500]}")
             return ""
         code = json.loads(payload).get("language_code")
-    except (OSError, ValueError, AttributeError, http.client.HTTPException) as error:
-        if task_log:
-            task_log(f"Whisper ASR: language detection failed: {error}")
+    except (OSError, ValueError, AttributeError, http.client.HTTPException):
         return ""
     language = code.strip() if isinstance(code, str) else ""
-    if task_log:
-        task_log(f"Whisper ASR: detected language '{language or 'unknown'}'")
     return language
 
 
-def transcribe(source, hint=None, address="", timeout_minutes=60, *, task_log=None):
+def transcribe(source, hint=None, address="", timeout_minutes=60):
     from native_builder import original_language_codes
 
     if not address.strip():
@@ -97,8 +91,6 @@ def transcribe(source, hint=None, address="", timeout_minutes=60, *, task_log=No
         raise ValueError(f"External Whisper URL is not a valid absolute URL: {address.strip()}") from None
     minutes = max(1, timeout_minutes)
     timeout = minutes * 60
-    if task_log:
-        task_log(f"Whisper ASR endpoint: {address.strip().rstrip('/')} (timeout {minutes} min)")
     with TemporaryDirectory(prefix="forge-whisper-asr-") as folder:
         audio = Path(folder) / "audio.wav"
         converted = subprocess.run(
@@ -110,7 +102,7 @@ def transcribe(source, hint=None, address="", timeout_minutes=60, *, task_log=No
             raise ValueError(f"ffmpeg audio extraction failed: {converted.stderr.strip()}")
         language = original_language_codes(hint.strip())[1] if hint and hint.strip() else ""
         if not language:
-            language = detected_language(parts, audio, timeout, task_log=task_log)
+            language = detected_language(parts, audio, timeout)
         options = {"task":"transcribe", "output":"srt", "encode":"false"}
         if language:
             options["language"] = language
@@ -124,12 +116,4 @@ def transcribe(source, hint=None, address="", timeout_minutes=60, *, task_log=No
             message = content if len(content) <= 500 else content[:500] + "..."
             raise ValueError(f"Whisper ASR transcription failed ({status}): {message}")
         lines = parse_lines(content)
-        if task_log:
-            if lines:
-                from forge_language import LANGUAGE_CODES
-
-                code = LANGUAGE_CODES.get(language.lower(), "und")
-                task_log(f"Whisper ASR result: language_raw={language or 'unknown'}, language_iso3={code}, cues={len(lines)}")
-            else:
-                task_log("Whisper ASR: No speech or transcribable content detected. Returning empty transcription result.")
         return {"language":language if lines else "", "lines":lines, "srt":content if lines else ""}

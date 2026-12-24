@@ -7,7 +7,6 @@ import shutil
 import struct
 import subprocess
 from tempfile import TemporaryDirectory
-from time import monotonic
 
 import subtitle_ops
 
@@ -123,40 +122,26 @@ def accept_easy(lines):
     return ""
 
 
-def select(image, language, dictionaries, vision, *, provider_name=None, task_log=None):
+def select(image, language, dictionaries, vision):
     if not dictionaries:
         return vision(image)
     local = ""
-    started = monotonic()
     try:
         local = tesseract_text(image, language)
-    except (OSError, ValueError, subprocess.SubprocessError) as error:
-        if task_log:
-            task_log(f"Internal Tesseract binary call exception encountered: {error}")
-    if task_log:
-        elapsed = int((monotonic() - started) * 1000)
-        task_log(f"Tesseract image-to-text took {elapsed}ms : {local or '<empty>'}")
-    summary = "No text detected."
+    except (OSError, ValueError, subprocess.SubprocessError):
+        pass
     if local:
         try:
-            quality = confidence([(local, language, dictionaries)])[0]
-            if quality["confident"]:
+            if confidence([(local, language, dictionaries)])[0]["confident"]:
                 return local
-            summary = quality["summary"]
-        except (OSError, ValueError, subprocess.SubprocessError) as error:
-            summary = str(error)
-    started = monotonic()
+        except (OSError, ValueError, subprocess.SubprocessError):
+            pass
     try:
         easy = accept_easy(easy_lines(image, language))
         if easy:
             return easy
-    except (OSError, ValueError, subprocess.SubprocessError) as error:
-        if task_log:
-            elapsed = int((monotonic() - started) * 1000)
-            task_log(f"EasyOCR failed on file '{image.name}' after {elapsed}ms: {error}")
-    if task_log and provider_name:
-        task_log(f'Tesseract and EasyOCR results failed confidence check. Falling back to LLM image-to-text '
-                 f'"{provider_name}". Detected text: "{local or "<empty>"}". Confidence summary: {summary}')
+    except (OSError, ValueError, subprocess.SubprocessError):
+        pass
     try:
         return vision(image) or local
     except (OSError, ValueError, subprocess.SubprocessError):

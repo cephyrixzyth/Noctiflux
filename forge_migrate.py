@@ -22,17 +22,12 @@ AUTH_COLUMNS = {
     "forge_oidc_transactions": ("state", "browser", "nonce", "verifier", "callback", "policy", "expires"),
 }
 COLUMNS = {
-    "uploads": ("id","name","created","expires","agent","wire_session"),
-    "tasks": ("id","kind","parameters","label","agent","created","state","result","error","occupying","progress","started","completed","original_name","cancel_requested","wire_mode"),
+    "uploads": ("id","name","created","expires","agent"),
+    "tasks": ("id","kind","parameters","label","agent","created","state","result","error","occupying","progress","started","completed","original_name","cancel_requested"),
     "task_settings": ("kind","options"),
     "llm_providers": ("id","name","url","model","token","kind"),
     **AUTH_COLUMNS,
 }
-OLD_COLUMN_DEFAULTS = {"uploads":{"expires":"NULL","agent":"''","wire_session":"''"},
-                       "tasks":{"occupying":"0", "progress":"NULL", "started":"NULL", "completed":"NULL",
-                                "original_name":"NULL", "cancel_requested":"0", "wire_mode":"0"},
-                       "llm_providers":{"kind":"'compatible'"},
-                       "forge_console_sessions": {"policy": "''"}}
 PAGE = 16
 
 
@@ -61,9 +56,7 @@ def schema(connection, *, source):
             if source and table in ("uploads","tasks"):
                 raise ValueError("Source database is missing the Forge queue schema")
             continue
-        expected = set(columns)
-        missing = expected - actual
-        if actual - expected or missing - OLD_COLUMN_DEFAULTS.get(table,{}).keys():
+        if actual != set(columns):
             raise ValueError(f"Unsupported Forge schema for {table}")
         tables[table] = actual
     return tables
@@ -84,17 +77,16 @@ def upload_exists(uploads, identifier):
         return False
 
 
-def copy_table(source, destination, table, columns, uploads):
+def copy_table(source, destination, table, uploads):
     fields = COLUMNS[table]
     key = fields[0]
-    selection = ",".join(field if field in columns else OLD_COLUMN_DEFAULTS[table][field] for field in fields)
     names = ",".join(fields)
     placeholders = ",".join("?" for _ in fields)
     insert = f"INSERT INTO {table}({names}) VALUES({placeholders})"
     total, missing, after = 0, 0, None
     while True:
         boundary, params = ("",()) if after is None else (f"WHERE {key}>?",(after,))
-        rows = source.execute(f"SELECT {selection} FROM {table} {boundary} ORDER BY {key} LIMIT ?",
+        rows = source.execute(f"SELECT {names} FROM {table} {boundary} ORDER BY {key} LIMIT ?",
                               (*params,PAGE)).fetchall()
         if not rows:
             break
@@ -156,8 +148,8 @@ def migrate(data, *, from_sqlite=None, from_connection="", to_sqlite=None, to_co
                 forge_console_oidc.initialize_schema(destination)
             if staged is not None:
                 forge_db.write_lock(destination)
-            for table,columns in tables.items():
-                counts[table], unavailable = copy_table(source,destination,table,columns,data/"uploads")
+            for table in tables:
+                counts[table], unavailable = copy_table(source,destination,table,data/"uploads")
                 missing += unavailable
         if staged is not None:
             destination.close()

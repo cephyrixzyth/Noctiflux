@@ -9,7 +9,6 @@ import shutil
 import subprocess
 import sys
 from tempfile import TemporaryDirectory
-from threading import Thread
 from uuid import UUID
 
 from media_ops import INPUT_OPTIONS
@@ -60,37 +59,12 @@ def reference(root, value):
     raise ValueError(MISSING_AUDIO)
 
 
-def run_synchronizer(args, task_log):
-    if task_log is None:
-        result = subprocess.run(args, stdin=subprocess.DEVNULL, capture_output=True, timeout=600)
-        return result.returncode, (result.stdout + b"\n" + result.stderr).decode("utf-8", errors="replace")
-
-    task_log("Executing: " + subprocess.list2cmdline(args))
-    with subprocess.Popen(args, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
-                          stderr=subprocess.STDOUT, encoding="utf-8", errors="replace") as process:
-        lines = []
-
-        def capture():
-            for line in process.stdout:
-                lines.append(line)
-                if line.strip():
-                    task_log("[process] " + line.rstrip("\n"))
-
-        reader = Thread(target=capture, name="forge-subtitle-sync-output")
-        reader.start()
-        try:
-            code = process.wait(timeout=600)
-        except subprocess.TimeoutExpired:
-            process.kill()
-            process.wait()
-            raise
-        finally:
-            reader.join()
-    task_log(f"Process exited with code {code}.")
-    return code, "".join(lines)
+def run_synchronizer(args):
+    result = subprocess.run(args, stdin=subprocess.DEVNULL, capture_output=True, timeout=600)
+    return result.returncode, (result.stdout + b"\n" + result.stderr).decode("utf-8", errors="replace")
 
 
-def synchronize(fields, root, settings, workspace=None, *, task_log=None):
+def synchronize(fields, root, settings, workspace=None):
     text = fields.get("subtitlecontent")
     if not isinstance(text, str) or not text.strip():
         raise ValueError("Subtitle content must not be empty.")
@@ -107,9 +81,6 @@ def synchronize(fields, root, settings, workspace=None, *, task_log=None):
         raise ValueError("Invalid subtitle synchronization inputs")
     max_offset = offset if offset > 0 else settings["offset"]
     vad = settings["vad"].strip().lower() or "webrtc"
-    if task_log:
-        task_log(f"SubtitleSync config: format={format_}, maxOffsetSeconds={max_offset}, "
-                 f"fixFramerate={fix_framerate}, vad={vad}")
     command = tool_command()
     ffmpeg_dir = os.environ.get("NOCTIFLUX_FORGE_FFMPEG_DIR") or os.environ.get("FORGE_FFMPEG_DIR")
     ffprobe = str(Path(ffmpeg_dir) / ("ffprobe.exe" if os.name == "nt" else "ffprobe")) if ffmpeg_dir else "ffprobe"
@@ -129,9 +100,7 @@ def synchronize(fields, root, settings, workspace=None, *, task_log=None):
                 args.append("--no-fix-framerate")
             if ffmpeg_dir:
                 args.extend(("--ffmpeg-path", ffmpeg_dir))
-            if task_log:
-                task_log(f"Synchronizing {cue_count(text, format_)} cue(s) against reference audio...")
-            code, log = run_synchronizer(args, task_log)
+            code, log = run_synchronizer(args)
             if code:
                 if "No module named" in log and "ffsubsync" in log:
                     raise ValueError(MISSING_TOOL)
@@ -145,14 +114,7 @@ def synchronize(fields, root, settings, workspace=None, *, task_log=None):
         raise ValueError("ffsubsync produced an empty subtitle.")
     shift, scale = timing(log)
     count = cue_count(output, format_)
-    if task_log:
-        task_log(f"Subtitle synchronized: offset={str(shift).removesuffix('.0')}s, "
-                 f"framerate scale={str(scale).removesuffix('.0')}, cues={count}")
     if settings.get("verbose"):
-        message = "Synchronized subtitle:\n" + output
-        if task_log:
-            task_log(message)
-        else:
-            print(message, file=sys.stderr, flush=True)
+        print("Synchronized subtitle:\n" + output, file=sys.stderr, flush=True)
     return {"syncedSubtitle": output, "format": format_, "offsetSeconds": shift,
             "framerateScaleFactor": scale, "cueCount": count}

@@ -2,7 +2,6 @@
 import hashlib
 import os
 import re
-from ctypes import c_float
 import subprocess
 from uuid import UUID
 
@@ -50,7 +49,7 @@ def timestamps(content, format):
     return result
 
 
-def convert_bitmaps(path, language, settings, progress, *, raw_pgs=False, task_log=None):
+def convert_bitmaps(path, language, settings, progress, *, raw_pgs=False):
     primary, secondary = settings.get("llm"), settings.get("fallback_llm")
     if (settings.get("provider") and primary is None
             or settings.get("fallback_provider") and secondary is None):
@@ -61,24 +60,13 @@ def convert_bitmaps(path, language, settings, progress, *, raw_pgs=False, task_l
         engines.append(secondary)
     if primary and not dictionaries and settings.get("fallback_local", True):
         engines.append(None)
-    def read_vision(provider, image):
-        if settings.get("plain_vision_reply"):
-            return forge_llm.read_plain_bitmap(provider, image, language, error_details=task_log is not None)
-        return forge_llm.read_bitmap(provider, image, language)
-
     def recognize_frame(image):
         blank, failure = False, None
         for index, provider in enumerate(engines):
             try:
-                text = read_vision(provider, image) if provider else subtitle_ops.recognize(image)
+                text = forge_llm.read_bitmap(provider, image, language) if provider else subtitle_ops.recognize(image)
             except (ValueError, OSError, subprocess.SubprocessError) as error:
                 failure = error
-                if task_log and provider:
-                    detail = str(error)
-                    if isinstance(error, forge_llm.ProviderResponseError) and provider.get("kind") == "lmstudio":
-                        status = forge_llm.forge_http_status(error.status)
-                        detail = f"LM Studio request failed: {status} | {error.body}"
-                    task_log(f"LLM subtitle OCR failed: {detail}")
                 continue
             if text:
                 return text, index > 0
@@ -89,10 +77,9 @@ def convert_bitmaps(path, language, settings, progress, *, raw_pgs=False, task_l
 
     if raw_pgs:
         def recognize_pgs(image):
-            return forge_ocr.select(image, language, dictionaries, lambda page: recognize_frame(page)[0],
-                                    provider_name=(primary or {}).get("name"), task_log=task_log)
+            return forge_ocr.select(image, language, dictionaries, lambda page: recognize_frame(page)[0])
 
-        return forge_bitmap.convert(path, recognize_pgs, language, progress, task_log=task_log)
+        return forge_bitmap.convert(path, recognize_pgs, language, progress)
 
     cache = {}
     processed = 0
@@ -118,16 +105,14 @@ def convert_bitmaps(path, language, settings, progress, *, raw_pgs=False, task_l
             "language":language,"imagesProcessed":processed,"fallbackCount":fallbacks}
 
 
-def run(task, data, root, settings, progress=None, *, upload_name=None, workspace=None, open_native_tool=None,
-        task_log=None):
+def run(task, data, root, settings, progress=None, *, upload_name=None, workspace=None, open_native_tool=None):
     fields = {key.casefold():value for key,value in data.items()}
     if task == "detectlanguage":
         try:
             audio = key_file(root, fields.get("fileguid"))
         except ValueError:
             raise ValueError(forge_language.UPLOAD_MISSING) from None
-        return forge_language.detect(audio, fields.get("sourcelanguage"), root.parent, settings, progress,
-                                     task_log=task_log)
+        return forge_language.detect(audio, fields.get("sourcelanguage"), root.parent, settings, progress)
     if task == "generatesubtitles":
         try:
             audio = key_file(root, fields.get("fileguid"))
@@ -139,7 +124,7 @@ def run(task, data, root, settings, progress=None, *, upload_name=None, workspac
         selected = root.parent / "faster-whisper" / model_name
         if (settings.get("transcription_engine") == "whisper-asr"
                 or model_name not in forge_catalog.models(root.parent) or not selected.is_file()):
-            return forge_generate.generate(audio, fields, root.parent, settings, progress, task_log=task_log)
+            return forge_generate.generate(audio, fields, root.parent, settings, progress)
         os.environ["NOCTIFLUX_WHISPER_MODEL"] = str(selected)
         want_forced = fields.get("forcesubtitles") is True
         target = fields.get("translatelanguage") if want_forced else None
@@ -161,8 +146,7 @@ def run(task, data, root, settings, progress=None, *, upload_name=None, workspac
         total = compute.measurement_duration([source], 0) if progress else None
         if progress:
             progress(0, total, "seconds")
-        result = forge_audio.measure(source, upload_name, workspace, target, open_process=open_native_tool,
-                                     task_log=task_log)
+        result = forge_audio.measure(source, upload_name, workspace, target, open_process=open_native_tool)
         if progress and total is not None:
             progress(total, total, "seconds")
         return {"filter": result}
@@ -170,7 +154,7 @@ def run(task, data, root, settings, progress=None, *, upload_name=None, workspac
         request = forge_vmaf.parse(fields, root)
         total = compute.measurement_duration([request.source, request.transcoded], 0) if progress else None
         return {"vmaf": forge_vmaf.measure(request, settings["threads"], progress, total,
-                                           open_process=open_native_tool, task_log=task_log)}
+                                           open_process=open_native_tool)}
     if task == "imagesubtitleconverter":
         try:
             audio = key_file(root, fields.get("fileguid"))
@@ -182,11 +166,7 @@ def run(task, data, root, settings, progress=None, *, upload_name=None, workspac
         if is_raw_pgs:
             if language is not None and not isinstance(language, str):
                 raise ValueError("Invalid parameters type")
-            result = convert_bitmaps(audio, (language or "").strip() or "eng", settings, progress,
-                                     raw_pgs=True, task_log=task_log)
-            if task_log:
-                result["bitmapUploadId"] = audio.name
-            return result
+            return convert_bitmaps(audio, (language or "").strip() or "eng", settings, progress, raw_pgs=True)
         language = language or "und"
         if not isinstance(language,str) or not re.fullmatch("[a-zA-Z0-9-]{2,20}",language):
             raise ValueError("Enter a valid bitmap subtitle language")
@@ -201,10 +181,6 @@ def run(task, data, root, settings, progress=None, *, upload_name=None, workspac
             provider = settings.get("llm")
             if not provider:
                 raise ValueError("The selected subtitle provider is unavailable")
-            if provider.get("kind") in ("ollama","lmstudio","openrouter"):
-                return forge_llm.translate_forge(provider,text,source,target,
-                                                 settings["batch"],settings["before"],settings["after"],progress,
-                                                 task_log=task_log)
             return forge_llm.translate(provider,text,source.lower(),target.lower(),
                                        settings["batch"],settings["before"],settings["after"],progress)
         if fields.get("requireconfiguredprovider") is True:
@@ -213,29 +189,11 @@ def run(task, data, root, settings, progress=None, *, upload_name=None, workspac
         translated = subtitle_ops.translate_text(text,source,target)
         return {"translatedSrt":translated,"cueCount":len(timestamps(translated,"srt")),"errorCount":0}
     if task=="subtitleidentification":
-        text = fields.get("srtcontent")
-        if settings.get("wire_logs") and (text is None or isinstance(text,str) and not text.strip()):
-            raise ValueError("Subtitle content must not be empty.")
-        text = srt_value(text)
-        prediction = None
-        if task_log:
-            lines = re.split(r"\r\n|\n|\r",text.strip())
-            preview = text if len(lines)<=20 else "\n".join(lines[:20]).strip()
-            task_log(f"Identifying subtitle language...\n{preview}")
-
-            def prediction(language, confidence):
-                if language is None:
-                    task_log("No language detected.")
-                    return
-                percent = int(c_float(confidence*100).value)
-                task_log(f"Top Match '{language}' with probability '{percent}%'")
-
-        language = identify(text.removeprefix("\ufeff"),report=prediction)["language"]
+        text = srt_value(fields.get("srtcontent"))
+        language = identify(text.removeprefix("\ufeff"))["language"]
         if language == "und":
             raise ValueError("Unable to identify subtitle language.")
-        if task_log:
-            task_log(f"Detected subtitle language: {language}")
         return {"detectedLanguageCode":language}
     if task=="subtitlesync":
-        return forge_subsync.synchronize(fields, root, settings, workspace, task_log=task_log)
+        return forge_subsync.synchronize(fields, root, settings, workspace)
     raise ValueError("Unknown Forge task")

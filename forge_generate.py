@@ -73,7 +73,7 @@ def track(lines, language, kind):
     return None
 
 
-def build_tracks(lines, classified, previous, target, full, forced, translator, *, task_log=None):
+def build_tracks(lines, classified, previous, target, full, forced, translator):
     from native_builder import original_language_codes
 
     spoken, waiting = [], {}
@@ -91,8 +91,6 @@ def build_tracks(lines, classified, previous, target, full, forced, translator, 
             translations.update(zip(list(translations), translator(list(translations), language, target), strict=True))
         except (ValueError, OSError, subprocess.SubprocessError) as error:
             problem = problem or error
-            if task_log:
-                task_log(f"Could not translate the {language} lines: {error}")
 
     full_lines, forced_lines = [], []
     translated_lines = understood = 0
@@ -109,17 +107,12 @@ def build_tracks(lines, classified, previous, target, full, forced, translator, 
             forced_lines.append((start, end, translated))
     if problem and not translated_lines and not (full and understood):
         raise ValueError(f"Could not translate the subtitles: {problem}")
-    if task_log and translated_lines:
-        task_log(f"Translated {translated_lines} non-target subtitle line(s) to {target}.")
     tracks = [value for value in (track(full_lines, target, "full"), track(forced_lines, target, "forced"))
               if value is not None]
-    if task_log:
-        for value in tracks:
-            task_log(f"Creating subtitle '{value['name']}' from {value['cueCount']} subtitles.")
     return {"tracks":tracks}
 
 
-def generate(audio, fields, data, settings, progress, *, task_log=None):
+def generate(audio, fields, data, settings, progress):
     from native_builder import original_language_codes
 
     full = fields.get("fullsubtitles") is True
@@ -135,34 +128,18 @@ def generate(audio, fields, data, settings, progress, *, task_log=None):
             raise ValueError("TranslateLanguage must be a string")
         requested_target = (target or "").strip() or ("eng" if forced else "")
         target_code = original_language_codes(requested_target)[0]
-        if task_log:
-            task_log(f"GenerateSubtitles config: forceSubtitles={forced}, fullSubtitles={full}, "
-                     f"sourceLanguageHint={(source or '').strip() or 'auto'}, targetLanguage={requested_target or 'none'}")
-            task_log("Step 1: Transcribing source audio into timestamped lines...")
         duration = forge_language.source_duration(audio)
         model = forge_language.transcription_model(data, settings)
-        overall, lines = forge_language.transcribe(audio, model, settings, source, duration, progress, task_log=task_log)
+        overall, lines = forge_language.transcribe(audio, model, settings, source, duration, progress)
         if lines:
-            if task_log:
-                task_log("Step 2: Detecting language per transcribed line...")
             classified = forge_language.text_languages([text for _, _, text in lines])
             previous = original_language_codes((source or "").strip() or overall or "")[0]
             if settings.get("verbose"):
                 transcription = "Transcribed subtitles:\n" + subtitle_ops.srt(lines).rstrip()
                 table = "\n".join(f"{language or 'und'} | {text}" for language, (_, _, text) in zip(classified, lines))
-                if task_log:
-                    task_log(transcription)
-                    task_log("Detected segment language table:\n" + table)
-                else:
-                    print(transcription, file=sys.stderr)
-                    print("Detected segment language table:\n" + table, file=sys.stderr)
-            if task_log:
-                task_log(f"Step 3: Building subtitle tracks for target language {requested_target}...")
-            return build_tracks(lines, classified, previous, target_code, full, forced, translate_lines, task_log=task_log)
+                print(transcription, file=sys.stderr)
+                print("Detected segment language table:\n" + table, file=sys.stderr)
+            return build_tracks(lines, classified, previous, target_code, full, forced, translate_lines)
     except (OSError, ValueError, subprocess.SubprocessError) as error:
-        if task_log:
-            task_log(f"Failed to generate subtitles: {error}")
         raise ValueError(f"Failed to generate subtitles: {error}") from None
-    if task_log:
-        task_log("No speech or transcribable content detected in the source. Exiting early.")
     raise ValueError(NO_SPEECH)

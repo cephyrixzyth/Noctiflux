@@ -13,19 +13,14 @@ class Frame:
     image: Path
 
 
-def segments(path, *, strict=False):
+def segments(path):
     with path.open("rb") as source:
         while header := source.read(13):
-            offset = source.tell() - len(header)
             if len(header) != 13 or header[:2] != b"PG":
-                if strict:
-                    raise ValueError(f"Invalid PGS segment header at offset {offset}.")
                 return
             pts, _, kind, length = struct.unpack(">IIBH", header[2:])
             data = source.read(length)
             if len(data) != length:
-                if strict:
-                    raise ValueError(f"Invalid PGS segment length at offset {offset}.")
                 return
             yield pts / 90000, kind, data
 
@@ -105,11 +100,11 @@ def visually_equal(left, right):
     return not union or shared / union >= 0.95
 
 
-def frames(path, work, *, strict=False):
+def frames(path, work):
     palettes, objects = {}, {}
     pending = previous_pixels = None
     result = []
-    for time, kind, data in segments(path, strict=strict):
+    for time, kind, data in segments(path):
         if kind == 0x14 and len(data) >= 2:
             colors = palettes.setdefault(data[0], {})
             for index in range(2, len(data) - 4, 5):

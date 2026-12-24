@@ -9,9 +9,6 @@ import re
 WINDOWS = {"24h":86400, "7d":7*86400, "30d":30*86400}
 STATES = {"Pending":"Queued", "Running":"Running", "Completed":"Complete",
           "Failed":"Failed", "Cancelled":"Cancelled"}
-TASK_TYPE_ORDER = ("ComputeVmaf","AudioNormalization","GenerateSubtitles","DetectLanguage",
-                   "NarrationPolisher","SubtitleTranslator","ImageSubtitleConverter",
-                   "SubtitleIdentification","SubtitleSync","Test")
 TASK_DETAIL_NAMES = {
     "audionormalization":"Audio Normalization",
     "computevmaf":"Compute VMAF",
@@ -22,21 +19,6 @@ TASK_DETAIL_NAMES = {
     "subtitlesync":"Subtitle Sync",
     "subtitletranslator":"Subtitle Translator",
 }
-
-
-def enum_filter(value, members):
-    value = value.strip()
-    if re.fullmatch(r"[+-]?[0-9]{1,10}", value):
-        ordinal = int(value)
-        if -2**31 <= ordinal < 2**31:
-            return members[ordinal] if 0 <= ordinal < len(members) else ""
-    ordinal = 0
-    for name in value.split(","):
-        try:
-            ordinal |= members.index(name.strip())
-        except ValueError:
-            return None
-    return members[ordinal] if ordinal < len(members) else ""
 
 
 def duration_label(duration):

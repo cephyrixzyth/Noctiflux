@@ -75,27 +75,14 @@ def timestamp(seconds):
     return f"{milliseconds // 3600000:02}:{milliseconds // 60000 % 60:02}:{milliseconds // 1000 % 60:02},{milliseconds % 1000:03}"
 
 
-def convert(source, recognize, language, progress=None, *, task_log=None):
-    if task_log:
-        task_log(f"Output path: {source.with_suffix('.srt')}")
-        task_log(f"Language: {language}")
-        task_log(f"Starting PGS subtitle frame extraction for payload: {source.name}.sup")
+def convert(source, recognize, language, progress=None):
     with TemporaryDirectory(prefix="forge-pgs-") as directory:
         try:
-            frames = forge_pgs.frames(source, Path(directory), strict=task_log is not None)
-        except (OSError, ValueError, IndexError, struct.error) as error:
-            if task_log:
-                task_log(f"Fatal process converter exception: {error}")
+            frames = forge_pgs.frames(source, Path(directory))
+        except (OSError, ValueError, IndexError, struct.error):
             raise ValueError("Sup to SRT conversion failed.") from None
-        if task_log:
-            task_log(f"Detected {len(frames)} Frames")
-            for frame in frames:
-                task_log(f"Frame {timestamp(frame.start).partition(',')[0]} - {frame.image}")
-            task_log(f"PGS parsing completed. Extracted {len(frames)} raw subtitle visual graphic layers.")
         subtitles = [""] * len(frames)
         if frames:
-            if task_log:
-                task_log(f"Executing OCR across {len(frames)} frames using 3 concurrent threads...")
             with ThreadPoolExecutor(max_workers=3) as workers:
                 waiting = {workers.submit(recognize, frame.image):index for index, frame in enumerate(frames)}
                 for done, completed in enumerate(as_completed(waiting), 1):
@@ -115,12 +102,8 @@ def convert(source, recognize, language, progress=None, *, task_log=None):
             else:
                 cues.append((frame.start, frame.end, text))
     if not cues:
-        if task_log:
-            task_log("The layout analysis engine could not isolate recognizable characters within extracted frames layers definitions.")
         raise ValueError("Sup to SRT conversion failed.")
     content = "".join(f"{index}\n{timestamp(start)} --> {timestamp(end)}\n{text}\n\n"
                       for index, (start, end, text) in enumerate(cues, 1))
-    if task_log:
-        task_log("\n--- Final Generated SRT Content ---\n" + content + "\n-----------------------------------")
     return {"srtContent":content, "cueCount":sum(" --> " in line.strip() for line in content.splitlines()),
             "language":language}
