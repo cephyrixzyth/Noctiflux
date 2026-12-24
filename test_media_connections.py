@@ -55,7 +55,8 @@ class MediaConnectionTests(unittest.TestCase):
                             self.assertEqual(native_plex.execute(native_plex.UPDATER, {}, "/src/Movie/file", False), 1)
                             url = urlsplit(send.call_args.args[0].full_url)
                             self.assertEqual(url.path, "/library/sections/7/refresh")
-                            self.assertEqual(parse_qs(url.query), {"path":["/library/Movie"], "X-Plex-Token":["Plex"]})
+                            self.assertEqual(parse_qs(url.query), {"path":["/library/Movie"]})
+                            self.assertEqual(send.call_args.args[0].get_header("X-plex-token"), "Plex")
                     else:
                         replies = [[{"id":7,"path":"/library/Movie"}], {"id":4}, {"status":"completed"}]
                         with patch("native_arr.urlopen", side_effect=[io.BytesIO(json.dumps(r).encode()) for r in replies]) as send:

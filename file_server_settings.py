@@ -1,16 +1,12 @@
-"""Persistent configuration and allowed roots for the agent File Server."""
+"""Which folders agents may deliver finished files to through the server."""
 
 import json
 import os
-import sys
 from pathlib import Path
 
 import audit_log
 
 
-# The pinned server uses 755 when its folder mode is unset.
-DEFAULT_FILES = 644
-DEFAULT_FOLDERS = 755
 APP_ROOT = Path(__file__).resolve().parent
 
 
@@ -21,13 +17,8 @@ def setup(con):
 
 
 def settings(con):
-    row = con.execute("SELECT enabled,paths,file_mode,folder_mode FROM file_server_settings WHERE id=1").fetchone()
-    if row is None:
-        enabled = (os.getenv("NOCTIFLUX_ORIGINAL_AGENT_JOBS") == "1" and
-                   os.getenv("NOCTIFLUX_ORIGINAL_AGENT_FILE_SERVER") == "1")
-        return dict(enabled=enabled, paths=[], fileMode=DEFAULT_FILES, folderMode=DEFAULT_FOLDERS)
-    enabled, paths, file_mode, folder_mode = row
-    return dict(enabled=bool(enabled), paths=json.loads(paths), fileMode=file_mode, folderMode=folder_mode)
+    enabled, paths = con.execute("SELECT enabled,paths FROM file_server_settings WHERE id=1").fetchone() or (False, "[]")
+    return dict(enabled=bool(enabled), paths=json.loads(paths))
 
 
 def permitted_root(root, data):
@@ -50,18 +41,7 @@ def allowed_roots(con, data, config):
 
 
 def view(con, data):
-    return {**settings(con), "libraryPaths": [str(path) for path in library_roots(con, data.resolve())],
-            "linux": sys.platform.startswith("linux")}
-
-
-def permission_digits(value):
-    text = str(value)
-    if type(value) not in (str, int) or not 1 <= len(text) <= 3 or set(text) - set("01234567"):
-        raise ValueError("Enter one to three octal permission digits")
-    number = int(text)
-    if number == 0:
-        raise ValueError("Enter a permission mode from 1 to 777")
-    return number
+    return {**settings(con), "libraryPaths": [str(path) for path in library_roots(con, data.resolve())]}
 
 
 def save(con, data, body, actor, ip):
@@ -93,12 +73,9 @@ def save(con, data, body, actor, ip):
     with con:
         con.execute("BEGIN IMMEDIATE")
         before = settings(con)
-        file_mode = permission_digits(body.get("fileMode", before["fileMode"]))
-        folder_mode = permission_digits(body.get("folderMode", before["folderMode"]))
-        con.execute("""INSERT INTO file_server_settings VALUES(1,?,?,?,?) ON CONFLICT(id)
-                    DO UPDATE SET enabled=excluded.enabled, paths=excluded.paths,
-                    file_mode=excluded.file_mode, folder_mode=excluded.folder_mode""",
-                    (enabled, json.dumps(roots), file_mode, folder_mode))
+        # Nothing reads the two permission columns; they stay so that existing databases need no change.
+        con.execute("""INSERT INTO file_server_settings VALUES(1,?,?,644,755) ON CONFLICT(id)
+                    DO UPDATE SET enabled=excluded.enabled, paths=excluded.paths""", (enabled, json.dumps(roots)))
         if before != settings(con):
             audit_log.observed(con, "File Server", "settings", "Updated", "Settings", *actor, ip)
         return view(con, data)

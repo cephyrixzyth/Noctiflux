@@ -10,6 +10,11 @@ from interchange import native_outputs
 
 
 class DockerExecuteTests(unittest.TestCase):
+    def test_a_very_long_output_is_read_at_both_ends(self):
+        with tempfile.TemporaryFile() as file, patch.object(docker, "OUTPUT_EDGE", 4):
+            file.write(b"headmiddletail")
+            self.assertEqual(docker.saved_output(file), "head\ntail")
+
     def test_default_model_reaches_the_same_error_as_explicit_empty_fields(self):
         with tempfile.TemporaryDirectory() as folder:
             cli = Path(folder) / "docker"

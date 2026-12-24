@@ -79,6 +79,25 @@ class JobHelperTests(unittest.TestCase):
         self.assertEqual((self.outside / "secret.txt").read_text(), "secret")
         self.assertTrue(self.library.is_dir())
 
+    def test_a_link_is_moved_or_removed_without_touching_its_target(self):
+        kept = self.library / "kept.txt"
+        kept.write_text("kept")
+        os.symlink(kept, self.library / "one")
+        os.symlink(kept, self.library / "two")
+        os.symlink(self.library, self.library / "home")
+        result, _ = self.run_code("""
+            const root = vars.get('library.path');
+            files.move(root + '/one', root + '/moved');
+            const removed = files.remove(root + '/two');
+            try { files.remove(root + '/home', {recursive: true}); return 'allowed'; }
+            catch (error) { return String(removed); }
+        """)
+        self.assertEqual(result["value"], "true", result)
+        self.assertEqual(kept.read_text(), "kept")
+        self.assertTrue((self.library / "moved").is_symlink())
+        self.assertFalse((self.library / "one").is_symlink() or (self.library / "two").is_symlink())
+        self.assertTrue((self.library / "home").is_symlink())
+
     def test_files_without_a_library_keep_to_the_working_folder(self):
         result, _ = self.run_code(
             "files.write_text('here.txt', 'ok');"

@@ -115,7 +115,7 @@ def reserve_type_change(con,uid,flow=None):
         key = con.execute(NEXT_ID).fetchone()[0] if flow is None else flow
         con.execute("INSERT INTO flow_type_links(flow,uid) VALUES(?,?)", (key,uid))
     elif flow is not None and key != flow:
-        raise Conflict("Another saved blueprint uses that workblueprint UUID.")
+        raise Conflict("Another saved blueprint uses that identifier.")
     return key
 
 

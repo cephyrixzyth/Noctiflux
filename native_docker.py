@@ -3,6 +3,7 @@ from contextlib import contextmanager
 import os
 from pathlib import Path
 import subprocess
+import tempfile
 from uuid import uuid4
 
 import child_process
@@ -10,6 +11,19 @@ from file_properties import string_matches
 from native_variables import expand
 
 KIND = "docker.run"
+# How much of a container's output is searched for the additional outputs, at each end of a stream.
+OUTPUT_EDGE = 32 * 2**20
+
+
+def saved_output(file):
+    """Read a stream back without holding an endless one in memory."""
+    size = file.seek(0, os.SEEK_END)
+    file.seek(0)
+    if size <= 2 * OUTPUT_EDGE:
+        return file.read().decode(errors="replace")
+    start = file.read(OUTPUT_EDGE)
+    file.seek(-OUTPUT_EDGE, os.SEEK_END)
+    return start.decode(errors="replace") + "\n" + file.read().decode(errors="replace")
 
 
 def outputs(model):
@@ -110,9 +124,10 @@ def execute(model, variables, temp, log, *, runner_uid=None, local_root=None,
         for arg in args:
             log("Info: Arg: " + arg)
         try:
-            with child_process.watching(cancelled):
-                result = child_process.run([cli, *args], stdin=subprocess.DEVNULL, capture_output=True,
-                                           text=True, errors="replace")
+            with (tempfile.TemporaryFile() as output, tempfile.TemporaryFile() as errors,
+                  child_process.watching(cancelled)):
+                result = child_process.run([cli, *args], stdin=subprocess.DEVNULL, stdout=output, stderr=errors)
+                streams = saved_output(output), saved_output(errors)
         except InterruptedError:
             # Stopping the client leaves the container running.
             if container:
@@ -123,7 +138,7 @@ def execute(model, variables, temp, log, *, runner_uid=None, local_root=None,
             raise
     for port, term in enumerate(model.get("additional_outputs") or [], 2):
         pattern = expand(term, variables)
-        if any(string_matches(pattern, stream) for stream in (result.stdout, result.stderr)):
+        if any(string_matches(pattern, stream) for stream in streams):
             log(f"Info: Additional output[{port}] detected: {pattern}")
             return port
     log(f"Info: Exit Code: {result.returncode}")

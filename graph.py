@@ -1101,7 +1101,7 @@ def snapshot(con, flow_id, *, allow_disabled=False, portable=False):
         if not matches and allow_missing:
             return None
         if len(matches) != 1:
-            raise ValueError(f"Goto Blueprint needs one saved target for {reference}, found {len(matches)}")
+            raise ValueError(f"Jump to Blueprint needs one saved target for {reference}, found {len(matches)}")
         return matches[0]
 
     def visit(key, *, linked_native=False):
@@ -1447,7 +1447,7 @@ def iterate(steps, get_name, get_path, source_name=None, on_node=None, on_error=
         variables[_REPLACEMENT_JOB] = context.get("libraryFile.Uid")
     if comic_source_update:
         variables[_COMIC_SOURCE_UPDATE] = True
-    agent_address = context.pop("agentAddress", None)
+    context.pop("agentAddress", None)
     custom = context.pop("customVariables", {})
     plugin_names = context.pop("scriptPluginNames", None)
     context.pop("agentUid", None)

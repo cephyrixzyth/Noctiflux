@@ -255,7 +255,7 @@ def save_graph(con, obj):
 
     doc = obj.get("document")
     if not isinstance(doc,dict) or doc.get("kind") != "failure":
-        raise ValueError("Choose a Failure Flow graph.")
+        raise ValueError("Choose a failure blueprint.")
     identifier = workflows.uid(doc.get("id"))
     if identifier == EMPTY_UID:
         raise ValueError("Choose a failure handler identifier.")

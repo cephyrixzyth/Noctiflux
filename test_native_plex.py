@@ -50,4 +50,5 @@ class AnalyzeTests(unittest.TestCase):
             port = native_plex.execute(native_plex.UPDATER,model,"/remove/library/Café & #1+%/clip.mkv",False)
         self.assertEqual(port,1)
         self.assertEqual(send.call_args.args[0].full_url,
-                         "http://plex/library/sections/7/refresh?path=%2FMovies%2FCaf%C3%A9%20%26%20%231%2B%25&X-Plex-Token=test")
+                         "http://plex/library/sections/7/refresh?path=%2FMovies%2FCaf%C3%A9%20%26%20%231%2B%25")
+        self.assertEqual(send.call_args.args[0].get_header("X-plex-token"), "test")

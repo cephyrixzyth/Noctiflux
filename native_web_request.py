@@ -3,7 +3,7 @@ import json
 import re
 from http.client import HTTPException
 from urllib.error import HTTPError
-from urllib.parse import quote, urlsplit
+from urllib.parse import quote, quote_plus, urlsplit
 from urllib.request import Request
 
 from native_variables import Double, expand, json_text
@@ -25,14 +25,49 @@ def supports(model):
 MAX_REPLY = 64 * 2**20
 
 
+def encode_typed(text):
+    text = re.sub(r"%(?![0-9A-Fa-f]{2})", "%25", text)
+    return quote(text, safe="%+ ").replace(" ", "+")
+
+
 def form_content(body):
     """Encode the fields as typed. Text that is already percent-encoded stays as it is."""
-    def encode(text):
-        text = re.sub(r"%(?![0-9A-Fa-f]{2})", "%25", text)
-        return quote(text, safe="%+ ").replace(" ", "+")
-
     fields = [field.partition("=") for field in body.strip().split("&") if field]
-    return "&".join(encode(key) + equals + encode(value) for key, equals, value in fields).encode()
+    return "&".join(encode_typed(key) + equals + encode_typed(value) for key, equals, value in fields).encode()
+
+
+PLACEHOLDER = re.compile(r"(\{[^{}]*\})")
+
+
+def expanded_form(template, variables):
+    """Fill in and encode a form. A variable's value stays inside the field that names it."""
+    fields = [[]]
+    for index, part in enumerate(PLACEHOLDER.split(template.strip())):
+        if index % 2:
+            value = expand(part, variables, strip_missing=False)
+            fields[-1].append((value, value != part))
+            continue
+        first, *rest = part.split("&")
+        fields[-1].append((first, False))
+        fields.extend([(text, False)] for text in rest)
+    encoded = []
+    for field in fields:
+        if not any("=" in text for text, filled in field if not filled):
+            # A variable can also hold whole fields, such as "a=1&b=2".
+            encoded.append(form_content("".join(text for text, _ in field)).decode())
+            continue
+        written, named = "", False
+        for text, filled in field:
+            if filled:
+                written += quote_plus(text)
+            elif not named and "=" in text:
+                key, _, value = text.partition("=")
+                written += encode_typed(key) + "=" + encode_typed(value)
+                named = True
+            else:
+                written += encode_typed(text)
+        encoded.append(written)
+    return "&".join(field for field in encoded if field).encode()
 
 
 class ResponseArray(list):
@@ -76,11 +111,11 @@ def execute(model, variables, log):
     content = None
     kind = model.get("content_type")
     if method != "GET" and kind and (model.get("body") or "").strip():
-        body = resolve(model["body"])
         if kind.lower() == "application/x-www-form-urlencoded":
-            content, headers["Content-Type"] = form_content(body), "application/x-www-form-urlencoded"
+            content = expanded_form(model["body"], variables)
+            headers["Content-Type"] = "application/x-www-form-urlencoded"
         else:
-            content = body.encode()
+            content = resolve(model["body"]).encode()
             headers["Content-Type"] = kind + "; charset=utf-8"
     request = Request(url, data=content, headers=headers, method=method)
     try:
