@@ -53,7 +53,8 @@ def store_import(con,doc):
             return "unchanged"
         if saved!=row[1]:
             return "local edits; default update deferred"
-    con.execute("INSERT OR REPLACE INTO formulas VALUES(?,?,?,?)",(uid,doc["Name"],json.dumps(doc),incoming))
+    con.execute("""INSERT INTO formulas VALUES(?,?,?,?) ON CONFLICT(uid) DO UPDATE SET
+        name=excluded.name,document=excluded.document,baseline=excluded.baseline""",(uid,doc["Name"],json.dumps(doc),incoming))
     return "formula"
 
 

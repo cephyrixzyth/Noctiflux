@@ -185,6 +185,21 @@ def manifest(con):
     return [{key: mod[key] for key in keys} for mod in list_mods(con) if mod["enabled"]]
 
 
+def read_installed(path, log):
+    """Return the mods this container has applied. Without a usable record, every enabled mod is applied again."""
+    try:
+        installed = json.loads(path.read_text(encoding="utf-8"))
+        if isinstance(installed, dict) and all(isinstance(mod, dict) and isinstance(mod.get("code"), str)
+                                               and "name" in mod for mod in installed.values()):
+            return installed
+    except FileNotFoundError:
+        return {}
+    except ValueError:
+        pass
+    log("The record of applied Docker Mods is damaged. Applying the enabled mods again.")
+    return {}
+
+
 def reconcile(load_manifest, log=None):
     if not available():
         return
@@ -192,11 +207,14 @@ def reconcile(load_manifest, log=None):
 
     log = log or logging.getLogger(__name__).info
     root = Path(os.environ["NOCTIFLUX_MOD_STATE"])
+    if not os.path.exists(root / "installed.json") and not load_manifest():
+        # Nothing to do, so a state folder this account cannot write to does not matter.
+        return
     root.mkdir(mode=0o700, parents=True, exist_ok=True)
     state_path = root / "installed.json"
     with (root / "lock").open("ab") as lock:
         fcntl.flock(lock, fcntl.LOCK_EX)
-        installed = json.loads(state_path.read_text()) if state_path.exists() else {}
+        installed = read_installed(state_path, log)
         desired = {str(UUID(mod["uid"])): mod for mod in load_manifest()}
 
         def persist():
@@ -217,7 +235,12 @@ def reconcile(load_manifest, log=None):
 
             for uid, mod in reversed(list(installed.items())):
                 if uid not in desired:
-                    run(mod, "--uninstall")
+                    try:
+                        run(mod, "--uninstall")
+                    except (OSError, RuntimeError) as error:
+                        # The mod is already gone from the catalog, so its script can no longer be corrected.
+                        # Report the failure once and forget the mod instead of blocking every later job.
+                        log(f"{error} while uninstalling. Its changes may still be in this container.")
                     del installed[uid]
                     persist()
             for uid, mod in desired.items():

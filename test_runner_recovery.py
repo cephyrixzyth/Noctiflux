@@ -1,3 +1,4 @@
+import sqlite3
 import tempfile
 import threading
 import unittest
@@ -33,6 +34,24 @@ class RunnerRecoveryTests(unittest.TestCase):
             self.assertEqual(status, "Failed")
             self.assertIn("database is locked", stage)
             self.assertNotIn(0, app.running_jobs)
+
+    def test_job_is_released_once_the_database_is_back(self):
+        with tempfile.TemporaryDirectory() as folder, patch.object(app, "DATA", Path(folder)):
+            app.setup()
+            with closing(app.db()) as con, con:
+                con.execute("INSERT INTO jobs(id,name,flow,steps,status) VALUES('k','a.txt','f','[]','Running')")
+            app.running_jobs[0] = "k"
+            real, outcomes = app.db, [sqlite3.OperationalError("gone"), sqlite3.OperationalError("gone")]
+
+            def database():
+                if outcomes:
+                    raise outcomes.pop()
+                return real()
+
+            with patch.object(app, "db", database), patch.object(app.time, "sleep", lambda seconds: None):
+                app.release_abandoned_job(0, RuntimeError("connection lost"))
+            with closing(app.db()) as con:
+                self.assertEqual(con.execute("SELECT status FROM jobs WHERE id='k'").fetchone(), ("Failed",))
 
 
 if __name__ == "__main__":
