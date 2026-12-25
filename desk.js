@@ -870,6 +870,13 @@ function flowItem(flow,canEdit,canPublish) {
             return post('/flows',{action:'delete',id:flow.id,version:flow.version})
         }
     }))
+    // The everyday buttons stay in view and the rest folds away.
+    const everyday = [flow.steps.blueprint ? 'Open in editor' : 'Edit definition','Use template','Duplicate','Compatibility details']
+    const buttons = [...row.querySelectorAll(':scope > button')]
+    const shown = everyday.flatMap(title => buttons.filter(button => button.textContent === title))
+    const more = make('details','')
+    more.append(make('summary','More'),...buttons.filter(button => !shown.includes(button)))
+    row.append(...shown,more)
     return row
 }
 function compareRevision(previous,current){
@@ -1131,7 +1138,7 @@ const queueViews = (() => {
     }
 
     function query() {
-        if (field('queue').hidden && location.hash !== '#queue') return '?jobs=view'
+        if (field('queue').hidden && location.hash !== '#queue') return '?jobs=view' + (field('dashboard').hidden ? '' : '&dashboard=1')
         return '?' + new URLSearchParams({jobs:'view',shown,queue:'1',status:tab,...applied}).toString()
     }
 
@@ -1262,7 +1269,17 @@ const queueViews = (() => {
         })
     }
 
-    return {query,apply,emptyMessage:()=>Object.values(applied).some(value=>value && value!=='0')
+    // Another page links straight to one of the lists.
+    function open(status) {
+        shown = PAGE
+        applied = {}
+        form.reset()
+        searchMode = false
+        tab = status
+        updateControls()
+    }
+
+    return {query,apply,open,emptyMessage:()=>Object.values(applied).some(value=>value && value!=='0')
         ? 'No files match these filters.' : 'No files in this view.'}
 })()
 
@@ -1287,11 +1304,11 @@ function updateSettings(settings) {
         const replace=make('input','')
         replace.type='checkbox'
         replace.style.width='auto'
-        const label=make('label','Replace edited defaults')
+        const label=make('label','Also put back the ones I changed')
         label.prepend(replace)
         const status=make('p','')
         status.setAttribute('role','alert')
-        const restore=actionButton('Restore',async()=>{
+        const restore=actionButton('Add',async()=>{
             restore.disabled=true
             try{
                 await post('/flows',{action:'restore-defaults',replaceExisting:replace.checked})
@@ -1299,7 +1316,7 @@ function updateSettings(settings) {
             }catch(error){status.textContent=error.message}
             finally{restore.disabled=false}
         })
-        dialog.append(make('h2','Restore default blueprints'),label,status,restore,actionButton('Cancel',()=>dialog.close()))
+        dialog.append(make('h2','Add starter blueprints'),make('p','Adds the ready-made blueprints that are missing, such as Video to HEVC and Music to MP3.'),label,status,restore,actionButton('Cancel',()=>dialog.close()))
         document.body.append(dialog)
         dialog.onclose=()=>dialog.remove()
         dialog.showModal()

@@ -37,6 +37,8 @@ import native_job_logs
 import graph
 import runner
 import libraries
+import library_setup
+import dashboard
 import library_media
 import library_lifecycle
 import remote
@@ -979,6 +981,18 @@ class Handler(BaseHTTPRequestHandler):
                 except (OSError, ValueError, RuntimeError) as error:
                     return self.reply({"error": str(error)}, code=400)
                 return self.reply(result, headers={"Cache-Control": "no-store"})
+            if path == "/library-setup":
+                if self.actor[1] == "viewer":
+                    return self.send_error(403)
+                wanted = parse_qs(self.path.partition("?")[2]).get("path", [""])[0]
+                try:
+                    result = (library_setup.folder(DATA, wanted) if wanted else
+                              {"goals": library_setup.goals(), "places": library_setup.places(DATA)})
+                except (OSError, ValueError, RuntimeError) as error:
+                    message = "Noctiflux may not open this folder." if isinstance(error, PermissionError) else (
+                        "This folder does not exist." if isinstance(error, FileNotFoundError) else str(error))
+                    return self.reply({"error": message}, code=400)
+                return self.reply(result, headers={"Cache-Control": "no-store"})
             if path == "/report-preview":
                 query = parse_qs(self.path.partition("?")[2], keep_blank_values=True)
                 model = {key: query[key][-1] for key in ("report","direction","period","sinceLocal","untilLocal")
@@ -1221,6 +1235,8 @@ class Handler(BaseHTTPRequestHandler):
                 return audit_log.handle(self,con)
             if self.path == "/":
                 return self.reply((ROOT / "index.html").read_bytes(), "text/html; charset=utf-8")
+            if self.path in ("/dashboard.js", "/library_setup.js"):
+                return self.reply((ROOT / self.path[1:]).read_bytes(), "text/javascript")
             if self.path in ("/graph.js", "/audit.js", "/libraries.js", "/desk.js", "/formula_editor.js", "/reporting.js", "/drop.js","/tasks.js","/interchange.js","/repository.js","/drop_forms.js","/failure_flows.js","/webhooks.js","/docker_mods.js","/flux.js","/maintenance.js","/forge.js","/agent_resources.js","/walkthrough.js"):
                 return self.reply((ROOT / self.path[1:]).read_bytes(), "text/javascript")
             if path.startswith("/events/"):
@@ -1296,10 +1312,18 @@ class Handler(BaseHTTPRequestHandler):
                             flow["compatibilityError"] = str(error)
                 for flow in flows:
                     flow["in_use"]=flow["id"] in in_use
+                overview = None
+                if params.get("dashboard") == "1":
+                    overview = dashboard.snapshot(con, DATA, time.time(), files=visible("Files") or visible("Log"),
+                                                  libraries=visible("Libraries"), reports=visible("Reports"),
+                                                  agents=visible("Agents"))
+                    con.row_factory = sqlite3.Row
                 # The console asks for the rows of its current queue view; without that, every job is sent.
                 in_view, wanted = "", ()
                 if params.get("jobs") == "view":
                     wanted = tuple(row["id"] for row in queue_view["rows"]) if queue_view else ()
+                    if overview:
+                        wanted = tuple(dict.fromkeys((*wanted, *dashboard.job_ids(overview))))
                     if len(wanted) > 10000:  # Databases cap the parameters of one statement.
                         wanted = ()
                     else:
@@ -1369,7 +1393,7 @@ class Handler(BaseHTTPRequestHandler):
                     secured=oidc_login.enabled(con) or bool(con.execute("SELECT 1 FROM users LIMIT 1").fetchone()),
                     ops=OPS if visible("Flows") else [], flows=flows if visible("Flows") else [], queueFlows=queue_flows,
                     manualAgents=public_agents.queue_targets(con) if visible("Files") and role != "viewer" else [],
-                    queueView=queue_view,
+                    queueView=queue_view, dashboard=overview,
                     failureTargets=[dict(uid=doc["id"], name=doc["name"])
                                     for doc in failure_documents.values()] if visible("Flows") else [],
                     libraryFailureFlows=library_failure_flows,
@@ -2039,6 +2063,12 @@ class Handler(BaseHTTPRequestHandler):
                     audit_log.observed(con, "System", "fenrus-settings", "Viewed" if show else "Saved", "Fenrus dashboard",
                                        *self.actor, self.client_address[0])
                 return self.reply(result, headers={"Cache-Control": "no-store"})
+            if self.path == "/libraries" and obj.get("action") == "new-folder":
+                created = library_setup.new_folder(DATA, obj.get("parent"), obj.get("name"))
+                with closing(db()) as con, con:
+                    audit_log.observed(con, "Library folder", created, "Created", "Library setup",
+                                       *self.actor, self.client_address[0])
+                return self.reply({"path": created}, code=201)
             queue_rescan = self.path == "/queue-rescan"
             if queue_rescan or self.path == "/libraries" and obj.get("action") in (
                     "duplicate", "migrate", "reset", "delete", "rescan-enabled"):
@@ -2204,6 +2234,8 @@ class Handler(BaseHTTPRequestHandler):
                 elif self.path == "/drop-settings":
                     drop.publish(con,obj)
                 elif self.path == "/libraries":
+                    if (goal := obj.pop("goal", None)) is not None:
+                        obj["flow"] = library_setup.blueprint(con, goal)
                     libraries.create(con, obj)
                 elif self.path == "/access-rules":
                     access_rules.save(con,obj)

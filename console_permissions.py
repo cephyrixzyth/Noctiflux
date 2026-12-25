@@ -16,7 +16,7 @@ READ = {
     "/formula-export/": "Flows", "/definition-export/": "Flows", "/failure-export/": "Flows", "/failure-graph/": "Flows",
     "/failure-revisions/": "Revisions", "/events/": "Log", "/job-log/": "Log", "/revisions/": "Revisions",
     "/thumbnail/": "Files", "/job-status/": "Files", "/output/": "Files",
-    "/manual-job-sources": "Files",
+    "/manual-job-sources": "Files", "/library-setup": "Libraries",
     "/output-extras/": "Files", "/output-extra/": "Files",
     "/api/reports/elements": "Reports", "/api/reports/detected-file-types": "Reports",
     "/api/reports/export": "Reports", "/report-schedule-options": "Reports", "/report-preview": "Reports", "/console-plugins": "Plugins",

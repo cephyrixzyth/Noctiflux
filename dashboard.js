@@ -1,0 +1,297 @@
+"use strict"
+// The Dashboard page: what Noctiflux is doing now, what went wrong and what it has done lately.
+;(() => {
+    const host = () => document.getElementById('dashboard')
+    const node = (tag, className, ...kids) => {
+        const created = document.createElement(tag)
+        if (className) created.className = className
+        created.append(...kids.filter(kid => kid !== null && kid !== undefined))
+        return created
+    }
+    const many = (count, one, more = one + 's') => count.toLocaleString() + ' ' + (count === 1 ? one : more)
+    const agentStates = {0: ['Offline', 'bad'], 1: ['Ready', 'good'], 2: ['Working', 'busy'], 3: ['Disabled', 'off'], 4: ['Outside its schedule', 'off'], 8: ['Set to run no jobs', 'off']}
+    const HIDDEN = 'noctiflux.dashboard.start.hidden'
+    let built = null
+
+    function size(bytes) {
+        const units = ['B', 'KB', 'MB', 'GB', 'TB', 'PB']
+        let value = Math.abs(bytes), unit = 0
+        while (value >= 1000 && unit < units.length - 1) { value /= 1000; unit++ }
+        return value.toLocaleString(undefined, {maximumFractionDigits: unit && value < 100 ? 1 : 0}) + ' ' + units[unit]
+    }
+    function ago(seconds) {
+        const passed = Math.max(0, Date.now() / 1000 - seconds)
+        if (passed < 60) return 'just now'
+        const format = new Intl.RelativeTimeFormat('en', {numeric: 'auto'})
+        if (passed < 3600) return format.format(-Math.floor(passed / 60), 'minute')
+        if (passed < 86400) return format.format(-Math.floor(passed / 3600), 'hour')
+        return format.format(-Math.floor(passed / 86400), 'day')
+    }
+    function change(before, after) {
+        if (!(before > 0) || !(after > 0)) return ''
+        const part = Math.round((1 - after / before) * 100)
+        return size(before) + ' to ' + size(after) + (part > 0 ? ', ' + part + '% smaller' : part < 0 ? ', ' + -part + '% larger' : '')
+    }
+    const link = (text, page, status) => {
+        const created = node('a', '', text)
+        created.href = '#' + page
+        if (status !== undefined) created.onclick = () => queueViews.open(status)
+        return created
+    }
+
+    function panel(title, className, ...rest) {
+        const body = node('div', 'dash-body')
+        const heading = node('h2', '', title)
+        const section = node('section', className, node('div', 'dash-head', heading, ...rest), body)
+        return {section, body}
+    }
+
+    function build() {
+        const parts = {
+            actions: node('div', 'dash-actions'), start: node('section', 'dash-start'), paused: node('section', 'dash-paused'),
+            tiles: node('div', 'dash-tiles'),
+            running: panel('In progress', ''), attention: panel('Needs attention', ''),
+            activity: panel('Last 14 days', ''), finished: panel('Just finished', '', link('See all', 'queue', '1')),
+            libraries: panel('Libraries', 'dash-libraries', link('Manage libraries', 'libraries')), agents: panel('Agents', 'dash-agents', link('See agents', 'agentResources')),
+        }
+        host().append(parts.actions, parts.paused, parts.start, parts.tiles,
+            node('div', 'dash-columns', parts.running.section, parts.attention.section),
+            node('div', 'dash-columns', parts.activity.section, parts.finished.section),
+            parts.libraries.section, parts.agents.section)
+        return parts
+    }
+
+    function job(data, record, kind) {
+        const saved = data.jobs.find(entry => entry.id === record.id)
+        if (!saved) return null
+        const files = consoleArea(data, 'Files'), logs = consoleArea(data, 'Log')
+        const row = node('div', 'dash-job')
+        row.dataset.row = record.id
+        const name = saved.display_name || saved.name
+        const details = [saved.flow, record.library]
+        if (kind === 'finished') details.push(change(record.input_bytes, record.output_bytes))
+        if (record.finished) details.push(ago(record.finished))
+        // A stage is sometimes the identifier of a step, which says nothing to a reader.
+        if (kind === 'running' && saved.stage && !/^[a-z_]+(\.[a-z_0-9]+)+$/.test(saved.stage)) details.push(saved.stage)
+        const text = node('div', 'dash-job-text', node('strong', '', name), node('small', '', details.filter(Boolean).join(' · ')))
+        if (kind === 'failed' && saved.stage) text.append(node('small', 'dash-reason', saved.stage))
+        if (kind === 'running') {
+            const percent = saved.overall_percent > 0 ? saved.overall_percent : saved.step_percent
+            const bar = node('progress')
+            bar.max = 100
+            if (percent > 0) bar.value = percent
+            bar.setAttribute('aria-label', name + ' progress')
+            const left = saved.step_info?.ETA
+            text.append(node('div', 'dash-progress', bar, node('span', '', [percent > 0 ? Math.floor(percent) + '%' : 'Working',
+                left ? (typeof left === 'string' ? left : JSON.stringify(left)) + ' left' : ''].filter(Boolean).join(' · '))))
+        }
+        const actions = node('div', 'dash-job-actions')
+        if (files && data.role !== 'viewer' && kind === 'failed') actions.append(actionButton('Try again', () => post('/job-action', {id: record.id, action: 'retry'})))
+        if (logs && kind !== 'finished') actions.append(actionButton('Log', () => showJobViewer(saved, 'runner')))
+        else if (files) actions.append(actionButton('Details', () => showJobViewer(saved, 'info')))
+        row.append(text, actions)
+        return row
+    }
+
+    function tile(label, value, detail, page, status, tone = '') {
+        const created = link('', page, status)
+        created.className = 'dash-tile' + (tone ? ' ' + tone : '')
+        created.dataset.row = label
+        created.append(node('span', 'dash-tile-label', label), node('strong', '', value), node('small', '', detail || '\u00a0'))
+        return created
+    }
+
+    // One bar per day in the browser's own time zone.
+    function days(activity, length) {
+        const today = new Date()
+        const list = Array.from({length}, (_, index) => {
+            const date = new Date(today.getFullYear(), today.getMonth(), today.getDate() - (length - 1 - index))
+            return {date, key: date.toDateString(), finished: 0, failed: 0}
+        })
+        const byKey = new Map(list.map(day => [day.key, day]))
+        for (const slot of activity) {
+            const day = byKey.get(new Date(slot.at * 1000).toDateString())
+            if (day) { day.finished += slot.finished; day.failed += slot.failed }
+        }
+        return list
+    }
+
+    function chart(list) {
+        const top = Math.max(1, ...list.map(day => day.finished + day.failed))
+        const label = day => day.date.toLocaleDateString(undefined, {weekday: 'short', month: 'short', day: 'numeric'})
+        const reading = node('output', 'dash-reading')
+        const totals = many(list.reduce((sum, day) => sum + day.finished, 0), 'file') + ' finished, '
+            + list.reduce((sum, day) => sum + day.failed, 0).toLocaleString() + ' failed'
+        reading.textContent = totals
+        const bars = node('div', 'dash-bars', ...list.map(day => {
+            const column = node('button', 'dash-bar')
+            column.type = 'button'
+            const text = label(day) + ': ' + many(day.finished, 'file') + ' finished, ' + day.failed.toLocaleString() + ' failed'
+            column.setAttribute('aria-label', text)
+            for (const [name, count] of [['failed', day.failed], ['finished', day.finished]]) {
+                if (!count) continue
+                const part = node('span', name)
+                part.style.height = Math.max(3, count / top * 100) + '%'
+                column.append(part)
+            }
+            column.onpointerenter = column.onfocus = () => { reading.textContent = text }
+            column.onpointerleave = column.onblur = () => { reading.textContent = totals }
+            return column
+        }))
+        const short = day => day.date.toLocaleDateString(undefined, {month: 'short', day: 'numeric'})
+        const table = node('table', '', node('thead', '', node('tr', '', ...['Day', 'Finished', 'Failed'].map(name => node('th', '', name)))),
+            node('tbody', '', ...list.toReversed().map(day => node('tr', '', node('td', '', label(day)),
+                node('td', '', day.finished.toLocaleString()), node('td', '', day.failed.toLocaleString())))))
+        return [reading, node('div', 'dash-plot', node('span', 'dash-top', top.toLocaleString()), bars),
+            node('div', 'dash-axis', node('span', '', short(list[0])), node('span', '', 'Today')),
+            node('div', 'dash-legend', node('span', 'finished', 'Finished'), node('span', 'failed', 'Failed')),
+            node('details', '', node('summary', '', 'Show as a table'), table)]
+    }
+
+    function start(data, view) {
+        const admin = data.role === 'admin'
+        const steps = []
+        if (admin) steps.push({done: data.secured, title: 'Protect it with a password', text: 'Nobody has to sign in yet. Create the first administrator.',
+            action: ['Create an administrator', editSignInSettings]})
+        if (window.librarySetup.allowed(data)) steps.push({done: data.libraries.length > 0, title: 'Add your first library',
+            text: 'Pick a folder and what should happen to the files in it. Three short questions.', action: ['Add a library', window.librarySetup.open]})
+        if (view.counts) {
+            const finished = Boolean(view.counts[1])
+            steps.push({done: finished, title: 'See your first file finish',
+                text: view.running.length ? 'It is being worked on now.' : data.libraries.length ? 'New files in your library start by themselves. You can also add one by hand.'
+                    : 'Files in a library start by themselves, or add one by hand.',
+                action: consoleArea(data, 'Files') && data.role !== 'viewer' && data.libraries.length ? ['Add files', addFiles] : null})
+        }
+        return steps
+    }
+    function addFiles() { document.getElementById('manualOpen').click() }
+    const hidden = () => { try { return localStorage.getItem(HIDDEN) === '1' } catch { return false } }
+
+    function drawStart(steps) {
+        const next = steps.findIndex(step => !step.done)
+        const hide = actionButton('Hide', () => {
+            try { localStorage.setItem(HIDDEN, '1') } catch {}
+            built.start.hidden = true
+        })
+        return [node('div', 'dash-head', node('h2', '', 'Get started'), hide), node('ol', 'dash-steps', ...steps.map((step, index) => {
+            const row = node('li', step.done ? 'done' : '', node('div', '', node('strong', '', step.title),
+                node('small', '', step.done ? 'Done' : step.text)))
+            row.dataset.row = step.title
+            if (!step.done && step.action) {
+                const go = actionButton(...step.action)
+                if (index === next) go.className = 'hot'
+                row.append(go)
+            }
+            return row
+        }))]
+    }
+
+    function attention(data, view) {
+        const rows = (view.failed || []).map(record => job(data, record, 'failed')).filter(Boolean)
+        const notice = (key, title, text, action) => {
+            const row = node('div', 'dash-job', node('div', 'dash-job-text', node('strong', '', title), node('small', 'dash-reason', text)),
+                action ? node('div', 'dash-job-actions', action) : null)
+            row.dataset.row = key
+            return row
+        }
+        const notices = data.libraries.filter(library => library.enabled && library.issue)
+            .map(library => notice('library-' + library.id, 'Library ' + library.name, library.issue, link('Open libraries', 'libraries')))
+        for (const flow of data.flows || []) {
+            if (flow.compatibilityError && flow.in_use) notices.push(notice('flow-' + flow.id, 'Blueprint ' + flow.name, flow.compatibilityError, link('Open blueprints', 'blueprints')))
+        }
+        for (const agent of view.agents || []) {
+            if (agent.status === 0) notices.push(notice('agent-' + agent.uid, 'Agent ' + agent.name, 'Offline', link('See agents', 'agentResources')))
+        }
+        const others = (view.counts?.[4] || 0) - (view.cancelled || 0) - rows.length
+        const more = others > 0 ? [node('p', 'dash-more', link('See all failed files', 'queue', '4'))] : []
+        return notices.length + rows.length ? [...notices, ...rows, ...more] : [node('p', 'dash-empty', 'Nothing needs you right now.')]
+    }
+
+    function libraryCard(data, view, library) {
+        const count = view.libraries?.[library.library_uid] || {}
+        const waiting = (count[0] || 0) + (count[-1] || 0) + (count[-3] || 0)
+        const flow = library.formula ? (data.libraryFormulas || data.formulas || []).find(formula => formula.uid === library.formula)
+            : [...(data.queueFlows || data.flows || []), ...(data.libraryFailureFlows || [])].find(entry => entry.id === library.flow)
+        const state = !library.enabled ? ['Paused', 'off'] : library.issue ? ['Problem', 'bad'] : count[2] ? ['Working', 'busy'] : waiting ? ['Waiting', ''] : ['Up to date', 'good']
+        const card = node('article', 'dash-library', node('div', 'dash-head', node('strong', '', library.name), node('span', 'dash-state ' + state[1], state[0])),
+            node('small', '', library.path), node('small', '', flow ? 'Runs ' + flow.name : 'Its blueprint is missing'),
+            node('p', 'dash-counts', [waiting ? many(waiting, 'file') + ' waiting' : '', count[2] ? count[2].toLocaleString() + ' in progress' : '',
+                (count[1] || 0).toLocaleString() + ' done', count[4] ? count[4].toLocaleString() + ' failed or cancelled' : ''].filter(Boolean).join(' · ')))
+        card.dataset.row = library.id
+        return card
+    }
+
+    window.renderDashboard = data => {
+        const view = data.dashboard
+        if (!view || !host()) return
+        built ??= build()
+        const minute = Math.floor(Date.now() / 60000)
+        const access = [data.role, data.permissions]
+        const files = Boolean(view.counts), counts = view.counts || {}
+        const libraries = consoleArea(data, 'Libraries'), addLibrary = window.librarySetup.allowed(data)
+        const list = days(view.activity || [], view.days)
+        const today = list.at(-1)
+
+        const steps = start(data, view)
+        const unfinished = steps.some(step => !step.done)
+        built.start.hidden = !unfinished || hidden() || data.role === 'viewer'
+        if (!built.start.hidden) redraw(built.start, steps.map(step => [step.title, step.done, step.text, Boolean(step.action)]), () => drawStart(steps))
+
+        redraw(built.actions, access, () => {
+            const row = []
+            if (files && consoleArea(data, 'Files') && data.role !== 'viewer') row.push(actionButton('Add files', addFiles))
+            if (addLibrary) row.push(actionButton('New library', window.librarySetup.open))
+            if (consoleArea(data, 'Flows') && data.role !== 'viewer') {
+                const draw = node('a', 'button', 'New blueprint')
+                draw.href = '/blueprints/editor#new:process'
+                row.push(draw)
+            }
+            return row
+        })
+        built.paused.hidden = !data.settings.paused
+        redraw(built.paused, access, () => [node('strong', '', 'The queue is paused. No new files are started.'),
+            ...(consoleArea(data, 'PauseProcessing', data.role !== 'viewer') ? [actionButton('Resume queue', () => document.getElementById('pause').click())] : [])])
+
+        const waiting = (counts[0] || 0) + (counts[-1] || 0) + (counts[-3] || 0)
+        const held = (counts[-1] || 0) + (counts[-3] || 0)
+        const failed = Math.max(0, (counts[4] || 0) - (view.cancelled || 0))
+        const saved = view.saved ? view.saved.before - view.saved.after : 0
+        const tiles = files ? [
+            ['Working now', (counts[2] || 0).toLocaleString(), data.settings.runners === undefined ? '' : 'Room for ' + many(data.settings.runners, 'job') + ' on this server', 'queue', '2', counts[2] ? 'busy' : ''],
+            ['Waiting', waiting.toLocaleString(), held ? held.toLocaleString() + ' on hold or outside the schedule' : '', 'queue', '0'],
+            ['Finished today', today.finished.toLocaleString(), (counts[1] || 0).toLocaleString() + ' in total', 'queue', '1'],
+            ['Failed', failed.toLocaleString(), view.cancelled ? 'And ' + view.cancelled.toLocaleString() + ' cancelled' : '', 'queue', '4', failed ? 'bad' : ''],
+        ] : []
+        if (view.saved) tiles.push([saved < 0 ? 'Space added' : 'Space saved', size(saved), view.saved.files ? 'Across ' + many(view.saved.files, 'file') : 'Nothing measured yet', 'reports'])
+        redraw(built.tiles, tiles, () => tiles.map(entry => tile(...entry)))
+
+        for (const part of ['running', 'activity', 'finished']) built[part].section.hidden = !files
+        if (files) {
+            const shown = ids => data.jobs.filter(entry => ids.some(record => record.id === entry.id))
+            const busy = view.running.map(record => job(data, record, 'running')).filter(Boolean)
+            redraw(built.running.body, [view.running, shown(view.running)], () => busy.length ? busy
+                : [node('p', 'dash-empty', waiting ? data.settings.paused ? many(waiting, 'file') + ' waiting for the queue to resume.' : many(waiting, 'file') + ' waiting to start.' : 'Nothing is running. New files in your libraries start by themselves.')], access)
+            redraw(built.finished.body, [view.finished, shown(view.finished)], () => {
+                const done = view.finished.map(record => job(data, record, 'finished')).filter(Boolean)
+                return done.length ? done : [node('p', 'dash-empty', 'Finished files are listed here.')]
+            }, [access, minute])
+            redraw(built.activity.body, list.map(day => [day.key, day.finished, day.failed]), () => list.some(day => day.finished || day.failed) ? chart(list)
+                : [node('p', 'dash-empty', 'A bar for each day appears here once files have been processed.')])
+        }
+        redraw(built.attention.body, [view.failed, view.counts?.[4], view.cancelled, view.agents, data.libraries.map(library => [library.id, library.name, library.enabled, library.issue]),
+            (data.flows || []).filter(flow => flow.compatibilityError && flow.in_use).map(flow => [flow.id, flow.name, flow.compatibilityError]),
+            data.jobs.filter(entry => (view.failed || []).some(record => record.id === entry.id))], () => attention(data, view), [access, minute])
+
+        built.libraries.section.hidden = !libraries
+        redraw(built.libraries.body, [data.libraries, view.libraries], () => data.libraries.length ? data.libraries.map(library => libraryCard(data, view, library))
+            : [node('p', 'dash-empty', 'No libraries yet. A library is a folder Noctiflux watches: files in it go through a blueprint by themselves.')],
+            [access, (data.queueFlows || data.flows || []).map(flow => [flow.id, flow.name])])
+        built.agents.section.hidden = !view.agents
+        if (view.agents) redraw(built.agents.body, view.agents, () => view.agents.map(agent => {
+            const row = node('div', 'dash-agent', node('strong', '', agent.name), node('span', 'dash-state ' + (agentStates[agent.status]?.[1] || 'off'), agentStates[agent.status]?.[0] || 'Unknown'),
+                node('small', '', 'Up to ' + many(agent.flowRunners, 'job') + ' at a time'))
+            row.dataset.row = agent.uid
+            return row
+        }))
+    }
+})()

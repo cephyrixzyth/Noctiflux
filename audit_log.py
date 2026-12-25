@@ -28,7 +28,7 @@ TABLES={
     "media_connections":("Media connection",{"config":"media"}),
     "failure_flows":("Failure flow",{"name":None,"steps":None,"is_default":BOOL}),
 }
-ROUTES={"/flows":["flows"],"/libraries":["libraries"],"/webhooks":["webhooks"],"/tasks":["system_tasks"],"/api/tasks":["system_tasks"],
+ROUTES={"/flows":["flows"],"/libraries":["libraries","flows"],"/webhooks":["webhooks"],"/tasks":["system_tasks"],"/api/tasks":["system_tasks"],
         "/report-schedules":["report_schedules"],"/smtp-settings":["smtp_config"],"/api-settings":["public_api_settings"],"/media-connections":["media_connections"],"/settings":["settings"],"/failures":["failure_flows"],"/repository":["flows"]}
 LIB_FIELDS={"recursive":BOOL,"exclude_hidden":BOOL,"interval":INT,"settle":INT,"min_size":INT,"max_size":INT,
             "preserve_path":BOOL,"collision":{"skip","unique"},"output_mode":{"existing","replace","new_location"},

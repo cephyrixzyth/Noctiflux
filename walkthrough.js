@@ -22,17 +22,19 @@
         const list = [
             {title: 'Getting around', target: () => [document.querySelector('#rail nav')],
                 text: 'Each page of Noctiflux is listed here. You only see the pages your account may open.'},
-            {page: 'desk', needs: me.may('Files'), title: 'Run one file', target: () => [sectionOf('run')],
-                text: files ? 'Choose a file, choose a blueprint and press Queue file. A blueprint is the list of steps Noctiflux runs on the file.'
-                    : 'A file and a blueprint are chosen here to start a job. A blueprint is the list of steps Noctiflux runs on the file. Your account can look but not start jobs.'},
-            {page: 'desk', needs: me.may('Flows'), title: 'Your blueprints', target: () => [sectionOf('library')],
-                text: me.viewer ? 'Every saved blueprint is listed here. Use Show to narrow the list to one kind, such as Video or Audio.'
-                    : 'Every saved blueprint is listed here. You can copy, export and edit them, and History keeps the earlier versions. Restore defaults brings back the starter blueprints.'},
+            {page: 'dashboard', title: 'The dashboard', target: () => [document.querySelector('#dashboard .dash-tiles')],
+                text: 'What Noctiflux is doing now, what is waiting and what went wrong. Click a number to see those files.'},
+            {page: 'libraries', title: 'Libraries', target: () => [sectionOf('lib-list')],
+                text: me.may('Libraries') && !me.viewer ? 'A library is a folder Noctiflux watches. Press New library and answer three short questions: where the files are, what should happen to them, and where the results go.'
+                    : 'A library is a folder Noctiflux watches. New files in it are processed without anyone queueing them.'},
+            {page: 'blueprints', needs: me.may('Flows'), title: 'Your blueprints', target: () => [sectionOf('library')],
+                text: me.viewer ? 'A blueprint is the list of steps Noctiflux runs on a file. Every saved one is listed here. Use Show to narrow the list to one kind, such as Video or Audio.'
+                    : 'A blueprint is the list of steps Noctiflux runs on a file. You can copy, export and edit them here, and History keeps the earlier versions. Add starter blueprints brings in the ready-made ones.'},
+            {page: 'blueprints', needs: me.may('Files'), title: 'Try one file', target: () => [sectionOf('run')],
+                text: files ? 'Choose a file, choose a blueprint and press Queue file to see what the blueprint does.'
+                    : 'A file and a blueprint are chosen here to start a job. Your account can look but not start jobs.'},
             {needs: Boolean(editorLink()), title: 'The Blueprint editor', target: () => [editorLink()],
                 text: 'Blueprints are drawn here as connected steps. The editor has its own short tour the first time you open it.'},
-            {page: 'libraries', title: 'Watched libraries', target: () => [sectionOf('lib-list')],
-                text: me.may('Libraries', me.admin) ? 'A library is a folder Noctiflux watches. Press New library, point it at a folder and pick a blueprint. New files are then processed without anyone queueing them.'
-                    : 'A library is a folder Noctiflux watches. New files in it are processed without anyone queueing them. An administrator sets libraries up.'},
             {page: 'queue', title: 'Follow your files', target: () => [byId('queueViewTabs'), byId('queueFilters')],
                 text: 'These lists sort your files by state. Processing failed is the one to check when something looks wrong. Filter and sort finds a single file.'},
             {page: 'queue', needs: files, title: 'Add several files', target: () => [byId('manualOpen')],
@@ -93,7 +95,7 @@
                 text: open ? 'Nobody has to sign in to this desk yet. Create an administrator here to change that.' : ''})
         }
         list.push({title: 'That is the tour', target: () => [byId('walkthroughReplay')],
-            text: me.admin ? 'A good first step is a library: a folder to watch and a blueprint to run. Open this walkthrough again here at any time.'
+            text: me.admin ? 'A good first step is your first library: press Add a library on the dashboard. Open this walkthrough again here at any time.'
                 : 'Open this walkthrough again here at any time.'})
         return list.filter(step => step.needs !== false && (!step.page || pageLink(step.page)))
     }

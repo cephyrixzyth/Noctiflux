@@ -1,6 +1,6 @@
 <!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Noctiflux</title>
 <style>
-*{box-sizing:border-box}body{margin:0;background:#0E1A2B;color:#E6EEF8;font:16px Inter,-apple-system,sans-serif}header,main{max-width:1100px;margin:auto;padding:25px clamp(18px,5vw,60px)}header{border-bottom:1px solid #2B4263;display:flex;align-items:center;gap:10px;font-size:22px;font-weight:800}header b{background:#F2B24C;color:#0E1A2B;padding:2px 8px;transform:skew(-9deg)}h1{font-size:clamp(40px,7vw,76px);letter-spacing:-.065em;margin:22px 0 32px}h2{font-size:21px;letter-spacing:-.035em;margin:0 0 20px}.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px}section,dialog{border:1px solid #2B4263;border-radius:10px;background:#13233A;padding:24px}dialog{color:inherit;width:min(480px,94vw)}dialog::backdrop{background:#000a}input,select,button,a.button{font:inherit;color:inherit;border:1px solid #3A5680;padding:10px 12px;border-radius:6px;background:#172A45;max-width:100%}a.button{text-decoration:none;display:inline-block}button{cursor:pointer}button:hover{border-color:#F2B24C}button.hot{background:#F2B24C;color:#1A1405;font-weight:700;border:0}label{display:grid;gap:7px;margin:14px 0;color:#9DB2CC;font-size:14px}select,input{width:100%}.row{display:flex;justify-content:space-between;align-items:center;gap:10px}.row h2{margin:0}.item{padding:15px 0;border-bottom:1px solid #2B4263;overflow-wrap:anywhere}.item:last-child{border:0}small{display:block;color:#9DB2CC;margin-top:5px}#queue{margin-top:18px}a{color:#6FD3F5}#error{color:#FF9E8A}.step{display:flex;gap:8px;margin-bottom:8px}dialog footer{display:flex;justify-content:flex-end;gap:8px;margin-top:20px}@media(max-width:680px){.grid{grid-template-columns:minmax(0,1fr)}#desk .row h2{flex-basis:100%}section{padding:18px}}
+*{box-sizing:border-box}body{margin:0;background:#0E1A2B;color:#E6EEF8;font:16px Inter,-apple-system,sans-serif}header,main{max-width:1100px;margin:auto;padding:25px clamp(18px,5vw,60px)}header{border-bottom:1px solid #2B4263;display:flex;align-items:center;gap:10px;font-size:22px;font-weight:800}header b{background:#F2B24C;color:#0E1A2B;padding:2px 8px;transform:skew(-9deg)}h1{font-size:clamp(40px,7vw,76px);letter-spacing:-.065em;margin:22px 0 32px}h2{font-size:21px;letter-spacing:-.035em;margin:0 0 20px}.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px}section,dialog{border:1px solid #2B4263;border-radius:10px;background:#13233A;padding:24px}dialog{color:inherit;width:min(480px,94vw)}dialog::backdrop{background:#000a}input,select,button,a.button{font:inherit;color:inherit;border:1px solid #3A5680;padding:10px 12px;border-radius:6px;background:#172A45;max-width:100%}a.button{text-decoration:none;display:inline-block}button{cursor:pointer}button:hover{border-color:#F2B24C}button.hot{background:#F2B24C;color:#1A1405;font-weight:700;border:0}label{display:grid;gap:7px;margin:14px 0;color:#9DB2CC;font-size:14px}select,input{width:100%}.row{display:flex;justify-content:space-between;align-items:center;gap:10px}.row h2{margin:0}.item{padding:15px 0;border-bottom:1px solid #2B4263;overflow-wrap:anywhere}.item:last-child{border:0}small{display:block;color:#9DB2CC;margin-top:5px}#queue{margin-top:18px}a{color:#6FD3F5}#error{color:#FF9E8A}.step{display:flex;gap:8px;margin-bottom:8px}dialog footer{display:flex;justify-content:flex-end;gap:8px;margin-top:20px}@media(max-width:680px){.grid{grid-template-columns:minmax(0,1fr)}#blueprints .row h2{flex-basis:100%}section{padding:18px}}
 nav{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0 20px}nav a{color:#9DB2CC;text-decoration:none;padding:9px 14px;border:1px solid #2B4263;border-radius:24px}nav a[aria-current=page]{background:#E6EEF8;color:#1A1405}.item button,.item a{margin:8px 6px 0 0;font-size:13px}#identity button{font-size:13px}section{margin-bottom:18px}dialog pre{overflow-wrap:anywhere}textarea{background:#0E1A2B;color:inherit;padding:10px;border-radius:5px}[hidden]{display:none!important}.native-editor{width:min(980px,94vw)}.native-board{max-height:45vh;overflow:auto;background:#0E1A2B;border:1px solid #3A5680;margin:12px 0}.native-sheet{position:relative}.native-sheet svg{position:absolute;width:100%;height:100%;pointer-events:none}.native-port{pointer-events:all;cursor:crosshair;touch-action:none;fill:#F2B24C;stroke:#0E1A2B}.native-sheet line{stroke:#F2B24C;stroke-width:2;pointer-events:none}.native-sheet path{stroke:#F2B24C;fill:none;stroke-width:2}.native-sheet text{fill:#E6EEF8;font:12px monospace}.native-sheet button{touch-action:none;cursor:grab;position:absolute;width:180px;height:44px;overflow:hidden;font-size:13px;line-height:1.1}.native-sheet button[aria-pressed=true]{border-color:#F2B24C}.native-editor textarea{width:100%}
 .backup-settings{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-bottom:12px}
 .backup-settings label{margin:0}
@@ -139,10 +139,10 @@ h1{font:600 26px "Space Grotesk",Inter,"Segoe UI",system-ui,sans-serif;letter-sp
 h2{font:600 16px "Space Grotesk",Inter,"Segoe UI",system-ui,sans-serif;letter-spacing:0;margin:0 0 14px}
 section,dialog{border-radius:12px;padding:20px}
 input,select,button,textarea{border-radius:8px;padding:7px 11px}
-button.hot{color:#1A1405}a.button{border-radius:8px;padding:7px 11px}
+button.hot{color:#1A1405}a.button.hot{background:#F2B24C;border-color:#F2B24C;color:#1A1405;font-weight:700}a.button{border-radius:8px;padding:7px 11px}
 label{font-size:13px}
 :focus-visible{outline:2px solid #6FD3F5;outline-offset:1px}
-#desk .row{flex-wrap:wrap;justify-content:flex-start;margin-bottom:10px}#desk .row h2{flex:1 0 100%;margin-bottom:6px}
+#blueprints .row{flex-wrap:wrap;justify-content:flex-start;margin-bottom:10px}#blueprints .row h2{flex:1 0 100%;margin-bottom:6px}
 .row{justify-content:flex-start;flex-wrap:wrap}.row>h2{margin-right:auto}
 main label:has(>input[type=checkbox]){display:flex;align-items:center;gap:8px}main label>input[type=checkbox]{width:auto;margin:0}
 main details{margin:10px 0;padding:10px 12px;border:1px solid #2B4263;border-radius:8px}main details>summary{cursor:pointer;font-weight:600}
@@ -156,8 +156,94 @@ dialog>.dialog-error{color:#FF9E8A}
 main section>button{margin:0 6px 6px 0}main section>h2+*{margin-top:0}main section{margin-bottom:18px}
 main table{border-collapse:collapse;width:100%}main th,main td{text-align:left;padding:7px 10px;border-bottom:1px solid #2B4263}main th{color:#9DB2CC;font-weight:600;font-size:12px;text-transform:uppercase;letter-spacing:.05em}
 @media(max-width:760px){#rail{position:static;width:auto;border-right:0;border-bottom:1px solid #2B4263;padding:8px}#rail nav,#identity{flex-direction:row;overflow-x:auto}#rail nav a,#identity button,#identity a{width:auto;flex:none;white-space:nowrap}#identity{align-items:center;margin-top:6px;padding-top:6px}#identity::before{padding:0 6px 0 12px}body>main{margin-left:0;padding:8px 14px 30px}}
+button:disabled{opacity:.5;cursor:default}
+#blueprints{grid-template-columns:minmax(0,5fr) minmax(0,3fr);align-items:start}#blueprints>section:first-child{order:1}
+#blueprints .item details{display:inline-block;border:0;padding:0;margin:8px 0 0;font-size:13px}#blueprints .item details[open]{display:block}
+@media(max-width:900px){#blueprints{grid-template-columns:minmax(0,1fr)}}
+
+/* dashboard */
+#dashboard section{margin-bottom:16px}
+.dash-actions{display:flex;flex-wrap:wrap;gap:8px;justify-content:flex-end;margin:-52px 0 20px}
+.dash-head{display:flex;align-items:center;gap:10px;margin-bottom:10px}
+.dash-head>:first-child{margin:0 auto 0 0;min-width:0;overflow-wrap:anywhere}
+.dash-head a{font-size:13px}
+.dash-paused{display:flex;align-items:center;gap:14px;flex-wrap:wrap;border-color:#F2B24C;padding:12px 20px}
+#dashboard .dash-start{border-color:#3A5680;background:#172A45}
+.dash-steps{list-style:none;counter-reset:start;margin:0;padding:0}
+.dash-steps li{counter-increment:start;display:flex;align-items:center;gap:14px;flex-wrap:wrap;padding:12px 0;border-top:1px solid #2B4263}
+.dash-steps li::before{content:counter(start);flex:none;width:26px;height:26px;border-radius:50%;border:1px solid #9DB2CC;display:grid;place-items:center;font-size:13px}
+.dash-steps li.done::before{content:"✓";background:#8FE3B0;border-color:#8FE3B0;color:#0E1A2B;font-weight:700}
+.dash-steps li>div{flex:1 1 240px}
+.dash-steps li.done strong{color:#9DB2CC;font-weight:500}
+.dash-tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px;margin-bottom:16px}
+.dash-tile{display:grid;gap:2px;padding:14px 16px;border:1px solid #2B4263;border-radius:12px;background:#13233A;color:#E6EEF8;text-decoration:none}
+.dash-tile:hover{border-color:#F2B24C}
+.dash-tile strong{font:600 28px/1.2 "Space Grotesk",Inter,"Segoe UI",system-ui,sans-serif}
+.dash-tile small{margin:0}
+.dash-tile-label{color:#9DB2CC;font-size:13px}
+.dash-tile.bad{border-color:#E0685A}.dash-tile.busy{border-color:#6FD3F5}
+.dash-columns{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
+.dash-job{display:flex;align-items:center;gap:12px;padding:10px 0;border-top:1px solid #2B4263}
+.dash-body>:first-child{border-top:0;padding-top:0}
+.dash-job-text{flex:1;min-width:0;overflow-wrap:anywhere}
+.dash-job-text strong{font-weight:600}
+.dash-job-actions{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:6px;flex:none;max-width:45%;font-size:13px}
+.dash-reason{color:#FF9E8A}
+.dash-progress{display:flex;align-items:center;gap:10px;margin-top:8px;font-size:13px;font-variant-numeric:tabular-nums}
+.dash-progress progress{flex:1;height:8px;accent-color:#F2B24C}
+.dash-empty{color:#9DB2CC;margin:0}.dash-more{margin:10px 0 0;font-size:13px}
+.dash-reading{display:block;color:#9DB2CC;font-size:13px;min-height:1.5em}
+.dash-plot{position:relative;border-top:1px solid #2B4263;border-bottom:1px solid #3A5680;margin-top:8px}
+.dash-top{position:absolute;right:0;top:2px;color:#9DB2CC;font-size:12px}
+.dash-bars{display:flex;height:130px;padding-right:28px}
+.dash-bar{flex:1;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;gap:2px;height:100%;padding:0;margin:0;border:0;border-radius:0;background:none}
+.dash-bar:hover,.dash-bar:focus-visible{background:#1F3A5F}
+.dash-bar span{display:block;width:min(62%,24px);flex-shrink:1}
+.dash-bar span:first-child{border-radius:4px 4px 0 0}
+.dash-bar .finished{background:#4C9BE8}.dash-bar .failed{background:#E0685A}
+.dash-axis{display:flex;justify-content:space-between;padding-right:28px;color:#9DB2CC;font-size:12px;margin-top:4px}
+.dash-legend{display:flex;gap:16px;margin-top:10px;font-size:13px}
+.dash-legend span::before{content:"";display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:6px;background:#4C9BE8}
+.dash-legend .failed::before{background:#E0685A}
+#dashboard details{border:0;padding:0;font-size:13px}#dashboard details>summary{font-weight:400;color:#9DB2CC}
+.dash-libraries .dash-body,.dash-agents .dash-body{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,260px),1fr));gap:12px}
+#dashboard .dash-library,#dashboard .dash-agent{border:1px solid #2B4263;border-radius:10px;padding:12px 14px;background:#172A45;overflow-wrap:anywhere}
+.dash-library .dash-head{margin-bottom:4px}
+.dash-counts{margin:10px 0 0;font-size:13px}
+.dash-agent{display:flex;flex-wrap:wrap;gap:4px 10px;align-items:center}.dash-agent strong{margin-right:auto}.dash-agent small{flex-basis:100%;margin:0}
+.dash-libraries .dash-empty,.dash-agents .dash-empty{grid-column:1/-1}
+.dash-state{flex:none;font-size:12px;color:#9DB2CC}
+.dash-state::before{content:"";display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:6px;background:#9DB2CC}
+.dash-state.good::before{background:#8FE3B0}.dash-state.busy::before{background:#6FD3F5}.dash-state.bad::before{background:#E0685A}.dash-state.bad{color:#FF9E8A}
+@media(max-width:900px){.dash-columns{grid-template-columns:minmax(0,1fr);gap:0}}
+@media(max-width:760px){.dash-actions{justify-content:flex-start;margin:0 0 16px}}
+
+/* guided library setup */
+.setup-dialog{width:min(660px,calc(100vw - 24px));max-height:calc(100dvh - 24px);overflow:auto}
+.setup-dialog h2{font-size:20px}.setup-dialog h2:focus{outline:none}
+.setup-steps{display:flex;gap:8px;list-style:none;margin:0 0 18px;padding:0;font-size:13px;color:#9DB2CC}
+.setup-steps li{flex:1;border-top:3px solid #2B4263;padding-top:6px}
+.setup-steps li.done{border-color:#8FE3B0}.setup-steps li[aria-current]{border-color:#F2B24C;color:#E6EEF8}
+.setup-places{display:flex;flex-wrap:wrap;gap:6px}
+.setup-dialog .setup-places button,.setup-dialog .setup-folders button,.setup-dialog .setup-actions button,.setup-dialog .setup-create button{margin:0}
+.setup-places button[aria-pressed=true]{border-color:#F2B24C}
+.setup-folders{list-style:none;margin:0;padding:0;height:min(230px,30dvh);overflow:auto;border:1px solid #2B4263;border-radius:8px;background:#0E1A2B}
+.setup-dialog .setup-folders button{width:100%;text-align:left;border:0;border-bottom:1px solid #1F3A5F;border-radius:0;background:none;overflow-wrap:anywhere}
+.setup-dialog .setup-folders button:hover{background:#1F3A5F}.setup-dialog .setup-folders .setup-up{color:#9DB2CC}
+.setup-found{margin:10px 0;color:#8FE3B0}.setup-hint{color:#9DB2CC;margin:10px 0}.setup-warning{color:#F2B24C}.setup-error{color:#FF9E8A}
+.setup-warning:empty,.setup-error:empty{display:none}
+.setup-create{display:flex;gap:8px;align-items:end;margin-bottom:12px}.setup-create label{margin:0;flex:1}
+.setup-options{display:grid;gap:8px;margin:10px 0}
+.setup-dialog .setup-option{display:flex;align-items:flex-start;gap:12px;margin:0;padding:12px 14px;border:1px solid #2B4263;border-radius:10px;cursor:pointer;color:inherit}
+.setup-dialog .setup-option:hover{border-color:#3A5680}.setup-dialog .setup-option:has(>input:checked){border-color:#F2B24C;background:#172A45}
+.setup-option>input{width:auto;margin:3px 0 0;flex:none;accent-color:#F2B24C}.setup-option>span{flex:1;min-width:0}
+.setup-own,.setup-destination{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:10px}
+.setup-own select{width:auto;flex:1 1 180px}.setup-destination>span{overflow-wrap:anywhere;margin-right:auto}
+.setup-dialog details{margin:10px 0}.setup-dialog summary{cursor:pointer;color:#9DB2CC}
+.setup-actions{display:flex;gap:8px;margin-top:16px}.setup-dialog .setup-actions>button:first-child{margin-right:auto}
+.path-field{display:flex;gap:8px}.path-field input{flex:1;min-width:0}.path-field button{flex:none;margin:0}
 </style>
-<header>Noctiflux</header><div id="rail"><nav aria-label="Workspace"></nav><div id="identity"></div></div><main><h1 id="viewTitle">Desk</h1><div class="grid" id="desk"><section><h2>Run a blueprint</h2><form id="run"><label id="fileLabel">Input file<input id="file" type="file" required></label><label id="urlLabel" hidden>Input URL<input id="sourceUrl" type="url" placeholder="https://example.org/file"></label><label>Blueprint<select id="pick"></select></label><button class="hot">Queue file</button></form></section><section><div class="row"><h2>Blueprints</h2><button id="create">Linear blueprint</button><button id="graphCreate">Branching blueprint</button><a class="button" href="/blueprints/editor#new:process">New blueprint in the editor</a><a class="button" href="/blueprints/editor#new:module">New module</a><button id="restoreDefaults">Restore defaults</button></div><label>Show<select id="flowGroup"></select></label><label hidden>Filter by tag<select id="flowTag"></select></label><div id="library"></div><label>Import a blueprint<input type="file" id="importFlow" accept=".json"></label></section></div><div id="libraries"></div><section id="queue"><div class="row manual-queue-heading"><h2>Processing queue</h2><div class="row"><button type="button" id="queueRescan" hidden>Rescan</button><button type="button" id="manualOpen" class="hot" hidden>Add jobs</button></div></div><p id="manualQueueStatus" role="status" hidden></p><p id="queueRescanStatus" role="status" hidden></p><div class="row"><button id="pause"></button><label>Local runners<input id="runners" type="number" min="0" max="100" step="1" required></label><label><input id="scanWhenPaused" type="checkbox"> Scan while paused</label></div><div id="nodeList"></div><div id="pluginAuditList"></div><div id="queueViewTabs" class="row queue-tabs" aria-label="File status" role="group">
+<header>Noctiflux</header><div id="rail"><nav aria-label="Workspace"></nav><div id="identity"></div></div><main><h1 id="viewTitle">Dashboard</h1><div id="dashboard"></div><div class="grid" id="blueprints"><section><h2>Try a blueprint on one file</h2><form id="run"><label id="fileLabel">Input file<input id="file" type="file" required></label><label id="urlLabel" hidden>Input URL<input id="sourceUrl" type="url" placeholder="https://example.org/file"></label><label>Blueprint<select id="pick"></select></label><button class="hot">Queue file</button></form></section><section><div class="row"><h2>Blueprints</h2><a class="button hot" href="/blueprints/editor#new:process">New blueprint</a><button id="restoreDefaults">Add starter blueprints</button></div><details><summary>Other ways to create one</summary><a class="button" href="/blueprints/editor#new:module">New module</a> <button id="create">Linear blueprint</button> <button id="graphCreate">Branching blueprint</button></details><label>Show<select id="flowGroup"></select></label><label hidden>Filter by tag<select id="flowTag"></select></label><div id="library"></div><label>Import a blueprint<input type="file" id="importFlow" accept=".json"></label></section></div><div id="libraries"></div><section id="queue"><div class="row manual-queue-heading"><h2>Processing queue</h2><div class="row"><button type="button" id="queueRescan" hidden>Rescan</button><button type="button" id="manualOpen" class="hot" hidden>Add jobs</button></div></div><p id="manualQueueStatus" role="status" hidden></p><p id="queueRescanStatus" role="status" hidden></p><div class="row"><button id="pause"></button><label>Local runners<input id="runners" type="number" min="0" max="100" step="1" required></label><label><input id="scanWhenPaused" type="checkbox"> Scan while paused</label></div><div id="nodeList"></div><div id="pluginAuditList"></div><div id="queueViewTabs" class="row queue-tabs" aria-label="File status" role="group">
   <button type="button" data-status="0" aria-pressed="true">Unprocessed <small aria-hidden="true">0</small></button>
   <button type="button" data-status="2" aria-pressed="false">Processing <small aria-hidden="true">0</small></button>
   <button type="button" data-status="1" aria-pressed="false">Processed <small aria-hidden="true">0</small></button>
@@ -259,6 +345,7 @@ main table{border-collapse:collapse;width:100%}main th,main td{text-align:left;p
 </form>
 </dialog>
 <dialog id="editor"><form id="builder"><h2>New blueprint</h2><label>Blueprint name<input id="nameField" maxlength="200" required></label><label>Processing steps</label><div id="steps"></div><button type="button" id="add">Add step</button><footer><button type="button" id="cancel">Cancel</button><button class="hot">Save blueprint</button></footer><p role="alert" id="formError"></p></form></dialog>
+<script src="/library_setup.js"></script><script src="/dashboard.js"></script>
 <script src="/graph.js"></script><script src="/libraries.js"></script><script src="/reporting.js"></script><script src="/drop_forms.js"></script><script src="/drop.js"></script><script src="/tasks.js"></script><script src="/interchange.js"></script><script src="/repository.js"></script><script src="/failure_flows.js"></script><script src="/webhooks.js"></script><script src="/audit.js"></script><script src="/formula_editor.js"></script><script src="/docker_mods.js"></script><script src="/flux.js"></script><script src="/maintenance.js"></script><script src="/forge.js"></script><script src="/desk.js"></script><script src="/agent_resources.js"></script><script src="/walkthrough.js"></script><script>
 const el=id=>document.getElementById(id)
 const make=(tag,value)=>{const node=document.createElement(tag);node.textContent=value;return node}
@@ -312,7 +399,7 @@ async function refresh(){
  el('run').closest('section').hidden=!consoleArea(data,'Files')
  el('library').closest('section').hidden=!consoleArea(data,'Flows')
  const runnable={...data,flows:data.flows.filter(f=>!f.compatibilityError&&!f.steps.nativeDraft)}
- ops=data.ops;window.auditDesk(data);identityControls(data);window.renderRepository(runnable);window.renderTasks(data);window.renderFailures(data);window.renderWebhooks(data);window.renderDropAdmin(runnable);window.renderReports(data);window.renderGraph(runnable);window.renderLibraries(runnable);updateSettings(data.settings);window.auditReferences(data)
+ ops=data.ops;window.auditDesk(data);identityControls(data);window.renderRepository(runnable);window.renderTasks(data);window.renderFailures(data);window.renderWebhooks(data);window.renderDropAdmin(runnable);window.renderReports(data);window.renderGraph(runnable);window.renderLibraries(runnable);window.renderDashboard(data);updateSettings(data.settings);window.auditReferences(data)
  const nextFlowKey=JSON.stringify([data.flows,data.deletedFlows,data.formulas,data.role,data.permissions,data.queueFlows])
  if(nextFlowKey!==flowKey){
   flowKey=nextFlowKey;const selected=el('pick').value
@@ -343,9 +430,9 @@ function updateInputType(){
 }
 el('pick').addEventListener('change',updateInputType)
 el('run').onsubmit=async e=>{e.preventDefault();const b=e.submitter;b.disabled=true;el('error').textContent='';try{const f=el('sourceUrl').required?new File([el('sourceUrl').value.trim()],'video.url',{type:'text/plain'}):el('file').files[0];const r=await fetch('/upload',{method:'POST',headers:{'Content-Type':'application/octet-stream','X-Flow':el('pick').value,'X-Filename':encodeURIComponent(f.name)},body:f});if(!r.ok)throw await refusal(r,'Upload failed');await refresh().catch(()=>{});el('file').value='';el('sourceUrl').value=''}catch(x){el('error').textContent=x.message}finally{b.disabled=false}}
-const pages=[['desk','Desk'],['libraries','Libraries'],['queue','Queue'],['agentResources','Agents'],['reports','Reports'],['repository','Repository'],['tasks','Tasks'],['failures','Failures'],['webhooks','Webhooks'],['dropAdmin','Drop forms']]
+const pages=[['dashboard','Dashboard'],['libraries','Libraries'],['blueprints','Blueprints'],['queue','Queue'],['agentResources','Agents'],['reports','Reports'],['repository','Repository'],['tasks','Tasks'],['failures','Failures'],['webhooks','Webhooks'],['dropAdmin','Drop forms']]
 function navigate(){
- const required={desk:['Files','Flows'],libraries:['Libraries'],queue:['Files','Log','PauseProcessing'],
+ const required={dashboard:['Files','Log','Libraries','Reports'],blueprints:['Files','Flows'],libraries:['Libraries'],queue:['Files','Log','PauseProcessing'],
   reports:['Reports'],repository:['Flows','Resources'],tasks:['Tasks','Scripts'],failures:['Flows'],webhooks:['Webhooks'],dropAdmin:[]}
  const shown=pages.filter(([id])=>id==='agentResources' ? consoleArea(deskAccess,'Agents',deskAccess.role==='admin')
   : !Array.isArray(deskAccess.permissions) || required[id].some(area=>consoleArea(deskAccess,area)))
@@ -356,7 +443,7 @@ function navigate(){
   const a=make('a',title);a.href='#'+id;if(id===active[0])a.setAttribute('aria-current','page');return a
  }))
  if(!Array.isArray(deskAccess.permissions)||consoleArea(deskAccess,'Flows')){
-  const a=make('a','Blueprint editor');a.href='/blueprints/editor';document.querySelector('nav').children[0]?.after(a)
+  const a=make('a','Blueprint editor');a.href='/blueprints/editor';document.querySelector('#rail nav a[href="#blueprints"]')?.after(a)
  }
 }
 const load=()=>refresh().catch(x=>{refresh.failed=el('error').textContent=x.message})
