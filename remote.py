@@ -34,7 +34,7 @@ import native_javascript
 import native_shell
 import task_scripts
 import runner
-import flux_extras
+import draftboard_extras
 import queue_controls
 from graph import (ExplicitFlowFailure, FolderLibraryOutputFailure, MissingGotoTarget, NativeFlowFailure,
                    ScriptFlowFailure, ShellOutputFailure, valid_reported_working_file)
@@ -54,10 +54,11 @@ from datetime import datetime
 import native_files
 
 import docker_mods
-import flux
-import flux_output
+import draftboard
+import draftboard_output
 import job_lifecycle
-import forge_settings
+import workshop_settings
+import former_names
 import maintenance
 import worker_updates
 
@@ -88,7 +89,7 @@ def setup(con, *, reset_leases=True):
     if reset_leases:
         con.execute("DELETE FROM leases")
     agents.setup(con)
-    job_lifecycle.setup_flux_receipts(con)
+    job_lifecycle.setup_draftboard_receipts(con)
     public_statistics.setup_storage_sync(con)
 
 
@@ -462,7 +463,8 @@ def handle(handler, con, data, claim_query):
         con.execute("UPDATE jobs SET status='Running',stage=? WHERE id=?", (node,key))
         con.execute("INSERT INTO events(job,message) VALUES(?,?)", (key,"Claimed by " + node))
         resources = repository.resource_payload(con) if handler.headers.get("X-Job-Resources") == "1" else []
-        forge_config = forge_settings.connection(con) if handler.headers.get("X-Forge-Settings") == "1" else None
+        workshop_config = workshop_settings.connection(con) if "1" in (
+            handler.headers.get("X-Workshop-Settings"), handler.headers.get("X-Forge-Settings")) else None
         con.commit()
         plan = json.loads(steps)
         configs = media_connections.for_plan(con, plan) if handler.headers.get("X-Media-Connections") == "1" else {}
@@ -506,7 +508,7 @@ def handle(handler, con, data, claim_query):
                 polling_log["polling_log_events"] = True
                 if handler.headers.get(POLLING_LOG_OUTCOME) == "1":
                     polling_log["polling_log_outcome"] = True
-        return handler.reply(dict(library_context=context, terminal_library_output=terminal_output,
+        return handler.reply(former_names.worker_job(dict(library_context=context, terminal_library_output=terminal_output,
                                   watched_audio_source=watched_audio,
                                   mapped_script_selection=mapped_script_selection,
                                   mapped_script_rename=mapped_script_selection,
@@ -516,7 +518,7 @@ def handle(handler, con, data, claim_query):
                                   temp_path=config.get("tempPath"),file_settings=file_settings,
                                   workflow_statistics=True,failure_scratch=True,failure_scratch_cwd=True,
                                   script_abort_receipts=True,
-                                  agent_name=config.get("name") or node,resources=resources,agent_mappings=agent_mappings,script_mappings=agents.script_path_overrides(config),drop_context=drop_context,drop_output=drop_context.get("fdOutput"),node_results=True,stage_json=True,node_progress=True,iterator_progress=True,node_step_info=True,media_connections=configs,plugin_settings=integrations,forge=forge_config,server_mail=True,lease=lease,name=name,library_uid=libraries.job_library_uid(con,key),provenance=provenance,source_times=source_times,source_relative=libraries.original_relative(con,key),source_name=libraries.original_name(con,key,name),steps=plan, **polling_log))
+                                  agent_name=config.get("name") or node,resources=resources,agent_mappings=agent_mappings,script_mappings=agents.script_path_overrides(config),drop_context=drop_context,drop_output=drop_context.get("fdOutput"),node_results=True,stage_json=True,node_progress=True,iterator_progress=True,node_step_info=True,media_connections=configs,plugin_settings=integrations,workshop=workshop_config,server_mail=True,lease=lease,name=name,library_uid=libraries.job_library_uid(con,key),provenance=provenance,source_times=source_times,source_relative=libraries.original_relative(con,key),source_name=libraries.original_name(con,key,name),steps=plan, **polling_log), handler.headers))
     lease = handler.headers.get("X-Lease", "")
     row = con.execute("SELECT job,node FROM leases WHERE token=? AND expires>?", (lease,time.time())).fetchone()
     if not row:
@@ -565,8 +567,8 @@ def handle(handler, con, data, claim_query):
         con.commit()
         return handler.reply(True)
     if handler.path == "/node/input":
-        if flux.input_unavailable(con, key) or not libraries.ensure_input(con, data, key):
-            return handler.send_error(404, flux.MISSING_SOURCE)
+        if draftboard.input_unavailable(con, key) or not libraries.ensure_input(con, data, key):
+            return handler.send_error(404, draftboard.MISSING_SOURCE)
         with contextlib.ExitStack() as stack:
             requires_original = handler.headers.get(REQUIRE_MANUAL_SOURCE) == "1"
             local_requested = handler.headers.get(READ_MANUAL_SOURCE_LOCALLY) == "1"
@@ -586,8 +588,8 @@ def handle(handler, con, data, claim_query):
             try:
                 f = current if current is not None else stack.enter_context((folder / "input").open("rb"))
             except FileNotFoundError:
-                if flux.storage_expired(con, key):
-                    return handler.send_error(404, flux.MISSING_SOURCE)
+                if draftboard.storage_expired(con, key):
+                    return handler.send_error(404, draftboard.MISSING_SOURCE)
                 raise
             handler.send_response(200)
             handler.send_header("Content-Length", str(os.fstat(f.fileno()).st_size))
@@ -746,9 +748,9 @@ def handle(handler, con, data, claim_query):
             outcome_log = read_polling_outcome(outcome_wire, handler.path.rsplit("/", 1)[-1])
         except (ValueError, RecursionError):
             return handler.send_error(400)
-    missing_source = flux.source_consumed(con, key)
+    missing_source = draftboard.source_consumed(con, key)
     if missing_source and handler.path != "/node/fail":
-        return handler.send_error(409, flux.MISSING_SOURCE)
+        return handler.send_error(409, draftboard.MISSING_SOURCE)
     temp = None
     no_output = handler.path == "/node/no-output"
     missing_result = None
@@ -769,7 +771,7 @@ def handle(handler, con, data, claim_query):
     lease_settings = json.loads(settings[0]) if settings else {}
     warnings = []
     moved_scratch = None
-    flux_published = False
+    draftboard_published = False
     publishing.enter_context(agent_workspace.using(lease_settings,warnings.append))
     try:
         scratch = None
@@ -848,8 +850,8 @@ def handle(handler, con, data, claim_query):
             if not name or remaining < 0:
                 raise ValueError("Invalid result")
             destination = folder
-            if flux.upload_plan(definition):
-                destination = Path(publishing.enter_context(tempfile.TemporaryDirectory(dir=data, prefix=".flux-result-")))
+            if draftboard.upload_plan(definition):
+                destination = Path(publishing.enter_context(tempfile.TemporaryDirectory(dir=data, prefix=".draftboard-result-")))
             with tempfile.NamedTemporaryFile(dir=destination,delete=False) as f:
                 temp = Path(f.name)
                 while remaining:
@@ -885,7 +887,7 @@ def handle(handler, con, data, claim_query):
             name, status, stage = "", "Complete", runner.NO_OUTPUT_STAGE
         else:
             name, status = "", "Failed"
-            stage = flux.MISSING_SOURCE if missing_source else unquote(handler.headers.get("X-Error", "Processing failed"))[:1200]
+            stage = draftboard.MISSING_SOURCE if missing_source else unquote(handler.headers.get("X-Error", "Processing failed"))[:1200]
             if not missing_source and handler.headers.get(MISSING_MANUAL_SOURCE) == "1" and verified_manual_source(con, key):
                 source = libraries.original_name(con, key, "")
                 warnings.append(f"Warning: Library file does not exist. Not running on server: {source}")
@@ -896,7 +898,7 @@ def handle(handler, con, data, claim_query):
         publication = None
         thumbnails = None
         terminal = None
-        if temp and not flux.storage_expired(con, key):
+        if temp and not draftboard.storage_expired(con, key):
             try:
                 relative = unquote(handler.headers.get("X-Formula-Folder",""))
                 if relative and not (isinstance(definition,dict) and definition.get("formulaDocument")):
@@ -906,16 +908,16 @@ def handle(handler, con, data, claim_query):
                     if visited != "1" or relative or handler.headers.get("X-Published-Working-File"):
                         raise ValueError("Conflicting terminal Library Output result")
                     terminal = library_output.read_terminal_handoff(unquote(header), definition)
-                thumbnails = flux_extras.prepare(publishing, temp, name, definition, measured,
+                thumbnails = draftboard_extras.prepare(publishing, temp, name, definition, measured,
                                                 lambda: queue_controls.stopped(con,key), warnings)
-                publication = flux_output.prepare(publishing,con,key,definition,temp,name)
+                publication = draftboard_output.prepare(publishing,con,key,definition,temp,name)
             except (OSError,ValueError) as error:
                 status,stage = "Failed",str(error)
         # Copy to the library before taking the write lock; under the lock the copy is only published.
         staged_delivery = bool(
-            status == "Complete" and temp and terminal is None and not flux.storage_expired(con, key)
+            status == "Complete" and temp and terminal is None and not draftboard.storage_expired(con, key)
             and runner.should_deliver(definition, visited == "1")
-            and not (flux_extras.requested(definition) and queue_controls.stopped(con, key))
+            and not (draftboard_extras.requested(definition) and queue_controls.stopped(con, key))
             and libraries.prestage_delivery(con, key, folder / "output", name, relative, source=temp))
         staged_as = (name, relative) if staged_delivery else None
         con.execute("BEGIN IMMEDIATE")
@@ -924,12 +926,12 @@ def handle(handler, con, data, claim_query):
             if staged_as:
                 libraries.discard_prestaged_delivery(con, key, folder / "output", *staged_as)
             return handler.send_error(409)
-        expired = flux.storage_expired(con, key)
+        expired = draftboard.storage_expired(con, key)
         if expired:
             status, stage = processed
-            if stage == f"HTTP Error 404: {flux.MISSING_SOURCE}":
-                stage = flux.MISSING_SOURCE
-        elif temp and flux_extras.requested(definition) and queue_controls.stopped(con,key):
+            if stage == f"HTTP Error 404: {draftboard.MISSING_SOURCE}":
+                stage = draftboard.MISSING_SOURCE
+        elif temp and draftboard_extras.requested(definition) and queue_controls.stopped(con,key):
             name, status, stage = "", "Cancelled", ""
         elif temp:
             temp.replace(folder / "output")
@@ -958,13 +960,13 @@ def handle(handler, con, data, claim_query):
                     if runner.should_deliver(definition,visited=="1"):
                         delivery = libraries.deliver(
                             con,key,folder / "output",name,relative,
-                            on_publish=flux_extras.for_library(thumbnails, warnings))
+                            on_publish=draftboard_extras.for_library(thumbnails, warnings))
                 if delivery:
                     con.execute("INSERT INTO events(job,message) VALUES(?,?)",(key,delivery))
                 if publication:
                     con.execute("INSERT INTO events(job,message) VALUES(?,?)",(key,publication.commit(con,key)))
                     name = publication.filename
-                flux_extras.commit(thumbnails, folder / "output", publication, warnings)
+                draftboard_extras.commit(thumbnails, folder / "output", publication, warnings)
                 if not delivery and not publication:
                     published_path = unquote(handler.headers.get("X-Published-Working-File", ""))
                     if tagged_original_size is not None:
@@ -978,7 +980,7 @@ def handle(handler, con, data, claim_query):
                                                       reported_path=unquote(handler.headers.get("X-Reported-Working-File", "")))
                     if shell_scratch:
                         missing_result = shell_scratch
-                flux_published = flux.mark_result(con, key, definition, folder, name, "" if publication else relative)
+                draftboard_published = draftboard.mark_result(con, key, definition, folder, name, "" if publication else relative)
             except (OSError,ValueError) as exc:
                 status,stage = "Failed",str(exc)
                 if isinstance(exc, library_output.LibraryCleanupFailure):
@@ -1024,7 +1026,7 @@ def handle(handler, con, data, claim_query):
         for message in warnings:
             job_events.append(con, key, message, "runner")
         if status == processed[0] == "Failed":
-            flux.record_runner_failure(con, key, processed[1])
+            draftboard.record_runner_failure(con, key, processed[1])
         con.execute("INSERT INTO events(job,message) VALUES(?,?)", (key,stage or status))
         if status=="Complete" and optimization:
             con.execute("UPDATE report_jobs SET optimization=? WHERE job=?",(json.dumps(optimization),key))
@@ -1116,10 +1118,10 @@ def handle(handler, con, data, claim_query):
         if clean_audio:
             audio_source.clear(data, key)
         moved_scratch = None
-        if flux_published:
-            flux.reap_sources(con, data, key)
+        if draftboard_published:
+            draftboard.reap_sources(con, data, key)
         if expired:
-            flux.reap_expired(con, data, key)
+            draftboard.reap_expired(con, data, key)
         return handler.reply(True)
     finally:
         if moved_scratch is not None:
@@ -1447,7 +1449,7 @@ def work(server, node, token, once, shutdown=None, capacity=None):
     shutdown = shutdown or threading.Event()
     polling_started = time.monotonic()
     host = agents.host_information()
-    claim_headers = {"X-Media-Connections":"1", "X-Plugin-Settings":"1", "X-Job-Resources":"1", "X-Forge-Settings":"1", "X-Agent-Uid":agents.agent_uid(node,os.environ.get("NOCTIFLUX_AGENT_UID")),
+    claim_headers = {"X-Media-Connections":"1", "X-Plugin-Settings":"1", "X-Job-Resources":"1", "X-Workshop-Settings":"1", "X-Agent-Uid":agents.agent_uid(node,os.environ.get("NOCTIFLUX_AGENT_UID")),
                      "X-Noctiflux-Version":maintenance.VERSION,
                      "X-Agent-OS":str(host["operatingSystem"]),"X-Agent-Arch":str(host["architecture"]),
                      "X-Agent-Preflight":"1","X-Agent-Native-Checks":"1","X-Agent-Workspace":"1",
@@ -1734,7 +1736,7 @@ def work(server, node, token, once, shutdown=None, capacity=None):
                     with (media_connections.job_settings(job.get("media_connections", {})),
                           plugin_settings.using(job.get("plugin_settings", {})),
                           agent_workspace.using(job.get("file_settings"),lambda msg: log_message('Output',msg)),
-                          forge_settings.using(job.get("forge"),name,job.get("agent_name") or node,stop.is_set),
+                          workshop_settings.using(job.get("workshop"),name,job.get("agent_name") or node,stop.is_set),
                           task_scripts.remote_file_workflow(
                               script_function if job.get("script_abort_receipts") else None,
                               lambda: stop.is_set() and not script_aborting.is_set())):
@@ -1771,7 +1773,7 @@ def work(server, node, token, once, shutdown=None, capacity=None):
                             headers["X-Shell-Original-Bytes"] = str(outcome.shell_original_size)
                         if outcome.logical_result is not None:
                             headers["X-Logical-Working-File"] = quote(json.dumps(outcome.logical_result))
-                        timeout = 600 if flux_extras.requested(job["steps"]) else 60
+                        timeout = 600 if draftboard_extras.requested(job["steps"]) else 60
                         with src.open("rb") as f:
                             report_terminal("result", f, headers=headers, timeout=timeout,
                                             output_bytes=os.fstat(f.fileno()).st_size)

@@ -26,7 +26,7 @@ class Request:
 
 
 class Accounts(unittest.TestCase):
-    def test_forms_and_flux_create_one_typed_audit_event_per_known_attempt(self):
+    def test_forms_and_draftboard_create_one_typed_audit_event_per_known_attempt(self):
         from contextlib import closing
         from http.client import HTTPConnection
         from http.server import ThreadingHTTPServer
@@ -36,7 +36,7 @@ class Accounts(unittest.TestCase):
         from threading import Thread
 
         import app
-        import flux
+        import draftboard
 
         with TemporaryDirectory() as directory, patch.object(app,"DATA",Path(directory)), patch.dict(
                 auth.os.environ,{"NOCTIFLUX_ADMIN_PASSWORD":"","OidcAuthority":""}):
@@ -45,7 +45,7 @@ class Accounts(unittest.TestCase):
                 auth.account(con,"audit-admin","local fixture password","admin")
                 auth.account(con,"worker","local fixture password","operator")
                 con.commit()
-                flux.configure(con,{"enabled":True},("audit-admin","admin"),"127.0.0.1",data=app.DATA)
+                draftboard.configure(con,{"enabled":True},("audit-admin","admin"),"127.0.0.1",data=app.DATA)
             with ThreadingHTTPServer(("127.0.0.1",0),app.Handler) as desk, patch.object(app,"PORT",desk.server_port):
                 server=Thread(target=desk.serve_forever,daemon=True)
                 server.start()
@@ -70,10 +70,10 @@ class Accounts(unittest.TestCase):
                     self.assertEqual(failed[0],401)
                     signed=request("POST","/login",correct)
                     self.assertEqual(signed[0],303)
-                    continuation="/flux/authorize?"+urlencode({"client_id":"fixture","redirect_uri":"http://127.0.0.1:38715/callback"})
+                    continuation="/draftboard/authorize?"+urlencode({"client_id":"fixture","redirect_uri":"http://127.0.0.1:38715/callback"})
                     desktop=request("POST",continuation,correct)
                     redirected=urlsplit(desktop[1]["Location"])
-                    self.assertEqual((desktop[0],redirected.path),(303,"/flux/authorize"))
+                    self.assertEqual((desktop[0],redirected.path),(303,"/draftboard/authorize"))
                     self.assertEqual(parse_qs(redirected.query),parse_qs(urlsplit(continuation).query))
                     self.assertEqual(request("POST","/login",correct|{"user":"unrecognized"})[0],401)
                     worker_cookie=signed[1]["Set-Cookie"].split(";")[0]

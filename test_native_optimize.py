@@ -68,7 +68,7 @@ class OptimizedEncodeTests(unittest.TestCase):
                 self.assertEqual(vmaf_options(track, {"c":encoder}, {"codec":codec,"vmaf_fps":override}),
                                  dict(fps=fps,threads=0,four_k=True,pixel_format=pixel))
 
-    def test_low_forge_score_uses_local_scoring_without_staging_the_sample_again(self):
+    def test_low_workshop_score_uses_local_scoring_without_staging_the_sample_again(self):
         from types import SimpleNamespace
         from native_optimize import measure_candidate
         with tempfile.TemporaryDirectory() as folder:

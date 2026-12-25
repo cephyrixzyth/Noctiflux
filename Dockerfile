@@ -3,13 +3,13 @@ FROM --platform=$BUILDPLATFORM mcr.microsoft.com/dotnet/sdk:10.0-noble@sha256:be
 
 ARG TARGETARCH
 WORKDIR /src
-COPY forge_easyocr_helper/ForgeEasyOcr.csproj forge_easyocr_helper/Program.cs ./
+COPY workshop_easyocr_helper/WorkshopEasyOcr.csproj workshop_easyocr_helper/Program.cs ./
 RUN case "$TARGETARCH" in \
       amd64) rid=linux-x64 ;; \
       arm64) rid=linux-arm64 ;; \
-      *) printf 'Unsupported Forge OCR architecture %s\n' "$TARGETARCH" >&2; exit 1 ;; \
+      *) printf 'Unsupported Workshop OCR architecture %s\n' "$TARGETARCH" >&2; exit 1 ;; \
     esac \
-    && dotnet publish ForgeEasyOcr.csproj -c Release -r "$rid" --self-contained false -p:UseAppHost=false -o /ocr-helper
+    && dotnet publish WorkshopEasyOcr.csproj -c Release -r "$rid" --self-contained false -p:UseAppHost=false -o /ocr-helper
 
 FROM --platform=$BUILDPLATFORM mcr.microsoft.com/dotnet/sdk:10.0-noble@sha256:bef136a371963aaa46ec97882845ef6f54dec15728bb4b128b1c2a400ffbc9b4 AS media-helper-build
 
@@ -35,9 +35,9 @@ FROM python:3.13-slim-bookworm AS ocr-data-build
 RUN apt-get update && apt-get install -y --no-install-recommends binutils ca-certificates libarchive-tools \
     && rm -rf /var/lib/apt/lists/*
 WORKDIR /src
-COPY forge_ocr_assets.py forge_ocr_asset_manifest.json forge_ocr_cedict_edits.json ./
-COPY forge_ocr_notices ./forge_ocr_notices
-RUN python -B forge_ocr_assets.py /ocr-data
+COPY workshop_ocr_assets.py workshop_ocr_asset_manifest.json workshop_ocr_cedict_edits.json ./
+COPY workshop_ocr_notices ./workshop_ocr_notices
+RUN python -B workshop_ocr_assets.py /ocr-data
 
 FROM python:3.13-slim-bookworm AS ocr-native-build
 
@@ -50,15 +50,15 @@ RUN curl -fsSL https://github.com/DanBloomberg/leptonica/archive/refs/tags/1.86.
     && echo 'b4447faf61a8786a9b211d58d4103d85d47fd3a5dd418d5a6bc525d41db54ccc  leptonica.tar.gz' | sha256sum -c - \
     && tar -xzf leptonica.tar.gz \
     && cmake -S leptonica-1.86.0 -B /tmp/leptonica -DCMAKE_BUILD_TYPE=Release -DBUILD_SHARED_LIBS=ON \
-      -DCMAKE_INSTALL_PREFIX=/opt/noctiflux/forge-ocr -DCMAKE_INSTALL_LIBDIR=lib \
+      -DCMAKE_INSTALL_PREFIX=/opt/noctiflux/workshop-ocr -DCMAKE_INSTALL_LIBDIR=lib \
     && cmake --build /tmp/leptonica --parallel 2 \
     && cmake --install /tmp/leptonica \
     && curl -fsSL https://github.com/tesseract-ocr/tesseract/archive/refs/tags/5.5.0.tar.gz -o tesseract.tar.gz \
     && echo 'f2fb34ca035b6d087a42875a35a7a5c4155fa9979c6132365b1e5a28ebc3fc11  tesseract.tar.gz' | sha256sum -c - \
     && tar -xzf tesseract.tar.gz \
     && cmake -S tesseract-5.5.0 -B /tmp/tesseract -DCMAKE_BUILD_TYPE=Release -DBUILD_SHARED_LIBS=OFF \
-      -DBUILD_TRAINING_TOOLS=OFF -DENABLE_NATIVE=OFF -DCMAKE_PREFIX_PATH=/opt/noctiflux/forge-ocr \
-      -DCMAKE_INSTALL_PREFIX=/opt/noctiflux/forge-ocr -DCMAKE_INSTALL_RPATH=/opt/noctiflux/forge-ocr/lib \
+      -DBUILD_TRAINING_TOOLS=OFF -DENABLE_NATIVE=OFF -DCMAKE_PREFIX_PATH=/opt/noctiflux/workshop-ocr \
+      -DCMAKE_INSTALL_PREFIX=/opt/noctiflux/workshop-ocr -DCMAKE_INSTALL_RPATH=/opt/noctiflux/workshop-ocr/lib \
     && cmake --build /tmp/tesseract --parallel 2 \
     && cmake --install /tmp/tesseract
 
@@ -89,31 +89,31 @@ COPY --from=ocr-dotnet-runtime /usr/share/dotnet /usr/share/dotnet
 # Debian's FFmpeg has no libvmaf filter. This one is used only to score video quality.
 COPY --from=vmaf-ffmpeg /ffmpeg /opt/ffmpeg-static/bin/ffmpeg
 COPY --from=media-helper-build /helpers /opt/noctiflux/helpers
-COPY --from=ocr-helper-build /ocr-helper /opt/noctiflux/forge-ocr/easyocr
-COPY --from=ocr-native-build /opt/noctiflux/forge-ocr/bin/tesseract /usr/local/bin/tesseract
-COPY --from=ocr-native-build /opt/noctiflux/forge-ocr/lib/libleptonica.so* /opt/noctiflux/forge-ocr/lib/
-COPY --from=ocr-native-build /opt/noctiflux/forge-ocr/share/tessdata/configs /opt/noctiflux/forge-ocr/data/tessdata/configs
-COPY --from=ocr-native-build /opt/noctiflux/forge-ocr/share/tessdata/tessconfigs /opt/noctiflux/forge-ocr/data/tessdata/tessconfigs
+COPY --from=ocr-helper-build /ocr-helper /opt/noctiflux/workshop-ocr/easyocr
+COPY --from=ocr-native-build /opt/noctiflux/workshop-ocr/bin/tesseract /usr/local/bin/tesseract
+COPY --from=ocr-native-build /opt/noctiflux/workshop-ocr/lib/libleptonica.so* /opt/noctiflux/workshop-ocr/lib/
+COPY --from=ocr-native-build /opt/noctiflux/workshop-ocr/share/tessdata/configs /opt/noctiflux/workshop-ocr/data/tessdata/configs
+COPY --from=ocr-native-build /opt/noctiflux/workshop-ocr/share/tessdata/tessconfigs /opt/noctiflux/workshop-ocr/data/tessdata/tessconfigs
 COPY --from=ocr-native-build /src/leptonica-1.86.0/leptonica-license.txt /usr/local/share/doc/leptonica/LICENSE
 COPY --from=ocr-native-build /src/tesseract-5.5.0/LICENSE /usr/local/share/doc/tesseract/LICENSE
-COPY --from=ocr-data-build /ocr-data /opt/noctiflux/forge-ocr/data
+COPY --from=ocr-data-build /ocr-data /opt/noctiflux/workshop-ocr/data
 RUN ln -s /usr/share/dotnet/dotnet /usr/local/bin/dotnet \
     && tesseract --version \
-    && tesseract --list-langs --tessdata-dir /opt/noctiflux/forge-ocr/data/tessdata \
+    && tesseract --list-langs --tessdata-dir /opt/noctiflux/workshop-ocr/data/tessdata \
     && dotnet --list-runtimes
 
 WORKDIR /app
-COPY requirements-oidc.txt requirements-docker-mods.txt requirements-flux.txt requirements-library-events.txt requirements-forge-postgres.txt requirements-archive-compat.txt ./
-RUN pip install --no-cache-dir -r requirements-oidc.txt -r requirements-docker-mods.txt -r requirements-flux.txt \
-    -r requirements-library-events.txt -r requirements-forge-postgres.txt -r requirements-archive-compat.txt ffsubsync==0.5.1 \
+COPY requirements-oidc.txt requirements-docker-mods.txt requirements-draftboard.txt requirements-library-events.txt requirements-workshop-postgres.txt requirements-archive-compat.txt ./
+RUN pip install --no-cache-dir -r requirements-oidc.txt -r requirements-docker-mods.txt -r requirements-draftboard.txt \
+    -r requirements-library-events.txt -r requirements-workshop-postgres.txt -r requirements-archive-compat.txt ffsubsync==0.5.1 \
     && mkdir -p /app/common
 
 COPY *.py *.html *.js *.mjs *.json ./
 COPY webhook_vendor ./webhook_vendor
 COPY task_parser/published ./task_parser/published
 COPY subtitle_language_data ./subtitle_language_data
-COPY forge_language_helper/published ./forge_language_helper/published
-COPY forge_ocr_helper/published ./forge_ocr_helper/published
+COPY workshop_language_helper/published ./workshop_language_helper/published
+COPY workshop_ocr_helper/published ./workshop_ocr_helper/published
 COPY --chmod=755 container_entry.sh /usr/local/bin/noctiflux-entry
 
 ENV NOCTIFLUX_DATA=/data \
@@ -125,9 +125,9 @@ ENV NOCTIFLUX_DATA=/data \
     NOCTIFLUX_HTML_PARSER=/opt/noctiflux/helpers/html_parser/HtmlParser.dll \
     NOCTIFLUX_IMAGE_ENCODER=/opt/noctiflux/helpers/image_encoder/ImageEncoder.dll \
     NOCTIFLUX_PDF_READER=/opt/noctiflux/helpers/pdf_reader/PdfReader.dll \
-    NOCTIFLUX_FORGE_OCR_BUNDLED_DICTIONARIES=/opt/noctiflux/forge-ocr/data/dictionaries \
-    NOCTIFLUX_FORGE_EASYOCR_HELPER=/opt/noctiflux/forge-ocr/easyocr/ForgeEasyOcr.dll \
-    TESSDATA_PREFIX=/opt/noctiflux/forge-ocr/data/tessdata \
+    NOCTIFLUX_WORKSHOP_OCR_BUNDLED_DICTIONARIES=/opt/noctiflux/workshop-ocr/data/dictionaries \
+    NOCTIFLUX_WORKSHOP_EASYOCR_HELPER=/opt/noctiflux/workshop-ocr/easyocr/WorkshopEasyOcr.dll \
+    TESSDATA_PREFIX=/opt/noctiflux/workshop-ocr/data/tessdata \
     EASYOCRSHARP_CACHE=/data/ocr-models/easyocr \
     PYTHONUNBUFFERED=1
 EXPOSE 8787 8788 8790

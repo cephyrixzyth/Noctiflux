@@ -122,7 +122,7 @@ class SchedulingTests(ServerTest):
         self.assertEqual(sum(name.startswith("failure-actions") for name in names), failure_flows.ACTION_WORKERS)
 
 
-class ForgeWaitTests(unittest.TestCase):
+class WorkshopWaitTests(unittest.TestCase):
     def wait(self, replies):
         import compute
 
@@ -141,19 +141,19 @@ class ForgeWaitTests(unittest.TestCase):
                 raise reply
             return reply
 
-        with patch.object(compute, "forge_call", side_effect=exchange), patch.object(compute.time, "sleep"):
+        with patch.object(compute, "workshop_call", side_effect=exchange), patch.object(compute.time, "sleep"):
             try:
-                return compute.forge_request({"token": "x"}, "subtitle-language", {}, [Path(source.name)], ("job", None, None)), calls
+                return compute.workshop_request({"token": "x"}, "subtitle-language", {}, [Path(source.name)], ("job", None, None)), calls
             except ValueError as error:
                 return str(error), calls
 
     def test_one_failed_status_check_does_not_lose_the_task(self):
-        silent = ValueError("Could not reach the Forge service")
+        silent = ValueError("Could not reach the Workshop service")
         result, calls = self.wait([{"status": 1}, silent, {"status": 2, "result": {"language": "en", "languageCode": "en"}}])
         self.assertNotIn(("POST", "cancel"), calls)
-        self.assertNotEqual(result, "Forge stopped answering")
+        self.assertNotEqual(result, "The Workshop stopped answering")
         result, calls = self.wait([silent] * 5)
-        self.assertEqual(result, "Forge stopped answering")
+        self.assertEqual(result, "The Workshop stopped answering")
         self.assertEqual(calls[-1], ("POST", "cancel"))
 
 

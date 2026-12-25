@@ -404,7 +404,7 @@ class SeededConversionTests(unittest.TestCase):
                     return subprocess.check_output(["ffmpeg","-v","error","-i",path,"-map","0:a:0","-f","s16le","-"])
                 self.assertEqual(decoded(source),decoded(output))
 
-    def test_flux_audio_metadata_keeps_release_month_and_day(self):
+    def test_draftboard_audio_metadata_keeps_release_month_and_day(self):
         source = {"format": {"tags": {"title": "Night Shuttle"}}}
         for year, date, expected in (
             (1984, None, 1984),
@@ -415,7 +415,7 @@ class SeededConversionTests(unittest.TestCase):
             (1900, "1900-01-01", None),
         ):
             with self.subTest(date=date):
-                metadata = native.flux_audio_metadata(source, {}, {"audio.year": year, "audio.date": date})
+                metadata = native.draftboard_audio_metadata(source, {}, {"audio.year": year, "audio.date": date})
                 self.assertEqual(metadata.get("DATE"), expected)
                 self.assertEqual(metadata["TITLE"], "Night Shuttle")
 
@@ -459,7 +459,7 @@ class SeededConversionTests(unittest.TestCase):
             self.assertEqual(data["format"]["tags"]["title"],"Example")
             self.assertTrue(any(s.get("disposition",{}).get("attached_pic") for s in data["streams"]))
 
-    def test_remote_flux_selects_cover_by_output_container(self):
+    def test_remote_draftboard_selects_cover_by_output_container(self):
         source = self.root / "two-covers.flac"
         large = self.root / "large.jpg"
         subprocess.run(["ffmpeg", "-v", "error", "-i", str(self.png), "-vf", "scale=96:72",
@@ -470,7 +470,7 @@ class SeededConversionTests(unittest.TestCase):
                         str(source)], check=True)
         for codec, expected in (("aac", ("mjpeg", 64, 48)), ("mp3", ("png", 96, 72))):
             with self.subTest(codec=codec):
-                variables = {native.FLUX_AUDIO_FORMULA: True}
+                variables = {native.DRAFTBOARD_AUDIO_FORMULA: True}
                 port, op = native.prepare(native.AUDIO_CONVERT, {"codec": codec, "bitrate": 128},
                                           source, source.name, variables)
                 self.assertEqual(port, 1)
@@ -479,7 +479,7 @@ class SeededConversionTests(unittest.TestCase):
                 cover, = [stream for stream in native.probe(output)["streams"]
                           if stream["disposition"]["attached_pic"]]
                 self.assertEqual(tuple(cover[key] for key in ("codec_name", "width", "height")), expected)
-                self.assertEqual(list(self.root.glob("flux-audio-cover-*")), [])
+                self.assertEqual(list(self.root.glob("draftboard-audio-cover-*")), [])
 
 
     def test_seven_untouched_seed_documents(self):

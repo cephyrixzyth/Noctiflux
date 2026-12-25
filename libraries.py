@@ -29,7 +29,7 @@ import library_output
 import library_media
 import library_inputs
 import library_events
-import flux_extras
+import draftboard_extras
 import path_filters
 import server_formulas
 import public_api
@@ -1218,7 +1218,7 @@ def enqueue(con, data, wake, library, revision, relative, fd, filename, st, *,
 def matching_candidate(root, relative, options, extensions):
     if path_filters.control_file(relative.name) or any(path_filters.move_directory(part) for part in relative.parts):
         return False
-    if options.get("formula") and flux_extras.is_sidecar(relative):
+    if options.get("formula") and draftboard_extras.is_sidecar(relative):
         return False
     if options["exclude_hidden"] and library_inputs.hidden_name(relative.name):
         return False

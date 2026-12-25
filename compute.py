@@ -26,20 +26,24 @@ from uuid import UUID
 from media_ops import INPUT_OPTIONS, ffmpeg_with_progress, scoring_ffmpeg, scoring_rate
 from native_plugins import kill_process_group
 import subtitle_ops
-import forge_catalog
-import forge_console
-from forge_console_oidc import CALLBACK as FORGE_OIDC_CALLBACK
-import forge_db
-import forge_settings
-import forge_service
-from forge_worker_key import WorkerKey
+import former_names
+import workshop_catalog
+import workshop_console
+from workshop_console_oidc import CALLBACK as WORKSHOP_OIDC_CALLBACK
+import workshop_db
+import workshop_settings
+import workshop_service
+from workshop_worker_key import WorkerKey
 
 MAX_BYTES = 16 * 1024**3
 STATUS_ATTEMPTS = 5
 CAPACITY = threading.BoundedSemaphore(2)
 EVENT_CLIENTS = threading.BoundedSemaphore(32)
 TASKS = {'loudness','vmaf','subtitle-translation','subtitle-sync'} | subtitle_ops.TASKS
-FORGE_TASKS = {
+# The desk, its workers and the Workshop all import this module before they read these settings.
+former_names.adopt_environment()
+
+WORKSHOP_TASKS = {
     "subtitle-language":"SubtitleIdentification", "subtitle-translation":"SubtitleTranslator",
     "subtitle-sync":"SubtitleSync", "subtitle-pgs":"ImageSubtitleConverter", "audio-language":"DetectLanguage",
     "subtitle-speech":"GenerateSubtitles", "loudness":"AudioNormalization", "vmaf":"ComputeVmaf",
@@ -49,7 +53,7 @@ LOUDNESS_VALUES = {"measured_I":"input_i", "measured_TP":"input_tp", "measured_L
 LOUDNESS_NUMBER = re.compile(r"[-+]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][-+]?\d+)?", re.ASCII)
 
 
-class ForgeRouteUnavailable(ValueError):
+class WorkshopRouteUnavailable(ValueError):
     pass
 
 
@@ -199,18 +203,18 @@ def measure_until_disconnect(task, options, files, disconnected):
         if worker.returncode:
             raise ValueError("Invalid media measurement")
         output.seek(0)
-        raw = output.read(forge_service.MAX_RESULT+1)
+        raw = output.read(workshop_service.MAX_RESULT+1)
         return raw
 
 
 class Handler(BaseHTTPRequestHandler):
     def log_request(self, code="-", size="-"):
-        if getattr(self, "path", "").partition("?")[0] == FORGE_OIDC_CALLBACK:
-            self.requestline = f"{self.command} {FORGE_OIDC_CALLBACK} {self.request_version}"
+        if getattr(self, "path", "").partition("?")[0] == WORKSHOP_OIDC_CALLBACK:
+            self.requestline = f"{self.command} {WORKSHOP_OIDC_CALLBACK} {self.request_version}"
         return super().log_request(code, size)
 
     def authorized(self):
-        worker_key = getattr(self.server, "forge_worker_key", None)
+        worker_key = getattr(self.server, "workshop_worker_key", None)
         token, revision = worker_key.snapshot() if worker_key else (os.environ.get("NOCTIFLUX_COMPUTE_TOKEN",""), None)
         supplied, expected = self.headers.get("Authorization",""), "Bearer "+token
         path = self.path.partition("?")[0]
@@ -219,14 +223,14 @@ class Handler(BaseHTTPRequestHandler):
             supplied, expected = self.headers["x-api-key"], token
         if token and hmac.compare_digest(supplied.encode(), expected.encode()):
             if self.command == "GET" and path in ("/sse", "/remote/events"):
-                self.forge_worker_revision = revision
+                self.workshop_worker_revision = revision
             return True
         if console:
-            browser = getattr(self.server, "forge_console", None)
-            if browser and forge_console.same_origin(self):
-                key = forge_console.session_id(self)
+            browser = getattr(self.server, "workshop_console", None)
+            if browser and workshop_console.same_origin(self):
+                key = workshop_console.session_id(self)
                 if browser.active(key):
-                    self.forge_session = key
+                    self.workshop_session = key
                     return True
             self.data_reply(b"", None, 401)
         else:
@@ -241,14 +245,14 @@ class Handler(BaseHTTPRequestHandler):
             return self.send_error(503)
         try:
             start_event_stream(self)
-            key = getattr(self, "forge_session", "")
-            revision = getattr(self, "forge_worker_revision", None)
+            key = getattr(self, "workshop_session", "")
+            revision = getattr(self, "workshop_worker_revision", None)
             check_at = 0
             for message in events:
-                if revision is not None and self.server.forge_worker_key.snapshot()[1] != revision:
+                if revision is not None and self.server.workshop_worker_key.snapshot()[1] != revision:
                     break
                 if key and time.monotonic() >= check_at:
-                    if not self.server.forge_console.active(key):
+                    if not self.server.workshop_console.active(key):
                         break
                     check_at = time.monotonic() + 1
                 self.wfile.write(message)
@@ -282,7 +286,7 @@ class Handler(BaseHTTPRequestHandler):
             self.send_header("Content-Type","text/plain; charset=utf-8")
             self.send_header("Content-Length",str(size))
             self.end_headers()
-            for block in forge_service.read_bytes(source,size):
+            for block in workshop_service.read_bytes(source,size):
                 self.wfile.write(block)
 
     def send_upload(self, path, name, *, ranges=True):
@@ -311,35 +315,35 @@ class Handler(BaseHTTPRequestHandler):
             if ranges:
                 self.send_header("Accept-Ranges", "bytes")
             self.send_header("Content-Length", str(end - start + 1))
-            if getattr(self, "forge_session", ""):
+            if getattr(self, "workshop_session", ""):
                 self.send_header("Cache-Control", "no-store")
             if partial:
                 self.send_header("Content-Range", f"bytes {start}-{end}/{size}")
             self.end_headers()
             source.seek(start)
-            for block in forge_service.read_bytes(source, end - start + 1):
+            for block in workshop_service.read_bytes(source, end - start + 1):
                 self.wfile.write(block)
 
     def remote(self):
-        store = getattr(self.server,"forge",None)
+        store = getattr(self.server,"workshop",None)
         try:
-            return store.serve(self,getattr(self.server,"forge_upload_limit",10 * forge_service.GIB)) if store else self.send_error(404,"Forge queue is unavailable")
+            return store.serve(self,getattr(self.server,"workshop_upload_limit",10 * workshop_service.GIB)) if store else self.send_error(404,"Workshop queue is unavailable")
         except (ConnectionError, ssl.SSLEOFError):
             return
 
     def do_GET(self):
-        browser = getattr(self.server, "forge_console", None)
+        browser = getattr(self.server, "workshop_console", None)
         if browser and browser.handle(self):
             return
         if not self.authorized():
             return
         if self.path=="/v1/health":
-            store = getattr(self.server,"forge",None)
+            store = getattr(self.server,"workshop",None)
             if store:
                 try:
                     store.database.check_owner()
-                except forge_db.DatabaseError:
-                    return self.send_error(503,"Forge database is unavailable")
+                except workshop_db.DatabaseError:
+                    return self.send_error(503,"Workshop database is unavailable")
             return self.json_reply({"status":"ready","tasks":sorted(TASKS)})
         if self.path.startswith("/remote/") or self.path.partition("?")[0] == "/sse":
             return self.remote()
@@ -370,15 +374,15 @@ class Handler(BaseHTTPRequestHandler):
             return True
 
     def do_POST(self):
-        browser = getattr(self.server, "forge_console", None)
+        browser = getattr(self.server, "workshop_console", None)
         if browser and browser.handle(self):
             return
         if not self.authorized():
             return
         if self.path.startswith("/remote/"):
             return self.remote()
-        if self.path=="/api/subtitle-translator/test" and getattr(self.server,"forge",None) is not None:
-            return self.server.forge.translation_test(self)
+        if self.path=="/api/subtitle-translator/test" and getattr(self.server,"workshop",None) is not None:
+            return self.server.workshop.translation_test(self)
         if self.path not in {"/v1/"+name for name in TASKS}:
             return self.send_error(404)
         capacity = getattr(self.server,"compute_capacity",CAPACITY)
@@ -417,13 +421,13 @@ class Handler(BaseHTTPRequestHandler):
 
 
 def configured():
-    return bool(forge_settings.current()["url"])
+    return bool(workshop_settings.current()["url"])
 
 
 def connect(config,timeout=660):
     if not config["url"] or not config["token"]:
-        raise ValueError("Configure a Forge URL and key")
-    address = forge_settings.validate(config["url"])
+        raise ValueError("Configure a Workshop URL and key")
+    address = workshop_settings.validate(config["url"])
     connection = http.client.HTTPSConnection if address.scheme=="https" else http.client.HTTPConnection
     return address.path.rstrip("/"),connection(address.hostname,address.port,timeout=timeout)
 
@@ -454,7 +458,7 @@ def stream_events(handler, config, *, console=False):
             conn.request("GET", prefix + route, headers={"x-api-key":config["token"]})
             with conn.getresponse() as response:
                 if response.status!=200 or not response.getheader("Content-Type","").startswith("text/event-stream"):
-                    return handler.send_error(502,"Forge events are unavailable")
+                    return handler.send_error(502,"Workshop events are unavailable")
                 start_event_stream(handler)
                 streaming = True
                 deadline = time.monotonic()+60
@@ -467,7 +471,7 @@ def stream_events(handler, config, *, console=False):
     except (OSError,http.client.HTTPException):
         if not streaming:
             with suppress(OSError):
-                handler.send_error(502,"Could not reach Forge events")
+                handler.send_error(502,"Could not reach Workshop events")
     finally:
         EVENT_CLIENTS.release()
 
@@ -536,13 +540,13 @@ def service_json(config, method, route, header, body=None, *, timeout=5,
                     problem = None
                 if isinstance(problem,dict) and isinstance(problem.get("error"),str):
                     raise ValueError(problem["error"])
-            raise ValueError(f"Forge returned HTTP {response.status}")
+            raise ValueError(f"The Workshop returned HTTP {response.status}")
         content = response.read(response_limit+1)
         if len(content)>response_limit:
-            raise ValueError("Forge response exceeds the configured size limit")
+            raise ValueError("Workshop response exceeds the configured size limit")
         return None if allow_empty and not content else json.loads(content)
     except (OSError,http.client.HTTPException):
-        raise ValueError("Could not reach the Forge service") from None
+        raise ValueError("Could not reach the Workshop service") from None
     finally:
         conn.close()
 
@@ -550,7 +554,7 @@ def service_json(config, method, route, header, body=None, *, timeout=5,
 def health(config):
     state = service_json(config,"GET","/v1/health","Authorization")
     if not isinstance(state,dict) or state.get("status")!="ready" or not isinstance(state.get("tasks"),list):
-        raise ValueError("Forge returned an invalid health response")
+        raise ValueError("The Workshop returned an invalid health response")
     return state
 
 
@@ -559,21 +563,21 @@ def queue_view(config, filters):
     if (cursor := filters.get("cursor")) is not None:
         values["cursor"] = cursor
     if not all(isinstance(value,str) and len(value)<=80 for value in values.values()):
-        raise ValueError("Invalid Forge queue filter")
+        raise ValueError("Invalid Workshop queue filter")
     return service_json(config,"GET","/remote/queue?"+urlencode(values),"x-api-key")
 
 
 def dashboard(config, filters):
     values = {field:filters.get(field, "") for field in ("dateRange","taskType","status")}
     if not all(isinstance(value,str) and len(value)<=80 for value in values.values()):
-        raise ValueError("Invalid Forge dashboard filter")
+        raise ValueError("Invalid Workshop dashboard filter")
     return service_json(config,"GET","/remote/dashboard?"+urlencode(values),"x-api-key")
 
 
 def recent(config):
     tasks = service_json(config,"GET","/remote/tasks","x-api-key")
     if not isinstance(tasks,list):
-        raise ValueError("Forge returned an invalid task list")
+        raise ValueError("The Workshop returned an invalid task list")
     return tasks
 
 
@@ -581,7 +585,7 @@ def task_log(config, task_id):
     try:
         key = str(UUID(task_id))
     except (TypeError,ValueError,AttributeError):
-        raise ValueError("Choose a Forge task") from None
+        raise ValueError("Choose a Workshop task") from None
     return service_json(config,"GET",f"/remote/task/{key}/log?format=noctiflux","x-api-key",response_limit=4*1024**2)
 
 
@@ -589,14 +593,14 @@ def task_details(config, task_id):
     try:
         key = str(UUID(task_id))
     except (TypeError,ValueError,AttributeError):
-        raise ValueError("Choose a Forge task") from None
+        raise ValueError("Choose a Workshop task") from None
     return service_json(config,"GET",f"/remote/task/{key}/details","x-api-key",response_limit=4*1024**2)
 
 
 def cancel(config, task_id):
     key = str(UUID(task_id))
     response = service_json(config,"POST",f"/remote/task/{key}/cancel","x-api-key",
-                            allow_empty=True,agent="Noctiflux Forge desk")
+                            allow_empty=True,agent="Noctiflux Workshop desk")
     return {"id":key} if response is None else response
 
 
@@ -612,7 +616,7 @@ def upload_storage(config, change=None, *, cursor=None):
     route = "/remote/upload-storage"
     if cursor is not None:
         if not isinstance(cursor,str) or len(cursor)>80:
-            raise ValueError("Invalid Forge upload cursor")
+            raise ValueError("Invalid Workshop upload cursor")
         route += "?" + urlencode({"cursor":cursor})
     return service_json(config,"GET" if change is None else "POST",route,"x-api-key",change)
 
@@ -622,8 +626,8 @@ def delete_uploads(config, identifier=None):
     try:
         return service_json(config, "DELETE", route, "x-api-key", timeout=30)
     except ValueError as error:
-        if str(error) == "Forge returned HTTP 409":
-            raise ValueError("This upload is used by a queued or running Forge task") from None
+        if str(error) == "The Workshop returned HTTP 409":
+            raise ValueError("This upload is used by a queued or running Workshop task") from None
         raise
 
 
@@ -633,7 +637,7 @@ def stream_upload(handler, config, identifier):
     except ValueError:
         return handler.send_error(400, "Invalid upload ID")
     prefix, conn = connect(config, timeout=120)
-    headers = {"x-api-key":config["token"],"x-agent-name":"Noctiflux Forge desk"}
+    headers = {"x-api-key":config["token"],"x-agent-name":"Noctiflux Workshop desk"}
     if requested := handler.headers.get("Range"):
         headers["Range"] = requested
     try:
@@ -643,7 +647,7 @@ def stream_upload(handler, config, identifier):
                 return handler.send_error(404 if response.status==404 else 502)
             byte_count = response.getheader("Content-Length", "")
             if not re.fullmatch(r"[0-9]{1,16}", byte_count):
-                return handler.send_error(502, "Forge did not return an upload size")
+                return handler.send_error(502, "The Workshop did not return an upload size")
             handler.send_response(response.status)
             handler.send_header("Cache-Control", "no-store")
             handler.send_header("Content-Type", "application/octet-stream")
@@ -660,7 +664,7 @@ def stream_upload(handler, config, identifier):
 
 def translation_preview(config, values):
     return service_json(config,"POST","/api/subtitle-translator/test","Authorization",values,
-                        timeout=660,read_error=True,response_limit=forge_service.MAX_RESULT)
+                        timeout=660,read_error=True,response_limit=workshop_service.MAX_RESULT)
 
 
 def providers(config, change=None):
@@ -674,51 +678,51 @@ def speech_models(config, change=None):
 
 
 def submit_manual(config, kind, inputs, label, agent):
-    name, title, values = forge_catalog.manual(kind,inputs)
+    name, title, values = workshop_catalog.manual(kind,inputs)
     search = urlencode({"origin":"manual","format":"noctiflux",
                         "displayName":label.strip()[:200] if isinstance(label,str) and label.strip() else title})
-    return forge_call(config,"POST",f"/remote/task/{name}?{search}",agent,body=values)
+    return workshop_call(config,"POST",f"/remote/task/{name}?{search}",agent,body=values)
 
 
 def upload_manual(config, stream, size, name, agent):
     if not 0<size<=MAX_BYTES or not name or len(name)>255 or any(ord(c)<32 for c in name):
-        raise ValueError("Enter a valid Forge input file")
+        raise ValueError("Enter a valid Workshop input file")
     prefix,conn = connect(config,timeout=120)
     headers = {"x-api-key":config["token"],"x-agent-name":agent.encode("ascii","replace").decode(),
                "x-file-name":name.encode("ascii","replace").decode(),
                "Content-Type":"application/octet-stream","Content-Length":str(size)}
     try:
-        conn.request("POST",prefix+"/remote/upload?format=noctiflux",forge_service.read_bytes(stream,size),headers)
+        conn.request("POST",prefix+"/remote/upload?format=noctiflux",workshop_service.read_bytes(stream,size),headers)
         response = conn.getresponse()
         if response.status == 507:
-            raise ValueError("Forge upload storage is full")
+            raise ValueError("Workshop upload storage is full")
         if response.status == 413:
-            raise ValueError("The file exceeds the Forge upload size limit")
+            raise ValueError("The file exceeds the Workshop upload size limit")
         if response.status!=200:
-            raise ValueError(f"Forge upload returned HTTP {response.status}")
+            raise ValueError(f"Workshop upload returned HTTP {response.status}")
         return {"id":str(UUID(json.loads(response.read(65536))["id"]))}
     except (OSError,http.client.HTTPException):
-        raise ValueError("Could not upload to the Forge service") from None
+        raise ValueError("Could not upload to the Workshop service") from None
     finally:
         conn.close()
 
 
 def task_result(config, key, agent):
-    state = forge_call(config,"GET",f"/remote/task/{UUID(key)}?format=noctiflux",agent)
+    state = workshop_call(config,"GET",f"/remote/task/{UUID(key)}?format=noctiflux",agent)
     result = state.get("result")
     if state.get("status") != 2:
-        raise ValueError("This Forge task has no completed result")
+        raise ValueError("This Workshop task has no completed result")
     if isinstance(result,str):
         result = json.loads(result)
         if isinstance(result,dict):
             result = {key[:1].lower()+key[1:]:value for key,value in result.items()}
             if isinstance(result.get("tracks"),list):
                 if not all(isinstance(track,dict) for track in result["tracks"]):
-                    raise ValueError("Forge returned an invalid subtitle track")
+                    raise ValueError("The Workshop returned an invalid subtitle track")
                 result["tracks"] = [{key[:1].lower()+key[1:]:value for key,value in track.items()}
                                     for track in result["tracks"]]
     if not isinstance(result,dict):
-        raise ValueError("This Forge task has no completed result")
+        raise ValueError("This Workshop task has no completed result")
     return result
 
 
@@ -738,12 +742,12 @@ def subtitle_download(result, index):
     else:
         text = None
     if not isinstance(text,str) or not text:
-        raise ValueError("This Forge task has no subtitle text for that track")
+        raise ValueError("This Workshop task has no subtitle text for that track")
     suffix = result.get("format")
     return text.encode(),filename or f"subtitles.{suffix if suffix in ('ass','ssa') else 'srt'}"
 
 
-def forge_call(config, method, route, agent, *, body=None, media=None, optional=False,
+def workshop_call(config, method, route, agent, *, body=None, media=None, optional=False,
                cancelled=None, timeout=30):
     prefix,conn = connect(config, timeout=timeout)
     headers = {"x-api-key":config["token"],"x-agent-name":agent.encode("ascii","replace").decode()}
@@ -771,45 +775,45 @@ def forge_call(config, method, route, agent, *, body=None, media=None, optional=
             except (ConnectionError, ssl.SSLEOFError) as error:
                 # No task has been submitted while acquiring an upload ID.
                 if optional and media is not None:
-                    raise ForgeRouteUnavailable("Forge closed the upload before responding") from error
+                    raise WorkshopRouteUnavailable("The Workshop closed the upload before responding") from error
                 raise
             with response:
                 if optional and response.status in (404,405):
-                    raise ForgeRouteUnavailable("This server does not accept asynchronous Forge tasks")
+                    raise WorkshopRouteUnavailable("This server does not accept asynchronous Workshop tasks")
                 if response.status==403 and method=="POST" and route.startswith("/remote/task/") and (
                         response.getheader("Content-Type","").startswith("text/plain")):
                     reason = response.read(256).decode("utf-8","replace")
-                    if re.fullmatch(r"Task type [A-Za-z0-9]+ is disabled on this Forge", reason):
-                        raise forge_service.TaskDisabledError(reason)
+                    if re.fullmatch(r"Task type [A-Za-z0-9]+ is disabled on this (?:Workshop|Forge)", reason):
+                        raise workshop_service.TaskDisabledError(reason)
                 if response.status != 200:
-                    raise ValueError(f"Forge returned HTTP {response.status}")
-                raw = response.read(forge_service.MAX_RESULT+1)
-            if len(raw)>forge_service.MAX_RESULT:
-                raise ValueError("Forge result exceeds 16 MiB")
+                    raise ValueError(f"The Workshop returned HTTP {response.status}")
+                raw = response.read(workshop_service.MAX_RESULT+1)
+            if len(raw)>workshop_service.MAX_RESULT:
+                raise ValueError("Workshop result exceeds 16 MiB")
             if not raw and method=="POST" and route.endswith("/cancel"):
                 return {}
             state = json.loads(raw)
             if not isinstance(state,dict):
-                raise ValueError("Forge returned an invalid task response")
+                raise ValueError("The Workshop returned an invalid task response")
             return {key.casefold():value for key,value in state.items()}
     except InterruptedError:
         raise
     except (OSError,http.client.HTTPException):
-        raise ValueError("Could not reach the Forge service") from None
+        raise ValueError("Could not reach the Workshop service") from None
 
 
 def subtitle_text(path):
-    if path.stat().st_size > forge_service.MAX_RESULT:
+    if path.stat().st_size > workshop_service.MAX_RESULT:
         raise ValueError("Subtitle text exceeds 16 MiB")
     return path.read_text(encoding="utf-8-sig")
 
 
 def upload_guid(config, agent, path, *, cancelled=None):
-    result = forge_call(config,"POST","/remote/upload?format=noctiflux",agent,media=path,optional=True,cancelled=cancelled)
+    result = workshop_call(config,"POST","/remote/upload?format=noctiflux",agent,media=path,optional=True,cancelled=cancelled)
     return str(UUID(result["id"]))
 
 
-def forge_loudness(config, agent, path, options, *, cancelled=None, audio_as_flac=False):
+def workshop_loudness(config, agent, path, options, *, cancelled=None, audio_as_flac=False):
     target = options.get("target", (-14,8,-1))
     loudnorm_filter(target)
     index = integer(options.get("index",0),4096)
@@ -828,7 +832,7 @@ def forge_loudness(config, agent, path, options, *, cancelled=None, audio_as_fla
     return payload, extracted.suffix == ".mka"
 
 
-def forge_request(config, task, options, paths, job, *, audio_as_flac=False):
+def workshop_request(config, task, options, paths, job, *, audio_as_flac=False):
     name,agent,cancelled = job
     agent = agent or "Noctiflux"
     check_cancelled(cancelled)
@@ -840,7 +844,7 @@ def forge_request(config, task, options, paths, job, *, audio_as_flac=False):
                        sourceFileGuid=upload_guid(config,agent,paths[0],cancelled=cancelled),
                        transcodedFileGuid=upload_guid(config,agent,paths[1],cancelled=cancelled))
     elif task=="loudness":
-        payload, uploaded_mka = forge_loudness(config, agent, paths[0], options,
+        payload, uploaded_mka = workshop_loudness(config, agent, paths[0], options,
                                               cancelled=cancelled, audio_as_flac=audio_as_flac)
     elif task in ("subtitle-language","subtitle-translation"):
         payload["srtContent"] = subtitle_text(paths[0])
@@ -863,8 +867,8 @@ def forge_request(config, task, options, paths, job, *, audio_as_flac=False):
             payload.update(fullSubtitles=options.get("full_subtitles", True),
                            forceSubtitles=bool(forced),translateLanguage=target)
     check_cancelled(cancelled)
-    query = urlencode({"displayName":name or FORGE_TASKS[task],"format":"noctiflux"})
-    submitted = forge_call(config,"POST",f"/remote/task/{FORGE_TASKS[task]}?{query}",agent,
+    query = urlencode({"displayName":name or WORKSHOP_TASKS[task],"format":"noctiflux"})
+    submitted = workshop_call(config,"POST",f"/remote/task/{WORKSHOP_TASKS[task]}?{query}",agent,
                            body=payload,optional=True,cancelled=cancelled)
     route = "/remote/task/"+str(UUID(submitted["id"]))
     # Waiting in the queue and reported progress do not count against a task.
@@ -877,16 +881,16 @@ def forge_request(config, task, options, paths, job, *, audio_as_flac=False):
         while True:
             check_cancelled(cancelled)
             if time.monotonic()>=min(deadline,last_day):
-                raise TimeoutError("Forge task timed out")
+                raise TimeoutError("Workshop task timed out")
             try:
-                status = forge_call(config,"GET",route+"?format=noctiflux",agent,cancelled=cancelled)
+                status = workshop_call(config,"GET",route+"?format=noctiflux",agent,cancelled=cancelled)
                 state = str(status["status"]).casefold()
                 unanswered = 0
             except (ValueError,KeyError):
                 # The task may still be running. Give up only when the service stays silent.
                 unanswered += 1
                 if unanswered>=STATUS_ATTEMPTS:
-                    raise ValueError("Forge stopped answering") from None
+                    raise ValueError("The Workshop stopped answering") from None
                 time.sleep(unanswered)
                 continue
             check_cancelled(cancelled)
@@ -900,40 +904,40 @@ def forge_request(config, task, options, paths, job, *, audio_as_flac=False):
             time.sleep(.3)
     except (InterruptedError,TimeoutError,ValueError):
         try:
-            forge_call(config,"POST",route+"/cancel",agent,timeout=2)
+            workshop_call(config,"POST",route+"/cancel",agent,timeout=2)
         except ValueError:
             pass
         raise
     if state not in ("2", "complete", "completed", "success", "succeeded"):
-        failure = status.get("error") or "Forge task failed"
+        failure = status.get("error") or "Workshop task failed"
         if uploaded_mka:
-            from forge_audio import UNSUPPORTED_AUDIO
+            from workshop_audio import UNSUPPORTED_AUDIO
 
             if any(indicator in failure for indicator in UNSUPPORTED_AUDIO):
-                return forge_request(config, task, options, paths, job, audio_as_flac=True)
+                return workshop_request(config, task, options, paths, job, audio_as_flac=True)
         raise ValueError(failure)
     result = status.get("result")
     if isinstance(result,str):
         result = json.loads(result)
     if not isinstance(result,dict):
-        raise ValueError("Forge returned an invalid result")
+        raise ValueError("The Workshop returned an invalid result")
     result = {key.casefold():value for key,value in result.items()}
     if task=="vmaf":
         score = result.get("vmaf")
         if type(score) not in (int,float) or not math.isfinite(score):
-            raise ValueError("Forge returned no VMAF score")
+            raise ValueError("The Workshop returned no VMAF score")
         return {"score":score}
     if task=="loudness":
         filter_ = result.get("filter")
         if not isinstance(filter_,str) or not filter_.startswith("loudnorm="):
-            raise ValueError("Forge returned no loudness filter")
+            raise ValueError("The Workshop returned no loudness filter")
         arguments = filter_[len("loudnorm="):].split(":")
         options = [value.split("=", 1) for value in arguments if "=" in value]
         fields = {key.casefold(): value for key, value in options}
         readings = {field.casefold(): name for field, name in LOUDNESS_VALUES.items()}
         present = fields.keys() & readings.keys()
         if present and len(present) != len(LOUDNESS_VALUES):
-            raise ValueError("Forge returned incomplete loudness measurements")
+            raise ValueError("The Workshop returned incomplete loudness measurements")
         measured = {name:fields.get(field,"nan") for field,name in readings.items()}
         for reading in measured.values():
             float(reading)
@@ -949,7 +953,7 @@ def forge_request(config, task, options, paths, job, *, audio_as_flac=False):
     if task in ("audio-language","subtitle-language"):
         detected = result.get("detectedlanguagecode") or result.get("languagecode")
         if not isinstance(detected,str) or not detected:
-            raise ValueError("Forge returned no language")
+            raise ValueError("The Workshop returned no language")
         output = {"language":detected}
         if "confidence" in result:
             output["confidence"] = result["confidence"]
@@ -957,9 +961,9 @@ def forge_request(config, task, options, paths, job, *, audio_as_flac=False):
     if task=="subtitle-speech":
         tracks = result.get("tracks")
         if not isinstance(tracks,list):
-            raise ValueError("Forge returned an invalid subtitle track list")
+            raise ValueError("The Workshop returned an invalid subtitle track list")
         if not tracks:
-            raise ValueError("Forge did not return any subtitle tracks for generation.")
+            raise ValueError("The Workshop did not return any subtitle tracks for generation.")
         output = {"srt":""}
         for track in tracks:
             if not isinstance(track,dict):
@@ -976,22 +980,22 @@ def forge_request(config, task, options, paths, job, *, audio_as_flac=False):
     key,field = {"subtitle-translation":("srt","translatedsrt"),"subtitle-sync":("text","syncedsubtitle"),
                  "subtitle-pgs":("srt","srtcontent")}[task]
     if not isinstance(result.get(field),str):
-        raise ValueError("Forge returned no subtitle text")
+        raise ValueError("The Workshop returned no subtitle text")
     return {key:result[field]}
 
 
 def request(task,options,*paths):
-    config = forge_settings.current()
+    config = workshop_settings.current()
     paths=[Path(p) for p in paths]
-    job = forge_settings.active_job.get()
+    job = workshop_settings.active_job.get()
     compatible_vmaf = task!="vmaf" or not any(options.get(key) for key in ("index","seek","length","crop"))
-    if job is not None and task in FORGE_TASKS and compatible_vmaf:
+    if job is not None and task in WORKSHOP_TASKS and compatible_vmaf:
         try:
-            return forge_request(config,task,options,paths,job)
-        except ForgeRouteUnavailable:
+            return workshop_request(config,task,options,paths,job)
+        except WorkshopRouteUnavailable:
             pass
     if task == "subtitle-translation" and options.get("require_configured_provider"):
-        raise ValueError("A configured Forge translation provider is required")
+        raise ValueError("A configured Workshop translation provider is required")
     if task=="subtitle-pgs":
         options = {key:value for key,value in options.items() if key!="language"}
     if task=="subtitle-speech":
@@ -1018,7 +1022,7 @@ def request(task,options,*paths):
         return json.loads(data)
 
 
-class IPv6ForgeServer(ThreadingHTTPServer):
+class IPv6WorkshopServer(ThreadingHTTPServer):
     address_family = socket.AF_INET6
 
 
@@ -1032,40 +1036,40 @@ if __name__=="__main__":
     p.add_argument("--listen", type=ip_address, default=os.getenv("NOCTIFLUX_COMPUTE_LISTEN", "127.0.0.1"),
                    help="IPv4 or IPv6 listen address")
     p.add_argument("--workers",type=int,help="Set and save the concurrent task limit at startup")
-    p.add_argument("--console", action="store_true", help="Enable the standalone Forge browser console")
-    p.add_argument("--data",type=Path,default=Path(os.getenv("NOCTIFLUX_FORGE_DATA",
-                   Path.home()/".local/share/noctiflux/forge")))
+    p.add_argument("--console", action="store_true", help="Enable the standalone Workshop browser console")
+    p.add_argument("--data",type=Path,default=Path(
+        os.getenv("NOCTIFLUX_WORKSHOP_DATA") or former_names.installed(Path.home()/".local/share/noctiflux/workshop")))
     args=p.parse_args()
-    if args.workers is not None and not 1 <= args.workers <= forge_service.MAX_WORKERS:
+    if args.workers is not None and not 1 <= args.workers <= workshop_service.MAX_WORKERS:
         p.error("Choose from 1 to 32 total workers")
     from backup import exclusive
     args.data.mkdir(parents=True,exist_ok=True,mode=0o700)
-    server_type = IPv6ForgeServer if args.listen.version == 6 else ThreadingHTTPServer
+    server_type = IPv6WorkshopServer if args.listen.version == 6 else ThreadingHTTPServer
     with exclusive(args.data), server_type((str(args.listen),args.port), Handler) as server:
-        server.forge_external_listener = not args.listen.is_loopback
+        server.workshop_external_listener = not args.listen.is_loopback
         try:
-            server.forge_worker_key = WorkerKey(args.data)
+            server.workshop_worker_key = WorkerKey(args.data)
         except (ValueError, OSError) as error:
             p.error(str(error))
-        if not server.forge_worker_key.value:
+        if not server.workshop_worker_key.value:
             p.error("Set NOCTIFLUX_COMPUTE_TOKEN before the first startup")
-        server.compute_capacity = forge_service.SlotLimit()
-        raw_limit = os.getenv("FORGE_MAX_UPLOAD_BYTES", "")
-        server.forge_upload_limit = (int(raw_limit.strip())
+        server.compute_capacity = workshop_service.SlotLimit()
+        raw_limit = os.getenv("WORKSHOP_MAX_UPLOAD_BYTES", "")
+        server.workshop_upload_limit = (int(raw_limit.strip())
                                      if re.fullmatch(r"\+?[0-9]{1,19}", raw_limit.strip()) else 0)
-        if not 0 < server.forge_upload_limit < 2**63:
-            server.forge_upload_limit = 10 * forge_service.GIB
+        if not 0 < server.workshop_upload_limit < 2**63:
+            server.workshop_upload_limit = 10 * workshop_service.GIB
         try:
-            server.forge = forge_service.Store(args.data,server.compute_capacity,args.workers,
-                                              os.environ.get("FORGE_DB_CONNECTION",""))
-            server.forge.worker_key = server.forge_worker_key
+            server.workshop = workshop_service.Store(args.data,server.compute_capacity,args.workers,
+                                              os.environ.get("WORKSHOP_DB_CONNECTION",""))
+            server.workshop.worker_key = server.workshop_worker_key
             if args.console:
                 try:
-                    server.forge_console = forge_console.Console(server.forge, subtitle_download, server.server_port)
+                    server.workshop_console = workshop_console.Console(server.workshop, subtitle_download, server.server_port)
                 except BaseException:
-                    server.forge.close()
+                    server.workshop.close()
                     raise
-        except (ValueError,forge_db.DatabaseError) as error:
+        except (ValueError,workshop_db.DatabaseError) as error:
             p.error(str(error))
 
         def stop(*_):
@@ -1077,6 +1081,6 @@ if __name__=="__main__":
         except KeyboardInterrupt:
             pass
         finally:
-            server.forge.close()
+            server.workshop.close()
             if args.console:
-                server.forge_console.close()
+                server.workshop_console.close()

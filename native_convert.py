@@ -535,8 +535,8 @@ def imagemagick():
     return installed or (str(bundled) if bundled.is_file() else None)
 
 
-FLUX_IMAGE_CONVERTER = object()
-FLUX_AUDIO_FORMULA = object()
+DRAFTBOARD_IMAGE_CONVERTER = object()
+DRAFTBOARD_AUDIO_FORMULA = object()
 
 
 def configured_image_converter(variables):
@@ -874,14 +874,14 @@ class ConvertOperation(str):
                               if stream.get("disposition", {}).get("attached_pic")), None)
             with ExitStack() as staging:
                 inputs, mapping, artwork = [], audio_map, []
-                if cover and model.get("fluxAudio"):
+                if cover and model.get("draftboardAudio"):
                     if cover_extension == "mp3":
                         # The MP3 muxer selects and encodes the highest-resolution eligible picture.
                         mapping = []
                     else:
                         directory = Path(staging.enter_context(tempfile.TemporaryDirectory(
-                            prefix="flux-audio-cover-", dir=Path(dst).parent)))
-                        png = flux_audio_cover(base, cover["index"], directory)
+                            prefix="draftboard-audio-cover-", dir=Path(dst).parent)))
+                        png = draftboard_audio_cover(base, cover["index"], directory)
                         if png is not None:
                             inputs = ["-protocol_whitelist", "file", "-f", "image2", "-pattern_type", "none", "-i", str(png)]
                             mapping = []
@@ -956,7 +956,7 @@ def helper_fields(fields):
     return {"".join(part.capitalize() for part in key.split("_")): value for key, value in fields.items()}
 
 
-def flux_audio_cover(ffmpeg_input, index, directory):
+def draftboard_audio_cover(ffmpeg_input, index, directory):
     jpeg, png = directory / "cover.jpg", directory / "cover.png"
     try:
         run([*ffmpeg_input, "-map", f"0:{index}", "-an", "-frames:v", "1", "-f", "image2", str(jpeg)])
@@ -970,7 +970,7 @@ def flux_audio_cover(ffmpeg_input, index, directory):
     return png if png.is_file() and png.stat().st_size else None
 
 
-def flux_audio_metadata(data, stream, variables):
+def draftboard_audio_metadata(data, stream, variables):
     tags = {key.casefold(): value for key, value in data["format"].get("tags", {}).items()}
     tags.update({key.casefold(): value for key, value in stream.get("tags", {}).items()})
     metadata = {key.upper(): tags[key] for key in ("title", "artist", "album", "genre") if tags.get(key)}
@@ -1736,7 +1736,7 @@ def prepare(kind,model,path,name,variables,*,original=None,original_name=None,pr
             except ValueError:
                 pass
         validate(kind,model)
-        if kind in (IMAGE_CONVERT, RESIZE) and (converter := variables.get(FLUX_IMAGE_CONVERTER)):
+        if kind in (IMAGE_CONVERT, RESIZE) and (converter := variables.get(DRAFTBOARD_IMAGE_CONVERTER)):
             model["imagemagick_path"] = converter
     if kind == ALBUM_ART:
         return prepare_album_art(path,name,provenance,model,variables)
@@ -2168,9 +2168,9 @@ def prepare(kind,model,path,name,variables,*,original=None,original_name=None,pr
         if kind in AUDIO_TARGETS:
             model = audio_target_model(kind,model)
         data, codec, bitrate, stream, _ = audio_state(path, variables)
-        if kind == AUDIO_CONVERT and variables.get(FLUX_AUDIO_FORMULA):
-            model["audioMetadata"] = flux_audio_metadata(data, stream, variables)
-            model["fluxAudio"] = True
+        if kind == AUDIO_CONVERT and variables.get(DRAFTBOARD_AUDIO_FORMULA):
+            model["audioMetadata"] = draftboard_audio_metadata(data, stream, variables)
+            model["draftboardAudio"] = True
         elif kind == AUDIO_FLAC:
             tags = flac_metadata(data, stream, original_name or name)
             model["audioMetadata"] = tags

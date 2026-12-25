@@ -282,8 +282,8 @@ def hdr_cookie(key,value,path,lifetime,samesite,secure):
 def begin(handler,con,cfg,md):
     requested = parse_qs(urlsplit(handler.path).query, max_num_fields=8).get("continue", ["/"])[0]
     continuation = "/"
-    if requested.startswith("/flux/authorize?"):
-        from flux import continuation_path
+    if requested.startswith("/draftboard/authorize?"):
+        from draftboard import continuation_path
         continuation = continuation_path(parse_qs(urlsplit(requested).query, max_num_fields=8))
     state,nonce,browser,verifier=(secrets.token_urlsafe(32) for _ in range(4))
     challenge=base64.urlsafe_b64encode(hashlib.sha256(verifier.encode()).digest()).rstrip(b"=").decode()
