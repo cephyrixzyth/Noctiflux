@@ -1,4 +1,8 @@
-"""Optional local accounts. Set NOCTIFLUX_ADMIN_PASSWORD on the first secured launch."""
+"""Optional local accounts.
+
+Set NOCTIFLUX_ADMIN_PASSWORD on the first secured launch, and NOCTIFLUX_ADMIN_USER
+to sign in with a name other than "admin".
+"""
 import argparse
 import audit_log
 import console_sessions
@@ -123,7 +127,14 @@ def setup(con):
 def initial_account(con):
     password = os.environ.get("NOCTIFLUX_ADMIN_PASSWORD")
     if password and not con.execute("SELECT 1 FROM users LIMIT 1").fetchone():
-        account(con,"admin",password,"admin")
+        import local_accounts
+
+        chosen = os.environ.get("NOCTIFLUX_ADMIN_USER", "").strip() or "admin"
+        try:
+            name = local_accounts.account_name(chosen)
+        except ValueError as error:
+            raise ValueError(f"NOCTIFLUX_ADMIN_USER: {error}") from None
+        account(con, name, password, "admin")
 
 
 def digest(token):

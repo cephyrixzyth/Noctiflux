@@ -123,6 +123,29 @@ class Accounts(unittest.TestCase):
                     local_accounts.mutate(db, dict(originalName="Owner", **change), actor, "127.0.0.1")
             self.assertNotIn(password, str(db.execute("SELECT * FROM audit_events").fetchall()))
 
+    def test_first_launch_names_the_administrator(self):
+        password = "first launch fixture password"
+        for chosen, expected in ((None, "admin"), ("  ", "admin"), (" Chief Archivist ", "Chief Archivist")):
+            with self.subTest(chosen=chosen), patch.dict(
+                    auth.os.environ, {"NOCTIFLUX_ADMIN_PASSWORD": password, "OidcAuthority": ""}):
+                auth.os.environ.pop("NOCTIFLUX_ADMIN_USER", None)
+                if chosen is not None:
+                    auth.os.environ["NOCTIFLUX_ADMIN_USER"] = chosen
+                db = sqlite3.connect(":memory:")
+                self.addCleanup(db.close)
+                auth.setup(db)
+                self.assertEqual(local_accounts.list_accounts(db), [dict(name=expected, role="admin", email="")])
+                self.assertTrue(auth.password_matches(password, auth.credentials(db, expected)))
+                auth.os.environ["NOCTIFLUX_ADMIN_USER"] = "someone else"
+                auth.initial_account(db)
+                self.assertEqual([item["name"] for item in local_accounts.list_accounts(db)], [expected])
+
+        db = sqlite3.connect(":memory:")
+        self.addCleanup(db.close)
+        with patch.dict(auth.os.environ, {"NOCTIFLUX_ADMIN_PASSWORD": password, "NOCTIFLUX_ADMIN_USER": "x" * 255}):
+            with self.assertRaisesRegex(ValueError, "NOCTIFLUX_ADMIN_USER"):
+                auth.setup(db)
+
     def test_recovery_consumes_link_only_after_delivery_and_revokes_sessions(self):
         db = sqlite3.connect(":memory:")
         self.addCleanup(db.close)

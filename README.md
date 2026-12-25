@@ -447,12 +447,12 @@ The worker checks for a signed package from its server and installs a newer vers
 
 ## Docker and Docker Mods
 
-Build the local image and publish the desk and FileDrop ports on loopback. Set `NOCTIFLUX_ADMIN_PASSWORD` to your chosen password in the shell before the first launch.
+Build the local image and publish the desk and FileDrop ports on loopback. Set `NOCTIFLUX_ADMIN_PASSWORD` to your chosen password in the shell before the first launch. The administrator is called `admin` unless you also set `NOCTIFLUX_ADMIN_USER`.
 
 ```sh
 docker build -t noctiflux .
 docker run --name noctiflux -p 127.0.0.1:8787:8787 -p 127.0.0.1:8788:8788 \
-  --env NOCTIFLUX_ADMIN_PASSWORD -v noctiflux-data:/data -v noctiflux-common:/app/common noctiflux
+  --env NOCTIFLUX_ADMIN_USER --env NOCTIFLUX_ADMIN_PASSWORD -v noctiflux-data:/data -v noctiflux-common:/app/common noctiflux
 ```
 
 The container starts as root only long enough to give `/data`, `/app/common` and its Docker Mod records to an ordinary account, then runs Noctiflux as that account. Set `PUID` and `PGID` to the account numbers that own your media folders (default 1000 and 1000). A container started with `--user` is left as it is. Docker Mods that install system packages need root: set `NOCTIFLUX_RUN_AS=root` for those, and only then.
@@ -552,7 +552,7 @@ The desk defaults to local access. Use **Sign-in settings → Local accounts** t
 
 Choose **Custom permissions** to grant individual areas. The desk displays the assigned areas and the server enforces them on direct requests. Files and Log are independent permissions. Pause processing controls queue pause and resume. Select all sixteen permissions to assign Administrator. Permission changes retire existing browser sessions, including linked OpenID Connect sessions.
 
-To create an administrator during startup, set NOCTIFLUX_ADMIN_PASSWORD to a password of at least 12 characters before the first secured launch, then sign in as admin. To add or update an account from the terminal, run `python3 auth.py USERNAME viewer|operator|admin` with the same NOCTIFLUX_DATA. The command prompts for the password. Account changes appear under **Audit** in the desk header.
+To create an administrator during startup, set NOCTIFLUX_ADMIN_PASSWORD to a password of at least 12 characters before the first secured launch. Set NOCTIFLUX_ADMIN_USER as well to choose the username, which is otherwise admin. Both only apply while the desk has no accounts. To rename an administrator later, sign in and use **Sign-in settings → Local accounts → Edit**, then sign in again with the new username. The password stays the same. To add or update an account from the terminal, run `python3 auth.py USERNAME viewer|operator|admin` with the same NOCTIFLUX_DATA. The command prompts for the password. Account changes appear under **Audit** in the desk header.
 
 Install `requirements-oidc.txt` and open **Sign-in settings → OpenID Connect** to configure the authority, client ID, secret, optional callback base address and required group. Register `/oidc/callback` under the callback base address with your provider. A blank callback base uses the console address. The OidcAuthority, OidcClientId, OidcClientSecret, OidcCallbackAddress and OidcRequiredGroup environment variables override their corresponding saved fields. Keep a local administrator or map an identity-provider group to the administrator role through `NOCTIFLUX_OIDC_ROLE_GROUPS`. A provider settings change retires pending OpenID Connect sign-ins and its active sessions.
 
