@@ -8,14 +8,14 @@ import unittest
 from http.server import ThreadingHTTPServer
 from unittest.mock import patch
 import compute
-import forge_audio
+import workshop_audio
 
 
 @unittest.skipUnless(shutil.which('ffmpeg'),'requires ffmpeg')
 class MediaCompute(unittest.TestCase):
-    def test_forge_measurements_queue_selected_audio_and_video_with_progress(self):
+    def test_workshop_measurements_queue_selected_audio_and_video_with_progress(self):
         try:
-            forge_audio.scanner_executable()
+            workshop_audio.scanner_executable()
         except ValueError as error:
             self.skipTest(str(error))
         with tempfile.TemporaryDirectory() as folder, ThreadingHTTPServer(("127.0.0.1",0),compute.Handler) as server:
@@ -25,8 +25,8 @@ class MediaCompute(unittest.TestCase):
                 "-f","lavfi","-i","sine=frequency=400","-f","lavfi","-i","sine=frequency=800",
                 "-map","0:v","-map","1:a","-map","2:a","-af:a:1","volume=-12dB",
                 "-t","4","-c:v","libx264","-c:a","pcm_s16le",str(path)],check=True)
-            store = server.forge = compute.forge_service.Store(root/"forge",threading.BoundedSemaphore(2),2)
-            server.forge.settings({"kind":"computevmaf","values":{"threads":1}})
+            store = server.workshop = compute.workshop_service.Store(root/"workshop",threading.BoundedSemaphore(2),2)
+            server.workshop.settings({"kind":"computevmaf","values":{"threads":1}})
             token = "measurements"
             config = {"url":f"http://127.0.0.1:{server.server_port}","token":token}
             with patch.dict(os.environ,NOCTIFLUX_COMPUTE_TOKEN=token):
@@ -38,7 +38,7 @@ class MediaCompute(unittest.TestCase):
                     subprocess.run(["ffmpeg","-v","error","-i",str(path),"-map","0:2","-t","2",
                                     "-c:a","pcm_f32le",str(clip)],check=True)
                     local = compute.measure("loudness",{"target":options["target"]},[clip])
-                    with compute.forge_settings.using(config,"Fixture","Local"):
+                    with compute.workshop_settings.using(config,"Fixture","Local"):
                         remote = compute.request("loudness",options,path)
                         score = compute.request("vmaf",{"fps":12},path,path)["score"]
                     self.assertIs(remote["linear"], False)
@@ -71,7 +71,7 @@ class MediaCompute(unittest.TestCase):
                 with patch.dict(os.environ,NOCTIFLUX_COMPUTE_URL=f'http://127.0.0.1:{svc.server_port}',NOCTIFLUX_COMPUTE_TOKEN='test-key'):
                     command=dict(index=1,length=0)
                     self.assertEqual(compute.measure('loudness',command,[path]),compute.request('loudness',command,path))
-                    with compute.forge_settings.using(compute.forge_settings.current(),"Legacy fixture","Local"):
+                    with compute.workshop_settings.using(compute.workshop_settings.current(),"Legacy fixture","Local"):
                         self.assertEqual(compute.measure('loudness',command,[path]),compute.request('loudness',command,path))
                     command=dict(index=0,length=2,seek=0,threads=1)
                     score=compute.request('vmaf',command,path,path)['score']

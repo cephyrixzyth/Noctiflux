@@ -5,10 +5,11 @@ import server_formulas
 import flow_lifecycle
 import flow_packages
 import flow_defaults
-import flux
-import flux_output
-import flux_extras
-import forge_settings
+import draftboard
+import draftboard_output
+import draftboard_extras
+import former_names
+import workshop_settings
 import compute
 import credential_store
 import maintenance
@@ -145,6 +146,7 @@ def setup():
                 steps TEXT, status TEXT, stage TEXT, result TEXT);
         """)
         con.execute("BEGIN IMMEDIATE")
+        former_names.rename_server_records(con)
         job_events.setup(con)
         con.commit()
         flow_lifecycle.setup(con)
@@ -166,13 +168,13 @@ def setup():
         failure_flows.setup(con)
         queue_controls.setup(con)
         job_lifecycle.setup(con)
-        flux.setup(con)
+        draftboard.setup(con)
         maintenance.setup(con)
         worker_updates.setup(con)
         server_updates.setup(con)
         server_backups.setup(con)
         server_upgrade_backup.setup(con)
-        forge_settings.setup(con)
+        workshop_settings.setup(con)
         public_api.setup(con)
         docker_mods.setup(con)
         tasks.setup(con, failure_handlers=True)
@@ -182,7 +184,7 @@ def setup():
         job_lifecycle.setup_manual_upload_names(con)
         audit_log.observe_plugins(con,plugins.CATALOG)
         reporting.setup(con, DATA)
-        flux.backfill_storage(con)
+        draftboard.backfill_storage(con)
         public_statistics.setup(con)
         report_schedules.setup(con)
         flow_lifecycle.backfill_creation_order(con)
@@ -394,7 +396,7 @@ def process_jobs(slot, runs):
                     source_relative=libraries.original_relative(con,job[0])
                     source_name=libraries.original_name(con,job[0],job[1])
                     resources=repository.resource_payload(con)
-                    forge_connection=forge_settings.connection(con)
+                    workshop_connection=workshop_settings.connection(con)
                     attempt = object()
                     con.execute("UPDATE jobs SET status='Running' WHERE id=?", (job[0],))
                     if library_uid == libraries.MANUAL_LIBRARY_UID:
@@ -502,8 +504,8 @@ def process_jobs(slot, runs):
             definition = json.loads(steps)
             total_parts = runner.declared_parts(definition)
             with closing(db()) as connection:
-                if flux.input_unavailable(connection, key) or not libraries.ensure_input(connection, DATA, key):
-                    raise FileNotFoundError(flux.MISSING_SOURCE)
+                if draftboard.input_unavailable(connection, key) or not libraries.ensure_input(connection, DATA, key):
+                    raise FileNotFoundError(draftboard.MISSING_SOURCE)
                 manual_workspace = manual_source and runner.explicit_output(definition)
                 watched_source = libraries.watched_file_source(connection, key)
                 audio_workspace = (watched_source and audio_source.enabled(definition, facts)
@@ -537,7 +539,7 @@ def process_jobs(slot, runs):
                   ExitStack() as work,
                   task_scripts.local_file_workflow(key),
                   agent_workspace.using(agent_workspace.file_settings(config),lambda msg: log_message('Output',msg)),
-                  forge_settings.using(forge_connection, name, config.get("name"), cancelled)):
+                  workshop_settings.using(workshop_connection, name, config.get("name"), cancelled)):
                 workspace = folder
                 path_overrides = agents.path_overrides(config)
                 script_overrides = agents.script_path_overrides(config)
@@ -554,9 +556,9 @@ def process_jobs(slot, runs):
                     info = os.fstat(reader.fileno())
                     if native_files.signature(info) != facts["signature"]:
                         replacement = reader, info
-                flux_upload = flux.upload_plan(definition)
+                draftboard_upload = draftboard.upload_plan(definition)
                 path = config.get("tempPath")
-                if path or flux_upload or manual_workspace or replacement or audio_workspace:
+                if path or draftboard_upload or manual_workspace or replacement or audio_workspace:
                     parent = path or (folder if manual_workspace else None)
                     workspace = Path(work.enter_context(agent_workspace.temporary(parent)))
                     try:
@@ -570,8 +572,8 @@ def process_jobs(slot, runs):
                         elif unreadable_original_size is None:
                             shutil.copy2(folder/"input",workspace/"input")
                     except FileNotFoundError:
-                        if flux_upload:
-                            raise FileNotFoundError(flux.MISSING_SOURCE) from None
+                        if draftboard_upload:
+                            raise FileNotFoundError(draftboard.MISSING_SOURCE) from None
                         raise
                     if source_times and drop_context.get("FileDropUserOutputDir"):
                         native_files.set_filedrop_dates(workspace/"input",source_times,
@@ -596,10 +598,10 @@ def process_jobs(slot, runs):
                 outcome = runner.run_with_outcome(definition,name,workspace,source_name,trace,facts,property_access,agent_name=config.get("name") or agents.LOCAL_NAME,library_context=library_context,drop_context=drop_context,drop_root=DATA,source_times=source_times,source_relative=source_relative,library_uid=library_uid,cancelled=cancelled,on_log=log_message,on_result=node_result,on_progress=step_progress,on_iterator_visit=lambda part,label:trace(part,label,active=False),on_step_info=step_info,resources=resources,script_context=script_context,on_failed_scratch=capture_scratch,drop_upload=drop_upload,
                                                   temporary_workspace=track_temporary_selection, report_native_title=True)
                 if workspace != folder and outcome.has_output:
-                    if flux_upload:
+                    if draftboard_upload:
                         with closing(db()) as con, con:
                             con.execute("BEGIN IMMEDIATE")
-                            if not flux.storage_expired(con, key):
+                            if not draftboard.storage_expired(con, key):
                                 agent_workspace.promote(workspace/"output",folder/"output")
                     else:
                         agent_workspace.promote(workspace/"output",folder/"output")
@@ -631,7 +633,7 @@ def process_jobs(slot, runs):
         has_output = status == "Complete" and outcome.has_output
         measured=reporting.measure_media(folder/"input",folder/"output" if has_output else None,
                                         input_metadata=current_input_media)
-        flux_published = False
+        draftboard_published = False
         with (ExitStack() as publishing, closing(db()) as con,
               failure_flows.script_scratch_transaction() as moved_scratch, con):
             warnings = []
@@ -647,14 +649,14 @@ def process_jobs(slot, runs):
             publishing.enter_context(agent_workspace.using(agent_workspace.file_settings(config),warnings.append))
             publication = None
             thumbnails = None
-            if has_output and not queue_controls.stopped(con,key) and not flux.storage_expired(con, key):
+            if has_output and not queue_controls.stopped(con,key) and not draftboard.storage_expired(con, key):
                 try:
-                    if flux_extras.requested(definition):
+                    if draftboard_extras.requested(definition):
                         trace("thumbnails", "Creating thumbnails")
-                        thumbnails = flux_extras.prepare(
+                        thumbnails = draftboard_extras.prepare(
                             publishing, folder / "output", name, definition, measured, cancelled, warnings,
                             lambda percent, label: step_progress("thumbnails", percent))
-                    publication = flux_output.prepare(publishing,con,key,definition,folder / "output",name)
+                    publication = draftboard_output.prepare(publishing,con,key,definition,folder / "output",name)
                 except (OSError,ValueError) as error:
                     status,stage = "Failed",str(error)
             staged_delivery = (has_output and status == "Complete" and not queue_controls.stopped(con,key)
@@ -665,7 +667,7 @@ def process_jobs(slot, runs):
                 if staged_delivery:
                     libraries.discard_prestaged_delivery(con,key,folder / "output",name,outcome.formula_folder)
                 continue
-            expired = flux.storage_expired(con, key)
+            expired = draftboard.storage_expired(con, key)
             if queue_controls.stopped(con,key):
                 status, stage = "Cancelled", forced_script_exit
             elif expired:
@@ -677,13 +679,13 @@ def process_jobs(slot, runs):
                         if runner.should_deliver(definition,outcome.library_output):
                             delivery = libraries.deliver(
                                 con,key,folder / "output",name,outcome.formula_folder,
-                                on_publish=flux_extras.for_library(thumbnails, warnings))
+                                on_publish=draftboard_extras.for_library(thumbnails, warnings))
                             if delivery:
                                 event(con,key,delivery)
                         if publication:
                             event(con,key,publication.commit(con,key))
                             name = publication.filename
-                        flux_extras.commit(thumbnails, folder / "output", publication, warnings)
+                        draftboard_extras.commit(thumbnails, folder / "output", publication, warnings)
                         if not delivery and not publication:
                             selected = outcome.published_path
                             live_facts = None
@@ -695,7 +697,7 @@ def process_jobs(slot, runs):
                                                               live_facts=live_facts,
                                                               reported_path=outcome.reported_published_path)
                             missing_result = outcome.logical_result
-                        flux_published = flux.mark_result(con, key, definition, folder, name,
+                        draftboard_published = draftboard.mark_result(con, key, definition, folder, name,
                                                           "" if publication else outcome.formula_folder)
                     else:
                         (folder / "output").unlink(missing_ok=True)
@@ -717,7 +719,7 @@ def process_jobs(slot, runs):
             for message in warnings:
                 event(con,key,message,source="runner")
             if status == processed[0] == "Failed":
-                flux.record_runner_failure(con, key, processed[1])
+                draftboard.record_runner_failure(con, key, processed[1])
             event(con, key, stage or status)
             if status=="Complete" and outcome.optimization:
                 con.execute("UPDATE report_jobs SET optimization=? WHERE job=?",(json.dumps(outcome.optimization),key))
@@ -761,12 +763,12 @@ def process_jobs(slot, runs):
             audio_source.clear(DATA, key)
         if status == "Failed":
             failure_flows.handlers_ready.set()
-        if flux_published:
+        if draftboard_published:
             with closing(db()) as con:
-                flux.reap_sources(con, DATA, key)
+                draftboard.reap_sources(con, DATA, key)
         if expired:
             with closing(db()) as con:
-                flux.reap_expired(con, DATA, key)
+                draftboard.reap_expired(con, DATA, key)
 
 
 def manual_file_flow(steps):
@@ -788,6 +790,7 @@ class Handler(BaseHTTPRequestHandler):
         self.answer_code = 0
         if not super().parse_request():
             return False
+        former_names.adopt_request(self)
         desk_gate.identify(self)
         return True
 
@@ -891,11 +894,11 @@ class Handler(BaseHTTPRequestHandler):
             if not self.allowed():
                 return self.send_error(403)
             return self.blueprint_write()
-        if self.path.startswith("/flux/"):
+        if self.path.startswith("/draftboard/"):
             if not self.allowed():
                 return self.send_error(403)
             with closing(db()) as con:
-                return flux.serve(self,con,db,DATA,wake)
+                return draftboard.serve(self,con,db,DATA,wake)
         return self.do_PUT()
 
     def do_HEAD(self):
@@ -926,13 +929,13 @@ class Handler(BaseHTTPRequestHandler):
             return self.send_error(403)
         if webhooks.handles(self.path):
             return webhooks.handle(self,db,workflow_variables=public_api.workflow_variables,data=DATA,wake=wake)
-        if path == "/forge-events":
+        if path == "/workshop-events":
             with closing(db()) as con:
                 if not auth.authorize(self,con):
                     return
                 if self.actor[1] != "admin":
                     return self.send_error(403)
-                config = forge_settings.resolved(con)
+                config = workshop_settings.resolved(con)
             console = parse_qs(urlsplit(self.path).query).get("format") == ["console"]
             return compute.stream_events(self, config, console=console)
         with closing(db()) as con:
@@ -940,8 +943,8 @@ class Handler(BaseHTTPRequestHandler):
                 return forms_recovery.request_page(self, con)
             if path.startswith(forms_recovery.LINK):
                 return forms_recovery.redeem(self, con, path.removeprefix(forms_recovery.LINK))
-            if self.path.startswith("/flux/"):
-                return flux.serve(self,con,db,DATA,wake)
+            if self.path.startswith("/draftboard/"):
+                return draftboard.serve(self,con,db,DATA,wake)
             if oidc_login.handles(self.path):
                 def observe_oidc_sign_in(name, role):
                     audit_log.observed(con,"Authentication",name,"Signed in (OIDC)","OpenID Connect",
@@ -1064,20 +1067,20 @@ class Handler(BaseHTTPRequestHandler):
                     config["has_token"] = bool(config.pop("access_token"))
                     configs[service] = config
                 return self.reply(configs)
-            if path.startswith("/forge-upload/"):
+            if path.startswith("/workshop-upload/"):
                 if self.actor[1] != "admin":
                     return self.send_error(403)
                 try:
-                    return compute.stream_upload(self, forge_settings.resolved(con), path.removeprefix("/forge-upload/"))
+                    return compute.stream_upload(self, workshop_settings.resolved(con), path.removeprefix("/workshop-upload/"))
                 except ValueError as error:
                     return self.send_error(400, str(error))
                 except OSError:
                     self.close_connection = True
                     return
-            if self.path == "/forge-settings":
+            if self.path == "/workshop-settings":
                 if self.actor[1] != "admin":
                     return self.send_error(403)
-                return self.reply(forge_settings.view(con),headers={"Cache-Control":"no-store"})
+                return self.reply(workshop_settings.view(con),headers={"Cache-Control":"no-store"})
             if self.path == "/file-server-settings":
                 if self.actor[1] != "admin":
                     return self.send_error(403)
@@ -1101,10 +1104,10 @@ class Handler(BaseHTTPRequestHandler):
                         return self.reply({"error": "Could not list server backups"}, code=500)
                     return self.reply(state, headers=server_backups.NO_STORE)
                 return server_backups.download(self, DATA, self.path.removeprefix("/backup-download/"))
-            if self.path == "/flux-settings":
+            if self.path == "/draftboard-settings":
                 if self.actor[1] != "admin":
                     return self.send_error(403)
-                return self.reply(flux.admin_settings(con),headers=flux.NO_STORE)
+                return self.reply(draftboard.admin_settings(con),headers=draftboard.NO_STORE)
             if self.path == "/docker-mods" or self.path.startswith("/docker-mod-export/"):
                 if not console_permissions.allows(self.actor[1], "DockerMods"):
                     return self.send_error(403)
@@ -1221,7 +1224,7 @@ class Handler(BaseHTTPRequestHandler):
                 return audit_log.handle(self,con)
             if self.path == "/":
                 return self.reply((ROOT / "index.html").read_bytes(), "text/html; charset=utf-8")
-            if self.path in ("/graph.js", "/audit.js", "/libraries.js", "/desk.js", "/formula_editor.js", "/reporting.js", "/drop.js","/tasks.js","/interchange.js","/repository.js","/drop_forms.js","/failure_flows.js","/webhooks.js","/docker_mods.js","/flux.js","/maintenance.js","/forge.js","/agent_resources.js","/walkthrough.js"):
+            if self.path in ("/graph.js", "/audit.js", "/libraries.js", "/desk.js", "/formula_editor.js", "/reporting.js", "/drop.js","/tasks.js","/interchange.js","/repository.js","/drop_forms.js","/failure_flows.js","/webhooks.js","/docker_mods.js","/draftboard.js","/maintenance.js","/workshop.js","/agent_resources.js","/walkthrough.js"):
                 return self.reply((ROOT / self.path[1:]).read_bytes(), "text/javascript")
             if path.startswith("/events/"):
                 key = unquote(path.removeprefix("/events/"))
@@ -1377,7 +1380,7 @@ class Handler(BaseHTTPRequestHandler):
                     formulas=formula_catalog.snapshot(con) if visible("Flows") else [],
                     deletedFlows=flow_lifecycle.deleted(con) if role != "viewer" and visible("Flows") else [],
                     jobs=jobs, libraries=libraries.snapshot(con) if visible("Libraries") else [],
-                    fluxOutputFolders=flux_output.folders(con) if permissions is None and role != "viewer" and flux.enabled(con) else [],
+                    draftboardOutputFolders=draftboard_output.folders(con) if permissions is None and role != "viewer" and draftboard.enabled(con) else [],
                     webhooks=webhooks.snapshot(con, include_admin=manages("Webhooks")) if visible("Webhooks") else None,
                     failures=failure_flows.snapshot(con, include_admin=manages("Flows"), documents=failure_documents)
                              if visible("Flows") else None,
@@ -1419,7 +1422,7 @@ class Handler(BaseHTTPRequestHandler):
                 if not con.execute("SELECT 1 FROM jobs WHERE id=? AND status='Complete'", (key,)).fetchone():
                     return self.send_error(404)
                 query = self.path.partition("?")[2] if path.startswith("/output-extra/") else None
-                return flux_extras.respond(self, DATA / key, query)
+                return draftboard_extras.respond(self, DATA / key, query)
             if self.path.startswith("/output/"):
                 key = self.path[8:]
                 if libraries.is_replaced(con, key):
@@ -1479,10 +1482,10 @@ class Handler(BaseHTTPRequestHandler):
             name = job_lifecycle.manual_upload_name(name)
         with closing(db()) as con, con:
             formula = self.headers.get("X-Formula")
-            audio_disc = self.headers.get("X-Flux-Audio")
-            video = self.headers.get("X-Flux-Video")
-            target = self.headers.get("X-Flux-Output")
-            nfo_size = self.headers.get("X-Flux-Nfo-Length")
+            audio_disc = self.headers.get("X-Draftboard-Audio")
+            video = self.headers.get("X-Draftboard-Video")
+            target = self.headers.get("X-Draftboard-Output")
+            nfo_size = self.headers.get("X-Draftboard-Nfo-Length")
             inline = audio_disc is not None or video is not None
             if manual and (inline or formula is not None or target is not None or not self.headers.get("X-Flow")):
                 raise ValueError("Select a saved blueprint")
@@ -1517,9 +1520,9 @@ class Handler(BaseHTTPRequestHandler):
                 dvd_nfo.validate_document(document)
                 length -= size
             if audio_disc is not None:
-                flow = server_formulas.flux_snapshot("Audio",unquote(audio_disc,errors="strict"),disc_audio=True)
+                flow = server_formulas.draftboard_snapshot("Audio",unquote(audio_disc,errors="strict"),disc_audio=True)
             elif video is not None:
-                flow = server_formulas.flux_snapshot("Video",unquote(video,errors="strict"))
+                flow = server_formulas.draftboard_snapshot("Video",unquote(video,errors="strict"))
             elif formula:
                 flow = server_formulas.snapshot(con,formula)
             else:
@@ -1544,10 +1547,10 @@ class Handler(BaseHTTPRequestHandler):
                 selection = None
                 if target is not None:
                     con.execute("BEGIN IMMEDIATE")
-                    if not flux.enabled(con):
-                        raise ValueError("Flux is disabled.")
-                    selection = flux_output.choose(con,unquote(target))
-                    flow = (flow[0],flux_output.planned(flow[1], dvd_nfo=document is not None))
+                    if not draftboard.enabled(con):
+                        raise ValueError("Draftboard is disabled.")
+                    selection = draftboard_output.choose(con,unquote(target))
+                    flow = (flow[0],draftboard_output.planned(flow[1], dvd_nfo=document is not None))
                 if manual:
                     con.execute("BEGIN IMMEDIATE")
                     if manual_agent:
@@ -1557,7 +1560,7 @@ class Handler(BaseHTTPRequestHandler):
                 if variables is not None:
                     con.execute("INSERT INTO job_run_variables VALUES(?,?)", (key, variables))
                 if selection:
-                    flux_output.assign(con,key,selection)
+                    draftboard_output.assign(con,key,selection)
                 if manual:
                     job_lifecycle.assign_manual_agent(con, key, manual_agent)
                     self.record_manual_job(con, key, "manually-add")
@@ -1590,9 +1593,9 @@ class Handler(BaseHTTPRequestHandler):
         try:
             if webhooks.handles(self.path):
                 return webhooks.handle(self,db,workflow_variables=public_api.workflow_variables,data=DATA,wake=wake)
-            if self.path.startswith("/flux/"):
+            if self.path.startswith("/draftboard/"):
                 with closing(db()) as con:
-                    return flux.serve(self,con,db,DATA,wake)
+                    return draftboard.serve(self,con,db,DATA,wake)
             if (self.path.startswith("/api/drop-users/") and self.headers.get("Authorization") is not None
                     and not any(header in self.headers for header in ("X-Signature", "X-Timestamp", "X-Nonce"))):
                 with closing(db()) as con, con:
@@ -1628,13 +1631,13 @@ class Handler(BaseHTTPRequestHandler):
                 options = json.loads(unquote(provided, errors="strict")) if provided is not None else None
                 return self.restore_backup(stream=self.rfile, size=int(self.headers.get("Content-Length", "0")),
                                            options=options)
-            if self.path == "/forge-upload":
+            if self.path == "/workshop-upload":
                 if self.actor[1]!="admin":
                     return self.send_error(403)
                 if self.headers.get("Content-Type")!="application/octet-stream":
                     return self.send_error(415)
                 with closing(db()) as con:
-                    config = forge_settings.resolved(con)
+                    config = workshop_settings.resolved(con)
                 size = int(self.headers.get("Content-Length","0"))
                 name = unquote(self.headers.get("X-Filename",""))
                 return self.reply(compute.upload_manual(config,self.rfile,size,name,self.actor[0]),code=201)
@@ -1846,12 +1849,12 @@ class Handler(BaseHTTPRequestHandler):
                     return self.reply(task_scripts.save(con,obj,actor=self.actor,
                                                         address=self.client_address[0],
                                                         audit_parameters={"route":self.path,"operation":"save"}),code=201)
-            if self.path == "/forge-settings":
+            if self.path == "/workshop-settings":
                 action = obj.get("action")
                 with closing(db()) as con:
                     if not (action or obj.get("test") or obj.get("tasks") or obj.get("cancel")):
-                        return self.reply(forge_settings.save(con,obj,self.actor,self.client_address[0]))
-                    config = forge_settings.resolved(con)
+                        return self.reply(workshop_settings.save(con,obj,self.actor,self.client_address[0]))
+                    config = workshop_settings.resolved(con)
                 if action == "settings":
                     return self.reply(compute.task_settings(config),headers={"Cache-Control":"no-store"})
                 if action == "save-task-settings":
@@ -1865,7 +1868,7 @@ class Handler(BaseHTTPRequestHandler):
                 if action == "save-service-options":
                     values = obj.get("values")
                     if not isinstance(values,dict):
-                        raise ValueError("Expected Forge service settings")
+                        raise ValueError("Expected Workshop service settings")
                     return self.reply(compute.service_options(config,values),headers={"Cache-Control":"no-store"})
                 if action == "upload-storage":
                     return self.reply(compute.upload_storage(config,cursor=obj.get("cursor")),
@@ -1875,7 +1878,7 @@ class Handler(BaseHTTPRequestHandler):
                                       headers={"Cache-Control":"no-store"})
                 if action == "delete-upload":
                     if not isinstance(obj.get("id"),str):
-                        raise ValueError("Choose a Forge upload")
+                        raise ValueError("Choose a Workshop upload")
                     return self.reply(compute.delete_uploads(config,obj["id"]))
                 if action == "delete-all-uploads":
                     return self.reply(compute.delete_uploads(config))
@@ -1910,7 +1913,7 @@ class Handler(BaseHTTPRequestHandler):
                     return self.reply(compute.recent(config),headers={"Cache-Control":"no-store"})
                 if isinstance(obj.get("cancel"),str):
                     return self.reply(compute.cancel(config,obj["cancel"]))
-                raise ValueError("Unknown Forge action")
+                raise ValueError("Unknown Workshop action")
             if self.path == "/server-database-settings":
                 if self.actor[1] != "admin":
                     return self.send_error(403)
@@ -1987,9 +1990,9 @@ class Handler(BaseHTTPRequestHandler):
                                      report_title=report_schedules.report_title(obj["report"])) != 1:
                     raise ValueError("Report email delivery failed")
                 return self.reply({"sent":True})
-            if self.path == "/flux-settings":
+            if self.path == "/draftboard-settings":
                 with closing(db()) as con:
-                    return self.reply(flux.configure(con,obj,self.actor,self.client_address[0],data=DATA))
+                    return self.reply(draftboard.configure(con,obj,self.actor,self.client_address[0],data=DATA))
             if self.path == "/docker-mods":
                 actor, ip = self.actor, self.client_address[0]
                 action = obj.get("action")
@@ -2428,7 +2431,7 @@ if __name__ == "__main__":
         threading.Thread(target=watch_mods, name="docker-mods", daemon=True).start()
     Handler.filedrop_server = portal
     server_updates.confirm_start(Path(__file__).resolve())
-    flux.start(db, DATA)
+    draftboard.start(db, DATA)
     tasks.start(db,wake,data=DATA)
     failure_flows.start(db, DATA)
     reporting.start_backfill(db,DATA)

@@ -135,9 +135,9 @@ class ConditionalDeliveryTests(unittest.TestCase):
         target = self.root / "output"
         target.mkdir()
         source = watch / "track.mp3"
-        for flux in (False, True):
-            with self.subTest(flux=flux):
-                job = self.root / str(flux)
+        for draftboard in (False, True):
+            with self.subTest(draftboard=draftboard):
+                job = self.root / str(draftboard)
                 job.mkdir()
                 source.write_bytes(b"track")
                 (job / "input").write_bytes(source.read_bytes())
@@ -147,8 +147,8 @@ class ConditionalDeliveryTests(unittest.TestCase):
                                                   {"id":"observe","native":"log.write",
                                                    "model":{"message":"After {file.path}"}, "ports":{"1":None}}]}
                 context = {"libraryFile.Name":str(source)}
-                if flux:
-                    context["FluxFile"] = True
+                if draftboard:
+                    context["DraftboardFile"] = True
                 else:
                     context.update(LibraryOutputPath=str(target), RenamePattern="renamed.mp3")
                 with patch.dict(os.environ, NOCTIFLUX_NATIVE_PATH_MAP=json.dumps({str(self.root):str(self.root)})):
@@ -156,10 +156,10 @@ class ConditionalDeliveryTests(unittest.TestCase):
                     result = runner.run_with_outcome(steps, source.name, job, str(source),
                                                      lambda *args:None, facts, library_context=context,
                                                      on_log=lambda key,line:logs.append(line))
-                output = target / (source.name if flux else "renamed.mp3")
+                output = target / (source.name if draftboard else "renamed.mp3")
                 self.assertTrue(any("After "+str(output) in line for line in logs), logs)
                 self.assertEqual(output.read_bytes(), b"track")
-                self.assertEqual(source.exists(), not flux)
+                self.assertEqual(source.exists(), not draftboard)
                 self.assertFalse(result.library_output)
 
     def test_renamed_replacement_preserves_library_relative_folder(self):

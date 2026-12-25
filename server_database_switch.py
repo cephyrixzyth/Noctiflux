@@ -15,7 +15,7 @@ from uuid import uuid4
 import audit_log
 from backup import SERVER_SELECTION_DIRECTORY
 import credential_store
-from forge_db import postgres_parameters
+from workshop_db import postgres_parameters
 import maintenance
 import server_backups
 import server_database

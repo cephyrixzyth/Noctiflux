@@ -96,7 +96,7 @@ WITH facts AS (
            l.enabled AS watched_library_enabled,
            h.ready, h.target, wra.targeted AS workflow_reprocess,
            CASE WHEN {manual_path_source} THEN 1 ELSE 0 END AS manual_path_source,
-           CASE WHEN l.id IS NULL AND (s.job IS NOT NULL OR EXISTS(SELECT 1 FROM flux_jobs x WHERE x.job=j.id))
+           CASE WHEN l.id IS NULL AND (s.job IS NOT NULL OR EXISTS(SELECT 1 FROM draftboard_jobs x WHERE x.job=j.id))
                 THEN 1 ELSE 0 END AS unmanaged_source,
            EXISTS(SELECT 1 FROM file_thumbnails t WHERE t.job=j.id) AS thumbnail,
            EXISTS(SELECT 1 FROM drop_submissions x WHERE x.job=j.id) AS filedrop,

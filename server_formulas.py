@@ -9,7 +9,7 @@ from native_files import leaf
 from native_variables import expand, format_value
 
 SUPPORTED_MEDIA = ("Audio", "Image")
-FLUX_AUDIO_TAGS = ("Title", "AlbumArtist", "Artist", "CoverArt", "Album", "Track", "Disc", "Year", "Genres")
+DRAFTBOARD_AUDIO_TAGS = ("Title", "AlbumArtist", "Artist", "CoverArt", "Album", "Track", "Disc", "Year", "Genres")
 
 
 def server_ready(doc):
@@ -34,7 +34,7 @@ TOP_LEVEL_FIELDS = {
 }
 
 
-def flux_snapshot(media, source, *, disc_audio=False):
+def draftboard_snapshot(media, source, *, disc_audio=False):
     try:
         raw = json.loads(source)
         if not isinstance(raw, dict):
@@ -57,7 +57,7 @@ def flux_snapshot(media, source, *, disc_audio=False):
                           for key in ("EmbyBif", "JellyfinTrickplay")}
         if any(type(setting) is not bool for setting in data["Extras"].values()):
             raise ValueError("Choose thumbnail options as on or off.")
-    document = {"Name": "Flux " + media, "MediaType": media, "Data": data, "FluxUpload": True}
+    document = {"Name": "Draftboard " + media, "MediaType": media, "Data": data, "DraftboardUpload": True}
     if disc_audio:
         cover = values.get("preserveartwork",False)
         if type(cover) is not bool:
@@ -97,7 +97,7 @@ def compile_document(doc):
         step(media.AUDIO_FILE,{"DiscMetadata":True} if doc.get("DiscAudio") else {},1)
         step(media.AUDIO_CONVERT,model,2)
         if data.get("NormalizeTags"):
-            tags = FLUX_AUDIO_TAGS if doc.get("FluxUpload") and not doc.get("DiscAudio") else media.KEEP_TAGS
+            tags = DRAFTBOARD_AUDIO_TAGS if doc.get("DraftboardUpload") and not doc.get("DiscAudio") else media.KEEP_TAGS
             step(media.TAG_NORMALIZER, {"use_common": False, "tags_to_keep": list(tags)}, 2)
     elif media_type == "Image":
         fmt = str(data.get("Format") or "Jpeg").lower()
@@ -135,7 +135,7 @@ def compile_document(doc):
 
 
 def output_path(doc, variables, name):
-    if doc.get("FluxUpload") and not doc.get("DiscAudio"):
+    if doc.get("DraftboardUpload") and not doc.get("DiscAudio"):
         return "", name
     data = doc["Data"]
     pattern = data.get("RenamePattern") if doc["MediaType"] == "Audio" else None
@@ -161,6 +161,6 @@ def output_path(doc, variables, name):
     if not parts:
         return "", name
     extension = Path(name).suffix
-    if doc.get("FluxUpload") and extension and not parts[-1].lower().endswith(extension.lower()):
+    if doc.get("DraftboardUpload") and extension and not parts[-1].lower().endswith(extension.lower()):
         parts[-1] += extension
     return "/".join(parts[:-1]), parts[-1]

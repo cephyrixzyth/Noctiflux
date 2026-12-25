@@ -15,7 +15,7 @@ from urllib.parse import urlsplit
 
 import agents
 import folder_input
-import flux_output
+import draftboard_output
 import libraries
 import library_inputs
 import native_files
@@ -24,10 +24,10 @@ import native_files
 MANUAL_UPLOAD_NAMES_TABLE = "manual_upload_names"
 MANUAL_UPLOAD_NAMES_SCHEMA = """CREATE TABLE manual_upload_names(
     job TEXT PRIMARY KEY, exact_key TEXT NOT NULL, folded_key TEXT NOT NULL)"""
-FLUX_RECEIPT_SCHEMAS = (
-    ("flux_publications", """CREATE TABLE flux_publications(
+DRAFTBOARD_RECEIPT_SCHEMAS = (
+    ("draftboard_publications", """CREATE TABLE draftboard_publications(
         job TEXT PRIMARY KEY, name TEXT NOT NULL, bytes INTEGER NOT NULL, pending_input TEXT)"""),
-    ("flux_expired_storage", """CREATE TABLE flux_expired_storage(
+    ("draftboard_expired_storage", """CREATE TABLE draftboard_expired_storage(
         job TEXT PRIMARY KEY, pending INTEGER NOT NULL)"""),
 )
 
@@ -37,8 +37,8 @@ JOB_ASSOCIATIONS = (
     ("library_files", "job_id"), ("library_queue", "job_id"),
     ("library_delivery", "job_id"), ("library_output_policy", "job"),
     ("job_controls", "job"), ("reprocess_queue", "job"), ("leases", "job"),
-    ("drop_owners", "job"), ("flux_jobs", "job"), ("flux_delivery", "job"), ("replacement_rechecks", "job"),
-    ("flux_publications", "job"), ("flux_expired_storage", "job"), ("report_elements", "job"), ("report_backfill", "job"),
+    ("drop_owners", "job"), ("draftboard_jobs", "job"), ("draftboard_delivery", "job"), ("replacement_rechecks", "job"),
+    ("draftboard_publications", "job"), ("draftboard_expired_storage", "job"), ("report_elements", "job"), ("report_backfill", "job"),
 )
 
 
@@ -50,15 +50,15 @@ def setup(con):
     con.execute("CREATE TABLE IF NOT EXISTS retired_job_snapshots(job TEXT PRIMARY KEY)")
     con.execute("""CREATE TABLE IF NOT EXISTS replacement_rechecks(
         job TEXT PRIMARY KEY, part TEXT NOT NULL, signature TEXT NOT NULL)""")
-    flux_output.setup(con)
-    con.execute("""CREATE TABLE IF NOT EXISTS flux_jobs(
+    draftboard_output.setup(con)
+    con.execute("""CREATE TABLE IF NOT EXISTS draftboard_jobs(
         job TEXT PRIMARY KEY, client TEXT NOT NULL, upload TEXT NOT NULL, media TEXT NOT NULL, folder TEXT NOT NULL DEFAULT '',
         UNIQUE(client,upload))""")
-    setup_flux_receipts(con)
+    setup_draftboard_receipts(con)
 
 
-def setup_flux_receipts(con):
-    for _, schema in FLUX_RECEIPT_SCHEMAS:
+def setup_draftboard_receipts(con):
+    for _, schema in DRAFTBOARD_RECEIPT_SCHEMAS:
         con.execute(schema.replace("CREATE TABLE ", "CREATE TABLE IF NOT EXISTS ", 1))
 
 

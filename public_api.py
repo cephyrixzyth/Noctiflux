@@ -389,7 +389,7 @@ def help_page(handler):
     from docker_mod_api import ROUTES as DOCKER_MOD_ROUTES
     from public_workflows import BLUEPRINT_ROUTES
     from library_api import ROUTES as LIBRARY_ROUTES
-    endpoints = ["GET /api/status", "GET /api/flux", *BLUEPRINT_ROUTES, *LIBRARY_ROUTES, *FILE_ROUTES, *AGENT_ROUTES, *RESOURCE_ROUTES, *TASK_ROUTES, *SCRIPT_ROUTES, *STATISTIC_ROUTES, *METADATA_ROUTES, *DROP_USER_ROUTES, *SYSTEM_ROUTES, *DOCKER_MOD_ROUTES]
+    endpoints = ["GET /api/status", "GET /api/draftboard", *BLUEPRINT_ROUTES, *LIBRARY_ROUTES, *FILE_ROUTES, *AGENT_ROUTES, *RESOURCE_ROUTES, *TASK_ROUTES, *SCRIPT_ROUTES, *STATISTIC_ROUTES, *METADATA_ROUTES, *DROP_USER_ROUTES, *SYSTEM_ROUTES, *DOCKER_MOD_ROUTES]
     endpoints.extend(collection_routes())
     if "application/json" in handler.headers.get("Accept", ""):
         return handler.reply({"endpoints": endpoints, "authentication": "HMAC-SHA256"})
@@ -486,9 +486,9 @@ def serve(handler, con, *, data=None, wake=None, refresh_runners=None, sync_mods
         return handler.reply(b"", kind=None, code=404)
     if handler.command == "GET" and path == "/api/status":
         return handler.reply(status(con, data))
-    if handler.command == "GET" and path == "/api/flux":
-        import flux
-        return handler.reply(flux.settings(con),headers=flux.NO_STORE)
+    if handler.command == "GET" and path == "/api/draftboard":
+        import draftboard
+        return handler.reply(draftboard.settings(con),headers=draftboard.NO_STORE)
     kind, _, suffix = path.removeprefix("/api/").partition("/")
     if kind == "drop-users":
         import drop_user_api

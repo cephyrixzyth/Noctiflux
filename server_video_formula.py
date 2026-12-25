@@ -92,7 +92,7 @@ def codec_name(value):
     return "h264" if re.search("avc|264",value) else value
 
 
-def subtitle_stages(data, variables, titles, *, flux_upload=False):
+def subtitle_stages(data, variables, titles, *, draftboard_upload=False):
     settings = data["Subtitle"]
     mode = str(settings.get("ProcessMode","Copy")).lower()
     if mode in ("remove","2","3"):
@@ -102,8 +102,8 @@ def subtitle_stages(data, variables, titles, *, flux_upload=False):
     has_compute = compute.configured()
     requires_ocr = settings.get("RequireImageOcr") is True
     plan = variables[builder.STATE]
-    if flux_upload and not requires_ocr:
-        # The pinned Flux runner extracts image subtitles through the SUP muxer.
+    if draftboard_upload and not requires_ocr:
+        # The pinned Draftboard runner extracts image subtitles through the SUP muxer.
         plan["bitmap_subtitle_container"] = "sup"
 
     def has_bitmap_subtitles():
@@ -111,14 +111,14 @@ def subtitle_stages(data, variables, titles, *, flux_upload=False):
                    for track in plan["streams"])
 
     if requires_ocr and not has_compute and has_bitmap_subtitles():
-        raise ValueError("Configure Forge to convert DVD bitmap subtitles to text.")
+        raise ValueError("Configure the Workshop to convert DVD bitmap subtitles to text.")
     if has_compute:
         yield builder.SUBTITLE_LANGUAGE, {}
     yield builder.LANGUAGE, {"stream_type":"Subtitle","language":data.get("DefaultLanguage","")}
     languages = settings.get("Languages") or []
     if not settings.get("CopySubtitles"):
-        # Remote Flux uses the basic subtitle route when generation is off.
-        use_resolver = settings.get("GenerateIfMissing") or (languages and not flux_upload)
+        # Remote Draftboard uses the basic subtitle route when generation is off.
+        use_resolver = settings.get("GenerateIfMissing") or (languages and not draftboard_upload)
         if has_compute and use_resolver:
             model = {"languages":languages,"remove_others":True,
                      "convert_image_subtitles":bool(settings.get("ConvertImageSubtitles"))}
@@ -138,13 +138,13 @@ def subtitle_stages(data, variables, titles, *, flux_upload=False):
         else:
             if languages:
                 yield builder.REMOVE, {"stream_type":"Subtitle","languages":languages,"not_matching":True}
-            elif flux_upload and not requires_ocr:
+            elif draftboard_upload and not requires_ocr:
                 yield builder.TRACK_REMOVER, {"stream_type":"Subtitle","custom_track_selection":False,
                                               "track_selection_options":[]}
             if has_compute and settings.get("ConvertImageSubtitles"):
                 yield builder.IMAGE_SUBTITLE, {"convert_all":True}
     if requires_ocr and has_bitmap_subtitles():
-        raise ValueError("Forge could not convert the selected DVD bitmap subtitles.")
+        raise ValueError("The Workshop could not convert the selected DVD bitmap subtitles.")
     variables["SetSubtitleTitleFormat"] = settings.get("TitleFormat")
     yield builder.TITLES, {**titles,"stream_type":"Subtitle"}
 
@@ -209,17 +209,17 @@ def limit_size(profile, variables, duration, audio_bytes, subtitle_bytes):
             break
         level -= 1
         # The retry element has its own HEVC and balanced-mode defaults.
-        if plan.get("flux_video_formula") and not optimized:
-            plan["flux_retry_sample"] = plan["working_path"]
+        if plan.get("draftboard_video_formula") and not optimized:
+            plan["draftboard_retry_sample"] = plan["working_path"]
         try:
             yield builder.OPTIMIZED, {**optimize_model({}),"quality":level}
         finally:
-            plan.pop("flux_retry_sample", None)
+            plan.pop("draftboard_retry_sample", None)
         value = variables.get("OptimizedValue")
         if value and value in tried:
             continue
         yield builder.EXECUTOR, EXECUTE
-        if plan.get("flux_video_formula"):
+        if plan.get("draftboard_video_formula"):
             # A new retry renders once and advances directly to the original-size comparison.
             break
 
@@ -228,7 +228,7 @@ def limit_size(profile, variables, duration, audio_bytes, subtitle_bytes):
     if current <= original or not optimized:
         return
     strategy = str(profile.get("LargerFileStrategy", "Accept")).lower()
-    if plan.get("flux_video_formula"):
+    if plan.get("draftboard_video_formula"):
         strategy = {"0": "accept", "1": "targetbitrate", "2": "remuxvideo", "3": "keeporiginal"}.get(strategy, strategy)
     if "original" in strategy:
         yield ORIGINAL_FILE, {}
@@ -245,7 +245,7 @@ def limit_size(profile, variables, duration, audio_bytes, subtitle_bytes):
         yield builder.EXECUTOR, EXECUTE
 
 
-def stages(data, variables, *, flux_upload=False):
+def stages(data, variables, *, draftboard_upload=False):
     reason = unsupported(data)
     if reason:
         raise ValueError(reason)
@@ -257,8 +257,8 @@ def stages(data, variables, *, flux_upload=False):
         yield native_tmdb.TV, {"use_folder_name":True}
     yield builder.START, {}
     plan = variables[builder.STATE]
-    if flux_upload:
-        plan["flux_video_formula"] = True
+    if draftboard_upload:
+        plan["draftboard_video_formula"] = True
     video = next((s for s in plan["streams"] if s["kind"]=="video" and not s["picture"]),None)
     if video is None:
         raise ValueError("Video formula requires a video stream")
@@ -281,11 +281,11 @@ def stages(data, variables, *, flux_upload=False):
     titles = {"format":"lang / codec / channels","separator":" / ","commentary_format":"Commentary"}
     variables["SetAudioTitleFormat"] = audio.get("TitleFormat")
     yield builder.TITLES, {**titles,"stream_type":"Audio"}
-    yield from subtitle_stages(data,variables,titles,flux_upload=flux_upload)
+    yield from subtitle_stages(data,variables,titles,draftboard_upload=draftboard_upload)
     profile = choose_profile(data["Video"],video["width"],video["height"])
     check_size = profile is not None and profile.get("UseMaxHourlySize") is True
     if profile is not None:
-        if flux_upload:
+        if draftboard_upload:
             method = str(profile.get("EncodingMethod", "Optimized"))
             bitrate_mode = str(profile.get("BitrateMode", "Fixed"))
             profile = {**profile, "EncodingMethod": {"0": "Quality", "1": "Bitrate", "2": "Optimized"}.get(method, method),
@@ -317,7 +317,7 @@ def stages(data, variables, *, flux_upload=False):
                                   original_audio,[s for s in plan["streams"] if s["kind"]=="subtitle"])
             kbps = math.floor(video["bitrate"] / 1000 + .5)
             compatible = codec_name(video["codec"]).split()[0] == codec.split()[0]
-            filters = video.get("crop") or video.get("scaling") or (not flux_upload and video.get("fps_filter"))
+            filters = video.get("crop") or video.get("scaling") or (not draftboard_upload and video.get("fps_filter"))
             if filters or not compatible or not 0 < kbps <= math.floor(rate * 1.1 + .5):
                 yield builder.VIDEO, {"codec":codec,"encoder":encoder,"bitrate":rate}
             else:
@@ -336,9 +336,9 @@ def stages(data, variables, *, flux_upload=False):
         yield from limit_size(profile,variables,duration,*companion_sizes(duration,original_audio,subtitles))
 
 
-def execution_plans(data, variables, *, flux_upload=False):
+def execution_plans(data, variables, *, draftboard_upload=False):
     from interchange import NATIVE_TYPES
-    for index,(kind,model) in enumerate(stages(data,variables,flux_upload=flux_upload),1):
+    for index,(kind,model) in enumerate(stages(data,variables,draftboard_upload=draftboard_upload),1):
         key = str(index)
         if isinstance(kind,RemuxOriginalVideo):
             node = {"id":key,"op":kind,"next":None}

@@ -910,28 +910,28 @@ def generate_subtitles(plan,model,*,reference_audio=None,log=None):
         if log:
             log(f"Info: {reason}")
     with tempfile.TemporaryDirectory() as folder:
-        has_forge = compute.configured()
+        has_workshop = compute.configured()
         extract = ["ffmpeg", "-nostdin", "-v", "error", *INPUT_OPTIONS, "-i", plan["path"],
                    "-map", f'0:{audio["index"]}']
         source = Path(folder) / "source.wav"
-        if reference_audio is not None and has_forge:
+        if reference_audio is not None and has_workshop:
             unmodified = source.with_suffix(".mka")
             try:
                 subtitle_ops.run([*extract, "-c:a", "copy", unmodified])
                 source = unmodified
             except ValueError:
                 if log:
-                    log("Warning: Could not copy the reference audio. Preparing PCM audio for Forge.")
+                    log("Warning: Could not copy the reference audio. Preparing PCM audio for Workshop.")
         if source.suffix == ".wav":
             subtitle_ops.run([*extract, "-ar", "16000", "-ac", "1", "-c:a", "pcm_s16le", source])
         options = {"forced_language":language} if model.get("force_subtitles") else {}
-        if has_forge:
+        if has_workshop:
             raw = str(language).strip().lower()
             target = {
                 "en":"eng", "fr":"fra", "fre":"fra", "de":"deu", "ger":"deu",
                 "es":"spa", "it":"ita", "ru":"rus",
             }.get(raw, raw)
-            # The resolver translates its master transcript in a separate Forge task.
+            # The resolver translates its master transcript in a separate Workshop task.
             options.update(full_subtitles=model.get("full_subtitles",True),
                            target_language=None if reference_audio is not None else target)
             result = compute.request("subtitle-speech",options,source)
@@ -1178,12 +1178,12 @@ def resolve_subtitles(plan, model, log=None):
         active_forced.add(language)
         changed = True
     delayed_webvtt = set()
-    has_forge = compute.configured()
+    has_workshop = compute.configured()
     for track in list(plan["streams"]):
         codec = (track.get("codec") or "").lower()
         if track["kind"] != "subtitle" or not requested_track(track) or codec not in ("", "webvtt", "none"):
             continue
-        if has_forge and codec == "webvtt":
+        if has_workshop and codec == "webvtt":
             delayed_webvtt.add(id(track))
             continue
         changed |= convert_resolver_text_track(plan, track)
@@ -1568,7 +1568,7 @@ BITMAP_CONTAINERS = {"hdmv_pgs_subtitle":"sup","dvd_subtitle":"mkv","dvdsub":"mk
                      "dvb_subtitle":"mkv","dvbsub":"mkv","xsub":"avi"}
 
 
-FORGE_BITMAP_LANGUAGE_ALIASES = {
+WORKSHOP_BITMAP_LANGUAGE_ALIASES = {
     "en": "eng", "es": "spa", "de": "deu", "ger": "deu", "fr": "fra", "fre": "fra",
     "it": "ita", "ru": "rus", "pt": "por",
 }
@@ -1584,7 +1584,7 @@ def bitmap_subtitle_text(plan,stream,root):
     subtitle_ops.run(["ffmpeg","-y","-nostdin","-v","error","-copyts",*options,"-i",source,
                       "-map",mapping,"-c:s","copy",bitmap])
     language = (stream.get("lang") or "").strip().lower() or "eng"
-    hint = FORGE_BITMAP_LANGUAGE_ALIASES.get(language, language)
+    hint = WORKSHOP_BITMAP_LANGUAGE_ALIASES.get(language, language)
     result = (compute.request("subtitle-pgs",{"language":hint},bitmap) if compute.configured()
               else subtitle_ops.process("subtitle-pgs",bitmap))
     return result["srt"]
@@ -1708,7 +1708,7 @@ def detect_audio_languages(plan, model, log=None):
 def detect_subtitle_languages(plan,log=None):
     import subtitle_ops
     updated = 0
-    identified = {} if plan.get("flux_video_formula") and compute.configured() else None
+    identified = {} if plan.get("draftboard_video_formula") and compute.configured() else None
     tracks = [s for s in plan["streams"] if s["kind"] == "subtitle"]
     if not tracks:
         if log:
@@ -2314,8 +2314,8 @@ def normalize(plan,model,*,tracks=None,variables=None,seek=0):
                 fields={"measured_I":"input_i","measured_LRA":"input_lra","measured_TP":"input_tp",
                         "measured_thresh":"input_thresh","offset":"target_offset"}
                 values={k:float(observed[v]) for k,v in fields.items()}
-                if forge_filter := observed.get("filter"):
-                    filter_ = forge_filter
+                if workshop_filter := observed.get("filter"):
+                    filter_ = workshop_filter
                 elif all(math.isfinite(v) for v in values.values()):
                     linear = "true" if observed.get("linear") is True else "false"
                     filter_+=f":print_format=summary:linear={linear}"+"".join(f":{k}={v}" for k,v in values.items())
@@ -4598,7 +4598,7 @@ def _prepare(kind,model,path,name,variables,*,provenance=None,log=None,cancelled
                 text = str(override).lower()
                 selected = next((value for value, key in zip(widths, ("1440", "4k", "1080", "720", "sd"))
                                  if key in text), None)
-                if plan.get("flux_video_formula") and selected is None:
+                if plan.get("draftboard_video_formula") and selected is None:
                     selected = {"1": 854, "2": 1280, "3": 1920, "4": 2560, "5": 3840}.get(text)
                 if selected is None:
                     if log:
@@ -4613,7 +4613,7 @@ def _prepare(kind,model,path,name,variables,*,provenance=None,log=None,cancelled
                         return 2, None
                 elif selected is not None and named_video_resolution(width, height) == resolution_labels[widths.index(selected)]:
                     return 2, None
-            if plan.get("flux_video_formula") and selected and width > 0 and height > 0:
+            if plan.get("draftboard_video_formula") and selected and width > 0 and height > 0:
                 cropped = re.match(r"crop=([1-9][0-9]*):([1-9][0-9]*)(?::|$)", video.get("crop") or "")
                 if cropped:
                     width, height = (int(value) for value in cropped.groups())
