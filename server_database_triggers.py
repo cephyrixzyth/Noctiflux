@@ -31,6 +31,7 @@ def bundled_database(*, initial_account=False):
         env.pop("NOCTIFLUX_SERVER_DATABASE", None)
         if not initial_account:
             env.pop("NOCTIFLUX_ADMIN_PASSWORD", None)
+            env.pop("NOCTIFLUX_ADMIN_USER", None)
         try:
             subprocess.run([sys.executable, "-c", "import app; app.setup()"],
                            cwd=root, env=env, capture_output=True, timeout=60, check=True)
