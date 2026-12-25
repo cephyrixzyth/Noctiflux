@@ -63,8 +63,8 @@
                 'Integrations': 'settings for the services blueprints can use',
                 'Media connections': 'media servers and managers such as Plex, Emby, Radarr and Sonarr',
                 'Email settings': 'the mail server for messages and password resets',
-                'Flux connections': 'Flux desktop apps allowed to connect',
-                'Forge': 'a separate compute service for heavy work such as quality scoring'}],
+                'Draftboard connections': 'desktop apps that send files here from another computer',
+                'Workshop': 'a separate service for heavy work such as quality scoring'}],
             ['Shared values', {
                 'Variables': 'values that any blueprint can use',
                 'Tags': 'labels for sorting files and blueprints'}],

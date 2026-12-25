@@ -17,7 +17,7 @@ import server_restore
 
 
 TABLE = "server_schema_version"
-GENERATION = 2
+GENERATION = 3
 STARTUP_COPY = "sqlite-startup.zip"
 SCHEMA = (f"CREATE TABLE {TABLE}(id INTEGER PRIMARY KEY CHECK(id=1), version TEXT NOT NULL, "
           "generation INTEGER NOT NULL)")

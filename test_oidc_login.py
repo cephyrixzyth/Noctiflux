@@ -151,11 +151,11 @@ class OidcHTTPTests(unittest.TestCase):
         oidc.forget(self.con, renewed.removeprefix("hf_session="))
         self.assertEqual(self.con.execute("SELECT COUNT(*) FROM console_session_lifetimes").fetchone(), (0,))
 
-    def test_flux_authorization_resumes_after_oidc_callback(self):
-        import flux
+    def test_draftboard_authorization_resumes_after_oidc_callback(self):
+        import draftboard
 
         params = {"redirect_uri": ["http://localhost:47892/callback/"], "client_id": ["oidc-fixture"]}
-        continuation = flux.continuation_path(params)
+        continuation = draftboard.continuation_path(params)
         start = "/oidc/login?" + urlencode({"continue": continuation})
         request,_ = self.begin(path=start)
         oidc.handle(request,self.con)

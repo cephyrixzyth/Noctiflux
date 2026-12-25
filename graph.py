@@ -1452,7 +1452,7 @@ def iterate(steps, get_name, get_path, source_name=None, on_node=None, on_error=
     plugin_names = context.pop("scriptPluginNames", None)
     context.pop("agentUid", None)
     variables.update(context.pop("agentVariables", {}))
-    from native_convert import FLUX_AUDIO_FORMULA, FLUX_IMAGE_CONVERTER, configured_image_converter
+    from native_convert import DRAFTBOARD_AUDIO_FORMULA, DRAFTBOARD_IMAGE_CONVERTER, configured_image_converter
     from native_builder import COMSKIP_TOOLS, COMSKIP_TOOL_NAMES
 
     image_converter = configured_image_converter(variables)
@@ -1598,14 +1598,14 @@ def iterate(steps, get_name, get_path, source_name=None, on_node=None, on_error=
     try:
         original_name, original_path = str(source_name or get_name()), get_path()
         doc = steps.get("formulaDocument") if isinstance(steps,dict) else None
-        if doc and doc.get("FluxUpload"):
+        if doc and doc.get("DraftboardUpload"):
             if image_converter and doc.get("MediaType") == "Image":
-                variables[FLUX_IMAGE_CONVERTER] = image_converter
+                variables[DRAFTBOARD_IMAGE_CONVERTER] = image_converter
             elif doc.get("MediaType") == "Audio" and not doc.get("DiscAudio"):
-                variables[FLUX_AUDIO_FORMULA] = True
+                variables[DRAFTBOARD_AUDIO_FORMULA] = True
         if doc and doc.get("MediaType") == "Video":
             from server_video_formula import execution_plans
-            sequences = execution_plans(doc["Data"], variables, flux_upload=bool(doc.get("FluxUpload")))
+            sequences = execution_plans(doc["Data"], variables, draftboard_upload=bool(doc.get("DraftboardUpload")))
         else:
             sequences = (steps,)
         for sequence in sequences:
@@ -1621,7 +1621,7 @@ def iterate(steps, get_name, get_path, source_name=None, on_node=None, on_error=
         if on_formula_output and isinstance(steps,dict) and "formulaDocument" in steps:
             from server_formulas import output_path
             formula = steps["formulaDocument"]
-            if formula.get("FluxUpload") or library_uid and str(library_uid) != "22222222-2222-2222-2222-222222222222":
+            if formula.get("DraftboardUpload") or library_uid and str(library_uid) != "22222222-2222-2222-2222-222222222222":
                 on_formula_output(*output_path(formula,variables,get_name()))
             else:
                 on_formula_output("",get_name())
@@ -2791,7 +2791,7 @@ def _run_native(node, name, path, original, original_name, source_name, variable
         item_source = variables.get(_ITERATOR_OUTPUT_SOURCE) if uses_fallback else None
         def variable(name):
             return next((v for k, v in variables.items() if isinstance(k, str) and k.casefold() == name), None)
-        flux_enabled = False
+        draftboard_enabled = False
         continues = caller_continues or node["ports"].get("1") is not None
         published = variables.get(native_files.PUBLISHED_WORKING)
         continues_publication = bool(published and published[0] == path)
@@ -2806,9 +2806,9 @@ def _run_native(node, name, path, original, original_name, source_name, variable
             variables[_ORIGINAL_WORKING] = False
             variables.pop(_WORKING_IDENTITY, None)
         if uses_fallback:
-            flux = variable("fluxfile")
-            flux_enabled = flux != 0 if isinstance(flux, (int, float)) else str(flux).strip().lower() in ("true", "1", "yes", "on")
-            if flux_enabled:
+            draftboard = variable("draftboardfile")
+            draftboard_enabled = draftboard != 0 if isinstance(draftboard, (int, float)) else str(draftboard).strip().lower() in ("true", "1", "yes", "on")
+            if draftboard_enabled:
                 directory = str(Path(original_name).parent).replace("/input", "/output").replace("\\input", "\\output")
                 options = {"OutputDestination":directory, "AlwaysMove":True, "OnCompletion":1}
                 log_output("Info: Original File: " + original_name)
@@ -2821,7 +2821,7 @@ def _run_native(node, name, path, original, original_name, source_name, variable
                     return 1
                 options = {"OutputDestination":str(destination)}
         from native_variables import expand
-        pattern = None if flux_enabled else variable("renamepattern")
+        pattern = None if draftboard_enabled else variable("renamepattern")
         renamed = ""
         absolute_rename = False
         if pattern is not None:

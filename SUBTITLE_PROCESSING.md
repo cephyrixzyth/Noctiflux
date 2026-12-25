@@ -20,7 +20,7 @@ mkdir -p "$HOME/.local/share/noctiflux/tools"
 xcrun clang -fobjc-arc -framework Foundation -framework Vision -framework NaturalLanguage subtitle_macos.m -o "$HOME/.local/share/noctiflux/tools/subtitle-macos"
 ```
 
-Use `NOCTIFLUX_SUBTITLE_MACOS` for an alternate OCR helper path. Text language identification runs offline with the bundled FastText model on 64-bit macOS, Linux, and Windows. The local operation reports the language and confidence, or `und` when the detector has insufficient confidence. A Forge Subtitle Identification task returns the language code on success and reports an identification failure for unclassified subtitles.
+Use `NOCTIFLUX_SUBTITLE_MACOS` for an alternate OCR helper path. Text language identification runs offline with the bundled FastText model on 64-bit macOS, Linux, and Windows. The local operation reports the language and confidence, or `und` when the detector has insufficient confidence. A Workshop Subtitle Identification task returns the language code on success and reports an identification failure for unclassified subtitles.
 
 The PGS reader supports single, uncropped subtitle objects with explicit display start and end times. Compound objects, cropped compositions, DVD VobSub and burned-in captions are outside current coverage.
 

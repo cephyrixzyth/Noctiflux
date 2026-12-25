@@ -12,8 +12,9 @@ from uuid import uuid4
 
 import backup
 import credential_store
+import former_names
 from failure_flows import SCRATCH_CLEANUP_PREDICATE
-from forge_db import connection_fields, postgres_parameters
+from workshop_db import connection_fields, postgres_parameters
 import server_database_audit
 import server_database_triggers
 
@@ -239,7 +240,7 @@ def connect_postgres(config, setting):
     try:
         import psycopg
     except ImportError:
-        raise ValueError("Install requirements-forge-postgres.txt and libpq for PostgreSQL support") from None
+        raise ValueError("Install requirements-workshop-postgres.txt and libpq for PostgreSQL support") from None
     try:
         return psycopg.connect(dsn, **options)
     except psycopg.Error as error:
@@ -423,13 +424,13 @@ def migrate_runtime_storage(con, manifest, create, *, drop_default_index):
                            MISSING_OUTPUT_SCHEMA, MISSING_OUTPUT_TABLE, MISSING_OUTPUT_TRIGGERS)
     from queue_controls import (REPROCESS_ATTEMPTS_SCHEMA, REPROCESS_ATTEMPTS_TABLE,
                                 REPROCESS_ATTEMPTS_TRIGGERS, STATUS_EDIT_TRIGGERS)
-    import flux
-    from job_lifecycle import (FLUX_RECEIPT_SCHEMAS, MANUAL_UPLOAD_NAMES_TABLE, MANUAL_UPLOAD_NAMES_SCHEMA,
+    import draftboard
+    from job_lifecycle import (DRAFTBOARD_RECEIPT_SCHEMAS, MANUAL_UPLOAD_NAMES_TABLE, MANUAL_UPLOAD_NAMES_SCHEMA,
                                backfill_manual_upload_names)
 
     entries = manifest["schema"]
     existing = {name for kind, name, _, _ in entries if kind == "table"}
-    storage = (*FLUX_RECEIPT_SCHEMAS, *flux.STORAGE_SCHEMAS,
+    storage = (*DRAFTBOARD_RECEIPT_SCHEMAS, *draftboard.STORAGE_SCHEMAS,
                (MISSING_OUTPUT_TABLE, MISSING_OUTPUT_SCHEMA),
                (LIVE_OUTPUT_TABLE, LIVE_OUTPUT_SCHEMA),
                (FOLDER_FAILURE_REASON_TABLE, FOLDER_FAILURE_REASON_SCHEMA),
@@ -464,7 +465,7 @@ def migrate_runtime_storage(con, manifest, create, *, drop_default_index):
             entries[index] = canonical
             clock_changed = True
     new_triggers.extend(["trigger", name, table, ddl] for name, (table, ddl) in
-                        (drop_events.TRIGGERS | PREVIOUS_OUTPUT_TRIGGERS | flux.WIRE_TRIGGERS).items() if name not in triggers)
+                        (drop_events.TRIGGERS | PREVIOUS_OUTPUT_TRIGGERS | draftboard.WIRE_TRIGGERS).items() if name not in triggers)
     new_triggers.extend(["trigger", name, table, ddl]
                         for name, (table, ddl) in CREATION_ORDER_TRIGGERS.items() if name not in triggers)
     if "retain_retired_failure_scratch" not in triggers:
@@ -486,12 +487,12 @@ def migrate_runtime_storage(con, manifest, create, *, drop_default_index):
         with closing(sqlite3.connect(":memory:")) as template:
             for table, schema in missing:
                 template.execute(schema)
-                if table == flux.WIRE_EVENTS_TABLE:
-                    template.execute(flux.WIRE_INDEX)
+                if table == draftboard.WIRE_EVENTS_TABLE:
+                    template.execute(draftboard.WIRE_INDEX)
                 create(template, table, schema, layout(template, table))
                 entries.append(["table", table, table, schema])
-                if table == flux.WIRE_EVENTS_TABLE:
-                    entries.append(["index", flux.WIRE_INDEX_NAME, table, flux.WIRE_INDEX])
+                if table == draftboard.WIRE_EVENTS_TABLE:
+                    entries.append(["index", draftboard.WIRE_INDEX_NAME, table, draftboard.WIRE_INDEX])
     refund = ["trigger", REFUND_TRIGGER, "jobs", REFUND_SCHEMA]
     refund_index = next((index for index, (kind, name, _, _) in enumerate(entries)
                          if kind == "trigger" and name == REFUND_TRIGGER), None)
@@ -526,8 +527,8 @@ def migrate_runtime_storage(con, manifest, create, *, drop_default_index):
         backfill_folder_original_sizes(con)
     if (FILE_DETECTION_TABLE, FILE_DETECTION_SCHEMA) in missing:
         backfill_file_detection_times(con)
-    if any(table == flux.CLIENT_STORAGE_TABLE for table, _ in missing):
-        flux.backfill_storage(con)
+    if any(table == draftboard.CLIENT_STORAGE_TABLE for table, _ in missing):
+        draftboard.backfill_storage(con)
     if (MANUAL_UPLOAD_NAMES_TABLE, MANUAL_UPLOAD_NAMES_SCHEMA) in missing:
         backfill_manual_upload_names(con)
     if missing or new_triggers or reprocess_triggers_changed or clock_changed or refund_changed or default_index or job_triggers_changed:
@@ -702,7 +703,7 @@ def migrate_public_object_names(con, manifest, replace_index):
 def initialize_runtime(con, data, *, install_triggers=True):
     from psycopg import sql
     from failure_flows import upgrade_saved_plans
-    from flux import WIRE_EVENTS_TABLE
+    from draftboard import WIRE_EVENTS_TABLE, WIRE_TRIGGERS
 
     def create_storage(template, table, ddl, definition):
         create_table(con.connection, table, ddl, definition)
@@ -710,6 +711,9 @@ def initialize_runtime(con, data, *, install_triggers=True):
             create_indexes(template, con.connection, table, definition[2])
 
     manifest = read_manifest(con.connection)
+    names_changed = former_names.rename_server_manifest(con, manifest, WIRE_TRIGGERS)
+    if names_changed:
+        con.execute(f"UPDATE {identifier(MANIFEST)} SET snapshot=?", (json.dumps(manifest),))
     def replace_public_name_index():
         from public_api import OBJECT_NAME_SCHEMA
 
@@ -761,7 +765,7 @@ def initialize_runtime(con, data, *, install_triggers=True):
     if not manifest.get("database_id"):
         manifest["database_id"] = uuid4().hex
         con.execute(f"UPDATE {identifier(MANIFEST)} SET snapshot=?", (json.dumps(manifest),))
-    if install_triggers or install_storage_triggers or install_portal_trigger or install_report_clock_trigger:
+    if install_triggers or names_changed or install_storage_triggers or install_portal_trigger or install_report_clock_trigger:
         server_database_triggers.install(con.connection, manifest["schema"])
     server_database_audit.install(con.connection)
     con.execute(RUNTIME_METADATA)

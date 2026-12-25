@@ -115,9 +115,9 @@ The Windows build supports the desk, local uploads, watched file and folder disc
 - Reports include filters by blueprint, status, filename, and date, measured input/output sizes, elapsed time, and CSV export. Tasks support weekly schedules and file events.
 - Installed plugins can record running totals and integer samples during a blueprint. Image File, Video File, and Comic Converter populate their format and media counters automatically. Read the named series through the signed `/api/statistics/counts/{name}` and `/api/statistics/samples/{name}` routes.
 - FFmpeg Builder Executor records the `Encoder` and `Decoder` running totals for recognized encode attempts. Video Encode Optimized and its manual variant publish accepted trials to the `VMAF` series when they choose encoding settings.
-- VMAF scoring uses the HD or 4K model selected for the source. Set the `FFmpegVMAF` variable to use a separate local scoring executable. A connected Forge can measure the samples, with local scoring available if Forge fails or returns an unusable score.
+- VMAF scoring uses the HD or 4K model selected for the source. Set the `FFmpegVMAF` variable to use a separate local scoring executable. A connected Workshop can measure the samples, with local scoring available if the Workshop fails or returns an unusable score.
 - The Queue shows sample extraction, the compression setting under test, sample progress, and local VMAF scoring as the optimizer runs.
-- Stopping a job during Video Encode Optimized or its manual variant stops local sample processing and requests cancellation of any active queued Forge score.
+- Stopping a job during Video Encode Optimized or its manual variant stops local sample processing and requests cancellation of any active queued Workshop score.
 
 The Repository tab stores checksum-verified versions of named resources and blueprint templates. Templates capture their modules and recreate them when instantiated. The reports view can export stored media stream measurements even after the source file is unavailable.
 
@@ -391,7 +391,7 @@ The portal uses a changed balance or state at once. When `NOCTIFLUX_DROP_ACCESS_
 
 FileDrop renders the processing fields declared by a published blueprint. For a signed-in multipart upload, send `POST /service/upload/{publicationUid}` with the FileDrop session cookie and the `formToken` from `GET /account` in the `__RequestVerificationToken` field. Attach the main file as `File`, send options as `field_<variable>`, and attach image options as `image:field_<variable>`. The route returns HTTP 200 and a private token in `X-Noctiflux-Receipt`. The signed-in portal receives upload notifications on its live stream.
 
-`POST /submit` accepts raw file bytes and URL-encoded JSON options in `X-Fields`. Both routes validate options and apply any token surcharge. Values aimed at a node property are bound to the saved graph for that job. Docker and the Flux requirements include the multipart parser. For a standalone server that uses only FileDrop, install it with `python3 -m pip install python-multipart==0.0.34`. The portal uses the raw route when the parser is unavailable.
+`POST /submit` accepts raw file bytes and URL-encoded JSON options in `X-Fields`. Both routes validate options and apply any token surcharge. Values aimed at a node property are bound to the saved graph for that job. Docker and the Draftboard requirements include the multipart parser. For a standalone server that uses only FileDrop, install it with `python3 -m pip install python-multipart==0.0.34`. The portal uses the raw route when the parser is unavailable.
 
 To require hCaptcha for FileDrop registration, save the site ID and secret under **FileDrop → Portal accounts and tokens**. Clearing the site ID disables the challenge. For a portal served through a TLS reverse proxy, set `NOCTIFLUX_DROP_PUBLIC_ORIGIN` to its HTTPS origin and preserve the public `Host` header when proxying to the FileDrop port. Use the portal hostname configured for the hCaptcha site. [hCaptcha integration](https://docs.hcaptcha.com/)
 
@@ -532,11 +532,19 @@ def size_gate(step):
 `step.log(text)` writes to the run log and `step.use_file(path)` continues the run with another file. Return an
 outcome name, its number counted from 1, or nothing for the first outcome. An exception fails the step.
 
-### Flux client connections
+### Draftboard client connections
 
-A Flux client such as `batch.py` can deliver into those folders. It gives a relative file path for a single upload or a subfolder for a batch. Leave the field empty to use each input filename. From the CLI, use `python3 batch.py --formula UUID --server-output "Movies" --server-path "Example.mkv" ./input.mkv` to queue server delivery and return after upload.
+**Settings → Draftboard connections** allows Draftboard desktop apps to sign in to this desk, lists the ones that did, and names the server folders they can deliver into.
 
-The optional signed `GET /api/flux` reports the Flux setting and connection metadata with tokens redacted. A client connection uses its own bearer and does not require the signed API.
+A Draftboard client such as `batch.py` can deliver into those folders. It gives a relative file path for a single upload or a subfolder for a batch. Leave the field empty to use each input filename. From the CLI, use `python3 batch.py --formula UUID --server-output "Movies" --server-path "Example.mkv" ./input.mkv` to queue server delivery and return after upload.
+
+The optional signed `GET /api/draftboard` reports the Draftboard setting and connection metadata with tokens redacted. A client connection uses its own bearer and does not require the signed API.
+
+## Upgrading from 1.0
+
+Version 1.0 called the Workshop "Forge" and the Draftboard "Flux". The first start of a newer version renames their saved records in SQLite and PostgreSQL. Connections, output folders, Workshop accounts, tasks and models stay in place.
+
+Nothing else has to change at once. Settings that begin with `FORGE_` or `NOCTIFLUX_FORGE_` are still read under their former names, a setting under the new name wins, and existing data and tool folders are found where they are. Desktop apps can keep using the `/flux/` addresses. Update the server before its workers. Version 1.0 cannot open the renamed records, so keep a backup if you may want to go back.
 
 ## Accounts, plugins and backups
 
@@ -653,106 +661,108 @@ Watched libraries accept audio, image and video formulas, including all four bui
 
 To send an individual batch through a server formula, use `python3 batch.py --server http://127.0.0.1:8787 --formula UUID --output ./results FILE`. Update polling workers alongside the server. Server audio normalization, tag cleanup and image resizing use the same installed media tools as the corresponding native workflow operations. A mapped library directory lets a polling worker inspect sibling-file tags and artwork. With only the transferred input, the worker uses the tags in that file.
 
-## Forge compute service
+## Workshop compute service
 
-Set `NOCTIFLUX_COMPUTE_TOKEN` to a shared secret in the service environment and start `python3 compute.py --port 8790 --data /path/to/forge-data`. The service defaults to IPv4 loopback and keeps uploaded media and models in that directory. Use `--listen` or `NOCTIFLUX_COMPUTE_LISTEN` to select an IPv4 or IPv6 interface. Task receipts, settings, and provider profiles default to a local SQLite database. Fresh Forge databases start with two concurrent tasks. Use **Forge → Service settings** to change the limit without restarting. Starting the service with `--workers` explicitly sets and saves a limit from 1 to 32. For access outside a trusted network, use an HTTPS reverse proxy or a loopback tunnel.
+The Workshop is an optional service for the heavy work in a blueprint: quality scoring, speech recognition, translation and subtitle conversion. It can run on another machine.
 
-Add `--console` to open the standalone Forge console on the compute listener.
+Set `NOCTIFLUX_COMPUTE_TOKEN` to a shared secret in the service environment and start `python3 compute.py --port 8790 --data /path/to/workshop-data`. The service defaults to IPv4 loopback and keeps uploaded media and models in that directory. Use `--listen` or `NOCTIFLUX_COMPUTE_LISTEN` to select an IPv4 or IPv6 interface. Task receipts, settings, and provider profiles default to a local SQLite database. Fresh Workshop databases start with two concurrent tasks. Use **Workshop → Service settings** to change the limit without restarting. Starting the service with `--workers` explicitly sets and saves a limit from 1 to 32. For access outside a trusted network, use an HTTPS reverse proxy or a loopback tunnel.
+
+Add `--console` to open the standalone Workshop console on the compute listener.
 Visit the compute URL and create its owner account using a password of at
 least 12 characters. On a non-loopback listener, first-time Forms setup
 also asks for the worker key. On a loopback listener, create the owner
 before exposing the proxy. An HTTPS reverse proxy should preserve the
 public host and set `X-Forwarded-Proto` to `https`. The owner can manage tasks,
 uploads, service settings, providers and speech models from the browser.
-Remembered browser sessions last 30 days and survive a Forge restart.
+Remembered browser sessions last 30 days and survive a Workshop restart.
 Agents continue to authenticate with the configured compute key.
 
-To run Forge as its own Docker Compose service from this source tree, use
+To run the Workshop as its own Docker Compose service from this source tree, use
 a separate data volume and override the image command.
 
 ```yaml
 services:
-  forge:
+  workshop:
     build: .
-    command: ["python", "compute.py", "--listen", "0.0.0.0", "--data", "/forge", "--console"]
+    command: ["python", "compute.py", "--listen", "0.0.0.0", "--data", "/workshop", "--console"]
     environment:
-      NOCTIFLUX_COMPUTE_TOKEN: ${NOCTIFLUX_COMPUTE_TOKEN:?Set the Forge worker key}
+      NOCTIFLUX_COMPUTE_TOKEN: ${NOCTIFLUX_COMPUTE_TOKEN:?Set the Workshop worker key}
     ports:
       - "127.0.0.1:8790:8790"
     volumes:
-      - ./forge-data:/forge
+      - ./workshop-data:/workshop
 ```
 
-Other containers on the Compose network use `http://forge:8790`.
+Other containers on the Compose network use `http://workshop:8790`.
 For browser OIDC through a proxy or directly on a non-loopback
-address, register the public Forge address with the provider.
+address, register the public Workshop address with the provider.
 
-Use **Settings → Worker API key** in the standalone Forge console to
+Use **Settings → Worker API key** in the standalone Workshop console to
 reveal or rotate the current worker key. A saved replacement takes
-effect immediately and is stored in the Forge data directory. Keep
-that directory private and update each desk or worker using Forge with
+effect immediately and is stored in the Workshop data directory. Keep
+that directory private and update each desk or worker using the Workshop with
 the new key. A saved key remains available on restart. Event streams
 authenticated with the previous key close before sending further
 updates. Browser sessions keep their independent lifetime.
 
-For Forge OpenID Connect, install `requirements-oidc.txt` in the compute
+For Workshop OpenID Connect, install `requirements-oidc.txt` in the compute
 interpreter. Set `OidcAuthority`, `OidcClientId` and, for a confidential
 client, `OidcClientSecret`. The optional `OidcRequiredGroup` restricts browser
 access to members of that exact group. Register `/oauth2/callback` at
-the Forge address with your identity provider. Set `OidcCallbackAddress`
-to the public base URL when serving Forge through a proxy. If the
+the Workshop address with your identity provider. Set `OidcCallbackAddress`
+to the public base URL when serving the Workshop through a proxy. If the
 provider supports sign-out redirection, register `/signed-out` too.
 The configured provider handles browser sign-in while OIDC is enabled.
-**Sign out of Forge** ends the local Forge session. Choose
+**Sign out of the Workshop** ends the local Workshop session. Choose
 **Sign out of identity provider** to also end the provider session when
 the provider supports sign-out.
-The **Service log** shows Forge events at the chosen severity and above.
+The **Service log** shows Workshop events at the chosen severity and above.
 
-To store Forge records in PostgreSQL, install libpq and `python3 -m pip install -r requirements-forge-postgres.txt`. The Docker image includes both. Set `FORGE_DB_CONNECTION` to a PostgreSQL URL or a key-value string such as `Host=localhost;Port=5432;Database=forge;Username=forge;Password=...`. Use a dedicated database and a role that can create and update its tables. Run one Forge service per database and keep the same data directory for its uploads and models across restarts. Switching database types requires a data migration. The main Noctiflux desk uses its SQLite database.
+To store Workshop records in PostgreSQL, install libpq and `python3 -m pip install -r requirements-workshop-postgres.txt`. The Docker image includes both. Set `WORKSHOP_DB_CONNECTION` to a PostgreSQL URL or a key-value string such as `Host=localhost;Port=5432;Database=workshop;Username=workshop;Password=...`. Use a dedicated database and a role that can create and update its tables. Run one Workshop service per database and keep the same data directory for its uploads and models across restarts. Switching database types requires a data migration. The main Noctiflux desk uses its SQLite database.
 
-Stop Forge before switching database engines. Run the migration with the existing Forge data directory and an empty server database or a new SQLite filename.
+Stop the Workshop before switching database engines. Run the migration with the existing Workshop data directory and an empty server database or a new SQLite filename.
 
 ```sh
-# Set FORGE_MIGRATION_TARGET_CONNECTION in the environment first.
-python3 forge_migrate.py --data /path/to/forge-data \
-    --from-sqlite /path/to/forge-data/forge.sqlite --to-server
+# Set WORKSHOP_MIGRATION_TARGET_CONNECTION in the environment first.
+python3 workshop_migrate.py --data /path/to/workshop-data \
+    --from-sqlite /path/to/workshop-data/workshop.sqlite --to-server
 ```
 
-Use `--from-server` with `FORGE_MIGRATION_SOURCE_CONNECTION` for a PostgreSQL source. Use `--to-sqlite /path/to/new.sqlite` for a portable database copy. The command verifies all copied records and reports how many database upload references lack a local file. SQLite copies contain provider credentials and task data. Keep the existing Forge data directory to reuse media and models. After a successful transfer, start Forge with the target connection. For SQLite, place the new copy at `forge.sqlite` in the Forge data directory and clear `FORGE_DB_CONNECTION`.
+Use `--from-server` with `WORKSHOP_MIGRATION_SOURCE_CONNECTION` for a PostgreSQL source. Use `--to-sqlite /path/to/new.sqlite` for a portable database copy. The command verifies all copied records and reports how many database upload references lack a local file. SQLite copies contain provider credentials and task data. Keep the existing Workshop data directory to reuse media and models. After a successful transfer, start Workshop with the target connection. For SQLite, place the new copy at `workshop.sqlite` in the Workshop data directory and clear `WORKSHOP_DB_CONNECTION`.
 
-Open **Forge** on the Noctiflux dashboard as an administrator. Save a URL reachable from the integrated runner and every polling worker that will use it, enter the shared key, and test the connection. An empty key field retains the saved key for the same origin. An empty URL disables delegation. **Use environment settings** restores per-process configuration through `NOCTIFLUX_COMPUTE_URL` and `NOCTIFLUX_COMPUTE_TOKEN`. A saved connection applies when a worker claims its next job.
+Open **Workshop** on the Noctiflux dashboard as an administrator. Save a URL reachable from the integrated runner and every polling worker that will use it, enter the shared key, and test the connection. An empty key field retains the saved key for the same origin. An empty URL disables delegation. **Use environment settings** restores per-process configuration through `NOCTIFLUX_COMPUTE_URL` and `NOCTIFLUX_COMPUTE_TOKEN`. A saved connection applies when a worker claims its next job.
 
 **Task overview** shows task outcomes, average processing times, common failures
 and recent jobs. Use **Task queue** to switch between processing, upcoming
 and finished work. Filter Recent by task type or outcome to find older
 finished tasks. Open **Log** on a task to see its agent, original file, start
 and completion times, elapsed time, result summary, and processing log.
-Open Forge views update as tasks and uploads change. The queue can also
+Open Workshop views update as tasks and uploads change. The queue can also
 refresh automatically on a connection that lacks live events.
-Completed tasks link to the full result and any subtitle downloads. **Refresh Forge
+Completed tasks link to the full result and any subtitle downloads. **Refresh Workshop
 tasks** shows the latest queued, running and finished asynchronous tasks. Administrators can cancel queued and running tasks in that list. Optimizer VMAF and two-pass audio analysis use the queue and report media-time progress. The saved connection also handles subtitle generation, identification, translation, synchronization, bitmap conversion and audio language detection. Older Noctiflux synchronous compute connections remain supported. Install the FFmpeg filters, OCR, speech, language, translation and synchronization dependencies for the operations the compute host will run.
 
 Running tasks stay in Processing while their workers stop. A cancellation
-request survives a Forge restart.
+request survives a Workshop restart.
 
-A Forge task may run for as long as it reports progress. A task that reports nothing for 15 minutes, or for an hour in the case of speech, bitmap subtitles, VMAF and model downloads, is stopped. Finished tasks, their results and their logs are deleted after 30 days. Set `NOCTIFLUX_FORGE_TASK_DAYS` to another number of days, or to `0` to keep them.
+A Workshop task may run for as long as it reports progress. A task that reports nothing for 15 minutes, or for an hour in the case of speech, bitmap subtitles, VMAF and model downloads, is stopped. Finished tasks, their results and their logs are deleted after 30 days. Set `NOCTIFLUX_WORKSHOP_TASK_DAYS` to another number of days, or to `0` to keep them.
 
-Forge Audio Normalization uses `rsgain` 3.6 and FFmpeg on the Forge host. The Docker build includes the scanner. For standalone Forge, install it on `PATH`, place it in `~/.local/share/noctiflux/tools`, or set `NOCTIFLUX_RSGAIN` to the executable. The task reads the uploaded track and uses a temporary FLAC when rsgain rejects the source container. [rsgain 3.6](https://github.com/complexlogic/rsgain/releases/tag/v3.6)
+Workshop Audio Normalization uses `rsgain` 3.6 and FFmpeg on the Workshop host. The Docker build includes the scanner. For standalone Workshop, install it on `PATH`, place it in `~/.local/share/noctiflux/tools`, or set `NOCTIFLUX_RSGAIN` to the executable. The task reads the uploaded track and uses a temporary FLAC when rsgain rejects the source container. [rsgain 3.6](https://github.com/complexlogic/rsgain/releases/tag/v3.6)
 
-Forge VMAF requires FFmpeg with the `libvmaf` filter. The Docker image has one. Use `NOCTIFLUX_FORGE_FFMPEG` to select another executable on the Forge host. A task thread setting of `0` uses the default VMAF thread count in **Forge → Service settings**. With that field empty, Forge uses `NOCTIFLUX_FORGE_VMAF_THREADS`, which defaults to one. A fresh task configuration defaults to one explicit VMAF thread. Without a frame rate or pixel format, VMAF compares the frames as they are. A running Forge service can reuse a successful score for 24 hours when the uploaded video bytes and scoring options match.
+Workshop VMAF requires FFmpeg with the `libvmaf` filter. The Docker image has one. Use `NOCTIFLUX_WORKSHOP_FFMPEG` to select another executable on the Workshop host. A task thread setting of `0` uses the default VMAF thread count in **Workshop → Service settings**. With that field empty, the Workshop uses `NOCTIFLUX_WORKSHOP_VMAF_THREADS`, which defaults to one. A fresh task configuration defaults to one explicit VMAF thread. Without a frame rate or pixel format, VMAF compares the frames as they are. A running Workshop service can reuse a successful score for 24 hours when the uploaded video bytes and scoring options match.
 
-Queued Subtitle Sync keeps SRT, ASS and SSA in their original formats and reports timing from `ffsubsync`. A nonpositive offset uses the task's configured maximum. **Verbose debug output** writes the synchronized text to the Forge service log. The Docker build installs `ffsubsync` 0.5.1. For standalone Forge, set `NOCTIFLUX_FORGE_SUBSYNC_PYTHON` to a Python interpreter with `ffsubsync` installed, or make `ffsubsync` available on `PATH`. Silero also requires PyTorch and the Silero model.
+Queued Subtitle Sync keeps SRT, ASS and SSA in their original formats and reports timing from `ffsubsync`. A nonpositive offset uses the task's configured maximum. **Verbose debug output** writes the synchronized text to the Workshop service log. The Docker build installs `ffsubsync` 0.5.1. For standalone Workshop, set `NOCTIFLUX_WORKSHOP_SUBSYNC_PYTHON` to a Python interpreter with `ffsubsync` installed, or make `ffsubsync` available on `PATH`. Silero also requires PyTorch and the Silero model.
 
-Use **Forge → Upload storage** to see the bytes in use, recent files, source
+Use **Workshop → Upload storage** to see the bytes in use, recent files, source
 agents and expiry times. The shared limit starts at 20 GiB and accepts 1–50 GiB.
-Forge removes expired uploads and can reclaim older uploads when usage exceeds
+The Workshop removes expired uploads and can reclaim older uploads when usage exceeds
 the limit. Files needed by queued or running work are retained until that work
 releases them. Agents can set an expiry in seconds with `x-file-expiry`, which
 defaults to one hour and has a 60-second minimum. The default limit per remote
-upload is 10 GiB. Set `FORGE_MAX_UPLOAD_BYTES` on the Forge host to change it.
+upload is 10 GiB. Set `WORKSHOP_MAX_UPLOAD_BYTES` on the Workshop host to change it.
 Use **Older uploads** and **Newer uploads** to browse the full list. Download an upload, or remove a single upload or all stored uploads. Jobs holding a media file keep it until they finish.
 
-Stopping a workflow interrupts an active Forge upload or response. If the queued task ID has arrived, Noctiflux also asks Forge to cancel the task. Noctiflux compute servers can stop synchronous work when a workflow client disconnects during a measurement.
+Stopping a workflow interrupts an active Workshop upload or response. If the queued task ID has arrived, Noctiflux also asks the Workshop to cancel the task. Noctiflux compute servers can stop synchronous work when a workflow client disconnects during a measurement.
 
 Use **Create task** to run one of the eight operations with its own input files or pasted subtitle text. Open **Results** on a completed task to see its measurements and download any subtitle tracks. Synchronized subtitle downloads retain SRT, ASS, or SSA format.
 
@@ -771,25 +781,25 @@ In **Task settings → Translate subtitles**, use **Translation preview** to try
 
 The configured provider receives the dialogue and context in each batch. **Create task → Translate subtitles** can test the configuration with pasted SRT. The queue shows the number of processed cues, and the completed result includes the translated text, a download, and the number of cues left unchanged. Ollama, LM Studio, and OpenRouter write a sequentially numbered SRT with the source cue timing. OpenAI-compatible profiles use JSON cue identifiers and preserve the source subtitle layout.
 
-In **Task settings → Convert bitmap subtitles**, select an image-capable model as the vision provider. You can select a second provider and allow installed OCR to run after the configured providers. Installed OCR remains the default. Forge sends the subtitle bitmap and language hint to the selected service. Repeated bitmaps can reuse their result within the same job. Download the timed SRT from the completed task.
+In **Task settings → Convert bitmap subtitles**, select an image-capable model as the vision provider. You can select a second provider and allow installed OCR to run after the configured providers. Installed OCR remains the default. The Workshop sends the subtitle bitmap and language hint to the selected service. Repeated bitmaps can reuse their result within the same job. Download the timed SRT from the completed task.
 
-For raw Blu-ray PGS uploads, Forge assembles subtitle frames before running OCR. Visually repeated frames and nearby repeated caption text share a cue. The queued result contains the SRT text, cue count and submitted language. A blank language uses English.
+For raw Blu-ray PGS uploads, the Workshop assembles subtitle frames before running OCR. Visually repeated frames and nearby repeated caption text share a cue. The queued result contains the SRT text, cue count and submitted language. A blank language uses English.
 
 ### Faster-Whisper
 
-Install `requirements-forge-speech.txt` in a Python environment with Faster-Whisper wheels available for your platform. Set `NOCTIFLUX_FASTER_WHISPER_PYTHON` to its Python executable on the Forge host. The default location is `~/.local/share/noctiflux/tools/faster-whisper/bin/python`.
+Install `requirements-workshop-speech.txt` in a Python environment with Faster-Whisper wheels available for your platform. Set `NOCTIFLUX_FASTER_WHISPER_PYTHON` to its Python executable on the Workshop host. The default location is `~/.local/share/noctiflux/tools/faster-whisper/bin/python`.
 
-Put each local CTranslate2 model in its own folder under `forge-data/faster-whisper`, including `model.bin`, `config.json`, `tokenizer.json`, and the files supplied with that model. Select a model for **Generate subtitles**. **Identify audio language** uses that setting and defaults to the multilingual `small` preset. An explicit choice under **Identify audio language** overrides the shared model and device settings. Model files are loaded locally. Standalone GGML `.bin` files still use whisper-cli and take no source-language hint.
+Put each local CTranslate2 model in its own folder under `workshop-data/faster-whisper`, including `model.bin`, `config.json`, `tokenizer.json`, and the files supplied with that model. Select a model for **Generate subtitles**. **Identify audio language** uses that setting and defaults to the multilingual `small` preset. An explicit choice under **Identify audio language** overrides the shared model and device settings. Model files are loaded locally. Standalone GGML `.bin` files still use whisper-cli and take no source-language hint.
 
-Choose the device and precision under **Task settings**. CPU INT8 is available on compatible processors. CUDA requires the NVIDIA libraries supported by your CTranslate2 build. **Include transcription diagnostics** writes transcribed text and per-cue language decisions to the Forge log. [Faster-Whisper requirements](https://github.com/SYSTRAN/faster-whisper#requirements)
+Choose the device and precision under **Task settings**. CPU INT8 is available on compatible processors. CUDA requires the NVIDIA libraries supported by your CTranslate2 build. **Include transcription diagnostics** writes transcribed text and per-cue language decisions to the Workshop log. [Faster-Whisper requirements](https://github.com/SYSTRAN/faster-whisper#requirements)
 
 In **Task settings → Generate subtitles**, select **whisper-asr** to use an external Whisper ASR-compatible service. Enter the service's base URL and request timeout. The same engine is used by **Identify audio language** unless it has a local model override. Both local and remote speech can produce full or forced tracks. When generating full tracks, the target language is optional. Forced generation defaults to English.
 
-For Argos sentence segmentation and translation, install `requirements-forge-argos.txt` in a compatible Python environment. Set `NOCTIFLUX_FORGE_ARGOS_PYTHON` to its Python executable or use `~/.local/share/noctiflux/tools/forge-argos/bin/python`. Point `ARGOS_PACKAGES_DIR` at the installed Argos language packages. If unset, Argos uses its standard package directory. Forge downloads a missing language pair from the configured Argos catalog on first use and reuses the installed package.
+For Argos sentence segmentation and translation, install `requirements-workshop-argos.txt` in a compatible Python environment. Set `NOCTIFLUX_WORKSHOP_ARGOS_PYTHON` to its Python executable or use `~/.local/share/noctiflux/tools/workshop-argos/bin/python`. Point `ARGOS_PACKAGES_DIR` at the installed Argos language packages. If unset, Argos uses its standard package directory. The Workshop downloads a missing language pair from the configured Argos catalog on first use and reuses the installed package.
 
-**Identify audio language** accepts an optional Faster-Whisper source-language hint, such as `fr`. The queued task returns a three-letter language code when it can identify the speech. It can also classify the transcribed text using the bundled Lingua models. That fallback uses .NET 10 on the Forge host. Audio with no classifiable speech returns a task failure.
+**Identify audio language** accepts an optional Faster-Whisper source-language hint, such as `fr`. The queued task returns a three-letter language code when it can identify the speech. It can also classify the transcribed text using the bundled Lingua models. That fallback uses .NET 10 on the Workshop host. Audio with no classifiable speech returns a task failure.
 
-Use **Forge → Speech models** to download a built-in preset to the connected Forge host. The list shows the download size, state, and progress. Forge checks free space and verifies every file against the pinned SHA-256 manifest before making the model selectable in **Task settings**. An existing model folder with the same name is preserved. Cancelling clears the incomplete download. After a service restart, an interrupted download can restart from the beginning. The Faster-Whisper Python environment is set up separately.
+Use **Workshop → Speech models** to download a built-in preset to the connected Workshop host. The list shows the download size, state, and progress. The Workshop checks free space and verifies every file against the pinned SHA-256 manifest before making the model selectable in **Task settings**. An existing model folder with the same name is preserved. Cancelling clears the incomplete download. After a service restart, an interrupted download can restart from the beginning. The Faster-Whisper Python environment is set up separately.
 
 ## Processing-agent settings
 
@@ -807,35 +817,35 @@ Linux publication supports separate octal modes for output files and folders. Bl
 write their members directly, and use `Object.keys` to list them.
 Pass one of them back to `job.set_metadata` to share it with the next step.
 
-### Dictionary-assisted OCR for Forge PGS subtitles
+### Dictionary-assisted OCR for Workshop PGS subtitles
 
-For a raw PGS upload with a vision provider configured, Forge checks the
+For a raw PGS upload with a vision provider configured, the Workshop checks the
 subtitle language for a Hunspell dictionary. When a dictionary is available,
 Tesseract runs first and keeps the text if the dictionary and subtitle rules
 accept it. EasyOcrSharp runs next and keeps its text when every line meets the
-confidence threshold. Forge sends the frame to the vision provider if neither
-local result qualifies. If vision returns no text, Forge retains any provisional
+confidence threshold. The Workshop sends the frame to the vision provider if neither
+local result qualifies. If vision returns no text, the Workshop retains any provisional
 Tesseract text. A language without a dictionary goes directly to vision.
 
-Forge looks for matching `.aff` and `.dic` files in `ocr-dictionaries` under
-the Forge data directory and under `~/.local/share/noctiflux/tools`.
-`NOCTIFLUX_FORGE_OCR_DICTIONARIES` can specify other search roots separated by
+The Workshop looks for matching `.aff` and `.dic` files in `ocr-dictionaries` under
+the Workshop data directory and under `~/.local/share/noctiflux/tools`.
+`NOCTIFLUX_WORKSHOP_OCR_DICTIONARIES` can specify other search roots separated by
 the operating system's path separator. Install Tesseract and its language
-data on the Forge host. Forge uses `tools/forge-tesseract/bin/tesseract` if
+data on the Workshop host. The Workshop uses `tools/workshop-tesseract/bin/tesseract` if
 present or looks on `PATH`. Set `NOCTIFLUX_TESSERACT` to select another
 executable and `TESSDATA_PREFIX` to select its language data.
 
 The confidence helper runs on .NET 10. Publish
-`forge_easyocr_helper/ForgeEasyOcr.csproj` with the .NET 10 SDK for the Forge
+`workshop_easyocr_helper/WorkshopEasyOcr.csproj` with the .NET 10 SDK for the Workshop
 host's runtime identifier. Place the published files under
-`~/.local/share/noctiflux/tools/forge-easyocr` or set
-`NOCTIFLUX_FORGE_EASYOCR_HELPER` to the absolute path of `ForgeEasyOcr.dll`.
-EasyOcrSharp caches verified models under `tools/forge-easyocr-models`. Set
+`~/.local/share/noctiflux/tools/workshop-easyocr` or set
+`NOCTIFLUX_WORKSHOP_EASYOCR_HELPER` to the absolute path of `WorkshopEasyOcr.dll`.
+EasyOcrSharp caches verified models under `tools/workshop-easyocr-models`. Set
 `EASYOCRSHARP_CACHE` to reuse another model cache.
 
 The Linux AMD64 and ARM64 Docker builds publish the EasyOcrSharp helper and
-include Tesseract 5.5.0, Leptonica 1.86.0, and the verified Forge language assets.
+include Tesseract 5.5.0, Leptonica 1.86.0, and the verified Workshop language assets.
 The first EasyOcrSharp request for a script may download an OCR model. Models
 are cached in `/data/ocr-models/easyocr` and can be reused across restarts.
-`NOCTIFLUX_FORGE_OCR_DICTIONARIES` can select a custom dictionary directory.
-Without that override, Forge also reads dictionaries packaged in the image.
+`NOCTIFLUX_WORKSHOP_OCR_DICTIONARIES` can select a custom dictionary directory.
+Without that override, the Workshop also reads dictionaries packaged in the image.

@@ -65,13 +65,13 @@ class ServerFormulaTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             server_formulas.output_path(audio,values,"source.m4a")
 
-    def test_remote_flux_tag_normalization_preserves_formula_order(self):
+    def test_remote_draftboard_tag_normalization_preserves_formula_order(self):
         data = {"Codec": "mp3", "NormalizeTags": True}
         doc = {"Name": "Audio", "MediaType": "Audio", "Data": data}
         expected = ["Title", "AlbumArtist", "Artist", "CoverArt", "Album", "Track", "Disc", "Year", "Genres"]
         plans = (
-            (server_formulas.flux_snapshot("Audio", json.dumps(data)), expected),
-            (server_formulas.flux_snapshot("Audio", json.dumps(data), disc_audio=True), list(native_convert.KEEP_TAGS)),
+            (server_formulas.draftboard_snapshot("Audio", json.dumps(data)), expected),
+            (server_formulas.draftboard_snapshot("Audio", json.dumps(data), disc_audio=True), list(native_convert.KEEP_TAGS)),
             (server_formulas.compile_document(doc), list(native_convert.KEEP_TAGS)),
         )
         for (_, raw), order in plans:

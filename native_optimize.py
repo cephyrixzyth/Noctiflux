@@ -417,7 +417,7 @@ def measure_candidate(source, track, seek, length, candidate, options, model, *,
         except InterruptedError:
             raise
         except (OSError, ValueError, HTTPException, subprocess.TimeoutExpired) as error:
-            logging.getLogger(__name__).warning("Forge VMAF request failed: %s", error)
+            logging.getLogger(__name__).warning("Workshop VMAF request failed: %s", error)
     if on_status:
         on_status("Computing VMAF for Segment")
     score_filter = compute.vmaf_filter(**scoring, reference_index=reference_index, reference_filters=reference_filters)
@@ -680,7 +680,7 @@ def optimize(plan,model,variables,*,manual_template=None,cancelled=None,on_progr
     if track is None:
         raise ValueError("No video stream")
     sample_plan, sample_track = plan, track
-    if working := plan.get("flux_retry_sample"):
+    if working := plan.get("draftboard_retry_sample"):
         from native_builder import start as probe
 
         sample_plan = probe(working, f"sample.{plan['ext']}")
@@ -793,7 +793,7 @@ def optimize(plan,model,variables,*,manual_template=None,cancelled=None,on_progr
         windows=list(sample_sources)
         reference_sizes={window: path.stat().st_size for window,path in sample_sources.items()}
         track_for_sample={**sample_track,"gpu_index":plan.get("gpu_index",1),"device":plan.get("device")}
-        if plan.get("flux_video_formula"):
+        if plan.get("draftboard_video_formula"):
             track_for_sample.pop("fps_filter", None)
         if track.get("burn_subtitle"):
             track_for_sample["sample_subtitle"]=burn_subtitle_file(

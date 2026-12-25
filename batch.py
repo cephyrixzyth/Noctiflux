@@ -99,7 +99,7 @@ def run(server, flow, files, dest, progress=print, client=None, *, formula=None,
         with open_request(base + "/api") as response:
             return json.load(response)
     catalog = state()
-    settings = [("X-Flux-Audio", audio), ("X-Flux-Video", video)]
+    settings = [("X-Draftboard-Audio", audio), ("X-Draftboard-Video", video)]
     configured = [(header, value) for header, value in settings if value is not None]
     if len(configured) > 1 or (configured and formula):
         raise ValueError("Choose one processing mode.")
@@ -119,7 +119,7 @@ def run(server, flow, files, dest, progress=print, client=None, *, formula=None,
     if server_folder is not None:
         if not formula and not configured:
             raise ValueError("Choose a server formula for server-side delivery")
-        target = next((folder for folder in catalog.get("fluxOutputFolders", [])
+        target = next((folder for folder in catalog.get("draftboardOutputFolders", [])
                        if server_folder in (folder["uid"],folder["name"])),None)
         if not target:
             raise ValueError("Choose a configured server output folder")
@@ -145,7 +145,7 @@ def run(server, flow, files, dest, progress=print, client=None, *, formula=None,
                 headers = {"Content-Type":"application/octet-stream","Content-Length":str(total),
                            "X-Filename":quote(source.name), **processor}
                 if nfo:
-                    headers["X-Flux-Nfo-Length"] = str(len(nfo))
+                    headers["X-Draftboard-Nfo-Length"] = str(len(nfo))
                 if server_folder is not None:
                     if len(files) == 1 and server_path and not server_path.endswith(("/",chr(92))):
                         relative = server_path
@@ -153,7 +153,7 @@ def run(server, flow, files, dest, progress=print, client=None, *, formula=None,
                         relative = server_path.rstrip("/" + chr(92)) + "/" + source.name
                     else:
                         relative = source.name
-                    headers["X-Flux-Output"] = quote(json.dumps({"FolderUid":target["uid"],"RelativePath":relative}))
+                    headers["X-Draftboard-Output"] = quote(json.dumps({"FolderUid":target["uid"],"RelativePath":relative}))
                 with source.open("rb") as f:
                     sent = transfer_counter(total, lambda percent: on_progress(path, "Uploading", percent)) if on_progress else None
                     body = UploadBody(f, upload_cancelled, nfo, sent) if cancelled is not None or nfo or sent else f
@@ -235,7 +235,7 @@ def download_result(open_request, base, key, destination, size, cancelled=None, 
 
 def download_extras(open_request, base, key, movie, cancelled):
     from desktop_media_extras import publish
-    from flux_extras import relative_name
+    from draftboard_extras import relative_name
 
     with open_transfer(open_request, base + "/output-extras/" + key, cancelled) as response:
         manifest = json.load(response)
@@ -317,7 +317,7 @@ def collect(server, jobs, progress=print, client=None, *, on_job=None, initial_s
                     on_progress(source, "Processing", percent, **details)
                 continue
             if j["status"] == "Complete":
-                delivery = (j.get("extra") or {}).get("flux_output")
+                delivery = (j.get("extra") or {}).get("draftboard_output")
                 if destination is None:
                     label = f"{delivery['folder_name']}/{delivery['relative_path']}" if delivery else None
                     if on_job:
@@ -404,7 +404,7 @@ if __name__ == "__main__":
     processor.add_argument("--formula",help="Server formula UUID")
     destination=p.add_mutually_exclusive_group(required=True)
     destination.add_argument("--output", type=Path)
-    destination.add_argument("--server-output", help="Configured Flux output folder name or UUID")
+    destination.add_argument("--server-output", help="Configured Draftboard output folder name or UUID")
     p.add_argument("--server-path", default="", help="Relative file path, or a subfolder for multiple files")
     p.add_argument("files",nargs="+",type=Path)
     a = p.parse_args()

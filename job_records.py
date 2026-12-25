@@ -5,7 +5,7 @@ import drop
 import file_properties
 import libraries
 import reporting
-import flux_extras
+import draftboard_extras
 
 
 def details(con, data, key):
@@ -90,10 +90,10 @@ def details(con, data, key):
         media_file_info = json.loads(discovered).get("media_file_info")
         if media_file_info is not None:
             details.setdefault("extra", {})["media_file_info"] = media_file_info
-    delivery = con.execute("SELECT name,delivered FROM flux_delivery WHERE job=? AND delivered IS NOT NULL",
+    delivery = con.execute("SELECT name,delivered FROM draftboard_delivery WHERE job=? AND delivered IS NOT NULL",
                            (key,)).fetchone()
     if delivery:
-        details.setdefault("extra", {})["flux_output"] = dict(folder_name=delivery[0], relative_path=delivery[1])
-    if details["status"] == "Complete" and not delivery and flux_extras.manifest(data / key):
+        details.setdefault("extra", {})["draftboard_output"] = dict(folder_name=delivery[0], relative_path=delivery[1])
+    if details["status"] == "Complete" and not delivery and draftboard_extras.manifest(data / key):
         details["has_extras"] = True
     return details
