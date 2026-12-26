@@ -11,7 +11,7 @@ MARK = """<svg viewBox="0 0 512 512" width="40" height="40" aria-hidden="true"><
 <circle cx="114" cy="372" r="38" fill="#E6EEF8"/><circle cx="398" cy="368" r="38" fill="#F2B24C"/></svg>"""
 
 ROLES = """:root{color-scheme:dark;--bg:#0B111C;--panel:#131C2C;--chip:#1A2539;--text:#F1F5FB;--muted:#B0BFD5;
---accent:#F2B24C;--accent-ink:#1A1405;--link:#7CCBF0;--good:#8FE3B0;--bad:#FF9E8A;--line:#2B313C;--line2:#494F59;
+--accent:#7CCBF0;--accent-ink:#07131F;--link:#7CCBF0;--good:#8FE3B0;--bad:#FF9E8A;--line:#2B313C;--line2:#494F59;
 --sans:"IBM Plex Sans","Segoe UI",system-ui,sans-serif}"""
 
 CARD = ROLES + """

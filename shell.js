@@ -13,19 +13,101 @@ const consoleShell = (() => {
         write(key, value) { try { localStorage.setItem('noctiflux.' + key, JSON.stringify(value)) } catch { /* private window: the choice lasts until the page closes */ } },
     }
 
+    // ----- what this account has chosen: its look, and the layout of each page made of panels.
+    // The browser keeps a copy, so a page is drawn right the first time. The account's own copy follows it to other devices.
+    const prefs = (() => {
+        const parts = ['look', 'dashboard', 'queue', 'editor']
+        const listeners = {}
+        const plain = value => value && typeof value === 'object' && !Array.isArray(value) ? value : {}
+        let timer
+        const get = part => plain(keep.read('prefs.' + part, {}))
+        const unsent = () => { const kept = keep.read('prefs.unsent', []); return Array.isArray(kept) ? kept.filter(part => parts.includes(part)) : [] }
+        const heard = part => { for (const listener of listeners[part] || []) listener(get(part)) }
+        const post = (part, value) => fetch('/console-preferences', {method: 'POST', keepalive: true, headers: {'Content-Type': 'application/json'}, body: JSON.stringify({part, value})})
+        async function send() {
+            clearTimeout(timer)
+            for (const part of unsent()) {
+                const value = get(part)
+                const reply = await post(part, value).catch(() => null)
+                // A change made while this one was on its way stays on the list.
+                if (reply?.ok && JSON.stringify(get(part)) === JSON.stringify(value)) keep.write('prefs.unsent', unsent().filter(other => other !== part))
+            }
+        }
+        function set(part, value) {
+            keep.write('prefs.' + part, value)
+            keep.write('prefs.unsent', [...new Set([...unsent(), part])])
+            clearTimeout(timer)
+            timer = setTimeout(send, 600)
+        }
+        async function load() {
+            const reply = await fetch('/console-preferences', {cache: 'no-store'}).catch(() => null)
+            if (!reply?.ok) return
+            const {account, values} = await reply.json()
+            const owner = keep.read('prefs.owner', '')
+            // Someone else used this browser before: their choices stay theirs. "local" is the desk before it had accounts.
+            const mine = !owner || owner === account || owner === 'local'
+            keep.write('prefs.owner', account)
+            if (!mine) keep.write('prefs.unsent', [])
+            for (const part of parts) {
+                if (mine && unsent().includes(part)) continue
+                const here = JSON.stringify(get(part))
+                if (values[part] === undefined && mine) { if (here !== '{}') set(part, get(part)); continue }
+                const kept = plain(values[part])
+                if (JSON.stringify(kept) === here) continue
+                keep.write('prefs.' + part, kept)
+                heard(part)
+            }
+            await send()
+        }
+        addEventListener('storage', event => { const part = event.key?.replace('noctiflux.prefs.', ''); if (parts.includes(part)) heard(part) })
+        addEventListener('pagehide', () => { for (const part of unsent()) post(part, get(part)).catch(() => {}) })
+        return {get, set, load, listen: (part, listener) => (listeners[part] ??= []).push(listener)}
+    })()
+
     // ----- themes. The colors themselves are in theme.css; the two here only draw the sample.
     const themes = [
-        ['blueprint', 'Blueprint', '#0B111C', '#F2B24C'], ['charcoal', 'Charcoal', '#20201E', '#F2B24C'],
-        ['aurora', 'Aurora green', '#141820', '#2FD67B'], ['tape-room', 'Tape Room', '#242421', '#FF9A63'],
-        ['drafting-paper', 'Drafting paper', '#EEF2F7', '#1F5FA8'],
+        ['blueprint', 'Blueprint', '#0B111C', '#7CCBF0', 'A drafting table by moonlight'], ['lamplight', 'Lamplight', '#0B111C', '#F2B24C', 'The same table under an amber lamp'],
+        ['true-black', 'True black', '#000000', '#7CCBF0', 'For OLED screens and dark rooms'], ['charcoal', 'Charcoal', '#20201E', '#F2B24C', 'Warm gray with amber'],
+        ['aurora', 'Aurora green', '#141820', '#2FD67B', 'The green of Oneirodex'], ['tape-room', 'Tape Room', '#242421', '#FF9A63', 'The copper of Audiotheca'],
+        ['drafting-paper', 'Drafting paper', '#EEF2F7', '#1F5FA8', 'Light, with blue ink'],
     ]
-    let theme = keep.read('theme', 'blueprint')
-    function applyTheme(chosen) {
-        theme = themes.some(([key]) => key === chosen) ? chosen : 'blueprint'
-        document.documentElement.dataset.theme = theme
+    // Every other choice on the Look and density page. The first value of each is the one it starts with.
+    const choices = {size: ['normal', 'small', 'large', 'largest'], density: ['normal', 'compact', 'roomy'], corners: ['normal', 'sharp', 'round'],
+        width: ['normal', 'full'], motion: ['device', 'reduced'], labels: ['shown', 'hover', 'hidden']}
+    const scales = {small: .92, normal: 1, large: 1.14, largest: 1.28}
+    function look() {
+        const kept = prefs.get('look')
+        const now = {theme: themes.some(([key]) => key === kept.theme) ? kept.theme : 'blueprint', accent: /^#[0-9a-f]{6}$/i.test(kept.accent) ? kept.accent : ''}
+        for (const [name, values] of Object.entries(choices)) now[name] = values.includes(kept[name]) ? kept[name] : values[0]
+        return now
     }
-    applyTheme(theme)
-    addEventListener('storage', event => { if (event.key === 'noctiflux.theme') { applyTheme(keep.read('theme')); dispatchEvent(new Event('themechange')) } })
+    const light = color => [1, 3, 5].map(at => parseInt(color.slice(at, at + 2), 16) / 255).map(part => part <= .04045 ? part / 12.92 : ((part + .055) / 1.055) ** 2.4)
+        .reduce((sum, part, index) => sum + part * [.2126, .7152, .0722][index], 0)
+    const contrast = (one, two) => { const [high, low] = [light(one), light(two)].sort((a, b) => b - a); return (high + .05) / (low + .05) }
+    function applyLook() {
+        const now = look(), root = document.documentElement
+        for (const name of ['theme', ...Object.keys(choices)]) root.dataset[name] = now[name]
+        root.style.setProperty('--text-scale', scales[now.size])
+        if (now.accent) {
+            root.style.setProperty('--accent', now.accent)
+            root.style.setProperty('--accent-ink', contrast(now.accent, '#07131F') >= contrast(now.accent, '#FFFFFF') ? '#07131F' : '#FFFFFF')
+        } else for (const role of ['--accent', '--accent-ink']) root.style.removeProperty(role)
+        for (const choice of document.querySelectorAll('[data-theme-choice]')) choice.setAttribute('aria-pressed', String(choice.dataset.themeChoice === now.theme))
+        dispatchEvent(new Event('themechange'))
+    }
+    function changeLook(change) {
+        const now = {...look(), ...change}
+        for (const [name, values] of Object.entries(choices)) if (now[name] === values[0]) delete now[name]
+        if (now.theme === 'blueprint') delete now.theme
+        if (!now.accent) delete now.accent
+        prefs.set('look', now)
+        applyLook()
+    }
+    applyLook()
+    prefs.listen('look', applyLook)
+
+    // One panel of a page, opened in a window of its own: the same page with everything else left out.
+    const solo = /^noctiflux-panel:([a-z]+):([a-z]+)$/.exec(window.name)?.slice(1) || null
 
     // The current value of a color role, for drawing on a canvas.
     function color(role) {
@@ -74,6 +156,8 @@ const consoleShell = (() => {
         theme: 'M12 3a9 9 0 1 0 0 18zM12 3a9 9 0 0 1 0 18',
         rail: 'M3 5h18v14H3zM9 5v14M5.500 9h1M5.500 12h1',
         menu: 'M4 6h16M4 12h16M4 18h16',
+        layout: 'M4 4h16v16H4zM4 10h16M11 10v10', grip: 'M9 6h.01M15 6h.01M9 12h.01M15 12h.01M9 18h.01M15 18h.01', width: 'M4 12h16M8 8l-4 4 4 4M16 8l4 4-4 4',
+        fold: 'M6 15l6-6 6 6', unfold: 'M6 9l6 6 6-6', window: 'M13 5h6v6M19 5l-8 8M10 5H5v14h14v-5', close: 'M6 6l12 12M18 6L6 18', more: 'M6 12h.01M12 12h.01M18 12h.01',
         chevron: 'M9 6l6 6-6 6', plus: 'M12 5v14M5 12h14', settings: 'M4 7h9M17 7h3M4 17h3M11 17h9M15 4v6M9 14v6',
     }
     const NS = 'http://www.w3.org/2000/svg'
@@ -174,24 +258,31 @@ const consoleShell = (() => {
         menu.querySelector('summary span').textContent = name
     }
 
-    const small = () => matchMedia('(max-width:760px)').matches
+    const small = () => matchMedia('(max-width:900px)').matches
     function drawer(open) {
         const was = document.body.classList.contains('rail-open')
         document.body.classList.toggle('rail-open', open)
-        byId('railToggle')?.setAttribute('aria-expanded', String(small() ? open : !document.body.classList.contains('rail-icons')))
+        byId('railToggle')?.setAttribute('aria-expanded', String(small() ? open : menuSize() === 'labels'))
         if (open && !was) byId('rail').querySelector('a[aria-current],a')?.focus({preventScroll: true})
     }
-    function toggleRail(iconsOnly = !document.body.classList.contains('rail-icons')) {
-        if (small()) return drawer(!document.body.classList.contains('rail-open'))
-        document.body.classList.toggle('rail-icons', iconsOnly)
-        keep.write('rail.icons', iconsOnly)
+    // The menu shows names, only icons, or nothing. Each device keeps its own size.
+    const sizes = ['labels', 'icons', 'hidden']
+    const menuSize = () => { const kept = keep.read('rail.menu', 'labels'); return sizes.includes(kept) ? kept : 'labels' }
+    function setMenu(size) {
+        keep.write('rail.menu', size)
+        for (const other of sizes) document.body.classList.toggle('rail-' + other, size === other)
         drawer(false)
+    }
+    function toggleRail() {
+        if (small()) return drawer(!document.body.classList.contains('rail-open'))
+        setMenu(menuSize() === 'labels' ? 'icons' : 'labels')
     }
     // Bring a control of the frame into view: unfold its group, open its menu or the drawer.
     // What the last call unfolded is folded again, and null puts everything back.
     function reveal(target) {
         for (const menu of document.querySelectorAll('.bar-menu[open]')) if (!menu.contains(target)) menu.open = false
         const rail = target?.closest('#rail')
+        document.body.classList.toggle('rail-hidden', menuSize() === 'hidden' && !rail)
         if (small()) drawer(Boolean(rail))
         const folded = target?.closest('details')
         for (const box of document.querySelectorAll('.rail-group[data-toured]')) if (box !== folded) { box.open = false; delete box.dataset.toured }
@@ -200,13 +291,16 @@ const consoleShell = (() => {
         return Boolean(rail || target?.closest('body>header'))
     }
 
-    // ----- command search
+    // ----- command search. Other files add their own entries to `more`.
+    const more = []
+    const openLook = () => window.lookPage.open()
     function commands() {
         const controls = [...document.querySelectorAll('#rail nav a,#identity button,#account button,#walkthroughReplay')]
         const place = control => control.closest('details')?.querySelector('summary').textContent || 'Help'
         const found = controls.map(control => ({name: control.textContent, place: control.closest('#account') ? 'Your account' : place(control),
             picture: control.querySelector('.icon'), run: () => control.click()}))
         for (const control of [...document.querySelectorAll('.dash-actions>*')].reverse()) found.unshift({name: control.textContent, place: 'Action', picture: icon('plus'), run: () => control.click()})
+        found.push({name: 'Look and density', place: 'Appearance', picture: icon('theme'), run: openLook}, ...more.flatMap(source => source()))
         for (const [key, name] of themes) found.push({name: name + ' theme', place: 'Appearance', picture: icon('theme'), run: () => chooseTheme(key)})
         return found
     }
@@ -255,10 +349,7 @@ const consoleShell = (() => {
     }
 
     function chooseTheme(key) {
-        applyTheme(key)
-        keep.write('theme', theme)
-        for (const choice of document.querySelectorAll('[data-theme-choice]')) choice.setAttribute('aria-pressed', String(choice.dataset.themeChoice === theme))
-        dispatchEvent(new Event('themechange'))
+        changeLook({theme: key, accent: ''})
     }
     // A menu that opens from a button in the bar.
     function menu(id, title, picture, ...content) {
@@ -267,14 +358,14 @@ const consoleShell = (() => {
         created.addEventListener('keydown', event => { if (event.key === 'Escape' && created.open) { created.open = false; opener.focus() } })
         return created
     }
-    const themeMenu = () => menu('themes', 'Theme', 'theme', ...themes.map(([key, name, ground, accent]) => {
+    const themeMenu = () => menu('themes', 'Theme', 'theme', ...themes.map(([key, name, ground, accent, words]) => {
         const sample = node('i', {className: 'theme-chip'})
         sample.style.cssText = `--swatch:${ground};--swatch-accent:${accent}`
-        const choice = node('button', {type: 'button', className: 'rail-link', onclick: () => chooseTheme(key)}, sample, node('span', {textContent: name}))
+        const choice = node('button', {type: 'button', className: 'rail-link', onclick: () => chooseTheme(key)}, sample, node('span', {}, name, node('small', {textContent: words})))
         choice.dataset.themeChoice = key
-        choice.setAttribute('aria-pressed', String(key === theme))
+        choice.setAttribute('aria-pressed', String(key === look().theme))
         return choice
-    }))
+    }), dress(node('button', {type: 'button', textContent: 'Look and density', onclick: openLook}), 'settings'))
     addEventListener('click', event => {
         for (const open of document.querySelectorAll('.bar-menu[open]')) if (!open.contains(event.target) || event.target.closest('.bar-menu>div button')) open.open = false
     })
@@ -282,23 +373,27 @@ const consoleShell = (() => {
     function start() {
         const command = /Mac|iPhone|iPad/.test(navigator.platform) ? '⌘ K' : 'Ctrl K'
         document.querySelector('.rail-brand').prepend(mark())
-        const toggle = node('button', {type: 'button', id: 'railToggle', className: 'bar-button plain', title: 'Show or hide the menu labels (Ctrl+\\)', onclick: () => toggleRail()}, icon('rail'))
+        const toggle = node('button', {type: 'button', id: 'railToggle', className: 'bar-button plain', title: 'Menu names or icons (Ctrl+\\). Hide the menu with Ctrl+Shift+\\', onclick: () => toggleRail()}, icon('rail'))
         toggle.setAttribute('aria-label', 'Menu'); toggle.setAttribute('aria-controls', 'rail')
         const finder = node('button', {type: 'button', id: 'commandOpen', className: 'bar-button', title: 'Search', onclick: search}, icon('search', 16), node('span', {textContent: 'Search'}), node('kbd', {textContent: command}))
         const account = menu('account', 'Account', 'user')
         account.hidden = true
         document.querySelector('body>header').append(toggle, node('div', {id: 'crumbs', className: 'crumbs'}), finder, themeMenu(), account)
+        finder.before(node('span', {id: 'layoutSlot'}))
         // With icons only there is no room for the settings, so one icon brings the full rail back.
-        const more = dress(node('button', {type: 'button', id: 'railSettings', textContent: 'Settings', hidden: true, onclick: () => toggleRail(false)}), 'settings')
+        const more = dress(node('button', {type: 'button', id: 'railSettings', textContent: 'Settings', hidden: true, onclick: () => setMenu('labels')}), 'settings')
         byId('identity').before(more)
         document.body.append(node('div', {className: 'rail-scrim', onclick: () => drawer(false)}))
-        document.body.classList.toggle('rail-icons', keep.read('rail.icons', false))
+        setMenu(menuSize())
+        document.body.classList.toggle('solo', Boolean(solo))
+        prefs.load()
         byId('rail').addEventListener('click', event => { if (small() && event.target.closest('a,button')) drawer(false) })
         addEventListener('keydown', event => {
             if (event.key === 'Escape' && document.body.classList.contains('rail-open') && !document.querySelector('dialog[open]')) { drawer(false); toggle.focus() }
-            if (!(event.ctrlKey || event.metaKey) || event.altKey || event.shiftKey) return
+            if (!(event.ctrlKey || event.metaKey) || event.altKey) return
+            if (event.code === 'Backslash') { event.preventDefault(); if (event.shiftKey && !small()) setMenu(menuSize() === 'hidden' ? 'labels' : 'hidden'); else toggleRail() }
+            if (event.shiftKey) return
             if (event.key.toLowerCase() === 'k') { event.preventDefault(); search() }
-            if (event.code === 'Backslash') { event.preventDefault(); toggleRail() }
         })
         drawer(false)
     }
@@ -329,5 +424,5 @@ const consoleShell = (() => {
         menu.querySelector('summary').focus()
     })
 
-    return {line, start, pages, settings, reveal, icon, mark, dress, color, themeMenu}
+    return {line, start, pages, settings, reveal, icon, mark, dress, color, menu, themeMenu, node, keep, prefs, themes, choices, look, changeLook, contrast, light, more, solo, menuSize, setMenu, openLook}
 })()

@@ -7,6 +7,7 @@ import argparse
 import audit_log
 import console_sessions
 import console_permissions
+import console_preferences
 import desk_claim
 import desk_gate
 import desk_visits
@@ -120,6 +121,7 @@ def setup(con):
     console_sessions.retire_with(con, "sessions")
     desk_visits.setup(con)
     walkthrough.setup(con)
+    console_preferences.setup(con)
     initial_account(con)
 
 

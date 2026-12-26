@@ -40,8 +40,8 @@ WRITE = {
 }
 
 
-# Every signed-in account manages its own password, devices and walkthroughs.
-OWN_ACCOUNT = ("/change-password", "/my-devices", "/walkthrough")
+# Every signed-in account manages its own password, devices, walkthroughs and console preferences.
+OWN_ACCOUNT = ("/change-password", "/my-devices", "/walkthrough", "/console-preferences")
 
 
 def mask(role):
@@ -72,7 +72,7 @@ def route_allowed(role, path, write):
     if selected is None:
         return True
     path = path.partition("?")[0]
-    if path in ("/my-devices", "/walkthrough") or write and path in OWN_ACCOUNT:
+    if path in ("/my-devices", "/walkthrough", "/console-preferences") or write and path in OWN_ACCOUNT:
         return True
     if not write and (path in ("/", "/api", "/oidc-identity") or (path.count("/") == 1 and path.endswith((".js", ".css"))) or path.startswith("/fonts/")):
         return True

@@ -35,7 +35,7 @@ class ConsoleLookTests(DeskCase):
         themes = blocks()
         self.assertEqual(set(themes), set(re.findall(r"\['([a-z-]+)', '[A-Z][^']+', '#", (ROOT / "shell.js").read_text())))
         for name, roles in themes.items():
-            for role in ("text", "muted", "link", "good", "warn", "bad"):
+            for role in ("text", "muted", "link", "accent", "good", "warn", "bad"):
                 for ground in ("bg", "panel", "chip"):
                     with self.subTest(theme=name, role=role, ground=ground):
                         self.assertGreaterEqual(contrast(roles[role], roles[ground]), 4.5)
@@ -52,7 +52,8 @@ class ConsoleLookTests(DeskCase):
         self.serve()
         cookie = self.sign_in("files")[1]["Set-Cookie"].split(";")[0]
         for path, kind in (("/theme.css", "text/css; charset=utf-8"), ("/console.css", "text/css; charset=utf-8"),
-                           ("/shell.js", "text/javascript"), ("/fonts/plex-sans-400.woff2", "font/woff2")):
+                           ("/shell.js", "text/javascript"), ("/panels.css", "text/css; charset=utf-8"),
+                           ("/panels.js", "text/javascript"), ("/look.js", "text/javascript"), ("/fonts/plex-sans-400.woff2", "font/woff2")):
             with self.subTest(path):
                 status, headers, _ = self.call("GET", path, cookie=cookie)
                 self.assertEqual((status, headers["Content-Type"]), (200, kind))
