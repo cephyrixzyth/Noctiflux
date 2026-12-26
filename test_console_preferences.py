@@ -7,6 +7,7 @@ import app
 import auth
 import console_permissions
 import console_preferences
+import server_database
 from test_desk_security import PASSWORD, DeskCase
 
 
@@ -60,6 +61,26 @@ class ConsolePreferenceTests(DeskCase):
         with closing(app.db()) as con, con:
             auth.account(con, "after", PASSWORD, "viewer")
         self.assertEqual(self.state(self.cookie("after"))["values"], {})
+
+    def test_an_older_external_database_gets_the_table(self):
+        with closing(app.db()) as con, con:
+            con.execute("DROP TABLE console_preferences")
+            manifest = {"schema": [list(row) for row in con.execute(
+                "SELECT type,name,tbl_name,sql FROM sqlite_schema WHERE sql IS NOT NULL AND name NOT LIKE 'sqlite_%'")]}
+            con.execute(f"CREATE TABLE {server_database.MANIFEST}(snapshot TEXT NOT NULL)")
+            con.execute(f"INSERT INTO {server_database.MANIFEST} VALUES(?)", (json.dumps(manifest),))
+            created = []
+
+            def create(_, table, schema, definition):
+                created.append(table)
+                con.execute(schema)
+
+            for expected in (["console_preferences"], []):
+                created.clear()
+                server_database.migrate_runtime_storage(con, manifest, create, drop_default_index=lambda: None)
+                self.assertEqual(created, expected)
+            console_preferences.save(con, "owner", "look", {"theme": "lamplight"})
+            self.assertEqual(console_preferences.state(con, "owner")["values"], {"look": {"theme": "lamplight"}})
 
 
 # The imported base class holds no tests of its own.

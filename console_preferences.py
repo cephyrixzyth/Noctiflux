@@ -6,11 +6,13 @@ import time
 # "look" is the Look and density page; the others are pages made of panels.
 PARTS = ("look", "dashboard", "queue", "editor")
 LIMIT = 64_000
+TABLE = "console_preferences"
+SCHEMA = f"""CREATE TABLE {TABLE}(
+        account TEXT NOT NULL, part TEXT NOT NULL, value TEXT NOT NULL, changed REAL NOT NULL, PRIMARY KEY(account,part))"""
 
 
 def setup(con):
-    con.execute("""CREATE TABLE IF NOT EXISTS console_preferences(
-        account TEXT NOT NULL, part TEXT NOT NULL, value TEXT NOT NULL, changed REAL NOT NULL, PRIMARY KEY(account,part))""")
+    con.execute(SCHEMA.replace("CREATE TABLE ", "CREATE TABLE IF NOT EXISTS ", 1))
 
 
 def state(con, account):
