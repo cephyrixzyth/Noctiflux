@@ -119,7 +119,7 @@
    }
    if(f.used_by?.length)row.append(make('small','In use by '+f.used_by.map(caller=>caller.name).join(', ')))
    if(f.configuration?.length)row.append(make('small',f.configuration.join(', ')))
-   host.append(row)
+   host.append(consoleShell.line(row))
   }
   if(consoleArea(data,'Flows',data.role==='admin') && fs.deleted?.length){
    const deleted=document.createElement('details')

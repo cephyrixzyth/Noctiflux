@@ -12,6 +12,7 @@ import auth
 import desk_gate
 import forms_security
 import native_email
+import page_style
 
 
 FORM = "/forgot-password"
@@ -29,12 +30,7 @@ def addresses(con):
 
 
 def page(handler, title, body, *, status=200, referrer="no-referrer"):
-    content = f"""<!doctype html><html lang="en"><meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1"><title>{escape(title)} · Noctiflux</title>
-<style>body{{background:#171715;color:#f5f1e9;font:16px system-ui;padding:24px;max-width:420px;margin:8vh auto}}
-label,input{{display:block}}input,button{{font:inherit;padding:10px;margin:8px 0;max-width:100%;box-sizing:border-box}}
-input{{width:100%}}a{{color:#ffa17b}}</style>
-<h1>{escape(title)}</h1>{body}<p><a href="/">Back to sign in</a></p></html>"""
+    content = page_style.card(title, f'{body}<p><a href="/">Back to sign in</a></p>')
     return handler.reply(content.encode(), "text/html; charset=utf-8", code=status,
                          headers={"Cache-Control": "no-store", "Referrer-Policy": referrer})
 

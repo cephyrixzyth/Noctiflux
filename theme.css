@@ -1,0 +1,46 @@
+/* The look every Noctiflux page shares: fonts, one set of color roles, and the themes that fill them.
+   Pages use the roles below and never a color of their own. */
+@font-face{font-family:"IBM Plex Sans";font-weight:400;font-display:swap;src:url(/fonts/plex-sans-400.woff2) format("woff2")}
+@font-face{font-family:"IBM Plex Sans";font-weight:500;font-display:swap;src:url(/fonts/plex-sans-500.woff2) format("woff2")}
+@font-face{font-family:"IBM Plex Sans";font-weight:600 700;font-display:swap;src:url(/fonts/plex-sans-600.woff2) format("woff2")}
+@font-face{font-family:"IBM Plex Mono";font-weight:400;font-display:swap;src:url(/fonts/plex-mono-400.woff2) format("woff2")}
+
+:root{
+  color-scheme:dark;
+  --bg:#0B111C;--panel:#131C2C;--chip:#1A2539;--text:#F1F5FB;--muted:#B0BFD5;
+  --accent:#F2B24C;--accent-ink:#1A1405;--link:#7CCBF0;
+  --good:#8FE3B0;--warn:#F5C97A;--bad:#FF9E8A;--fail:#E0685A;--series:#4C9BE8;
+  --side:color-mix(in srgb,var(--panel) 72%,var(--bg));
+  --chip2:color-mix(in srgb,var(--text) 9%,var(--chip));
+  --line:color-mix(in srgb,var(--text) 14%,var(--bg));
+  --line2:color-mix(in srgb,var(--text) 27%,var(--bg));
+  --accent-soft:color-mix(in srgb,var(--accent) 16%,transparent);
+  --bad-soft:color-mix(in srgb,var(--fail) 22%,var(--panel));
+  --scrim:#000a;--shadow:0 14px 40px #0007;
+  --sans:"IBM Plex Sans","Segoe UI",system-ui,sans-serif;--head:var(--sans);
+  --mono:"IBM Plex Mono",Consolas,ui-monospace,monospace;
+  --radius:7px;--radius-lg:10px;
+}
+:root[data-theme="charcoal"]{--bg:#141413;--panel:#20201E;--chip:#2A2A27;--text:#F7F4EC;--muted:#C2BDB1}
+:root[data-theme="tape-room"]{--bg:#181817;--panel:#242421;--chip:#2F2F2B;--text:#FCF6EA;--muted:#C7C2B7;--accent:#FF9A63;--link:#FFB78F}
+:root[data-theme="aurora"]{--bg:#0B0D10;--panel:#141820;--chip:#1C2230;--text:#F2F4F8;--muted:#C4CCD8;--accent:#2FD67B;--accent-ink:#0B0D10;--link:#86EFAC}
+:root[data-theme="drafting-paper"]{
+  color-scheme:light;
+  --bg:#EEF2F7;--panel:#FFF;--chip:#F3F6FA;--text:#14233A;--muted:#4A5C76;
+  --accent:#1F5FA8;--accent-ink:#FFF;--link:#1B5A9E;
+  --good:#1B6E42;--warn:#85540A;--bad:#A93325;--fail:#C4483A;--series:#2F7AC8;
+  --side:color-mix(in srgb,var(--panel) 60%,var(--bg));--scrim:#14233A80;--shadow:0 14px 40px #14233A33}
+
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font:14px/1.45 var(--sans)}
+button,input,select,textarea{font:inherit;color:inherit}
+input[type=checkbox],input[type=radio],progress{accent-color:var(--accent)}
+code,pre,kbd{font-family:var(--mono)}
+a{color:var(--link)}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+::selection{background:color-mix(in srgb,var(--accent) 35%,transparent)}
+*{scrollbar-width:thin;scrollbar-color:var(--line2) transparent}
+[hidden]{display:none!important}
+.brand-mark{display:block;flex:none;border-radius:22%}
+.icon{display:block;flex:none;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms!important;transition-duration:.01ms!important;scroll-behavior:auto!important}}

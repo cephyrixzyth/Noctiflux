@@ -24,7 +24,7 @@
   let records = [], watchedStorage = [], matching = [], prev = '', views
   function mount(host) {
     const controls = tag('div')
-    controls.style.cssText='display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:12px'
+    controls.className='report-filters'
     const filter = (name, type) => {
       const label = tag('label', name), field = tag(type)
       label.append(field); controls.append(label); field.addEventListener('input', ()=>update())
@@ -39,7 +39,7 @@
     side.append(new Option('Input media','input_media'),new Option('Output media','output_media'))
     const finishedFrom=filter('Finished from (UTC)','input'),finishedThrough=filter('Finished through (UTC)','input')
     finishedFrom.type='date';finishedThrough.type='date'
-    const metrics = tag('p'), breakdown = tag('ul'), history = tag('div'), navigation = tag('div')
+    const metrics = tag('div'), breakdown = tag('ul'), history = tag('div'), navigation = tag('div')
     const previous = tag('button','Previous'), next = tag('button','Next'), range = tag('span')
     navigation.style.cssText='display:flex;gap:12px;align-items:center'
     previous.onclick=()=>{views.page--; drawPage()}
@@ -50,7 +50,7 @@
     const jsonLink=tag('a','Export all jobs as JSON')
     jsonLink.href='/api/reports/export';jsonLink.download='noctiflux-reports.json'
     const exports=tag('div')
-    exports.style.cssText='display:flex;gap:16px;align-items:center'
+    metrics.className='report-totals';exports.className='row'
     const selectReport=tag('button','Run a report');selectReport.onclick=onDemandEditor
     exports.append(selectReport,download,jsonLink)
     const fileView=tag('select'),fileLabel=tag('label','File list')
@@ -59,7 +59,9 @@
     fileView.onchange=()=>{views.page=0;drawPage()}
     fileLabel.append(fileView)
     const trends=tag('div')
-    host.append(tag('h2','Processing reports'), controls, metrics, breakdown, trends, exports, fileLabel, history, navigation,
+    const head=tag('div');head.className='row'
+    head.append(tag('h2','Processing reports'),exports)
+    host.append(head, controls, metrics, trends, breakdown, fileLabel, history, navigation,
       periodReport("Element runs","Executed","elements",drawElementReport),
       periodReport("Detected file types","Detected","detected-file-types",drawFileTypes,true))
     return {search, state, flow, agent, days, finishedFrom, finishedThrough, side, metrics, breakdown, trends, fileView, history, previous, next, range, page:0}
@@ -218,23 +220,27 @@
       for(const value of [date(day),row.count,formatBytes(row.bytes),row.seconds===null?'Unknown':row.seconds+' s'])tr.append(tag('td',String(value)))
       table.append(tr)
     }
-    for(const [key,label,format] of [['count','Files processed',String],['bytes','Measured input size',n=>formatBytes(n,0)],['seconds','Measured processing time',n=>n+' s']]){
+    const charts=tag('div')
+    charts.className='report-trends'
+    // One day is a single dot, which says less than the table does.
+    if(first===last)host.append(tag('p','The charts start once jobs have finished on two different days.'))
+    else host.append(charts)
+    for(const [key,label,format] of first===last?[]:[['count','Files processed',String],['bytes','Measured input size',n=>formatBytes(n,0)],['seconds','Measured processing time',n=>n+' s']]){
       let max=0
       for(const point of points)max=Math.max(max,point[key]||0)
       const figure=tag('figure'),canvas=tag('canvas')
-      figure.style.margin='1em 0'
-      canvas.width=800;canvas.height=100
+      canvas.width=400;canvas.height=100
       canvas.style.cssText='width:100%;height:84px;display:block'
       canvas.setAttribute('role','img');canvas.setAttribute('aria-label',label+' from '+date(first)+' to '+date(last))
       figure.append(tag('figcaption',label),canvas,tag('small',date(first)+' — '+date(last)+' UTC · scale 0–'+format(max)))
-      host.append(figure)
+      charts.append(figure)
       const ctx=canvas.getContext('2d')
-      ctx.strokeStyle='#777';ctx.beginPath();ctx.moveTo(4,94);ctx.lineTo(796,94);ctx.stroke()
-      ctx.strokeStyle='#F2B24C';ctx.fillStyle='#F2B24C';ctx.lineWidth=2
+      ctx.strokeStyle=consoleShell.color('line2');ctx.beginPath();ctx.moveTo(4,94);ctx.lineTo(396,94);ctx.stroke()
+      ctx.strokeStyle=ctx.fillStyle=consoleShell.color('accent');ctx.lineWidth=2
       let previous=null
       for(const point of points){
         if(point[key]===null){previous=null;continue}
-        const x=first===last?400:4+792*(point.day-first)/(last-first),y=94-88*point[key]/(max||1)
+        const x=4+392*(point.day-first)/(last-first),y=94-88*point[key]/(max||1)
         if(previous){ctx.beginPath();ctx.moveTo(...previous);ctx.lineTo(x,y);ctx.stroke()}
         ctx.beginPath();ctx.arc(x,y,2,0,Math.PI*2);ctx.fill()
         previous=[x,y]
@@ -262,7 +268,7 @@
       if(end-start===1){
         const [name,count]=entries[start],cell=tag('div',name)
         cell.title=name+' · '+count
-        cell.style.cssText='position:absolute;box-sizing:border-box;overflow:hidden;border:1px solid #13233A;color:white;padding:2px'
+        cell.style.cssText='position:absolute;box-sizing:border-box;overflow:hidden;border:1px solid var(--panel);color:white;padding:2px'
         Object.assign(cell.style,{left:x+'%',top:y+'%',width:w+'%',height:h+'%',backgroundColor:'hsl('+((start*47+18)%360)+' 48% 32%)'})
         map.append(cell);return
       }
@@ -350,8 +356,18 @@
         count++;input+=job.input_bytes;output+=job.output_bytes
       }
     }
-    metrics.textContent=[matching.length+' jobs',...[...counts].map(([s,n])=>n+' '+s.toLowerCase())].join(' · ')
-    const summary = count ? 'Size change across '+count+' measured completions: '+formatBytes(input)+' input → '+formatBytes(output)+' output ('+formatBytes(Math.abs(input-output))+(output>input?' larger':' saved')+').' : 'No completed jobs with measured file sizes.'
+    const total=(label,value,detail)=>{
+      const tile=tag('div')
+      tile.append(tag('span',label),tag('strong',value),tag('small',detail))
+      return tile
+    }
+    const files=n=>n+(n===1?' file':' files')
+    const span=seconds=>seconds<60?seconds.toLocaleString(undefined,{maximumFractionDigits:1})+' s'
+      :seconds<3600?Math.floor(seconds/60)+' min '+Math.round(seconds%60)+' s'
+      :Math.floor(seconds/3600).toLocaleString()+' h '+Math.floor(seconds%3600/60)+' min'
+    metrics.replaceChildren(total('Jobs',matching.length.toLocaleString(),[...counts].map(([s,n])=>n+' '+s.toLowerCase()).join(' · ')||'None match these filters'),
+      total(output>input?'Space added':'Space saved',count?formatBytes(Math.abs(input-output)):'–',
+        count?formatBytes(input)+' in, '+formatBytes(output)+' out, '+files(count)+' measured':'No completed jobs with measured file sizes'))
     const processed=matching.filter(job=>job.status==='Complete' || job.status==='Failed')
     drawTrends(views.trends,processed)
     // SQLite report rankings use binary filename and ID order to resolve ties.
@@ -371,7 +387,7 @@
     const sized=processed.filter(job=>Number.isFinite(job.input_bytes)).sort((a,b)=>b.input_bytes-a.input_bytes||tie(a,b))
     const savings=processed.filter(job=>job.status==='Complete' && Number.isFinite(job.input_bytes) && Number.isFinite(job.output_bytes))
       .map(job=>({job,bytes:job.input_bytes-job.output_bytes})).filter(row=>row.bytes>0).sort((a,b)=>b.bytes-a.bytes||tie(a.job,b.job))
-    breakdown.replaceChildren(tag('li',summary))
+    breakdown.replaceChildren()
     optimizedReports(breakdown,processed)
     if(watchedStorage.length){
       const item=tag('li'),detail=tag('details'),table=tag('table'),header=tag('tr')
@@ -393,16 +409,11 @@
       storageRow('Total',files,original,final)
       detail.append(table);item.append(detail);breakdown.append(item)
     }
-    if(sized.length){
-      const bytes=sized.reduce((sum,job)=>sum+job.input_bytes,0)
-      breakdown.append(tag('li',formatBytes(bytes)+' processed · '+formatBytes(bytes/sized.length)+' average input size across '+sized.length+' measured files'))
-    }
-    if(timed.length){
-      const total=timed.reduce((sum,row)=>sum+row.seconds,0)
-      const seconds=n=>n.toLocaleString(undefined,{maximumFractionDigits:2})+' s'
-      breakdown.append(tag('li','Processing time across '+timed.length+' timed files · '+seconds(total)+' total · '+
-        seconds(timed.at(-1).seconds)+' shortest · '+seconds(total/timed.length)+' average · '+seconds(timed[0].seconds)+' longest'))
-    }
+    const inputBytes=sized.reduce((sum,job)=>sum+job.input_bytes,0),elapsed=timed.reduce((sum,row)=>sum+row.seconds,0)
+    metrics.append(total('Input size',sized.length?formatBytes(inputBytes):'–',
+        sized.length?formatBytes(inputBytes/sized.length)+' on average, '+files(sized.length):'No measured files'),
+      total('Processing time',timed.length?span(elapsed):'–',
+        timed.length?span(elapsed/timed.length)+' on average, '+span(timed.at(-1).seconds)+' to '+span(timed[0].seconds):'No finished jobs'))
     const libraryTotals=new Map()
     for(const job of processed){
       if(!job.library_uid)continue
@@ -417,7 +428,6 @@
     }
     if(processed.length){
       const item=tag('li'),table=tag('table'),header=tag('tr')
-      item.append(tag('p',processed.length+' files processed · Total net storage saved: '+formatBytes(count?input-output:null)))
       table.append(tag('caption','Library savings'))
       for(const label of ['Library','Processed','Measured completions','Net savings'])header.append(tag('th',label))
       table.append(header)
@@ -444,8 +454,15 @@
     ranking('Largest processed files',sized.map(job=>job.name+' · '+formatBytes(job.input_bytes)))
     ranking('Top storage savings',savings.map(row=>row.job.name+' · '+formatBytes(row.bytes)))
     ranking('Longest processing times',timed.map(row=>row.job.name+' · '+row.seconds+' s'))
-    for(const [name,stats] of [...flows].sort((a,b)=>b[1].jobs-a[1].jobs)){
-      breakdown.append(tag('li', name+' · '+stats.jobs+' jobs, '+stats.complete+' complete, '+stats.failed+' failed'))
+    if(flows.size){
+      const item=tag('li'),table=tag('table'),header=table.createTHead().insertRow(),body=table.createTBody()
+      table.append(tag('caption','Jobs by blueprint'))
+      for(const label of ['Blueprint','Jobs','Complete','Failed'])header.append(tag('th',label))
+      for(const [name,stats] of [...flows].sort((a,b)=>b[1].jobs-a[1].jobs)){
+        const row=body.insertRow()
+        for(const value of [name,stats.jobs,stats.complete,stats.failed])row.insertCell().textContent=String(value)
+      }
+      item.append(table);breakdown.append(item)
     }
     const measured = matching.map(job=>job[views.side.value]).filter(media=>media?.status==='measured')
     if(measured.length){
@@ -727,7 +744,7 @@
       context.clearRect(0,0,canvas.width,canvas.height)
       context.font='12px system-ui'
       context.textBaseline='middle'
-      context.fillStyle='#9DB2CC';context.strokeStyle='#3A5680';context.lineWidth=1
+      context.fillStyle=consoleShell.color('muted');context.strokeStyle=consoleShell.color('line2');context.lineWidth=1
       let minimum=Infinity,maximum=-Infinity
       model.series.forEach(({values},index)=>{
         if(active[index])for(let point=first;point<=end;point++){

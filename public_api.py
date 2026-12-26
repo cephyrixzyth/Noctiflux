@@ -12,6 +12,7 @@ from datetime import datetime, timezone
 from threading import Lock
 from urllib.parse import unquote
 
+import page_style
 import reporting
 
 
@@ -396,8 +397,9 @@ def help_page(handler):
     rows = "".join(f"<li><code>{endpoint}</code></li>" for endpoint in endpoints)
     return handler.reply(f"""<!doctype html><html lang="en"><meta charset="utf-8">
 <title>Noctiflux API</title><style>
-body{{font:1rem system-ui;max-width:52rem;margin:3rem auto;padding:0 1rem;color:#172036}}
-code{{overflow-wrap:anywhere}}li{{padding:.25rem}}
+{page_style.ROLES}
+body{{font:15px/1.5 var(--sans);max-width:52rem;margin:3rem auto;padding:0 1rem;background:var(--bg);color:var(--text)}}
+code{{overflow-wrap:anywhere}}li{{padding:.25rem}}a{{color:var(--link)}}
 </style><main><h1>Noctiflux API</h1>
 <p>Send a Unix timestamp in seconds in <code>X-Timestamp</code>, a unique nonce in <code>X-Nonce</code>
 and the lowercase hexadecimal signature in <code>X-Signature</code>.</p>

@@ -2,9 +2,11 @@
 
 Noctiflux processes files for you. It watches folders, runs each new file through a **blueprint**, and delivers the result. A blueprint is a set of steps. Each step is an **element** (copy a file, check a codec, encode video, send a notification), every element ends in a named **outcome** such as Yes or No, and each outcome leads to the next step.
 
-The console has a desk for running and managing blueprints, watched libraries, a queue, reports, scheduled tasks, webhooks, drop forms for outside submissions, and processing agents on other machines.
+The console has a dashboard of current work and results, a page for blueprints, watched libraries with a guided setup, a queue, reports, scheduled tasks, webhooks, drop forms for outside submissions, and processing agents on other machines.
 
 The first time an account opens the console, a walkthrough offers to show every page it can use. Administrators are also shown the settings. The Blueprint editor has its own short tour. **Skip the tour** closes it for good, and **Walkthrough** in the side menu or the editor starts it again.
+
+**Search** (Ctrl+K) finds any page, setting or action by name. **Theme** changes the colors of the console and the Blueprint editor in that browser. The console's colors are roles in `theme.css`; pages use the roles and never a color of their own. The bundled IBM Plex fonts are under the SIL Open Font License (`fonts/LICENSE`).
 
 ## Blueprints
 
@@ -182,9 +184,9 @@ A failure blueprint with only its source step can be saved before adding actions
 
 If a watched library's assigned blueprint changes kind to failure, the library keeps that assignment. New files run the saved actions and then the default failure blueprint. The job reports Processing Failed, with its explicit failure reason when set. The source remains available at its original path.
 
-In the desk, **Export blueprint** and the import button use the same files, and **Restore defaults** adds the starters. Dedicated drop forms are hidden from the new watched-library picker.
+In the desk, **Export blueprint** and the import button use the same files, and **Add starter blueprints** adds the starters. Dedicated drop forms are hidden from the new watched-library picker.
 
-Under **Libraries**, choose a blueprint or a failure blueprint when creating or editing a watched library. The signed library API accepts either blueprint type by UUID. Use **Manage** to duplicate a library, point it to a folder you have moved, reset its processing records, or remove the library. The signed `duplicate`, `migrate/{uid}`, `reset`, and delete actions use the same operations. Send the new absolute folder path as a JSON string for migration. Set `updateOutputPath=true` to rewrite saved output paths under the old library root. Move your files before calling it. Reset and delete remove Noctiflux records and retained job snapshots. Source files and delivered output stay on disk. **Rescan enabled** checks all eligible libraries using the current pause and schedule settings.
+**New library** on the Dashboard or under **Libraries** asks three questions: which folder to watch, what should happen to its files, and where the results go. It adds the starter blueprint it needs. **New library with every setting** and **Edit** open the full form, where you can choose a blueprint or a failure blueprint. The signed library API accepts either blueprint type by UUID. Use **Manage** to duplicate a library, point it to a folder you have moved, reset its processing records, or remove the library. The signed `duplicate`, `migrate/{uid}`, `reset`, and delete actions use the same operations. Send the new absolute folder path as a JSON string for migration. Set `updateOutputPath=true` to rewrite saved output paths under the old library root. Move your files before calling it. Reset and delete remove Noctiflux records and retained job snapshots. Source files and delivered output stay on disk. **Rescan enabled** checks all eligible libraries using the current pause and schedule settings.
 
 Files (the queue and everything processed) live at `/api/files`:
 

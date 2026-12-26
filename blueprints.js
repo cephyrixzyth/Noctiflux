@@ -200,7 +200,7 @@ function drawCanvas() {
             const [x1, y1] = anchor(node, dot), x2 = other.offsetLeft, y2 = other.offsetTop + 20, bend = Math.max(48, Math.abs(x2 - x1) / 2)
             const path = document.createElementNS("http://www.w3.org/2000/svg", "path")
             path.setAttribute("d", `M${x1},${y1} C${x1 + bend},${y1} ${x2 - bend},${y2} ${x2},${y2}`)
-            path.setAttribute("stroke", key === "!" ? "#FF9E8A" : getComputedStyle(dot).backgroundColor)
+            path.setAttribute("stroke", getComputedStyle(dot).backgroundColor)
             path.append(Object.assign(document.createElementNS("http://www.w3.org/2000/svg", "title"), {textContent: "Click to remove this route"}))
             path.addEventListener("click", () => route(item.id, key, null))
             paths.push(path)
@@ -223,7 +223,7 @@ function canvasEvents() {
         if (event.target.matches(".out i")) {
             event.preventDefault()
             const key = event.target.dataset.key, [x1, y1] = point(event)
-            const line = document.createElementNS("http://www.w3.org/2000/svg", "path"); line.setAttribute("stroke", "#6FD3F5"); line.setAttribute("stroke-dasharray", "6 4"); wires.append(line)
+            const line = document.createElementNS("http://www.w3.org/2000/svg", "path"); line.style.stroke = "var(--link)"; line.setAttribute("stroke-dasharray", "6 4"); wires.append(line)
             let over = null
             const move = moved => {
                 const [x, y] = point(moved); line.setAttribute("d", `M${x1},${y1} L${x},${y}`)

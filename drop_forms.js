@@ -16,8 +16,8 @@
     if(!a)return
     const panel=tag('details'),f=tag('form'),p=a.policy
     panel.append(tag('summary','Portal accounts and tokens'),f)
-    const portal=field(f,'Enable FileDrop',p.portal_enabled,'checkbox')
-    const port=field(f,'FileDrop port',data.drop.portLocked?data.drop.port:p.custom_port,'number')
+    const portal=field(f,'Enable the submission portal',p.portal_enabled,'checkbox')
+    const port=field(f,'Portal port',data.drop.portLocked?data.drop.port:p.custom_port,'number')
     port.min='1';port.max='65535';port.step='1';port.placeholder=String(data.drop.port)
     port.readOnly=data.drop.portLocked
     const lifetime=field(f,'Session length (minutes)',p.session_minutes,'number')
@@ -25,7 +25,7 @@
     f.append(push('Save portal settings',()=>post('/drop-settings',{action:'general',
       enabled:portal.checked,session_minutes:+lifetime.value,
       ...(port.readOnly?{}:{custom_port:port.value===''?null:Number(port.value)})})))
-    const required=field(f,'Require a FileDrop account',p.required,'checkbox')
+    const required=field(f,'Require a portal account',p.required,'checkbox')
     const registrations=field(f,'Allow new accounts to register',p.allow_registrations,'checkbox')
     const verification=field(f,'Require email verification',p.verify_email,'checkbox')
     const length=field(f,'Minimum password length',p.minlength,'number')

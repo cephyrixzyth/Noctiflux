@@ -454,29 +454,29 @@ async function editBackups() {
             }
             if (migration.roleAccounts !== undefined) status.textContent += ` Custom accounts imported: ${migration.roleAccounts}.`
             if (migration.fileDropPublications !== undefined) {
-                status.textContent += ` FileDrop publications restored: ${migration.fileDropPublications}. Deferred: ${migration.fileDropDeferred}.`
+                status.textContent += ` Portal publications restored: ${migration.fileDropPublications}. Deferred: ${migration.fileDropDeferred}.`
             }
             if (migration.fileDropAccounts !== undefined) {
-                status.textContent += ` FileDrop accounts restored: ${migration.fileDropAccounts}. Accounts deferred: ${migration.fileDropAccountsDeferred}.`
+                status.textContent += ` Portal accounts restored: ${migration.fileDropAccounts}. Accounts deferred: ${migration.fileDropAccountsDeferred}.`
             }
             if (migration.fileDropHistory !== undefined) {
-                status.textContent += ` FileDrop uploads restored: ${migration.fileDropHistory}. Uploads deferred: ${migration.fileDropHistoryDeferred}.`
+                status.textContent += ` Portal uploads restored: ${migration.fileDropHistory}. Uploads deferred: ${migration.fileDropHistoryDeferred}.`
             }
             if (migration.fileDropOutputs !== undefined) {
-                status.textContent += ` FileDrop downloads restored: ${migration.fileDropOutputs}. Downloads deferred: ${migration.fileDropOutputsDeferred}.`
+                status.textContent += ` Portal downloads restored: ${migration.fileDropOutputs}. Downloads deferred: ${migration.fileDropOutputsDeferred}.`
             }
             if (migration.fileDropPending !== undefined) {
-                status.textContent += ` Pending FileDrop uploads recovered: ${migration.fileDropPending}. Pending uploads deferred: ${migration.fileDropPendingDeferred}.`
+                status.textContent += ` Pending Portal uploads recovered: ${migration.fileDropPending}. Pending uploads deferred: ${migration.fileDropPendingDeferred}.`
             }
             if (migration.historyArtifacts) {
                 const counts = migration.historyArtifacts
                 status.textContent += ` Restored job artifacts: ${counts['runner logs'].imported} runner logs, ${counts['server logs'].imported} server logs, ${counts.thumbnails.imported} thumbnails.`
             }
             if (migration.fileDropPort !== undefined) {
-                status.textContent += ` FileDrop listener restored on port ${migration.fileDropPort}.`
+                status.textContent += ` Portal listener restored on port ${migration.fileDropPort}.`
             }
             if (migration.fileDropSettingsDeferred?.length) {
-                status.textContent += ` FileDrop settings to review: ${migration.fileDropSettingsDeferred.join(', ')}.`
+                status.textContent += ` Portal settings to review: ${migration.fileDropSettingsDeferred.join(', ')}.`
             }
             if (migration.smtp === 'Imported') status.textContent += ' Email settings imported.'
             if (migration.smtp === 'Deferred') status.textContent += ' Email settings need review.'

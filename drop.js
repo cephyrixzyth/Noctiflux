@@ -7,7 +7,7 @@
     const signature=JSON.stringify([data.flows.map(f=>[f.id,f.name,f.steps.blueprint?.enabled]),data.drop])
     if(signature===choices)return
     choices=signature
-    const title=document.createElement('h2');title.textContent='FileDrop'
+    const title=document.createElement('h2');title.textContent='Submission portal'
     const link=document.createElement('a');link.href=(data.drop.origin||'http://127.0.0.1:'+data.drop.port).replace('//127.0.0.1','//'+location.hostname)+'/';link.textContent='Open submission portal';link.target='_blank';link.rel='noopener'
     root.replaceChildren(title,link)
     if(data.role!=="admin")return

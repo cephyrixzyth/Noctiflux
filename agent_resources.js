@@ -5,9 +5,9 @@
     let saving = false
     const state = ['Offline', 'Ready', 'Processing', 'Disabled', 'Out of schedule']
     const measure = [
-        ['CPU', 'cpuusage', null, '#6FD3F5'],
-        ['Memory', 'memoryused', 'memorytotal', '#9cafed'],
-        ['Work volume', 'storageused', 'storagetotal', '#edb77e']
+        ['CPU', 'cpuusage', null, 'series'],
+        ['Memory', 'memoryused', 'memorytotal', 'accent'],
+        ['Work volume', 'storageused', 'storagetotal', 'good']
     ]
 
     function size(value) {
@@ -55,7 +55,7 @@
             ctx.lineTo(canvas.width, grid)
             ctx.stroke()
         }
-        ctx.strokeStyle = ctx.fillStyle = color
+        ctx.strokeStyle = ctx.fillStyle = consoleShell.color(color)
         ctx.lineWidth = 2
         ctx.beginPath()
         points.forEach((row, index) => {
