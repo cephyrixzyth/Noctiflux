@@ -108,7 +108,8 @@ RUN pip install --no-cache-dir -r requirements-oidc.txt -r requirements-docker-m
     -r requirements-library-events.txt -r requirements-workshop-postgres.txt -r requirements-archive-compat.txt ffsubsync==0.5.1 \
     && mkdir -p /app/common
 
-COPY *.py *.html *.js *.mjs *.json ./
+COPY *.py *.html *.css *.js *.mjs *.json ./
+COPY fonts ./fonts
 COPY webhook_vendor ./webhook_vendor
 COPY task_parser/published ./task_parser/published
 COPY subtitle_language_data ./subtitle_language_data

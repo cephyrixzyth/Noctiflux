@@ -102,6 +102,7 @@ from contextlib import ExitStack
 from operations import OPS
 
 ROOT = Path(__file__).resolve().parent
+FONTS = frozenset(path.name for path in (ROOT / "fonts").glob("*.woff2"))
 DATA = Path(os.environ.get("NOCTIFLUX_DATA", ROOT / "data"))
 PORT = int(os.environ.get("PORT", 8787))
 wake = threading.Event()
@@ -1238,7 +1239,11 @@ class Handler(BaseHTTPRequestHandler):
                 return audit_log.handle(self,con)
             if self.path == "/":
                 return self.reply((ROOT / "index.html").read_bytes(), "text/html; charset=utf-8")
-            if self.path in ("/dashboard.js", "/library_setup.js"):
+            if self.path in ("/theme.css", "/console.css"):
+                return self.reply((ROOT / self.path[1:]).read_bytes(), "text/css; charset=utf-8")
+            if self.path.startswith("/fonts/") and self.path.removeprefix("/fonts/") in FONTS:
+                return self.reply((ROOT / self.path[1:]).read_bytes(), "font/woff2", headers={"Cache-Control": "private, max-age=604800"})
+            if self.path in ("/shell.js", "/dashboard.js", "/library_setup.js"):
                 return self.reply((ROOT / self.path[1:]).read_bytes(), "text/javascript")
             if self.path in ("/graph.js", "/audit.js", "/libraries.js", "/desk.js", "/formula_editor.js", "/reporting.js", "/drop.js","/tasks.js","/interchange.js","/repository.js","/drop_forms.js","/failure_flows.js","/webhooks.js","/docker_mods.js","/draftboard.js","/maintenance.js","/workshop.js","/agent_resources.js","/walkthrough.js"):
                 return self.reply((ROOT / self.path[1:]).read_bytes(), "text/javascript")

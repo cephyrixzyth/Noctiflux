@@ -11,7 +11,7 @@
     }
 
     // ----- what the tours say. `me` is the account: {admin, viewer, may(area)}
-    const adminButton = title => [...(byId('identity')?.querySelectorAll('button') || [])]
+    const adminButton = title => [...document.querySelectorAll('#identity button,#account button')]
         .find(button => button.textContent === title)
     const pageLink = page => document.querySelector(`#rail nav a[href="#${page}"]`)
     const editorLink = () => document.querySelector('#rail nav a[href="/blueprints/editor"]')
@@ -22,6 +22,8 @@
         const list = [
             {title: 'Getting around', target: () => [document.querySelector('#rail nav')],
                 text: 'Each page of Noctiflux is listed here. You only see the pages your account may open.'},
+            {title: 'Search and colors', target: () => [byId('commandOpen'), document.querySelector('#themes summary')],
+                text: 'Search finds any page, setting or action by name. Theme changes the colors of the console on this device.'},
             {page: 'dashboard', title: 'The dashboard', target: () => [document.querySelector('#dashboard .dash-tiles')],
                 text: 'What Noctiflux is doing now, what is waiting and what went wrong. Click a number to see those files.'},
             {page: 'libraries', title: 'Libraries', target: () => [sectionOf('lib-list')],
@@ -60,29 +62,28 @@
         ]
         const setup = [
             ['Who can sign in', {'Sign-in settings': 'add accounts, choose what each person may do, and set session and lockout limits'}],
-            ['Processing agents', {'Processing agents': 'set up this server and any other machines that process files'}],
-            ['Connect other services', {
+            ['Processing setup', {
+                'Processing agents': 'this server and any other machines that process files',
                 'Integrations': 'settings for the services blueprints can use',
                 'Media connections': 'media servers and managers such as Plex, Emby, Radarr and Sonarr',
-                'Email settings': 'the mail server for messages and password resets',
+                'Workshop': 'a separate service for heavy work such as quality scoring',
                 'Draftboard connections': 'desktop apps that send files here from another computer',
-                'Workshop': 'a separate service for heavy work such as quality scoring'}],
+                'Docker Mods': 'scripts that add tools to the container'}],
             ['Shared values', {
                 'Variables': 'values that any blueprint can use',
-                'Tags': 'labels for sorting files and blueprints'}],
-            ['Keep it safe', {
-                'Backups': 'save and restore the whole setup',
-                'Server maintenance': 'updates, restarts and the database connection'}],
-            ['See what happened', {
-                'Server and node logs': 'what the server and agents wrote',
-                'Logging settings': 'how much is logged',
-                'Audit log': 'who changed what',
+                'Tags': 'labels for sorting files and blueprints',
                 'Blueprint revisions': 'earlier versions of blueprints'}],
-            ['Access and extras', {
-                'API settings': 'let other programs use Noctiflux with a token',
-                'File Server': 'let workers deliver finished files to folders on this server',
+            ['Access', {
                 'Network access': 'which addresses may connect',
-                'Docker Mods': 'scripts that add tools to the container'}],
+                'API settings': 'let other programs use Noctiflux with a token',
+                'Audit log': 'who changed what'}],
+            ['The server', {
+                'Server maintenance': 'updates, restarts and the database connection',
+                'Backups': 'save and restore the whole setup',
+                'Email settings': 'the mail server for messages and password resets',
+                'File Server': 'let workers deliver finished files to folders on this server',
+                'Server and node logs': 'what the server and agents wrote',
+                'Logging settings': 'how much is logged'}],
             ['Your account', {
                 'My devices': 'see where you are signed in, and sign out elsewhere',
                 'Change password': 'choose a new password'}],
@@ -122,28 +123,25 @@
 
     // ----- the overlay
     const style = `
-#walkthrough{position:fixed;inset:0;width:100vw;height:100vh;height:100dvh;max-width:none;max-height:none;margin:0;padding:0;border:0;border-radius:0;background:none;overflow:hidden;color:#E6EEF8;font:14px/1.5 Inter,"Segoe UI",system-ui,sans-serif}
-#walkthrough::backdrop{background:none}
+#walkthrough{position:fixed;inset:0;width:100vw;height:100vh;height:100dvh;max-width:none;max-height:none;margin:0;padding:0;border:0;border-radius:0;background:none;overflow:hidden;color:var(--text);font:14px/1.5 var(--sans)}
+#walkthrough::backdrop{background:none;backdrop-filter:none}
 #walkthrough svg{position:absolute;inset:0;width:100%;height:100%}
 #walkthrough .shade{fill:#060C16;fill-opacity:.72;fill-rule:evenodd}
-#walkthrough .ring{fill:none;stroke:#F2B24C;stroke-width:2}
-#walkthrough article{position:absolute;box-sizing:border-box;width:min(380px,calc(100vw - 24px));max-height:calc(100dvh - 24px);overflow:auto;padding:18px 20px 16px;background:#172A45;border:1px solid #3A5680;border-radius:12px;box-shadow:0 14px 40px #000a}
-#walkthrough h2{margin:0 0 8px;color:inherit;font:600 18px "Space Grotesk",Inter,"Segoe UI",system-ui,sans-serif;letter-spacing:0;text-transform:none}
+#walkthrough .ring{fill:none;stroke:var(--accent);stroke-width:2}
+#walkthrough article{position:absolute;box-sizing:border-box;width:min(380px,calc(100vw - 24px));max-height:calc(100dvh - 24px);overflow:auto;padding:18px 20px 16px;background:var(--chip);border:1px solid var(--line2);border-radius:12px;box-shadow:0 14px 40px #000a}
+#walkthrough h2{margin:0 0 8px;color:inherit;font:600 18px var(--head);letter-spacing:0;text-transform:none}
 #walkthrough h2:focus{outline:none}
 #walkthrough p{margin:0 0 12px}
 #walkthrough dl{margin:0 0 12px}
 #walkthrough dt{font-weight:600}
-#walkthrough dd{margin:0 0 6px;color:#9DB2CC}
-#walkthrough .place{margin:0;color:#9DB2CC;font-size:13px;font-variant-numeric:tabular-nums}
+#walkthrough dd{margin:0 0 6px;color:var(--muted)}
+#walkthrough .place{margin:0;color:var(--muted);font-size:13px;font-variant-numeric:tabular-nums}
 #walkthrough footer{display:flex;align-items:center;flex-wrap:wrap;gap:8px;margin:4px 0 0}
 #walkthrough footer .place{margin-right:auto}
-#walkthrough button{margin:0;padding:7px 12px;border:1px solid #3A5680;border-radius:8px;background:#1F3A5F;color:#E6EEF8;font:inherit;cursor:pointer}
-#walkthrough button.next{background:#F2B24C;border-color:#F2B24C;color:#1A1405;font-weight:600}
-#walkthrough button.skip{background:none;border-color:transparent;color:#9DB2CC}
-#walkthrough button:focus-visible{outline:2px solid #6FD3F5;outline-offset:2px}
-#walkthroughReplay{display:block;width:100%;margin:14px 0 0;padding:12px;border:0;border-top:1px solid #2B4263;border-radius:0;background:none;color:#9DB2CC;font:inherit;font-size:13px;text-align:left;cursor:pointer}
-#walkthroughReplay:hover{color:#E6EEF8}
-@media(max-width:760px){#rail #walkthroughReplay{margin-top:6px;padding:8px 12px}}`
+#walkthrough button{margin:0;padding:7px 12px;border:1px solid var(--line2);border-radius:8px;background:var(--chip2);color:var(--text);font:inherit;cursor:pointer}
+#walkthrough button.next{background:var(--accent);border-color:var(--accent);color:var(--accent-ink);font-weight:600}
+#walkthrough button.skip{background:none;border-color:transparent;color:var(--muted)}
+#walkthrough button:focus-visible{outline:2px solid var(--link);outline-offset:2px}`
 
     const svg = (tag, props) => {
         const shape = document.createElementNS('http://www.w3.org/2000/svg', tag)
@@ -155,7 +153,7 @@
 
     function reveal(target) {
         if (inEditor) return
-        if (target.closest('#rail')) return target.scrollIntoView({block: 'center', inline: 'center'})
+        if (consoleShell.reveal(target)) return target.scrollIntoView({block: 'center'})
         const box = target.getBoundingClientRect(), top = headerHeight(), room = innerHeight - top
         if (box.top >= top && box.bottom <= innerHeight) return
         scrollBy(0, box.top - top - Math.max(16, (room - box.height) / 2))
@@ -168,8 +166,9 @@
         if (right - left < 1 || bottom - top < 1) return null
         const rail = target.closest('#rail')
         // The console's header stays on top of whatever scrolls below it.
-        const limits = [{left: 0, top: inEditor ? 0 : headerHeight(), right: innerWidth, bottom: innerHeight}]
-        if (rail) limits.push(rail.getBoundingClientRect())
+        const framed = inEditor || target.closest('#rail,body>header')
+        const limits = [{left: 0, top: framed ? 0 : headerHeight(), right: innerWidth, bottom: innerHeight}]
+        if (rail) limits.push((target.closest('.rail-scroll') || rail).getBoundingClientRect())
         for (const limit of limits) {
             left = Math.max(left, limit.left); top = Math.max(top, limit.top)
             right = Math.min(right, limit.right); bottom = Math.min(bottom, limit.bottom)
@@ -286,6 +285,7 @@
                     if (origin) location.hash = origin
                     else { history.replaceState(null, '', location.pathname + location.search); dispatchEvent(new HashChangeEvent('hashchange')) }
                 }
+                if (!inEditor) consoleShell.reveal(null)
                 scrollTo(0, 0)
                 resolve(result)
             }
@@ -350,7 +350,7 @@
         document.head.append(node('style', {textContent: style}))
         const replay = node('button', {type: 'button', id: inEditor ? 'walkthroughAgain' : 'walkthroughReplay', textContent: 'Walkthrough'})
         replay.onclick = () => play(steps(state))
-        if (inEditor) { replay.className = 'quiet'; byId('tidy').before(replay) } else byId('rail').append(replay)
+        if (inEditor) { replay.className = 'quiet'; byId('tidy').before(replay) } else byId('rail').querySelector('.rail-foot').append(consoleShell.dress(replay, 'help'))
         const tour = inEditor ? 'editor' : state.tour
         if (!state.pending.includes(tour)) return
         await until(() => !document.querySelector('dialog[open]'))

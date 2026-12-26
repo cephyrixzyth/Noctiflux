@@ -229,8 +229,8 @@
       figure.append(tag('figcaption',label),canvas,tag('small',date(first)+' — '+date(last)+' UTC · scale 0–'+format(max)))
       host.append(figure)
       const ctx=canvas.getContext('2d')
-      ctx.strokeStyle='#777';ctx.beginPath();ctx.moveTo(4,94);ctx.lineTo(796,94);ctx.stroke()
-      ctx.strokeStyle='#F2B24C';ctx.fillStyle='#F2B24C';ctx.lineWidth=2
+      ctx.strokeStyle=consoleShell.color('line2');ctx.beginPath();ctx.moveTo(4,94);ctx.lineTo(796,94);ctx.stroke()
+      ctx.strokeStyle=ctx.fillStyle=consoleShell.color('accent');ctx.lineWidth=2
       let previous=null
       for(const point of points){
         if(point[key]===null){previous=null;continue}
@@ -262,7 +262,7 @@
       if(end-start===1){
         const [name,count]=entries[start],cell=tag('div',name)
         cell.title=name+' · '+count
-        cell.style.cssText='position:absolute;box-sizing:border-box;overflow:hidden;border:1px solid #13233A;color:white;padding:2px'
+        cell.style.cssText='position:absolute;box-sizing:border-box;overflow:hidden;border:1px solid var(--panel);color:white;padding:2px'
         Object.assign(cell.style,{left:x+'%',top:y+'%',width:w+'%',height:h+'%',backgroundColor:'hsl('+((start*47+18)%360)+' 48% 32%)'})
         map.append(cell);return
       }
@@ -727,7 +727,7 @@
       context.clearRect(0,0,canvas.width,canvas.height)
       context.font='12px system-ui'
       context.textBaseline='middle'
-      context.fillStyle='#9DB2CC';context.strokeStyle='#3A5680';context.lineWidth=1
+      context.fillStyle=consoleShell.color('muted');context.strokeStyle=consoleShell.color('line2');context.lineWidth=1
       let minimum=Infinity,maximum=-Infinity
       model.series.forEach(({values},index)=>{
         if(active[index])for(let point=first;point<=end;point++){

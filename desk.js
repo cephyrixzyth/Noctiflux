@@ -1331,38 +1331,55 @@ function updateSettings(settings) {
     }
 }
 function identityControls(data) {
-    const bar=el('identity')
-    if (bar.dataset.user===data.user) return
-    bar.dataset.user=data.user
-    if (consoleArea(data,'Agents',data.role==='admin')) bar.append(actionButton('Processing agents',editProcessingAgents))
-    if (consoleArea(data,'Plugins',data.role==='admin')) bar.append(actionButton('Integrations',showPluginManager))
-    if (consoleArea(data,'Log',data.role==='admin')) bar.append(actionButton('Server and node logs',showServiceLogs))
-    if (consoleArea(data,'Variables',data.role==='admin')) bar.append(actionButton('Variables',()=>editConsoleCatalog('variable')))
-    if (consoleArea(data,'Tags',data.role==='admin')) bar.append(actionButton('Tags',()=>editConsoleCatalog('tag')))
-    if (Array.isArray(data.permissions) && consoleArea(data,'Revisions')) bar.append(actionButton('Blueprint revisions',showRevisionCatalog))
-    if (data.role==='admin') bar.append(actionButton('Media connections',editMediaConnections))
-    if (data.role==='admin') bar.append(actionButton('Email settings',editEmailSettings))
-    if (data.role==='admin') bar.append(actionButton('Logging settings',editLoggingSettings))
-    if (data.role==='admin') bar.append(actionButton('API settings',editApiSettings))
-    if (consoleArea(data,'DockerMods',data.role==='admin')) bar.append(actionButton('Docker Mods',editDockerMods))
-    if (data.role==='admin') bar.append(actionButton('Draftboard connections',editDraftboard))
-    if (data.role==='admin') bar.append(actionButton('Server maintenance',editMaintenance))
-    if (data.role==='admin') bar.append(actionButton('Backups',editBackups))
-    if (data.role==='admin') bar.append(actionButton('Workshop',editWorkshop))
-    if (data.role==='admin') bar.append(actionButton('File Server',editFileServer))
-    if (data.role==='admin') bar.append(actionButton('Sign-in settings',editSignInSettings))
-    if (data.role==='admin') bar.append(actionButton('Network access',editAccessRules))
-    if (data.role==='admin') bar.append(actionButton('Audit log',()=>window.openAudit()))
-    if (!data.secured) return
-    bar.append(actionButton('My devices',showMyDevices))
-    if (data.localAccount) bar.append(actionButton('Change password',editOwnPassword))
-    if (data.oidcAccount) bar.append(actionButton('Sign-in identity',showSignInIdentity))
-    const form=document.createElement('form')
-    form.style.display='inline'
-    form.method='post'
-    form.action='/logout'
-    form.append(make('button','Sign out '+data.user))
-    bar.append(form)
+    const bar=el('identity'), account=JSON.stringify([data.user,data.role,data.permissions,data.secured])
+    if (bar.dataset.account===account) return
+    bar.dataset.account=account
+    const admin=data.role==='admin'
+    // Each entry: icon, label, whether this account may use it, what it opens.
+    const sections={
+        'Processing setup':[
+            ['machine','Processing agents',consoleArea(data,'Agents',admin),editProcessingAgents],
+            ['plug','Integrations',consoleArea(data,'Plugins',admin),showPluginManager],
+            ['play','Media connections',admin,editMediaConnections],
+            ['bench','Workshop',admin,editWorkshop],
+            ['link','Draftboard connections',admin,editDraftboard],
+            ['box','Docker Mods',consoleArea(data,'DockerMods',admin),editDockerMods],
+        ],
+        'Shared values':[
+            ['braces','Variables',consoleArea(data,'Variables',admin),()=>editConsoleCatalog('variable')],
+            ['tag','Tags',consoleArea(data,'Tags',admin),()=>editConsoleCatalog('tag')],
+            ['history','Blueprint revisions',Array.isArray(data.permissions) && consoleArea(data,'Revisions'),showRevisionCatalog],
+        ],
+        'Access and security':[
+            ['shield','Sign-in settings',admin,editSignInSettings],
+            ['globe','Network access',admin,editAccessRules],
+            ['key','API settings',admin,editApiSettings],
+            ['lines','Audit log',admin,()=>window.openAudit()],
+        ],
+        'Server':[
+            ['tools','Server maintenance',admin,editMaintenance],
+            ['archive','Backups',admin,editBackups],
+            ['mail','Email settings',admin,editEmailSettings],
+            ['libraries','File Server',admin,editFileServer],
+            ['lines','Server and node logs',consoleArea(data,'Log',admin),showServiceLogs],
+            ['settings','Logging settings',admin,editLoggingSettings],
+        ],
+    }
+    for (const [title,entries] of Object.entries(sections)) {
+        sections[title]=entries.filter(entry=>entry[2]).map(([icon,label,,open])=>[icon,actionButton(label,open)])
+    }
+    const own=[]
+    if (data.secured) {
+        own.push(['machine',actionButton('My devices',showMyDevices)])
+        if (data.localAccount) own.push(['key',actionButton('Change password',editOwnPassword)])
+        if (data.oidcAccount) own.push(['user',actionButton('Sign-in identity',showSignInIdentity)])
+        const form=document.createElement('form')
+        form.method='post'
+        form.action='/logout'
+        form.append(make('button','Sign out'))
+        own.push(['leave',form])
+    }
+    consoleShell.settings(sections,own,data.user)
 }
 
 async function showMyDevices() {

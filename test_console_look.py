@@ -1,0 +1,67 @@
+import re
+import unittest
+from pathlib import Path
+
+import app
+import console_permissions
+import page_style
+from test_desk_security import DeskCase
+
+ROOT = Path(__file__).resolve().parent
+THEME = (ROOT / "theme.css").read_text()
+
+
+def blocks():
+    """The color roles of each theme, with the default's filled in."""
+    found = {name or "blueprint": dict(re.findall(r"--([a-z0-9-]+):(#[0-9A-Fa-f]{3,6})\b", body))
+             for name, body in re.findall(r':root(?:\[data-theme="([a-z-]+)"\])?\{(.*?)\}', THEME, re.S)}
+    return {name: {**found["blueprint"], **roles} for name, roles in found.items()}
+
+
+def light(color):
+    digits = color[1:] if len(color) == 7 else "".join(digit * 2 for digit in color[1:])
+    parts = [int(digits[at:at + 2], 16) / 255 for at in (0, 2, 4)]
+    red, green, blue = (part / 12.92 if part <= .04045 else ((part + .055) / 1.055) ** 2.4 for part in parts)
+    return .2126 * red + .7152 * green + .0722 * blue
+
+
+def contrast(one, two):
+    high, low = sorted((light(one), light(two)), reverse=True)
+    return (high + .05) / (low + .05)
+
+
+class ConsoleLookTests(DeskCase):
+    def test_text_is_readable_in_every_theme(self):
+        themes = blocks()
+        self.assertEqual(set(themes), set(re.findall(r"\['([a-z-]+)', '[A-Z][^']+', '#", (ROOT / "shell.js").read_text())))
+        for name, roles in themes.items():
+            for role in ("text", "muted", "link", "good", "warn", "bad"):
+                for ground in ("bg", "panel", "chip"):
+                    with self.subTest(theme=name, role=role, ground=ground):
+                        self.assertGreaterEqual(contrast(roles[role], roles[ground]), 4.5)
+            self.assertGreaterEqual(contrast(roles["accent-ink"], roles["accent"]), 4.5, name)
+
+    def test_sign_in_pages_carry_the_default_theme(self):
+        own = dict(re.findall(r"--([a-z0-9-]+):(#[0-9A-Fa-f]{6})\b", page_style.ROLES))
+        shared = {role: color for role, color in blocks()["blueprint"].items() if role in own}
+        self.assertEqual({role: color for role, color in own.items() if role in shared}, shared)
+
+    def test_every_account_gets_the_shared_files_and_nothing_else_from_fonts(self):
+        self.account()
+        self.account("files", console_permissions.role_for_mask(console_permissions.FLAGS["Files"]))
+        self.serve()
+        cookie = self.sign_in("files")[1]["Set-Cookie"].split(";")[0]
+        for path, kind in (("/theme.css", "text/css; charset=utf-8"), ("/console.css", "text/css; charset=utf-8"),
+                           ("/shell.js", "text/javascript"), ("/fonts/plex-sans-400.woff2", "font/woff2")):
+            with self.subTest(path):
+                status, headers, _ = self.call("GET", path, cookie=cookie)
+                self.assertEqual((status, headers["Content-Type"]), (200, kind))
+                self.assertEqual(self.call("GET", path)[0], 401)
+        for path in ("/fonts/LICENSE", "/fonts/../app.py", "/fonts/%2e%2e/app.py", "/fonts/", "/other.css"):
+            with self.subTest(path):
+                self.assertEqual(self.call("GET", path, cookie=cookie)[0], 404)
+        self.assertEqual(len(app.FONTS), 4)
+
+
+if __name__ == "__main__":
+    unittest.main()

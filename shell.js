@@ -1,0 +1,306 @@
+"use strict"
+// The frame around every console page: the theme, the rail on the left, the bar above the page and command search.
+// Loaded in the page's head, so the chosen theme is set before anything is drawn.
+const consoleShell = (() => {
+    const byId = id => document.getElementById(id)
+    const node = (tag, props = {}, ...kids) => {
+        const created = Object.assign(document.createElement(tag), props)
+        created.append(...kids.filter(kid => kid !== null && kid !== undefined))
+        return created
+    }
+    const keep = {
+        read(key, fallback) { try { return JSON.parse(localStorage.getItem('noctiflux.' + key)) ?? fallback } catch { return fallback } },
+        write(key, value) { try { localStorage.setItem('noctiflux.' + key, JSON.stringify(value)) } catch { /* private window: the choice lasts until the page closes */ } },
+    }
+
+    // ----- themes. The colors themselves are in theme.css; the two here only draw the sample.
+    const themes = [
+        ['blueprint', 'Blueprint', '#0B111C', '#F2B24C'], ['charcoal', 'Charcoal', '#20201E', '#F2B24C'],
+        ['aurora', 'Aurora green', '#141820', '#2FD67B'], ['tape-room', 'Tape Room', '#242421', '#FF9A63'],
+        ['drafting-paper', 'Drafting paper', '#EEF2F7', '#1F5FA8'],
+    ]
+    let theme = keep.read('theme', 'blueprint')
+    function applyTheme(chosen) {
+        theme = themes.some(([key]) => key === chosen) ? chosen : 'blueprint'
+        document.documentElement.dataset.theme = theme
+    }
+    applyTheme(theme)
+    addEventListener('storage', event => { if (event.key === 'noctiflux.theme') { applyTheme(keep.read('theme')); dispatchEvent(new Event('themechange')) } })
+
+    // The current value of a color role, for drawing on a canvas.
+    function color(role) {
+        const probe = node('i')
+        probe.style.color = `var(--${role})`
+        document.body.append(probe)
+        const value = getComputedStyle(probe).color
+        probe.remove()
+        return value
+    }
+
+    // ----- icons, on a 24-unit grid
+    const icons = {
+        dashboard: 'M4 4h7v9H4zM15 4h5v5h-5zM15 13h5v7h-5zM4 17h7v3H4z',
+        libraries: 'M3 7a1 1 0 0 1 1-1h5l2 3h9a1 1 0 0 1 1 1v9H3zM3 12h18',
+        queue: 'M4 6h16M4 12h11M4 18h7M17 15l4 3-4 3z',
+        agentResources: 'M3 5h18v11H3zM9 20h6M12 16v4M7 11l3-3 2 4 2-2h3',
+        reports: 'M4 4v16h16M8 16v-5M12 16V7M16 16v-7',
+        blueprints: 'M4 4h6v5H4zM14 15h6v5h-6zM7 9v4a3 3 0 0 0 3 3h4',
+        editor: 'M5 19l1-4L16 5l3 3L9 18zM14 7l3 3M13 20h7',
+        repository: 'M12 3l8 4v10l-8 4-8-4V7zM4 7l8 4 8-4M12 11v10',
+        failures: 'M12 4l9 16H3zM12 10v4M12 17h.01',
+        tasks: 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18M12 7v5l4 2',
+        webhooks: 'M9 7a3 3 0 1 1 4 3l3 5M16 18h-8M7 12l3-5M7 12a3 3 0 1 0 1 6M16 15a3 3 0 1 1-1 5',
+        dropAdmin: 'M12 3v11M8 10l4 4 4-4M4 15v5h16v-5',
+        machine: 'M4 4h16v6H4zM4 14h16v6H4zM8 7h.01M8 17h.01M12 7h5M12 17h5',
+        plug: 'M9 3v5M15 3v5M6 8h12v3a6 6 0 0 1-12 0zM12 17v4',
+        play: 'M4 5h16v14H4zM10 9l5 3-5 3z',
+        box: 'M4 8h16v12H4zM4 8l3-4h10l3 4M10 12h4',
+        link: 'M10 14a4 4 0 0 0 6 0l3-3a4 4 0 0 0-6-6l-1 1M14 10a4 4 0 0 0-6 0l-3 3a4 4 0 0 0 6 6l1-1',
+        bench: 'M3 9h18M5 9v11M19 9v11M8 5h8v4H8zM9 14h6',
+        braces: 'M9 4c-3 0-3 2-3 4s0 4-2 4c2 0 2 2 2 4s0 4 3 4M15 4c3 0 3 2 3 4s0 4 2 4c-2 0-2 2-2 4s0 4-3 4',
+        tag: 'M4 4h8l8 8-8 8-8-8zM8 8h.01',
+        mail: 'M3 6h18v12H3zM3 7l9 7 9-7',
+        lines: 'M5 4h14v16H5zM8 8h8M8 12h8M8 16h5',
+        key: 'M8 11a4 4 0 1 0 0 8 4 4 0 0 0 0-8M11 12l8-8M16 7l3 3',
+        history: 'M4 12a8 8 0 1 1 2 6M4 6v6h6M12 8v4l3 2',
+        tools: 'M14 6a4 4 0 0 1 5 5l-9 9-4-4 9-9M5 5l5 5',
+        archive: 'M3 4h18v5H3zM5 9v11h14V9M10 13h4',
+        shield: 'M12 3l8 3v6c0 5-4 8-8 9-4-1-8-4-8-9V6zM9 12l2 2 4-4',
+        globe: 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18M3 12h18M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18',
+        user: 'M12 4a4 4 0 1 0 0 8 4 4 0 0 0 0-8M4 21c0-5 4-7 8-7s8 2 8 7',
+        leave: 'M10 4H4v16h6M9 12h11M16 8l4 4-4 4',
+        help: 'M3 5c3-1 6-1 9 1 3-2 6-2 9-1v14c-3-1-6-1-9 1-3-2-6-2-9-1zM12 6v14',
+        search: 'M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14M16 16l5 5',
+        theme: 'M12 3a9 9 0 1 0 0 18zM12 3a9 9 0 0 1 0 18',
+        rail: 'M3 5h18v14H3zM9 5v14M5.500 9h1M5.500 12h1',
+        menu: 'M4 6h16M4 12h16M4 18h16',
+        chevron: 'M9 6l6 6-6 6', plus: 'M12 5v14M5 12h14', settings: 'M4 7h9M17 7h3M4 17h3M11 17h9M15 4v6M9 14v6',
+    }
+    const NS = 'http://www.w3.org/2000/svg'
+    function shape(tag, props, ...kids) {
+        const created = document.createElementNS(NS, tag)
+        for (const [key, value] of Object.entries(props)) created.setAttribute(key, value)
+        created.append(...kids)
+        return created
+    }
+    const icon = (name, size = 18) => shape('svg', {class: 'icon', viewBox: '0 0 24 24', width: size, height: size, 'aria-hidden': 'true'},
+        shape('path', {d: icons[name] || icons.settings}))
+    // The product's mark: the moon over a small blueprint. It keeps its own colors in every theme.
+    const mark = (size = 34) => shape('svg', {class: 'brand-mark', viewBox: '0 0 512 512', width: size, height: size, 'aria-hidden': 'true'},
+        shape('rect', {width: 512, height: 512, rx: 112, fill: '#182C4A'}),
+        shape('path', {d: 'M291 72a98 98 0 1 0 90 136 84 84 0 1 1-90-136z', fill: '#F2B24C'}),
+        shape('path', {d: 'M112 372c62 0 62-76 126-76s76 72 160 72', fill: 'none', stroke: '#6FD3F5', 'stroke-width': 30}),
+        shape('path', {d: 'M112 372c70 0 80 54 146 54s70-58 140-58', fill: 'none', stroke: '#9DB2CC', 'stroke-width': 30}),
+        shape('circle', {cx: 114, cy: 372, r: 38, fill: '#E6EEF8'}), shape('circle', {cx: 398, cy: 368, r: 38, fill: '#F2B24C'}))
+
+    // ----- the rail. Settings start folded; pages start open.
+    const groups = [
+        ['Workspace', ['dashboard', 'libraries', 'queue', 'agentResources', 'reports']],
+        ['Blueprints', ['blueprints', 'editor', 'repository', 'failures']],
+        ['Automation', ['tasks', 'webhooks', 'dropAdmin']],
+    ]
+    const about = {
+        dashboard: 'What Noctiflux is doing now and what it has done lately.',
+        libraries: 'Folders Noctiflux watches, and what happens to the files in them.',
+        queue: 'Every file by state: waiting, in progress, finished or failed.',
+        agentResources: 'The machines that do the work, and how busy each one is.',
+        reports: 'What was processed and how much space it saved.',
+        blueprints: 'The steps Noctiflux runs on a file. Try one, copy one or draw your own.',
+        repository: 'Kept versions of shared files and blueprint templates.',
+        failures: 'What happens when a job fails, and the messages it left.',
+        tasks: 'Scheduled work for the server itself.',
+        webhooks: 'Addresses other programs can call to start something here.',
+        dropAdmin: 'The portal where people hand in files without a console account.',
+    }
+    function group(title, open) {
+        const folded = keep.read('rail.groups', {})
+        const created = node('details', {className: 'rail-group', open: folded[title] ?? open},
+            node('summary', {}, icon('chevron', 13), title))
+        // Only a click is remembered, so the walkthrough can open a group without leaving it open next time.
+        created.firstChild.addEventListener('click', () => keep.write('rail.groups', {...keep.read('rail.groups', {}), [title]: !created.open}))
+        return created
+    }
+    function dress(control, name) {
+        const label = control.textContent
+        control.className = 'rail-link'
+        control.title = label
+        control.replaceChildren(icon(name), node('span', {textContent: label}))
+        return control
+    }
+    // entries: [page id, title, address] for each page the account may open.
+    function pages(entries, active) {
+        const nav = byId('rail').querySelector('nav')
+        const shown = JSON.stringify(entries)
+        if (nav.dataset.shown !== shown) {
+            nav.dataset.shown = shown
+            const found = new Map(entries.map(entry => [entry[0], entry]))
+            nav.replaceChildren(...groups.filter(([, ids]) => ids.some(id => found.has(id))).map(([title, ids]) => {
+                const box = group(title, true)
+                box.append(...ids.filter(id => found.has(id)).map(id => {
+                    const [, name, address] = found.get(id)
+                    const created = dress(node('a', {href: address, textContent: name}), id)
+                    created.dataset.page = id
+                    return created
+                }))
+                return box
+            }))
+        }
+        for (const entry of nav.querySelectorAll('a')) {
+            if (entry.dataset.page === active) entry.setAttribute('aria-current', 'page')
+            else entry.removeAttribute('aria-current')
+        }
+        const title = entries.find(([id]) => id === active)?.[1] || 'Workspace'
+        byId('viewTitle').textContent = title
+        byId('viewAbout').textContent = about[active] || ''
+        byId('crumbs').replaceChildren(...[groups.find(([, ids]) => ids.includes(active))?.[0]].filter(name => name && name !== title)
+            .flatMap(name => [node('span', {textContent: name}), icon('chevron', 12)]), node('strong', {textContent: title}))
+        document.body.dataset.page = active
+        document.title = title + ' · Noctiflux'
+        drawer(false)
+    }
+    // sections: {title: [[icon, button], ...]}; account: the signed-in person's own controls.
+    function settings(sections, account, name) {
+        byId('identity').replaceChildren(...Object.entries(sections).filter(([, controls]) => controls.length).map(([title, controls]) => {
+            const box = group(title, false)
+            box.classList.add('settings')
+            box.append(...controls.map(([picture, control]) => dress(control, picture)))
+            return box
+        }))
+        byId('railSettings').hidden = !byId('identity').childElementCount
+        const menu = byId('account')
+        menu.hidden = !account.length
+        menu.querySelector('div').replaceChildren(node('small', {textContent: 'Signed in as ' + name}),
+            ...account.map(([picture, control]) => control.tagName === 'FORM' ? (dress(control.querySelector('button'), picture), control) : dress(control, picture)))
+        menu.querySelector('summary span').textContent = name
+    }
+
+    const small = () => matchMedia('(max-width:760px)').matches
+    function drawer(open) {
+        const was = document.body.classList.contains('rail-open')
+        document.body.classList.toggle('rail-open', open)
+        byId('railToggle')?.setAttribute('aria-expanded', String(small() ? open : !document.body.classList.contains('rail-icons')))
+        if (open && !was) byId('rail').querySelector('a[aria-current],a')?.focus({preventScroll: true})
+    }
+    function toggleRail(iconsOnly = !document.body.classList.contains('rail-icons')) {
+        if (small()) return drawer(!document.body.classList.contains('rail-open'))
+        document.body.classList.toggle('rail-icons', iconsOnly)
+        keep.write('rail.icons', iconsOnly)
+        drawer(false)
+    }
+    // Bring a control of the frame into view: unfold its group, open its menu or the drawer.
+    // What the last call unfolded is folded again, and null puts everything back.
+    function reveal(target) {
+        for (const menu of document.querySelectorAll('.bar-menu[open]')) if (!menu.contains(target)) menu.open = false
+        const rail = target?.closest('#rail')
+        if (small()) drawer(Boolean(rail))
+        const folded = target?.closest('details')
+        for (const box of document.querySelectorAll('.rail-group[data-toured]')) if (box !== folded) { box.open = false; delete box.dataset.toured }
+        if (rail && folded && !folded.open) folded.dataset.toured = 'yes'
+        if (folded && (rail || folded.matches('.bar-menu'))) folded.open = true
+        return Boolean(rail || target?.closest('body>header'))
+    }
+
+    // ----- command search
+    function commands() {
+        const controls = [...document.querySelectorAll('#rail nav a,#identity button,#account button,#walkthroughReplay')]
+        const place = control => control.closest('details')?.querySelector('summary').textContent || 'Help'
+        const found = controls.map(control => ({name: control.textContent, place: control.closest('#account') ? 'Your account' : place(control),
+            picture: control.querySelector('.icon'), run: () => control.click()}))
+        for (const control of [...document.querySelectorAll('.dash-actions>*')].reverse()) found.unshift({name: control.textContent, place: 'Action', picture: icon('plus'), run: () => control.click()})
+        for (const [key, name] of themes) found.push({name: name + ' theme', place: 'Appearance', picture: icon('theme'), run: () => chooseTheme(key)})
+        return found
+    }
+    function search() {
+        if (document.querySelector('dialog[open]')) return
+        const all = commands()
+        let shown = [], at = 0
+        const field = node('input', {type: 'text', placeholder: 'Search pages, settings and actions', autocomplete: 'off', spellcheck: false})
+        const list = node('div', {id: 'commandList'})
+        const none = node('p', {textContent: 'Nothing matches.', hidden: true})
+        const dialog = node('dialog', {id: 'commands'}, node('label', {}, icon('search'), field), list, none)
+        dialog.setAttribute('aria-label', 'Search')
+        list.setAttribute('role', 'listbox'); list.setAttribute('aria-label', 'Results')
+        for (const [key, value] of [['role', 'combobox'], ['aria-expanded', 'true'], ['aria-controls', 'commandList'], ['aria-label', 'Search pages, settings and actions']]) field.setAttribute(key, value)
+        const choose = entry => { dialog.close(); entry?.run() }
+        function mark() {
+            ;[...list.children].forEach((row, index) => row.setAttribute('aria-selected', String(index === at)))
+            field.setAttribute('aria-activedescendant', shown.length ? 'command' + at : '')
+            list.children[at]?.scrollIntoView({block: 'nearest'})
+        }
+        function draw() {
+            const words = field.value.toLowerCase().split(/\s+/).filter(Boolean)
+            shown = all.filter(entry => words.every(word => (entry.name + ' ' + entry.place).toLowerCase().includes(word)))
+            at = 0
+            list.replaceChildren(...shown.map((entry, index) => {
+                const row = node('div', {id: 'command' + index, onclick: () => choose(entry), onpointermove: () => { if (at !== index) { at = index; mark() } }},
+                    entry.picture?.cloneNode(true), node('span', {textContent: entry.name}), node('small', {textContent: entry.place}))
+                row.setAttribute('role', 'option')
+                return row
+            }))
+            none.hidden = shown.length > 0
+            mark()
+        }
+        field.oninput = draw
+        field.onkeydown = event => {
+            const by = {ArrowDown: 1, ArrowUp: -1}[event.key]
+            if (by && shown.length) { event.preventDefault(); at = (at + by + shown.length) % shown.length; mark() }
+            if (event.key === 'Enter') { event.preventDefault(); if (shown.length) choose(shown[at]) }
+        }
+        dialog.onclick = event => { if (event.target === dialog) dialog.close() }
+        dialog.onclose = () => dialog.remove()
+        document.body.append(dialog)
+        draw()
+        dialog.showModal()
+        field.focus()
+    }
+
+    function chooseTheme(key) {
+        applyTheme(key)
+        keep.write('theme', theme)
+        for (const choice of document.querySelectorAll('[data-theme-choice]')) choice.setAttribute('aria-pressed', String(choice.dataset.themeChoice === theme))
+        dispatchEvent(new Event('themechange'))
+    }
+    // A menu that opens from a button in the bar.
+    function menu(id, title, picture, ...content) {
+        const opener = node('summary', {className: 'button bar-button', title}, icon(picture, 16), node('span', {textContent: title}))
+        const created = node('details', {id, className: 'bar-menu'}, opener, node('div', {}, ...content))
+        created.addEventListener('keydown', event => { if (event.key === 'Escape' && created.open) { created.open = false; opener.focus() } })
+        return created
+    }
+    const themeMenu = () => menu('themes', 'Theme', 'theme', ...themes.map(([key, name, ground, accent]) => {
+        const sample = node('i', {className: 'theme-chip'})
+        sample.style.cssText = `--swatch:${ground};--swatch-accent:${accent}`
+        const choice = node('button', {type: 'button', className: 'rail-link', onclick: () => chooseTheme(key)}, sample, node('span', {textContent: name}))
+        choice.dataset.themeChoice = key
+        choice.setAttribute('aria-pressed', String(key === theme))
+        return choice
+    }))
+    addEventListener('click', event => {
+        for (const open of document.querySelectorAll('.bar-menu[open]')) if (!open.contains(event.target) || event.target.closest('.bar-menu>div button')) open.open = false
+    })
+
+    function start() {
+        const command = /Mac|iPhone|iPad/.test(navigator.platform) ? '⌘ K' : 'Ctrl K'
+        document.querySelector('.rail-brand').prepend(mark())
+        const toggle = node('button', {type: 'button', id: 'railToggle', className: 'bar-button plain', title: 'Show or hide the menu labels (Ctrl+\\)', onclick: () => toggleRail()}, icon('rail'))
+        toggle.setAttribute('aria-label', 'Menu'); toggle.setAttribute('aria-controls', 'rail')
+        const finder = node('button', {type: 'button', id: 'commandOpen', className: 'bar-button', title: 'Search', onclick: search}, icon('search', 16), node('span', {textContent: 'Search'}), node('kbd', {textContent: command}))
+        const account = menu('account', 'Account', 'user')
+        account.hidden = true
+        document.querySelector('body>header').append(toggle, node('div', {id: 'crumbs', className: 'crumbs'}), finder, themeMenu(), account)
+        // With icons only there is no room for the settings, so one icon brings the full rail back.
+        const more = dress(node('button', {type: 'button', id: 'railSettings', textContent: 'Settings', hidden: true, onclick: () => toggleRail(false)}), 'settings')
+        byId('identity').before(more)
+        document.body.append(node('div', {className: 'rail-scrim', onclick: () => drawer(false)}))
+        document.body.classList.toggle('rail-icons', keep.read('rail.icons', false))
+        byId('rail').addEventListener('click', event => { if (small() && event.target.closest('a,button')) drawer(false) })
+        addEventListener('keydown', event => {
+            if (event.key === 'Escape' && document.body.classList.contains('rail-open') && !document.querySelector('dialog[open]')) { drawer(false); toggle.focus() }
+            if (!(event.ctrlKey || event.metaKey) || event.altKey || event.shiftKey) return
+            if (event.key.toLowerCase() === 'k') { event.preventDefault(); search() }
+            if (event.code === 'Backslash') { event.preventDefault(); toggleRail() }
+        })
+        drawer(false)
+    }
+    return {start, pages, settings, reveal, icon, mark, dress, color, themeMenu}
+})()

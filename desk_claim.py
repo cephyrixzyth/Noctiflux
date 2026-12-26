@@ -18,6 +18,7 @@ from urllib.parse import parse_qs
 import desk_gate
 import forms_security
 import oidc_login
+import page_style
 
 PATH = "/claim"
 FORM_LIMIT = 8192
@@ -61,17 +62,12 @@ def announce(con):
 
 def page(handler, notice="", code=200):
     alert = f'<p role="alert">{escape(notice)}</p>' if notice else ""
-    return handler.reply(f"""<!doctype html><html lang="en"><meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1"><title>Claim this desk · Noctiflux</title>
-<style>body{{background:#171715;color:#f5f1e9;font:16px system-ui;padding:24px;max-width:420px;margin:8vh auto}}
-label,input{{display:block}}input,button{{font:inherit;padding:10px;margin:8px 0;box-sizing:border-box}}
-input{{width:100%}}</style>
-<h1>Claim this desk</h1><p>Nobody owns this Noctiflux desk yet. Enter the claim key from the server's output,
+    return handler.reply(page_style.card("Claim this desk", f"""<p>Nobody owns this Noctiflux desk yet. Enter the claim key from the server's output,
 for example <code>docker logs noctiflux</code>, and choose the administrator's sign-in.</p>{alert}
 <form method="post" action="{PATH}"><label>Claim key<input name="key" required autocomplete="off"></label>
 <label>Username<input name="user" required maxlength="254" autocomplete="username"></label>
 <label>Password (12 characters or more)<input name="password" type="password" required minlength="12"
- autocomplete="new-password"></label><button>Claim desk</button></form></html>""".encode(),
+ autocomplete="new-password"></label><button>Claim desk</button></form>""").encode(),
                          "text/html; charset=utf-8", code=code, headers={"Cache-Control": "no-store"})
 
 

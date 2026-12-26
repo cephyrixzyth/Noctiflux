@@ -6,7 +6,7 @@
     <label>Blueprint name<input name="title" required maxlength="200"></label>
     <label>Start at<select name="start"></select></label>
     <div class="graph-workspace"><div><div class="graph-viewport" aria-label="Blueprint canvas">
-      <div class="graph-surface"><svg aria-hidden="true"><defs><marker id="hf-arrow" viewBox="0 0 10 10" markerWidth="6" markerHeight="6" refX="9" refY="5" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="#efb394"/></marker></defs><g class="graph-paths"></g></svg><div class="graph-layer"></div></div>
+      <div class="graph-surface"><svg aria-hidden="true"><defs><marker id="hf-arrow" viewBox="0 0 10 10" markerWidth="6" markerHeight="6" refX="9" refY="5" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" style="fill:var(--warn)"/></marker></defs><g class="graph-paths"></g></svg><div class="graph-layer"></div></div>
       </div><p class="connection-hint" aria-live="polite" hidden></p><button type="button" class="add">Add node</button></div>
       <div class="nodes"></div></div>
     <footer><button type="button" class="cancel">Cancel</button><button class="hot">Save blueprint</button></footer>
@@ -14,16 +14,16 @@
   const style = document.createElement("style");
   style.textContent = `.graph-dialog{width:min(1180px,96vw);max-height:94vh;overflow:auto}
     .graph-workspace{display:grid;grid-template-columns:minmax(0,1fr) minmax(190px,260px);gap:14px}
-    .graph-viewport{max-height:52vh;min-height:220px;overflow:auto;border:1px solid #3A5680;border-radius:8px;background-color:#0E1A2B;background-image:radial-gradient(#2B4263 1px,transparent 1px);background-size:16px 16px}
+    .graph-viewport{max-height:52vh;min-height:220px;overflow:auto;border:1px solid var(--line2);border-radius:8px;background-color:var(--bg);background-image:radial-gradient(var(--line) 1px,transparent 1px);background-size:16px 16px}
     .graph-surface{position:relative}.graph-surface svg,.graph-layer{position:absolute;inset:0;width:100%;height:100%}
-    .graph-paths .edge{fill:none;stroke:#9DB2CC;stroke-width:2.3}.graph-paths .yes{stroke:#a7cf9c}.graph-paths .no{stroke:#ebaa84}
-    .graph-card{position:absolute;width:170px;height:68px;border:1px solid #3A5680;background:#172A45;border-radius:8px}
-    .graph-card.selected{outline:2px solid #F2B24C;outline-offset:1px}
+    .graph-paths .edge{fill:none;stroke:var(--muted);stroke-width:2.3}.graph-paths .yes{stroke:var(--good)}.graph-paths .no{stroke:var(--warn)}
+    .graph-card{position:absolute;width:170px;height:68px;border:1px solid var(--line2);background:var(--chip);border-radius:8px}
+    .graph-card.selected{outline:2px solid var(--accent);outline-offset:1px}
     .graph-handle{position:absolute;inset:0;border:0;background:none;text-align:left;touch-action:none;cursor:grab;padding:7px 44px 7px 9px;overflow:hidden}.graph-handle:active{cursor:grabbing}
     .graph-handle small{overflow:hidden;white-space:nowrap;text-overflow:ellipsis;margin:0;font-size:10px}
     .graph-handle strong{display:block;font-size:12px;line-height:1.2}
-    .graph-port{position:absolute;right:-2px;padding:1px 4px;font-size:10px;min-width:30px;background:#13233A;border-radius:3px}
-    .graph-port.next{top:32px}.graph-port.yes{top:21px;color:#b8e6ac}.graph-port.no{top:43px;color:#FF9E8A}.graph-port[aria-pressed=true]{outline:2px solid #6FD3F5}
+    .graph-port{position:absolute;right:-2px;padding:1px 4px;font-size:10px;min-width:30px;background:var(--panel);border-radius:3px}
+    .graph-port.next{top:32px}.graph-port.yes{top:21px;color:var(--good)}.graph-port.no{top:43px;color:var(--bad)}.graph-port[aria-pressed=true]{outline:2px solid var(--link)}
     .graph-dialog .nodes fieldset{min-width:0;overflow-wrap:anywhere}.graph-dialog .add{margin-top:8px}
     @media(max-width:740px){.graph-workspace{grid-template-columns:minmax(0,1fr)}.graph-viewport{max-height:40vh}}`;
   document.head.append(style);

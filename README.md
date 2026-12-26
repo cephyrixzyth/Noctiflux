@@ -6,6 +6,8 @@ The console has a dashboard of current work and results, a page for blueprints, 
 
 The first time an account opens the console, a walkthrough offers to show every page it can use. Administrators are also shown the settings. The Blueprint editor has its own short tour. **Skip the tour** closes it for good, and **Walkthrough** in the side menu or the editor starts it again.
 
+**Search** (Ctrl+K) finds any page, setting or action by name. **Theme** changes the colors of the console and the Blueprint editor in that browser. The console's colors are roles in `theme.css`; pages use the roles and never a color of their own. The bundled IBM Plex fonts are under the SIL Open Font License (`fonts/LICENSE`).
+
 ## Blueprints
 
 Open **Blueprint editor** in the console (`/blueprints/editor`). The editor shows one blueprint three ways:

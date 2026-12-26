@@ -48,17 +48,40 @@
 
     function build() {
         const parts = {
-            actions: node('div', 'dash-actions'), start: node('section', 'dash-start'), paused: node('section', 'dash-paused'),
+            cover: node('div', 'dash-cover'), says: node('div', ''), actions: node('div', 'dash-actions'), start: node('section', 'dash-start'), paused: node('section', 'dash-paused'),
             tiles: node('div', 'dash-tiles'),
             running: panel('In progress', ''), attention: panel('Needs attention', ''),
             activity: panel('Last 14 days', ''), finished: panel('Just finished', '', link('See all', 'queue', '1')),
             libraries: panel('Libraries', 'dash-libraries', link('Manage libraries', 'libraries')), agents: panel('Agents', 'dash-agents', link('See agents', 'agentResources')),
         }
-        host().append(parts.actions, parts.paused, parts.start, parts.tiles,
+        parts.cover.append(drawing(), parts.says, parts.actions)
+        host().append(parts.cover, parts.paused, parts.start, parts.tiles,
             node('div', 'dash-columns', parts.running.section, parts.attention.section),
             node('div', 'dash-columns', parts.activity.section, parts.finished.section),
             parts.libraries.section, parts.agents.section)
         return parts
+    }
+
+    // The cover's picture: a blueprint seen at night. It lights up while files are being worked on.
+    function drawing() {
+        const shape = (tag, props, ...kids) => {
+            const created = document.createElementNS('http://www.w3.org/2000/svg', tag)
+            for (const [key, value] of Object.entries(props)) created.setAttribute(key, value)
+            created.append(...kids)
+            return created
+        }
+        const lines = []
+        for (let x = 600; x <= 1200; x += 30) lines.push(`M${x} 0V260`)
+        for (let y = 10; y < 260; y += 30) lines.push(`M600 ${y}H1200`)
+        const step = ([x, y]) => [shape('rect', {class: 'cover-node', x, y, width: 96, height: 44, rx: 9}),
+            shape('rect', {class: 'cover-label', x: x + 14, y: y + 13, width: 46, height: 6, rx: 3}), shape('rect', {class: 'cover-label', x: x + 14, y: y + 25, width: 30, height: 5, rx: 2.5})]
+        const picture = shape('svg', {class: 'cover-art', viewBox: '0 0 1200 260', preserveAspectRatio: 'xMaxYMid slice', 'aria-hidden': 'true'},
+            shape('path', {class: 'cover-grid', d: lines.join('')}),
+            shape('path', {class: 'cover-moon', d: 'M1112 22a40 40 0 1 0 38 56 34 34 0 1 1-38-56z'}),
+            shape('path', {class: 'cover-wire', d: 'M786 142c40 0 40-52 84-52M966 90c40 0 34 60 78 60'}),
+            shape('path', {class: 'cover-wire', d: 'M786 142c40 0 40 52 84 52M966 194c40 0 34-44 78-44'}),
+            ...[[690, 120], [870, 68], [870, 172], [1044, 128]].flatMap(step))
+        return picture
     }
 
     function job(data, record, kind) {
@@ -240,7 +263,11 @@
         redraw(built.actions, access, () => {
             const row = []
             if (files && consoleArea(data, 'Files') && data.role !== 'viewer') row.push(actionButton('Add files', addFiles))
-            if (addLibrary) row.push(actionButton('New library', window.librarySetup.open))
+            if (addLibrary) {
+                const add = actionButton('New library', window.librarySetup.open)
+                add.className = 'hot'
+                row.unshift(add)
+            }
             if (consoleArea(data, 'Flows') && data.role !== 'viewer') {
                 const draw = node('a', 'button', 'New blueprint')
                 draw.href = '/blueprints/editor#new:process'
@@ -262,6 +289,13 @@
             ['Finished today', today.finished.toLocaleString(), (counts[1] || 0).toLocaleString() + ' in total', 'queue', '1'],
             ['Failed', failed.toLocaleString(), view.cancelled ? 'And ' + view.cancelled.toLocaleString() + ' cancelled' : '', 'queue', '4', failed ? 'bad' : ''],
         ] : []
+        const busyNow = counts[2] || 0
+        const says = data.settings.paused && files ? 'The queue is paused' : busyNow ? 'Working on ' + many(busyNow, 'file')
+            : waiting ? many(waiting, 'file') + ' waiting' : libraries && !data.libraries.length ? 'Welcome to Noctiflux' : failed ? many(failed, 'file') + ' need' + (failed === 1 ? 's' : '') + ' a look' : 'All caught up'
+        const more = files ? [waiting && (busyNow || data.settings.paused) ? many(waiting, 'file') + ' waiting' : '', today.finished ? many(today.finished, 'file') + ' finished today' : '',
+            failed && (busyNow || waiting || data.settings.paused) ? failed.toLocaleString() + ' failed' : ''].filter(Boolean).join(' · ') : ''
+        redraw(built.says, [says, more], () => [node('h2', '', says), node('p', '', more || (libraries && !data.libraries.length ? 'Choose a folder and what should happen to the files in it.' : 'New files in your libraries start by themselves.'))])
+        for (const part of built.cover.querySelectorAll('.cover-wire,.cover-node')) part.classList.toggle('lit', busyNow > 0)
         if (view.saved) tiles.push([saved < 0 ? 'Space added' : 'Space saved', size(saved), view.saved.files ? 'Across ' + many(view.saved.files, 'file') : 'Nothing measured yet', 'reports'])
         redraw(built.tiles, tiles, () => tiles.map(entry => tile(...entry)))
 
