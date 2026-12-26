@@ -27,6 +27,18 @@ small{display:block;color:var(--muted);margin-top:5px}
 .item{padding:13px 0;border-bottom:1px solid var(--line);overflow-wrap:anywhere}.item:last-child{border:0}
 .item strong{font-weight:600}
 .item button,.item a{margin:8px 6px 0 0;font-size:13px}
+.item-line{display:flex;align-items:center;flex-wrap:wrap;gap:8px 14px}
+.item-line>img{width:72px;height:48px;object-fit:cover;border-radius:5px;background:var(--bg)}
+.item-text{flex:1 1 240px;min-width:0}.item-text>.dash-state{margin-left:12px}
+.item-actions{display:flex;flex-wrap:wrap;align-items:center;gap:6px}.item-actions :is(button,a){margin:0}
+.item-line>small,.item-line>p{flex-basis:100%;margin:0}
+.item-choice.item-choice{flex:none;width:auto;margin:0}label.item-choice{padding:6px 0}
+main .item-more{position:relative;margin:0;padding:0;border:0;font-size:13px}
+main .item-more>summary{padding:7px 11px;border:1px solid var(--line2);border-radius:var(--radius);background:var(--chip);font-weight:500;list-style:none}
+.item-more>summary::-webkit-details-marker{display:none}.item-more>summary::after{content:"";display:inline-block;margin:0 0 2px 7px;border:4px solid transparent;border-top-color:currentColor;border-bottom:0}
+.item-more>summary:hover{border-color:var(--accent)}
+.item-menu{position:absolute;right:0;top:calc(100% + 4px);z-index:4;display:grid;min-width:200px;padding:5px;border:1px solid var(--line2);border-radius:8px;background:var(--panel);box-shadow:var(--shadow)}
+.item-menu>button{border-color:transparent;background:none;text-align:left}.item-menu>button:hover{background:var(--chip2)}
 .step{display:flex;gap:8px;margin-bottom:8px}
 dialog footer{display:flex;justify-content:flex-end;gap:8px;margin-top:20px}
 dialog pre{overflow-wrap:anywhere}
@@ -97,7 +109,7 @@ dialog pre{overflow-wrap:anywhere}
 .backup-list p{margin:8px 0;color:var(--muted)}
 .plugin-manager{width:min(40rem,calc(100vw - 3rem));max-height:calc(100dvh - 3rem);overflow:auto}.plugin-manager ul{max-height:13rem;overflow:auto;padding-left:1.5rem}.plugin-manager input[type=search]{display:block;width:100%;box-sizing:border-box}.plugin-manager label{display:inline}.plugin-manager li{padding:.2rem 0}.plugin-manager form>label,.plugin-path-pair label{display:flex;flex-wrap:wrap;gap:.35rem .75rem;align-items:center;margin:.55rem 0}.plugin-manager form input:not([type=checkbox]){min-width:0;flex:1 1 11rem}.plugin-manager fieldset{min-width:0}.plugin-path-pair{border-bottom:1px solid var(--line);padding:.3rem 0}/* Manual queue controls follow the desk's spacing and display tokens. */
 .manual-queue-heading{gap:12px;flex-wrap:wrap;margin-bottom:14px}
-.manual-queue-heading h2{margin:0}
+.manual-queue-heading h2{margin:0 auto 0 0}
 .manual-dialog{width:min(42rem,calc(100vw - 24px));max-height:calc(100dvh - 24px);overflow:auto;padding:clamp(14px,4vw,24px)}
 .manual-dialog h2{margin:0 0 14px}
 .manual-dialog label{margin:8px 0}
@@ -131,7 +143,7 @@ dialog pre{overflow-wrap:anywhere}
 .queue-filter-fields label{min-width:0;margin:0}
 .queue-filter-actions{gap:8px;flex-wrap:wrap;margin-top:10px}
 #queueFilters{margin:12px 0}
-#queueFilters summary{cursor:pointer;margin-bottom:8px}
+#queueFilters[open] summary{margin-bottom:8px}
 @media(max-width:500px){.manual-fields{grid-template-columns:1fr}.manual-list-entry{grid-template-columns:1fr 1fr}.manual-list-entry label{grid-column:1/-1}}
 @media(max-height:580px){
 .manual-dialog{max-height:calc(100dvh - 16px);padding:12px 16px}
@@ -246,6 +258,7 @@ dialog fieldset{border:1px solid var(--line);border-radius:8px}
 #error:not(:empty){position:sticky;bottom:12px;z-index:3;margin:14px 0 0;padding:10px 14px;background:var(--bad-soft);border:1px solid var(--bad);border-radius:8px}
 dialog>.dialog-error{color:var(--bad)}
 .queue-more{margin-top:12px}
+.queue-run{gap:10px 20px}.queue-run label{display:flex;align-items:center;gap:8px;margin:0}.queue-run input[type=number]{width:72px}
 main section>button{margin:0 6px 6px 0}main section>h2+*{margin-top:0}
 main table{border-collapse:collapse;width:100%}main th,main td{text-align:left;padding:8px 10px;border-bottom:1px solid var(--line)}
 main th{color:var(--muted);font-weight:600;font-size:12px}main tbody tr:hover{background:color-mix(in srgb,var(--text) 4%,transparent)}
@@ -254,10 +267,15 @@ main th{color:var(--muted);font-weight:600;font-size:12px}main tbody tr:hover{ba
 .queue-tabs button:hover{background:var(--chip2);color:var(--text)}
 .queue-tabs button[aria-pressed=true]{background:var(--accent-soft);color:var(--text);box-shadow:inset 0 -2px var(--accent)}
 #blueprints{grid-template-columns:minmax(0,5fr) minmax(0,3fr);align-items:start}#blueprints>section:first-child{order:1}
-#blueprints .item details{display:inline-block;border:0;padding:0;margin:8px 0 0;font-size:13px}#blueprints .item details[open]{display:block}
 @media(max-width:900px){#blueprints,.grid{grid-template-columns:minmax(0,1fr)}}
 
-#reports ul{list-style:none;padding:0}#reports li{margin:8px 0}
+#reports ul{list-style:none;padding:0}#reports li{margin:8px 0}#reports li:has(>table){margin:18px 0}
+main caption{padding:0 0 6px;text-align:left;font-weight:600}
+.report-filters{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:12px;margin-top:14px}.report-filters label{margin:0}
+.report-totals{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;margin:18px 0}
+.report-totals>div{padding:14px 16px;border:1px solid var(--line);border-radius:var(--radius-lg);background:var(--chip)}
+.report-totals span{color:var(--muted);font-size:13px}.report-totals strong{display:block;margin-top:4px;font:600 24px var(--head);letter-spacing:-.02em}
+.report-trends{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:20px}.report-trends figure{margin:0;min-width:0}
 
 /* dashboard */
 .dash-cover{position:relative;isolation:isolate;overflow:hidden;display:flex;flex-direction:column;justify-content:flex-end;min-height:clamp(178px,17vw,250px);margin:0 0 16px;padding:clamp(20px,2.6vw,38px);border:1px solid var(--line);border-radius:13px;background:var(--panel)}

@@ -743,7 +743,7 @@ function renderFlowLibrary(flows,deleted,canEdit,formulas,canPublish){
             if (!canExportBlueprint(flow)) return row
             const choice = make('input', '')
             choice.type = 'checkbox'
-            choice.className = 'flow-export-choice'
+            choice.className = 'flow-export-choice item-choice'
             choice.setAttribute('aria-label', 'Select ' + flow.name)
             choice.checked = selectedFlowExports.has(flow.id)
             choice.onchange = () => {
@@ -875,9 +875,13 @@ function flowItem(flow,canEdit,canPublish) {
     const buttons = [...row.querySelectorAll(':scope > button')]
     const shown = everyday.flatMap(title => buttons.filter(button => button.textContent === title))
     const more = make('details','')
-    more.append(make('summary','More'),...buttons.filter(button => !shown.includes(button)))
+    more.className = 'item-more'
+    const menu = make('div','')
+    menu.className = 'item-menu'
+    menu.append(...buttons.filter(button => !shown.includes(button)))
+    more.append(make('summary','More'),menu)
     row.append(...shown,more)
-    return row
+    return consoleShell.line(row)
 }
 function compareRevision(previous,current){
     const definition=flow=>({name:flow.name,steps:flow.steps.blueprint||flow.steps})
@@ -916,7 +920,7 @@ function stepInfoText(info) {
 function jobItem(job) {
     const files = consoleArea(deskAccess,'Files')
     const state = job.hold_until ? 'On hold until '+new Date(job.hold_until*1000).toLocaleString() : job.queueStatus || job.status
-    const row = item(job.display_name || job.name, [job.display_name && job.display_name!==job.name ? job.name : null,job.flow,state,job.stage].filter(Boolean).join(' · '))
+    const row = item(job.display_name || job.name, [job.display_name && job.display_name!==job.name ? job.name : null,job.flow,job.stage].filter(Boolean).join(' · '))
     row.dataset.row = job.id
     const choice = queueFileSelection.checkbox(job)
     if (job.forced && job.status==='Queued') {
@@ -943,7 +947,6 @@ function jobItem(job) {
         const preview = document.createElement('img')
         preview.src = '/thumbnail/' + encodeURIComponent(job.id)
         preview.alt = job.display_name || job.name
-        preview.style.cssText = 'max-width:125px;max-height:125px;display:block'
         row.prepend(preview)
     }
     if (job.has_output) {
@@ -967,6 +970,7 @@ function jobItem(job) {
         row.append(actionButton('Log',()=>showJobViewer(job,'runner')))
         if (job.has_server_log) row.append(actionButton('Server log',()=>showJobViewer(job,'server')))
     }
+    consoleShell.line(row,[state,job.hold_until ? 'off' : {Complete:'good',Running:'busy',Stopping:'busy',Failed:'bad'}[job.status] || 'off'])
     if (files || logs) row.ondblclick = event => {
         if (event.target.closest('button,a,input,label')) return
         showJobViewer(job, logs && ['Running','Stopping'].includes(job.status) ? 'runner' : 'info')
@@ -1000,6 +1004,8 @@ const queueFileSelection = (() => {
         disk.disabled = busy || !jobs.length || jobs.some(job => !job.can_delete_file)
         mark.disabled = busy || !jobs.length || jobs.some(job => job.archived || job.status === 'Complete')
         move.disabled = force.disabled = busy || !pending
+        toolbar.hidden = !allowed || !jobs.length
+        find('queueFileCount').textContent = jobs.length + ' selected'
     }
 
     function available(job) {
@@ -1008,7 +1014,6 @@ const queueFileSelection = (() => {
 
     function sync(data) {
         allowed = consoleArea(data,'Files') && data.role !== 'viewer'
-        toolbar.hidden = !allowed
         if (selected.size) {
             const current = new Map(data.jobs.filter(available).map(job => [job.id,job]))
             for (const id of selected.keys()) {
@@ -1022,7 +1027,7 @@ const queueFileSelection = (() => {
     function checkbox(job) {
         if (!available(job)) return null
         const label = make('label','')
-        label.className = 'queue-file-choice'
+        label.className = 'item-choice'
         const input = make('input','')
         input.type = 'checkbox'
         input.checked = selected.has(job.id)
@@ -1032,7 +1037,7 @@ const queueFileSelection = (() => {
             else selected.delete(job.id)
             buttons()
         }
-        label.append(input,make('span','Select file'))
+        label.append(input)
         return label
     }
 

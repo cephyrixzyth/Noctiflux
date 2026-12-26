@@ -430,7 +430,7 @@
             const summary = document.createElement('small');
             const flow = lib.formula ? (data.libraryFormulas || data.formulas).find(f=>f.uid===lib.formula)
                 : flowChoices(data).find(f => f.id === lib.flow);
-            summary.textContent = [lib.path, flow?.name, lib.enabled ? 'Enabled' : 'Paused',
+            summary.textContent = [lib.path, flow?.name, 
                 lib.files + ' tracked', 'Priority ' + lib.priority, lib.schedule ? 'Scheduled' : '', lib.issue].filter(Boolean).join(' · ');
             row.append(title, summary, button('Edit', () => edit(lib)),window.auditObjectButton('Library',lib.id));
             if (consoleArea(data,'Libraries',data.role === 'admin')) row.append(button('Manage', () => manage(lib)));
@@ -438,7 +438,7 @@
                 try { await save({id: lib.id, name: lib.name, action: 'rescan'}); }
                 catch (error) { byId('lib-status').textContent = error.message; }
             }));
-            list.append(row);
+            list.append(consoleShell.line(row, lib.issue ? ['Needs attention', 'bad'] : lib.enabled ? ['Watching', 'good'] : ['Paused', 'off']));
         }
         if (!list.children.length) list.append('No libraries yet. A library is a folder Noctiflux watches: files in it go through a blueprint by themselves.');
         return [...list.childNodes];

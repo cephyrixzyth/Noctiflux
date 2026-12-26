@@ -42,7 +42,7 @@ LEGACY={"sign in":"Signed in","OIDC sign in":"Signed in (OIDC)","Configure webho
         "Upload":"Uploaded file","/upload":"Uploaded file","/flows":"Flow request","/libraries":"Library request",
         "/tasks":"Task request","/webhooks":"Webhook request","/settings":"Processing settings request",
         "/job-action":"Job action","/jobs":"Job submitted","/access-rules":"Access rules changed",
-        "/drop-settings":"FileDrop configuration","/repository":"Repository request","/failures":"Failure-flow request"}
+        "/drop-settings":"Submission portal configuration","/repository":"Repository request","/failures":"Failure-flow request"}
 
 
 def setup(con):

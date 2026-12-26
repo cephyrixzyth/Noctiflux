@@ -234,7 +234,7 @@
       const row=el('div');row.className='item'
       const schedule=t.trigger==='Schedule'&&!t.schedule?.timezone
         ? presetFor(t.schedule?.quarters)?.name||'Custom schedule' : null
-      row.append(el('strong',t.name),el('small',[t.enabled?'Enabled':'Disabled',t.trigger,t.action,schedule].filter(Boolean).join(' · ')),
+      row.append(el('strong',t.name),el('small',[t.trigger,t.action,schedule].filter(Boolean).join(' · ')),
         button('Edit',()=>editor(t)),button('Run now',async()=>{
           try{showRun(t.name,await (await post('/tasks',{id:t.id,run:true})).json())}
           catch(e){document.getElementById('error').textContent=e.message}
@@ -252,7 +252,8 @@
       }))
       const script=state.taskScripts?.find(item=>item.uid===t.script)
       if(script&&consoleArea(data,'Scripts',data.role==='admin'))row.append(button('Edit script',()=>scriptEditor(script)))
-      row.append(window.auditObjectButton('Task',t.id));return row
+      row.append(window.auditObjectButton('Task',t.id))
+      return consoleShell.line(row,t.enabled?['Enabled','good']:['Disabled','off'])
     }))
     if(!data.tasks.definitions.length)refs.list.append(el('small','No tasks configured.'))
     const showTasks=consoleArea(data,'Tasks')
@@ -268,7 +269,7 @@
         if(!confirm('Delete script '+script.name+'?'))return
         try{await post('/system-scripts',{uid:script.uid,remove:true})}catch(e){document.getElementById('error').textContent=e.message}
       }))
-      return row
+      return consoleShell.line(row)
     }))
     refs.history.replaceChildren(...data.tasks.runs.map(r=>{
       const row=el('div');row.className='item'

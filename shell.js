@@ -302,5 +302,32 @@ const consoleShell = (() => {
         })
         drawer(false)
     }
-    return {start, pages, settings, reveal, icon, mark, dress, color, themeMenu}
+    // Sets a finished list row out as text on the left and what can be done with it on the right.
+    // state is [words, tone] with the tones good, busy, bad and off.
+    function line(row, state) {
+        const isAction = child => child.matches('button,a,details.item-more')
+        const kids = [...row.children].filter(child => !child.matches('.item-choice,img'))
+        const text = node('div', {className: 'item-text'}, ...kids.filter(child => !isAction(child)))
+        const actions = node('div', {className: 'item-actions'}, ...kids.filter(isAction))
+        if (state) text.querySelector('strong')?.after(node('span', {className: 'dash-state ' + state[1], textContent: state[0]}))
+        row.classList.add('item-line')
+        row.append(text, ...(actions.children.length ? [actions] : []))
+        return row
+    }
+    // An open More menu closes like any other menu.
+    const closeMore = keep => {
+        for (const menu of document.querySelectorAll('.item-more[open]')) if (menu !== keep) menu.open = false
+    }
+    document.addEventListener('click', event => {
+        const menu = event.target.closest('.item-more')
+        closeMore(event.target.closest('.item-more button') ? null : menu)
+    })
+    document.addEventListener('keydown', event => {
+        const menu = event.key === 'Escape' && document.querySelector('.item-more[open]')
+        if (!menu) return
+        menu.open = false
+        menu.querySelector('summary').focus()
+    })
+
+    return {line, start, pages, settings, reveal, icon, mark, dress, color, themeMenu}
 })()
