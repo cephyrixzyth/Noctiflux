@@ -1,7 +1,9 @@
 from contextlib import closing
 from io import BytesIO
 from pathlib import Path
+import os
 import tempfile
+import time
 import unittest
 from unittest.mock import patch
 from zipfile import ZipFile
@@ -126,6 +128,13 @@ class ServerRestoreTests(unittest.TestCase):
         self.assertEqual((self.data / "media" / "picture").read_bytes(), b"previous media")
         self.assertFalse((self.data / "new").exists())
         self.assertEqual(self.flow_name(), "Archive a file")
+        self.assertEqual(server_restore.state(self.data)["last"]["outcome"], "Rolled back")
+        with backup.exclusive(self.data):
+            server_restore.initialize(self.data, app.setup)
+            self.assertTrue(work.is_dir())
+            os.utime(work, (time.time() - server_restore.KEEP_REPLACED_SECONDS - 60,) * 2)
+            server_restore.initialize(self.data, app.setup)
+        self.assertFalse(work.exists())
         self.assertEqual(server_restore.state(self.data)["last"]["outcome"], "Rolled back")
 
     def test_invalid_archive_cannot_queue_restart_or_modify_data(self):

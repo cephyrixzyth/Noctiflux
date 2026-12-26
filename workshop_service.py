@@ -1069,6 +1069,7 @@ class Store:
                         continue
                 except (*DATABASE_ERRORS, OSError):
                     LOG.exception("Workshop worker failed")
+                    self.stopping.wait(workshop_db.RECLAIM_SECONDS)
             self.changed.wait(.25)
             self.changed.clear()
 

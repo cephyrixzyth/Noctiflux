@@ -1,6 +1,8 @@
+import contextlib
 import sqlite3
 import unittest
 import failure_flows as f
+from interchange import LOG
 
 
 class FailureFlows(unittest.TestCase):
@@ -525,6 +527,42 @@ return 2.9;
             f.tick(db)
             self.assertEqual(dict(db.execute("SELECT job,message FROM events")),
                              {"one.txt":"Branch test · Info: B","two.wav":"Branch test · Info: A"})
+
+    def test_pattern_matching_leaves_the_database_writable(self):
+        import tempfile
+        from pathlib import Path
+        from unittest.mock import patch
+        from interchange import PATTERN_MATCH
+
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp)/"queue.sqlite"
+
+            def match(model, variables, name, log):
+                with contextlib.closing(sqlite3.connect(path,timeout=0)) as writer, writer:
+                    writer.execute("INSERT INTO jobs VALUES('other','','flow','other.txt','Queued')")
+                self.assertEqual((model,variables,name),({"pattern":"a+"},{"file.path":"aaa.txt"},"aaa.txt"))
+                if fails:
+                    log("Pattern error: broken")
+                    raise ValueError("Pattern error: broken")
+                variables["PatternMatch"] = "aaa"
+                return 1
+
+            with contextlib.closing(sqlite3.connect(path)) as db, patch("graph.pattern_match",side_effect=match):
+                db.executescript("CREATE TABLE jobs(id,stage,flow,name,status);CREATE TABLE events(job,message);")
+                f.setup(db)
+                f.configure(db,{"name":"Pattern","default":True,"steps":[
+                    {"action":"NativeCondition","kind":PATTERN_MATCH,"model":{"pattern":"a+"}},
+                    {"action":"NativeLog","kind":LOG,"model":{"log_type":2,"message":"{PatternMatch}"}}]})
+                for job, fails, status, messages in (
+                        ("good",False,"Complete",["Pattern · Info: aaa"]),
+                        ("bad",True,"Failed",["Pattern · Pattern error: broken"]*2)):
+                    db.execute("INSERT INTO jobs VALUES(?,'step','flow','aaa.txt','Running')",(job,))
+                    db.execute("UPDATE jobs SET status='Failed' WHERE id=?",(job,))
+                    db.commit()
+                    f.tick(db)
+                    f.tick(db)
+                    self.assertEqual(db.execute("SELECT status FROM failure_runs WHERE job=?",(job,)).fetchone(),(status,))
+                    self.assertEqual([row[0] for row in db.execute("SELECT message FROM events WHERE job=?",(job,))],messages)
 
     def test_preview_render_allows_queue_writes_and_resumes_once(self):
         import tempfile

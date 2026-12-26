@@ -113,6 +113,13 @@ def submission_details(con, job):
                     drop_blueprint_id=flow, short_name=name, token_cost=cost, mime_type=mime)
 
 
+def open_publication(con, flow):
+    """Return the upload rules of a published blueprint that is switched on."""
+    return con.execute("""SELECT p.uid,p.extensions,p.max_bytes FROM drop_flows p JOIN flows f ON f.id=p.flow
+                          WHERE p.flow=? AND COALESCE(json_extract(f.steps,'$.blueprint.enabled'),1)<>0""",
+                       (flow,)).fetchone()
+
+
 def published(con, *, with_uid=False):
     result = []
     for key,name,uid,extensions,limit,mode,steps,cost in con.execute("""SELECT f.id,f.name,p.uid,p.extensions,p.max_bytes,
@@ -789,7 +796,7 @@ def handler(db, data, wake):
                         formToken=accounts.form_token(token) if token else "",
                         user=who,multipartUpload=bool(who and drop_multipart.AVAILABLE),
                         purchaseUrl=info["purchase_url"] if who else "",purchaseInPopup=bool(info["purchase_popup"]),
-                        prices=dict(con.execute("SELECT flow,cost FROM drop_prices"))),cookie=cookie)
+                        prices=dict(con.execute("SELECT flow,cost FROM drop_prices")) if who or not info["required"] else {}),cookie=cookie)
             if path == "/sse":
                 query = parse_qs(self.path.partition("?")[2])
                 page = event_uid(query.get("uid", [""])[0])
@@ -819,7 +826,9 @@ def handler(db, data, wake):
                         WHERE o.user=?
                         ORDER BY j.rowid DESC""",(who["id"],))))
             if self.path in ("/flows", "/flows?view=portal"):
-                with closing(db()) as con:
+                with closing(db()) as con, con:
+                    if accounts.policy(con)["required"] and not self.user(con):
+                        return self.reply([])
                     return self.reply(published(con, with_uid=self.path.endswith("?view=portal")))
             if file_route := re.fullmatch(r"/(download|thumbnail)/([^/]+)", path):
                 uid = event_uid(file_route[2])
@@ -958,7 +967,7 @@ def handler(db, data, wake):
                     con.execute("BEGIN IMMEDIATE")
                     if not accounts.portal_enabled(con):
                         raise drop_multipart.Rejected("FileDrop is unavailable.", 404)
-                    publication = con.execute("SELECT uid,extensions,max_bytes FROM drop_flows WHERE flow=?", (flow_id,)).fetchone()
+                    publication = open_publication(con, flow_id)
                     if not publication or (publication_uid and publication[0] != publication_uid):
                         raise ValueError("Blueprint is no longer published")
                     validate_upload(publication, name, size)
@@ -1076,7 +1085,7 @@ def handler(db, data, wake):
                     raise ValueError("FileDrop fields are too large")
                 values = json.loads(unquote(raw_fields)) if raw_fields else {}
                 with closing(db()) as con, con:
-                    publication = con.execute("SELECT uid,extensions,max_bytes FROM drop_flows WHERE flow=?", (flow_id,)).fetchone()
+                    publication = open_publication(con, flow_id)
                     if not publication:
                         return self.send_error(404)
                     if accounts.policy(con)["required"] and not self.user(con):

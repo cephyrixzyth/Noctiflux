@@ -3,6 +3,7 @@
 import re
 import sqlite3
 import threading
+import time
 
 
 # Shared with 1.0, so that two versions never serve one database.
@@ -15,6 +16,8 @@ POSTGRES_FIELDS = {
     "sslrootcert": "sslrootcert", "rootcertificate": "sslrootcert",
     "timeout": "connect_timeout", "connecttimeout": "connect_timeout",
 }
+# Waiting requests share one connection attempt instead of queueing up for their own.
+RECLAIM_SECONDS = 5
 CONNECTION_ENTRY = re.compile(
     r'''\s*([^;=]+?)\s*=\s*(?:'((?:[^']|'')*)'|"((?:[^"]|"")*)"|([^;"']*))\s*(?:;|$)'''
 )
@@ -140,6 +143,8 @@ class Database:
         self.driver = None
         self.backend = "SQLite"
         self.owner = None
+        self.lost = False
+        self.next_claim = 0
         self.owner_lock = threading.Lock()
         if connection:
             self.backend = "PostgreSQL"
@@ -181,12 +186,24 @@ class Database:
         if self.driver is None:
             return
         with self.owner_lock:
-            if self.owner is None:
-                raise DatabaseError(f"The Workshop no longer owns its {self.backend} database")
-            self.owner.execute("SELECT 1").fetchone()
+            if self.owner is not None:
+                try:
+                    self.owner.execute("SELECT 1").fetchone()
+                    return
+                except DatabaseError:
+                    self.owner.close()
+                    self.owner = None
+                    self.lost = True
+            if not self.lost or time.monotonic() < self.next_claim:
+                raise DatabaseError(f"The Workshop does not hold its {self.backend} database")
+            # The database restarted or the connection dropped, which also released the lock.
+            self.next_claim = time.monotonic() + RECLAIM_SECONDS
+            self.acquire()
+            self.lost = False
 
     def close(self):
         with self.owner_lock:
+            self.lost = False
             if self.owner is not None:
                 self.owner.close()
                 self.owner = None

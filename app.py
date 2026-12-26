@@ -82,7 +82,6 @@ import task_scripts
 import script_documents
 import public_api
 import public_files
-import signed_search_order
 import sqlite_journal
 import public_tasks
 import docker_mods
@@ -2416,11 +2415,6 @@ if __name__ == "__main__":
             sys.exit(str(error))
     if configured:
         server_updates.startup(db, DATA)
-    if external_db is None:
-        with closing(db()) as con, con:
-            con.execute("BEGIN IMMEDIATE")
-            Handler.search_order = signed_search_order.SQLiteOrder(con)
-        Handler.search_order.start_retention(db)
     with closing(db()) as con:
         service_logs.start(DATA, service_logs.settings(con))
         if not (address := desk_gate.plain_address(server.server_address[0])) or not address.is_loopback:

@@ -34,6 +34,10 @@ SESSIONS = ("sessions", "oidc_sessions", "oidc_transactions", "drop_sessions", "
             "forms_password_resets")
 
 
+# Time to notice that the wrong backup was restored.
+KEEP_REPLACED_SECONDS = 30 * 86400
+
+
 def directory(data):
     folder = data / ".restore"
     try:
@@ -423,6 +427,20 @@ def clean_abandoned_imports(data, pending_id=None):
             LOG.exception("Could not remove an interrupted backup upload")
 
 
+def clean_finished_restores(folder, now):
+    """Remove the data that earlier restores replaced: a whole database and its credential key each time."""
+    if not folder.is_dir():
+        return
+    for path in folder.iterdir():
+        if not server_backups.ID.fullmatch(path.name) or path.is_symlink() or not path.is_dir():
+            continue
+        try:
+            if path.stat().st_mtime < now - KEEP_REPLACED_SECONDS:
+                shutil.rmtree(path)
+        except OSError:
+            LOG.exception("Could not remove the files of a finished restore")
+
+
 def initialize(data, setup, *, database=None, reserve_filedrop=None):
     """Recover an interrupted switch, or install a staged restore with the server stopped."""
     folder = directory(data)
@@ -430,7 +448,9 @@ def initialize(data, setup, *, database=None, reserve_filedrop=None):
     document = read_document(pending)
     if document is None:
         clean_abandoned_imports(data)
-        return setup()
+        result = setup()
+        clean_finished_restores(folder, time.time())
+        return result
     ident = document["id"]
     if not server_backups.ID.fullmatch(ident):
         raise ValueError("Invalid pending restore identifier")

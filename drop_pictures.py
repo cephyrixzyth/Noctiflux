@@ -105,7 +105,7 @@ def read_picture(response, deadline):
             declared = response.getheader("Content-Type", "").partition(";")[0].strip().lower()
             if mime and (not declared or declared == mime or
                          (mime == "image/x-icon" and declared == "image/vnd.microsoft.icon")):
-                return declared or "image/jpeg", bytes(data)
+                return mime, bytes(data)
             return None
         data.extend(chunk)
     return None

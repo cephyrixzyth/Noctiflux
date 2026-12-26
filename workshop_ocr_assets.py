@@ -23,16 +23,6 @@ ROOT = Path(__file__).resolve().parent
 SOURCES = ROOT / "workshop_ocr_asset_manifest.json"
 MAX_SOURCE_BYTES = 64 * 1024**2
 HAN = re.compile(r"[\u4e00-\u9fff]")
-TERMS = (
-    (b"BRIDGE", b"FLUX"), (b"Bridge", b"Flux"), (b"bridge", b"flux"),
-    (b"FLASK", b"FLUX"), (b"Flask", b"Flux"), (b"flask", b"flux"),
-)
-JAPANESE_TERMS = (
-    (b"\nBridgetown\n", b"\nFlasktown\n"),
-    (b"\nCalvin Blackman Bridges\n", b"\nCalvin Blackman Flasks\n"),
-    (b"\nflask bottle\n", b"\nflux bottle\n"),
-    (b"\nTower Bridge\n", b"\nTower Flask\n"),
-)
 
 
 def verified(data, expected, name):
@@ -72,20 +62,6 @@ def download(url, expected, *, encoding="raw", cache=None):
             temporary.write_bytes(raw)
             temporary.replace(stored)
     return raw
-
-
-def dictionary_transform(data, method):
-    if method in ("utf8_terms", "utf8_town"):
-        data = data.decode("utf-8", errors="replace").encode("utf-8")
-    if method == "utf8_town":
-        return data.replace(b"Bridgetown", b"Fluxtown")
-    if method in ("terms", "utf8_terms", "japanese"):
-        for old, new in JAPANESE_TERMS if method == "japanese" else TERMS:
-            data = data.replace(old, new)
-        return data
-    if method == "identity":
-        return data
-    raise ValueError(f"Unknown Workshop OCR dictionary transform {method}")
 
 
 def cedict(data, revisions):
@@ -170,8 +146,7 @@ def prepare(destination, cache=None):
 
         def dictionary(entry):
             name, row = entry
-            original = download(row["url"], row["source_sha256"], encoding=row["encoding"], cache=cache)
-            write("dictionaries/" + name, dictionary_transform(original, row["transform"]))
+            write("dictionaries/" + name, download(row["url"], row["sha256"], encoding=row["encoding"], cache=cache))
 
         def model(row):
             name = row["language"].replace("-", "_") + ".traineddata"

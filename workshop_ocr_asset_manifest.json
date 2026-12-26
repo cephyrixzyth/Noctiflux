@@ -3,506 +3,362 @@
     "ar/ar.aff": {
       "url": "https://raw.githubusercontent.com/elastic/hunspell/cc1e74c4ca711f0625f6b73f883197794379aa97/dicts/ar-moz/ar.aff",
       "encoding": "raw",
-      "source_sha256": "e76aa9c94b8285ca72b37c5d6c513484d2b9e9d393d2c602b5018d612e37e1ee",
-      "sha256": "e76aa9c94b8285ca72b37c5d6c513484d2b9e9d393d2c602b5018d612e37e1ee",
-      "transform": "identity"
+      "sha256": "e76aa9c94b8285ca72b37c5d6c513484d2b9e9d393d2c602b5018d612e37e1ee"
     },
     "ar/ar.dic": {
       "url": "https://raw.githubusercontent.com/elastic/hunspell/cc1e74c4ca711f0625f6b73f883197794379aa97/dicts/ar-moz/ar.dic",
       "encoding": "raw",
-      "source_sha256": "7aeb0346703918e1702f18e0278021c4d1fe799acea84d676c29eb0a869bad51",
-      "sha256": "7aeb0346703918e1702f18e0278021c4d1fe799acea84d676c29eb0a869bad51",
-      "transform": "identity"
+      "sha256": "7aeb0346703918e1702f18e0278021c4d1fe799acea84d676c29eb0a869bad51"
     },
     "bn_BD/bn_BD.aff": {
       "url": "https://raw.githubusercontent.com/elastic/hunspell/cc1e74c4ca711f0625f6b73f883197794379aa97/dicts/bn_BD/bn-BD.aff",
       "encoding": "raw",
-      "source_sha256": "a4d3038238ce533dfde431f9b7727cff5a6effc95d081a3c2678d6810e695dae",
-      "sha256": "a4d3038238ce533dfde431f9b7727cff5a6effc95d081a3c2678d6810e695dae",
-      "transform": "identity"
+      "sha256": "a4d3038238ce533dfde431f9b7727cff5a6effc95d081a3c2678d6810e695dae"
     },
     "bn_BD/bn_BD.dic": {
       "url": "https://raw.githubusercontent.com/elastic/hunspell/cc1e74c4ca711f0625f6b73f883197794379aa97/dicts/bn_BD/bn-BD.dic",
       "encoding": "raw",
-      "source_sha256": "fbd1178a425a94f0be61d2b89449c98ea1ed0025a1a37ff74fd972ba3489819c",
-      "sha256": "fbd1178a425a94f0be61d2b89449c98ea1ed0025a1a37ff74fd972ba3489819c",
-      "transform": "identity"
+      "sha256": "fbd1178a425a94f0be61d2b89449c98ea1ed0025a1a37ff74fd972ba3489819c"
     },
     "de_AT_frami/de_AT_frami.aff": {
       "url": "https://raw.githubusercontent.com/elastic/hunspell/cc1e74c4ca711f0625f6b73f883197794379aa97/dicts/de_AT_frami/de_AT_frami.aff",
       "encoding": "raw",
-      "source_sha256": "9f5a807218bfd0b4ff5d50cc360e00f94a2a637c72f67677705feece6611b143",
-      "sha256": "9f5a807218bfd0b4ff5d50cc360e00f94a2a637c72f67677705feece6611b143",
-      "transform": "identity"
+      "sha256": "9f5a807218bfd0b4ff5d50cc360e00f94a2a637c72f67677705feece6611b143"
     },
     "de_AT_frami/de_AT_frami.dic": {
       "url": "https://raw.githubusercontent.com/elastic/hunspell/cc1e74c4ca711f0625f6b73f883197794379aa97/dicts/de_AT_frami/de_AT_frami.dic",
       "encoding": "raw",
-      "source_sha256": "a867a45515d56eaf1b2ccb7d6a93a29ba8abb8d0d3bb909b5fab7707cfad58e0",
-      "sha256": "f6c7e2c079a36d4d4bf98d3e2b6f88d4c22d8f96cde90b28e140f2185fef85e1",
-      "transform": "utf8_terms"
+      "sha256": "a867a45515d56eaf1b2ccb7d6a93a29ba8abb8d0d3bb909b5fab7707cfad58e0"
     },
     "de_CH_frami/de_CH_frami.aff": {
       "url": "https://raw.githubusercontent.com/elastic/hunspell/cc1e74c4ca711f0625f6b73f883197794379aa97/dicts/de_CH_frami/de_CH_frami.aff",
       "encoding": "raw",
-      "source_sha256": "905a9e4a13584649d02f2b7fbaff74181a874a98ba72b9929995b6e6c17f6c23",
-      "sha256": "905a9e4a13584649d02f2b7fbaff74181a874a98ba72b9929995b6e6c17f6c23",
-      "transform": "identity"
+      "sha256": "905a9e4a13584649d02f2b7fbaff74181a874a98ba72b9929995b6e6c17f6c23"
     },
     "de_CH_frami/de_CH_frami.dic": {
       "url": "https://raw.githubusercontent.com/elastic/hunspell/cc1e74c4ca711f0625f6b73f883197794379aa97/dicts/de_CH_frami/de_CH_frami.dic",
       "encoding": "raw",
-      "source_sha256": "b667bd2ab3116dd2f9d597c0778be488c4eaa859e9f6b5dab73453d2972a718c",
-      "sha256": "d91b8f14caa29cdba1ab0af37abebed868ff9d285ba8c036db0ed04a1f6bc317",
-      "transform": "utf8_terms"
+      "sha256": "b667bd2ab3116dd2f9d597c0778be488c4eaa859e9f6b5dab73453d2972a718c"
     },
     "de_DE/de_DE.aff": {
       "url": "https://raw.githubusercontent.com/elastic/hunspell/cc1e74c4ca711f0625f6b73f883197794379aa97/dicts/de_DE/de_DE.aff",
       "encoding": "raw",
-      "source_sha256": "231918383490dfb508fad23981ed08068ca7123952406df4bbf8fd35dca43daf",
-      "sha256": "231918383490dfb508fad23981ed08068ca7123952406df4bbf8fd35dca43daf",
-      "transform": "identity"
+      "sha256": "231918383490dfb508fad23981ed08068ca7123952406df4bbf8fd35dca43daf"
     },
     "de_DE/de_DE.dic": {
       "url": "https://raw.githubusercontent.com/elastic/hunspell/cc1e74c4ca711f0625f6b73f883197794379aa97/dicts/de_DE/de_DE.dic",
       "encoding": "raw",
-      "source_sha256": "62d902ab288097a58ef88f487961d268618e65f8d118f8ff386abbd45f31de19",
-      "sha256": "ba11cd4603612ae145ba9ff58c8155c524ec713b30261319125570b82eda616f",
-      "transform": "utf8_terms"
+      "sha256": "62d902ab288097a58ef88f487961d268618e65f8d118f8ff386abbd45f31de19"
     },
     "en_AU/en_AU.aff": {
       "url": "https://chromium.googlesource.com/chromium/deps/hunspell_dictionaries/+/00f6e69c905b30fdf701cdcef6a517582d7e0028/en_US.aff?format=TEXT",
       "encoding": "base64",
-      "source_sha256": "c7a8c4d08c29d237880844b1623099f59092602f189be38ce3912e457ff38bc1",
-      "sha256": "c7a8c4d08c29d237880844b1623099f59092602f189be38ce3912e457ff38bc1",
-      "transform": "identity"
+      "sha256": "c7a8c4d08c29d237880844b1623099f59092602f189be38ce3912e457ff38bc1"
     },
     "en_AU/en_AU.dic": {
       "url": "https://raw.githubusercontent.com/LibreOffice/dictionaries/c0865a85eb67dc377f2cf8e8fe2c4fa9e53f0dcb/en/en_AU.dic",
       "encoding": "raw",
-      "source_sha256": "aa07c46571f306b79fc1bc534357ed357af15687381b26f891ba66e8a2caed89",
-      "sha256": "154945d2f3fa3f28664a41152961e6a835cbee8385d432808a51ee88d94d7618",
-      "transform": "terms"
+      "sha256": "aa07c46571f306b79fc1bc534357ed357af15687381b26f891ba66e8a2caed89"
     },
     "en_CA/en_CA.aff": {
       "url": "https://chromium.googlesource.com/chromium/deps/hunspell_dictionaries/+/00f6e69c905b30fdf701cdcef6a517582d7e0028/en_US.aff?format=TEXT",
       "encoding": "base64",
-      "source_sha256": "c7a8c4d08c29d237880844b1623099f59092602f189be38ce3912e457ff38bc1",
-      "sha256": "c7a8c4d08c29d237880844b1623099f59092602f189be38ce3912e457ff38bc1",
-      "transform": "identity"
+      "sha256": "c7a8c4d08c29d237880844b1623099f59092602f189be38ce3912e457ff38bc1"
     },
     "en_CA/en_CA.dic": {
       "url": "https://raw.githubusercontent.com/LibreOffice/dictionaries/c0865a85eb67dc377f2cf8e8fe2c4fa9e53f0dcb/en/en_CA.dic",
       "encoding": "raw",
-      "source_sha256": "53096689870246a78fa408b1e7a8c49bc140bd466a84a384cfb509445fff7173",
-      "sha256": "5adfe49c6fc12ace742e3f560d784a41845ff4097d2f10b121ab74ba299d0e7d",
-      "transform": "terms"
+      "sha256": "53096689870246a78fa408b1e7a8c49bc140bd466a84a384cfb509445fff7173"
     },
     "en_GB/en_GB.aff": {
       "url": "https://chromium.googlesource.com/chromium/deps/hunspell_dictionaries/+/00f6e69c905b30fdf701cdcef6a517582d7e0028/en_US.aff?format=TEXT",
       "encoding": "base64",
-      "source_sha256": "c7a8c4d08c29d237880844b1623099f59092602f189be38ce3912e457ff38bc1",
-      "sha256": "c7a8c4d08c29d237880844b1623099f59092602f189be38ce3912e457ff38bc1",
-      "transform": "identity"
+      "sha256": "c7a8c4d08c29d237880844b1623099f59092602f189be38ce3912e457ff38bc1"
     },
     "en_GB/en_GB.dic": {
       "url": "https://chromium.googlesource.com/chromium/deps/hunspell_dictionaries/+/00f6e69c905b30fdf701cdcef6a517582d7e0028/en_GB.dic?format=TEXT",
       "encoding": "base64",
-      "source_sha256": "869fe17ba4ee4b5401c60a666ee2d6a3dcc237f460b7294435df1cc6a799aa57",
-      "sha256": "220976a4f1fdbee78e9f5eee07475bc97d8a97ba965b7ed960a81b89ff9cbc26",
-      "transform": "terms"
+      "sha256": "869fe17ba4ee4b5401c60a666ee2d6a3dcc237f460b7294435df1cc6a799aa57"
     },
     "en_US/en_US.aff": {
       "url": "https://chromium.googlesource.com/chromium/deps/hunspell_dictionaries/+/00f6e69c905b30fdf701cdcef6a517582d7e0028/en_US.aff?format=TEXT",
       "encoding": "base64",
-      "source_sha256": "c7a8c4d08c29d237880844b1623099f59092602f189be38ce3912e457ff38bc1",
-      "sha256": "c7a8c4d08c29d237880844b1623099f59092602f189be38ce3912e457ff38bc1",
-      "transform": "identity"
+      "sha256": "c7a8c4d08c29d237880844b1623099f59092602f189be38ce3912e457ff38bc1"
     },
     "en_US/en_US.dic": {
       "url": "https://raw.githubusercontent.com/LibreOffice/dictionaries/c0865a85eb67dc377f2cf8e8fe2c4fa9e53f0dcb/en/en_US.dic",
       "encoding": "raw",
-      "source_sha256": "f0b1a234bd178bdd01875b2a392a9647f888b8fe879f79c52aae62c2759b3647",
-      "sha256": "79ca3950ddb1a98bc898a9292c1a45d70d5783d3f20622271055050084d32dfc",
-      "transform": "terms"
+      "sha256": "f0b1a234bd178bdd01875b2a392a9647f888b8fe879f79c52aae62c2759b3647"
     },
     "es_AR/es_AR.aff": {
       "url": "https://raw.githubusercontent.com/elastic/hunspell/cc1e74c4ca711f0625f6b73f883197794379aa97/dicts/es_AR-moz/es_AR.aff",
       "encoding": "raw",
-      "source_sha256": "4feaf75445ae0140f2583ad4fb40155291a6ff56874325ccc724d58d4d26f782",
-      "sha256": "4feaf75445ae0140f2583ad4fb40155291a6ff56874325ccc724d58d4d26f782",
-      "transform": "identity"
+      "sha256": "4feaf75445ae0140f2583ad4fb40155291a6ff56874325ccc724d58d4d26f782"
     },
     "es_AR/es_AR.dic": {
       "url": "https://raw.githubusercontent.com/elastic/hunspell/cc1e74c4ca711f0625f6b73f883197794379aa97/dicts/es_AR/es_AR.dic",
       "encoding": "raw",
-      "source_sha256": "133582eee5ac5c16ecf694bc38645eaf18fc88fed6fa8f3f8cd2a57e105bcd5d",
-      "sha256": "133582eee5ac5c16ecf694bc38645eaf18fc88fed6fa8f3f8cd2a57e105bcd5d",
-      "transform": "identity"
+      "sha256": "133582eee5ac5c16ecf694bc38645eaf18fc88fed6fa8f3f8cd2a57e105bcd5d"
     },
     "es_CL/es_CL.aff": {
       "url": "https://raw.githubusercontent.com/elastic/hunspell/cc1e74c4ca711f0625f6b73f883197794379aa97/dicts/es_AR-moz/es_AR.aff",
       "encoding": "raw",
-      "source_sha256": "4feaf75445ae0140f2583ad4fb40155291a6ff56874325ccc724d58d4d26f782",
-      "sha256": "4feaf75445ae0140f2583ad4fb40155291a6ff56874325ccc724d58d4d26f782",
-      "transform": "identity"
+      "sha256": "4feaf75445ae0140f2583ad4fb40155291a6ff56874325ccc724d58d4d26f782"
     },
     "es_CL/es_CL.dic": {
       "url": "https://raw.githubusercontent.com/elastic/hunspell/cc1e74c4ca711f0625f6b73f883197794379aa97/dicts/es_CL/es_CL.dic",
       "encoding": "raw",
-      "source_sha256": "b6dec0fd2f2758865c226900555e879a608211a9c0c7bb383085d0475deacfde",
-      "sha256": "b6dec0fd2f2758865c226900555e879a608211a9c0c7bb383085d0475deacfde",
-      "transform": "identity"
+      "sha256": "b6dec0fd2f2758865c226900555e879a608211a9c0c7bb383085d0475deacfde"
     },
     "es_CO/es_CO.aff": {
       "url": "https://raw.githubusercontent.com/elastic/hunspell/cc1e74c4ca711f0625f6b73f883197794379aa97/dicts/es_CO/es_CO.aff",
       "encoding": "raw",
-      "source_sha256": "1999f6f3a6a60d61f3669e8426e24f3a0bae2b81269c03b12078366ab6d9c0e3",
-      "sha256": "1999f6f3a6a60d61f3669e8426e24f3a0bae2b81269c03b12078366ab6d9c0e3",
-      "transform": "identity"
+      "sha256": "1999f6f3a6a60d61f3669e8426e24f3a0bae2b81269c03b12078366ab6d9c0e3"
     },
     "es_CO/es_CO.dic": {
       "url": "https://raw.githubusercontent.com/elastic/hunspell/cc1e74c4ca711f0625f6b73f883197794379aa97/dicts/es_CO/es_CO.dic",
       "encoding": "raw",
-      "source_sha256": "5d7037e9cd1e9ff8df71a405717e775a0b1d2009557d3848672d4d07311fb9ee",
-      "sha256": "5d7037e9cd1e9ff8df71a405717e775a0b1d2009557d3848672d4d07311fb9ee",
-      "transform": "identity"
+      "sha256": "5d7037e9cd1e9ff8df71a405717e775a0b1d2009557d3848672d4d07311fb9ee"
     },
     "es_ES/es_ES.aff": {
       "url": "https://chromium.googlesource.com/chromium/deps/hunspell_dictionaries/+/00f6e69c905b30fdf701cdcef6a517582d7e0028/es_ES.aff?format=TEXT",
       "encoding": "base64",
-      "source_sha256": "cd48717bd8a913e77164b65ebc9492b7debbd802ec717dfa6bc2f0ddcf4c4a86",
-      "sha256": "cd48717bd8a913e77164b65ebc9492b7debbd802ec717dfa6bc2f0ddcf4c4a86",
-      "transform": "identity"
+      "sha256": "cd48717bd8a913e77164b65ebc9492b7debbd802ec717dfa6bc2f0ddcf4c4a86"
     },
     "es_ES/es_ES.dic": {
       "url": "https://chromium.googlesource.com/chromium/deps/hunspell_dictionaries/+/00f6e69c905b30fdf701cdcef6a517582d7e0028/es_ES.dic?format=TEXT",
       "encoding": "base64",
-      "source_sha256": "c6a62679e4551eac6374707f4e2ea78d708ee9707d1f6f743fb1d6adb497e18d",
-      "sha256": "c6a62679e4551eac6374707f4e2ea78d708ee9707d1f6f743fb1d6adb497e18d",
-      "transform": "identity"
+      "sha256": "c6a62679e4551eac6374707f4e2ea78d708ee9707d1f6f743fb1d6adb497e18d"
     },
     "es_MX/es_MX.aff": {
       "url": "https://raw.githubusercontent.com/elastic/hunspell/cc1e74c4ca711f0625f6b73f883197794379aa97/dicts/es_CO/es_CO.aff",
       "encoding": "raw",
-      "source_sha256": "1999f6f3a6a60d61f3669e8426e24f3a0bae2b81269c03b12078366ab6d9c0e3",
-      "sha256": "1999f6f3a6a60d61f3669e8426e24f3a0bae2b81269c03b12078366ab6d9c0e3",
-      "transform": "identity"
+      "sha256": "1999f6f3a6a60d61f3669e8426e24f3a0bae2b81269c03b12078366ab6d9c0e3"
     },
     "es_MX/es_MX.dic": {
       "url": "https://raw.githubusercontent.com/elastic/hunspell/cc1e74c4ca711f0625f6b73f883197794379aa97/dicts/es_MX/es_MX.dic",
       "encoding": "raw",
-      "source_sha256": "cfdc876b362b3a996ab3d4a99da190df0d1d6708234a5a101e9e7d472b141eab",
-      "sha256": "cfdc876b362b3a996ab3d4a99da190df0d1d6708234a5a101e9e7d472b141eab",
-      "transform": "identity"
+      "sha256": "cfdc876b362b3a996ab3d4a99da190df0d1d6708234a5a101e9e7d472b141eab"
     },
     "es_PE/es_PE.aff": {
       "url": "https://raw.githubusercontent.com/elastic/hunspell/cc1e74c4ca711f0625f6b73f883197794379aa97/dicts/es_CO/es_CO.aff",
       "encoding": "raw",
-      "source_sha256": "1999f6f3a6a60d61f3669e8426e24f3a0bae2b81269c03b12078366ab6d9c0e3",
-      "sha256": "1999f6f3a6a60d61f3669e8426e24f3a0bae2b81269c03b12078366ab6d9c0e3",
-      "transform": "identity"
+      "sha256": "1999f6f3a6a60d61f3669e8426e24f3a0bae2b81269c03b12078366ab6d9c0e3"
     },
     "es_PE/es_PE.dic": {
       "url": "https://raw.githubusercontent.com/elastic/hunspell/cc1e74c4ca711f0625f6b73f883197794379aa97/dicts/es_PE/es_PE.dic",
       "encoding": "raw",
-      "source_sha256": "f01712c907356b5ec3e5f9ee671faf809fec8f4c9fef315c86fab4755ab35d16",
-      "sha256": "f01712c907356b5ec3e5f9ee671faf809fec8f4c9fef315c86fab4755ab35d16",
-      "transform": "identity"
+      "sha256": "f01712c907356b5ec3e5f9ee671faf809fec8f4c9fef315c86fab4755ab35d16"
     },
     "fa_IR/fa_IR.aff": {
       "url": "https://chromium.googlesource.com/chromium/deps/hunspell_dictionaries/+/00f6e69c905b30fdf701cdcef6a517582d7e0028/fa_IR.aff?format=TEXT",
       "encoding": "base64",
-      "source_sha256": "dba0980816354ad969aa46dda0c040eeebda4a9381be331e17eae8647a2a1e1c",
-      "sha256": "dba0980816354ad969aa46dda0c040eeebda4a9381be331e17eae8647a2a1e1c",
-      "transform": "identity"
+      "sha256": "dba0980816354ad969aa46dda0c040eeebda4a9381be331e17eae8647a2a1e1c"
     },
     "fa_IR/fa_IR.dic": {
       "url": "https://raw.githubusercontent.com/LibreOffice/dictionaries/c0865a85eb67dc377f2cf8e8fe2c4fa9e53f0dcb/fa_IR/fa-IR.dic",
       "encoding": "raw",
-      "source_sha256": "314f31e059994f26e8016c834b14dfd10f74834b3f623a6040265b8f2a9dddab",
-      "sha256": "314f31e059994f26e8016c834b14dfd10f74834b3f623a6040265b8f2a9dddab",
-      "transform": "identity"
+      "sha256": "314f31e059994f26e8016c834b14dfd10f74834b3f623a6040265b8f2a9dddab"
     },
     "fr_FR/fr_FR.aff": {
       "url": "https://chromium.googlesource.com/chromium/deps/hunspell_dictionaries/+/00f6e69c905b30fdf701cdcef6a517582d7e0028/fr_FR.aff?format=TEXT",
       "encoding": "base64",
-      "source_sha256": "f14b51eba2e1ae14236d95d4497342bf9224e9d0a19d04f1e02615f08288b7f8",
-      "sha256": "f14b51eba2e1ae14236d95d4497342bf9224e9d0a19d04f1e02615f08288b7f8",
-      "transform": "identity"
+      "sha256": "f14b51eba2e1ae14236d95d4497342bf9224e9d0a19d04f1e02615f08288b7f8"
     },
     "fr_FR/fr_FR.dic": {
       "url": "https://chromium.googlesource.com/chromium/deps/hunspell_dictionaries/+/00f6e69c905b30fdf701cdcef6a517582d7e0028/fr_FR.dic?format=TEXT",
       "encoding": "base64",
-      "source_sha256": "390db352e3cb88a33f0a2e4e4878032186f2aec9889f9267b4b5ef91c7544d3f",
-      "sha256": "8b65c6ab4ae9018943eaacbdf012a09791b85d6e0522c756aae60bf90d9bd6df",
-      "transform": "terms"
+      "sha256": "390db352e3cb88a33f0a2e4e4878032186f2aec9889f9267b4b5ef91c7544d3f"
     },
     "hi_IN/hi_IN.aff": {
       "url": "https://raw.githubusercontent.com/elastic/hunspell/cc1e74c4ca711f0625f6b73f883197794379aa97/dicts/hi_IN/hi_IN.aff",
       "encoding": "raw",
-      "source_sha256": "15afdbd926b16bc52344a6f94d965c84f5697839408ce68a5196f19ee606caf9",
-      "sha256": "15afdbd926b16bc52344a6f94d965c84f5697839408ce68a5196f19ee606caf9",
-      "transform": "identity"
+      "sha256": "15afdbd926b16bc52344a6f94d965c84f5697839408ce68a5196f19ee606caf9"
     },
     "hi_IN/hi_IN.dic": {
       "url": "https://raw.githubusercontent.com/elastic/hunspell/cc1e74c4ca711f0625f6b73f883197794379aa97/dicts/hi_IN/hi_IN.dic",
       "encoding": "raw",
-      "source_sha256": "36e4083e043f3aed3d1f3146de835c893d15a63ae26f71671c9a99b70ec27cc9",
-      "sha256": "36e4083e043f3aed3d1f3146de835c893d15a63ae26f71671c9a99b70ec27cc9",
-      "transform": "identity"
+      "sha256": "36e4083e043f3aed3d1f3146de835c893d15a63ae26f71671c9a99b70ec27cc9"
     },
     "id_ID/id_ID.aff": {
       "url": "https://raw.githubusercontent.com/elastic/hunspell/cc1e74c4ca711f0625f6b73f883197794379aa97/dicts/id_ID/id.aff",
       "encoding": "raw",
-      "source_sha256": "f663c7a104bcb1d8d9e89dd48da09d6ef53057bdf6d12add2b566a9f97c4d010",
-      "sha256": "f663c7a104bcb1d8d9e89dd48da09d6ef53057bdf6d12add2b566a9f97c4d010",
-      "transform": "identity"
+      "sha256": "f663c7a104bcb1d8d9e89dd48da09d6ef53057bdf6d12add2b566a9f97c4d010"
     },
     "id_ID/id_ID.dic": {
       "url": "https://raw.githubusercontent.com/elastic/hunspell/cc1e74c4ca711f0625f6b73f883197794379aa97/dicts/id_ID/id.dic",
       "encoding": "raw",
-      "source_sha256": "18a7eb7d5a03e7b8bda07633b8bf704a7dc5985636f27ba7fec3df6fb7de8b18",
-      "sha256": "18a7eb7d5a03e7b8bda07633b8bf704a7dc5985636f27ba7fec3df6fb7de8b18",
-      "transform": "identity"
+      "sha256": "18a7eb7d5a03e7b8bda07633b8bf704a7dc5985636f27ba7fec3df6fb7de8b18"
     },
     "it_IT/it_IT.aff": {
       "url": "https://chromium.googlesource.com/chromium/deps/hunspell_dictionaries/+/00f6e69c905b30fdf701cdcef6a517582d7e0028/it_IT.aff?format=TEXT",
       "encoding": "base64",
-      "source_sha256": "3b949c06c73d29432f17777986d901b21ab03556748b1bec03c42ada9f67e2c9",
-      "sha256": "3b949c06c73d29432f17777986d901b21ab03556748b1bec03c42ada9f67e2c9",
-      "transform": "identity"
+      "sha256": "3b949c06c73d29432f17777986d901b21ab03556748b1bec03c42ada9f67e2c9"
     },
     "it_IT/it_IT.dic": {
       "url": "https://chromium.googlesource.com/chromium/deps/hunspell_dictionaries/+/00f6e69c905b30fdf701cdcef6a517582d7e0028/it_IT.dic?format=TEXT",
       "encoding": "base64",
-      "source_sha256": "02e16bee63777739d404755276d04c4949435cebdcae62f152bba605230de3d5",
-      "sha256": "0dfd6badfdee028acdb71ff7c008316bb38ed432b8f491877134ece51b1b3700",
-      "transform": "utf8_terms"
+      "sha256": "02e16bee63777739d404755276d04c4949435cebdcae62f152bba605230de3d5"
     },
     "ko/ko.aff": {
       "url": "https://chromium.googlesource.com/chromium/deps/hunspell_dictionaries/+/00f6e69c905b30fdf701cdcef6a517582d7e0028/ko.aff?format=TEXT",
       "encoding": "base64",
-      "source_sha256": "0dd4991593f8fcf34ceb679a9cbd0774e46a565029e3bfbdfee37706a564c817",
-      "sha256": "0dd4991593f8fcf34ceb679a9cbd0774e46a565029e3bfbdfee37706a564c817",
-      "transform": "identity"
+      "sha256": "0dd4991593f8fcf34ceb679a9cbd0774e46a565029e3bfbdfee37706a564c817"
     },
     "ko/ko.dic": {
       "url": "https://chromium.googlesource.com/chromium/deps/hunspell_dictionaries/+/00f6e69c905b30fdf701cdcef6a517582d7e0028/ko.dic?format=TEXT",
       "encoding": "base64",
-      "source_sha256": "9813b8a64568a9a884d9b4c4e8121045be7b49faad1340bfee7fb2b411206c3e",
-      "sha256": "9813b8a64568a9a884d9b4c4e8121045be7b49faad1340bfee7fb2b411206c3e",
-      "transform": "identity"
+      "sha256": "9813b8a64568a9a884d9b4c4e8121045be7b49faad1340bfee7fb2b411206c3e"
     },
     "ko_KR/ko_KR.aff": {
       "url": "https://raw.githubusercontent.com/LibreOffice/dictionaries/c0865a85eb67dc377f2cf8e8fe2c4fa9e53f0dcb/ko_KR/ko_KR.aff",
       "encoding": "raw",
-      "source_sha256": "43a984d8f1e2309490b69cfde31832d217a0b31164c67661e293efc096083688",
-      "sha256": "43a984d8f1e2309490b69cfde31832d217a0b31164c67661e293efc096083688",
-      "transform": "identity"
+      "sha256": "43a984d8f1e2309490b69cfde31832d217a0b31164c67661e293efc096083688"
     },
     "ko_KR/ko_KR.dic": {
       "url": "https://raw.githubusercontent.com/LibreOffice/dictionaries/c0865a85eb67dc377f2cf8e8fe2c4fa9e53f0dcb/ko_KR/ko_KR.dic",
       "encoding": "raw",
-      "source_sha256": "14117a72811ed6a083ed374ceb728b0846a689da6f4dbfe0a84d3b3bce124e80",
-      "sha256": "14117a72811ed6a083ed374ceb728b0846a689da6f4dbfe0a84d3b3bce124e80",
-      "transform": "identity"
+      "sha256": "14117a72811ed6a083ed374ceb728b0846a689da6f4dbfe0a84d3b3bce124e80"
     },
     "mr_IN/mr_IN.aff": {
       "url": "https://raw.githubusercontent.com/elastic/hunspell/cc1e74c4ca711f0625f6b73f883197794379aa97/dicts/mr_IN/mr_IN.aff",
       "encoding": "raw",
-      "source_sha256": "7f6d7c55043d4b09d0a4380720847457b7954048bf1dac70512593006bae8c37",
-      "sha256": "7f6d7c55043d4b09d0a4380720847457b7954048bf1dac70512593006bae8c37",
-      "transform": "identity"
+      "sha256": "7f6d7c55043d4b09d0a4380720847457b7954048bf1dac70512593006bae8c37"
     },
     "mr_IN/mr_IN.dic": {
       "url": "https://raw.githubusercontent.com/elastic/hunspell/cc1e74c4ca711f0625f6b73f883197794379aa97/dicts/mr_IN/mr_IN.dic",
       "encoding": "raw",
-      "source_sha256": "ae2e290190e5e277a7e2f9f6cfb3527fe85967cd1c5cd2f61bae11e1eb57dd4d",
-      "sha256": "ae2e290190e5e277a7e2f9f6cfb3527fe85967cd1c5cd2f61bae11e1eb57dd4d",
-      "transform": "identity"
+      "sha256": "ae2e290190e5e277a7e2f9f6cfb3527fe85967cd1c5cd2f61bae11e1eb57dd4d"
     },
     "ms_MY/ms_MY.aff": {
       "url": "https://raw.githubusercontent.com/elastic/hunspell/cc1e74c4ca711f0625f6b73f883197794379aa97/dicts/ms_MY/ms_MY.aff",
       "encoding": "raw",
-      "source_sha256": "d82337878f2829c1fddf3a6786a58f266f6c4c0392eb64c891b740fbf8e1dfcf",
-      "sha256": "d82337878f2829c1fddf3a6786a58f266f6c4c0392eb64c891b740fbf8e1dfcf",
-      "transform": "identity"
+      "sha256": "d82337878f2829c1fddf3a6786a58f266f6c4c0392eb64c891b740fbf8e1dfcf"
     },
     "ms_MY/ms_MY.dic": {
       "url": "https://raw.githubusercontent.com/elastic/hunspell/cc1e74c4ca711f0625f6b73f883197794379aa97/dicts/ms_MY/ms_MY.dic",
       "encoding": "raw",
-      "source_sha256": "990142582d645344b7307b138d2934f4e068870070f6651c817eca3c7b56d7a8",
-      "sha256": "6df6755711e5fcd8c31548cb4081e6e4fcec93ce13059f02958fe7a3f724cac8",
-      "transform": "terms"
+      "sha256": "990142582d645344b7307b138d2934f4e068870070f6651c817eca3c7b56d7a8"
     },
     "nl_NL/nl_NL.aff": {
       "url": "https://raw.githubusercontent.com/elastic/hunspell/cc1e74c4ca711f0625f6b73f883197794379aa97/dicts/nl_NL/nl.aff",
       "encoding": "raw",
-      "source_sha256": "9a06227b61fed41c0eed4eee1cc4376733572ef4c7a6a9c8886cc38d6b2046fb",
-      "sha256": "9a06227b61fed41c0eed4eee1cc4376733572ef4c7a6a9c8886cc38d6b2046fb",
-      "transform": "identity"
+      "sha256": "9a06227b61fed41c0eed4eee1cc4376733572ef4c7a6a9c8886cc38d6b2046fb"
     },
     "nl_NL/nl_NL.dic": {
       "url": "https://chromium.googlesource.com/chromium/deps/hunspell_dictionaries/+/00f6e69c905b30fdf701cdcef6a517582d7e0028/nl_NL.dic?format=TEXT",
       "encoding": "base64",
-      "source_sha256": "7d8bddf6e7dbe4a36cdc9f7d87562adcfa4a6981487d84950758f81f6a61b0cf",
-      "sha256": "2f089abc3d8a1d5ef3d3030484dac97cacbabd42a801221ffad0dfbdfa0bfc98",
-      "transform": "terms"
+      "sha256": "7d8bddf6e7dbe4a36cdc9f7d87562adcfa4a6981487d84950758f81f6a61b0cf"
     },
     "pa_IN/pa_IN.aff": {
       "url": "https://raw.githubusercontent.com/elastic/hunspell/cc1e74c4ca711f0625f6b73f883197794379aa97/dicts/pa_IN/pa-IN.aff",
       "encoding": "raw",
-      "source_sha256": "fff90e3f46c11a50f887df1beb815eab9687bea2c67ceef9bb21d5151bea11b7",
-      "sha256": "fff90e3f46c11a50f887df1beb815eab9687bea2c67ceef9bb21d5151bea11b7",
-      "transform": "identity"
+      "sha256": "fff90e3f46c11a50f887df1beb815eab9687bea2c67ceef9bb21d5151bea11b7"
     },
     "pa_IN/pa_IN.dic": {
       "url": "https://raw.githubusercontent.com/elastic/hunspell/cc1e74c4ca711f0625f6b73f883197794379aa97/dicts/pa_IN/pa-IN.dic",
       "encoding": "raw",
-      "source_sha256": "d164c74799990d6142e5976f88d6a57016f5e2609eef0fa36d2711093ffffc25",
-      "sha256": "d164c74799990d6142e5976f88d6a57016f5e2609eef0fa36d2711093ffffc25",
-      "transform": "identity"
+      "sha256": "d164c74799990d6142e5976f88d6a57016f5e2609eef0fa36d2711093ffffc25"
     },
     "pt_BR/pt_BR.aff": {
       "url": "https://chromium.googlesource.com/chromium/deps/hunspell_dictionaries/+/00f6e69c905b30fdf701cdcef6a517582d7e0028/pt_BR.aff?format=TEXT",
       "encoding": "base64",
-      "source_sha256": "8427837d0ce374c628e8e90fbffab55f617f345d1774e9f9d1e2bef489b0508a",
-      "sha256": "8427837d0ce374c628e8e90fbffab55f617f345d1774e9f9d1e2bef489b0508a",
-      "transform": "identity"
+      "sha256": "8427837d0ce374c628e8e90fbffab55f617f345d1774e9f9d1e2bef489b0508a"
     },
     "pt_BR/pt_BR.dic": {
       "url": "https://chromium.googlesource.com/chromium/deps/hunspell_dictionaries/+/00f6e69c905b30fdf701cdcef6a517582d7e0028/pt_BR.dic?format=TEXT",
       "encoding": "base64",
-      "source_sha256": "bc9410b115fb717773585658dc14c0d98d0933db87ae175c160c2321f4a9c273",
-      "sha256": "bf7499311905c8a62332985b78831d310eb18ccca3371568f81b910da494fd24",
-      "transform": "utf8_town"
+      "sha256": "bc9410b115fb717773585658dc14c0d98d0933db87ae175c160c2321f4a9c273"
     },
     "pt_PT/pt_PT.aff": {
       "url": "https://chromium.googlesource.com/chromium/deps/hunspell_dictionaries/+/00f6e69c905b30fdf701cdcef6a517582d7e0028/pt_PT.aff?format=TEXT",
       "encoding": "base64",
-      "source_sha256": "505ef44f2af3d3c18eb97496509c3c370a75ea76000a7d3d40d68d626016af5e",
-      "sha256": "505ef44f2af3d3c18eb97496509c3c370a75ea76000a7d3d40d68d626016af5e",
-      "transform": "identity"
+      "sha256": "505ef44f2af3d3c18eb97496509c3c370a75ea76000a7d3d40d68d626016af5e"
     },
     "pt_PT/pt_PT.dic": {
       "url": "https://chromium.googlesource.com/chromium/deps/hunspell_dictionaries/+/00f6e69c905b30fdf701cdcef6a517582d7e0028/pt_PT.dic?format=TEXT",
       "encoding": "base64",
-      "source_sha256": "7cc363daf25ffeb45b62632fa448b89d7ce90c62e7d24ec24625ccb276da7509",
-      "sha256": "d1c8ea59eb203fa76513e506433632ecfb9171cee253c45726e67b8d3ca4f4df",
-      "transform": "utf8_terms"
+      "sha256": "7cc363daf25ffeb45b62632fa448b89d7ce90c62e7d24ec24625ccb276da7509"
     },
     "ru_RU/ru_RU.aff": {
       "url": "https://chromium.googlesource.com/chromium/deps/hunspell_dictionaries/+/00f6e69c905b30fdf701cdcef6a517582d7e0028/ru_RU.aff?format=TEXT",
       "encoding": "base64",
-      "source_sha256": "f868ff4913af498d342fd9423d5a5295720aa2d66d0d9e7a05fc18fa0eb5e236",
-      "sha256": "f868ff4913af498d342fd9423d5a5295720aa2d66d0d9e7a05fc18fa0eb5e236",
-      "transform": "identity"
+      "sha256": "f868ff4913af498d342fd9423d5a5295720aa2d66d0d9e7a05fc18fa0eb5e236"
     },
     "ru_RU/ru_RU.dic": {
       "url": "https://chromium.googlesource.com/chromium/deps/hunspell_dictionaries/+/00f6e69c905b30fdf701cdcef6a517582d7e0028/ru_RU.dic?format=TEXT",
       "encoding": "base64",
-      "source_sha256": "12b781ad1c8305cde4cb737a78d1aafa755fe16e2615c4584c4b14b86e2f02cd",
-      "sha256": "12b781ad1c8305cde4cb737a78d1aafa755fe16e2615c4584c4b14b86e2f02cd",
-      "transform": "identity"
+      "sha256": "12b781ad1c8305cde4cb737a78d1aafa755fe16e2615c4584c4b14b86e2f02cd"
     },
     "sw/sw.aff": {
       "url": "https://raw.githubusercontent.com/elastic/hunspell/cc1e74c4ca711f0625f6b73f883197794379aa97/dicts/sw/sw_KE.aff",
       "encoding": "raw",
-      "source_sha256": "0294324db3d6412a74f65d3c44140485060961d5f995685709e303486f8b036f",
-      "sha256": "0294324db3d6412a74f65d3c44140485060961d5f995685709e303486f8b036f",
-      "transform": "identity"
+      "sha256": "0294324db3d6412a74f65d3c44140485060961d5f995685709e303486f8b036f"
     },
     "sw/sw.dic": {
       "url": "https://raw.githubusercontent.com/elastic/hunspell/cc1e74c4ca711f0625f6b73f883197794379aa97/dicts/sw/sw_KE.dic",
       "encoding": "raw",
-      "source_sha256": "9f7bc87b791f559a0d3cbd25cf2c6113f8b562c8bd53b64b42fdca0291e8a640",
-      "sha256": "9f7bc87b791f559a0d3cbd25cf2c6113f8b562c8bd53b64b42fdca0291e8a640",
-      "transform": "identity"
+      "sha256": "9f7bc87b791f559a0d3cbd25cf2c6113f8b562c8bd53b64b42fdca0291e8a640"
     },
     "ta_IN/ta_IN.aff": {
       "url": "https://raw.githubusercontent.com/elastic/hunspell/cc1e74c4ca711f0625f6b73f883197794379aa97/dicts/ta_TA/ta_IN.aff",
       "encoding": "raw",
-      "source_sha256": "e05c53e643a141efc1e9c00c5f6532a6fd8ac547b998e1347aa8aea5817f2e15",
-      "sha256": "e05c53e643a141efc1e9c00c5f6532a6fd8ac547b998e1347aa8aea5817f2e15",
-      "transform": "identity"
+      "sha256": "e05c53e643a141efc1e9c00c5f6532a6fd8ac547b998e1347aa8aea5817f2e15"
     },
     "ta_IN/ta_IN.dic": {
       "url": "https://raw.githubusercontent.com/elastic/hunspell/cc1e74c4ca711f0625f6b73f883197794379aa97/dicts/ta_TA/ta_IN.dic",
       "encoding": "raw",
-      "source_sha256": "4c079bde24d3232d4195e78bd33bbe5fcb887ceb6363065574cec048d04bc756",
-      "sha256": "4c079bde24d3232d4195e78bd33bbe5fcb887ceb6363065574cec048d04bc756",
-      "transform": "identity"
+      "sha256": "4c079bde24d3232d4195e78bd33bbe5fcb887ceb6363065574cec048d04bc756"
     },
     "te_IN/te_IN.aff": {
       "url": "https://raw.githubusercontent.com/elastic/hunspell/cc1e74c4ca711f0625f6b73f883197794379aa97/dicts/te_IN/te_IN.aff",
       "encoding": "raw",
-      "source_sha256": "24883e46a03ebb381f40ce2c0ae59c30c6e3e14808de224c0005935bf3565b1e",
-      "sha256": "24883e46a03ebb381f40ce2c0ae59c30c6e3e14808de224c0005935bf3565b1e",
-      "transform": "identity"
+      "sha256": "24883e46a03ebb381f40ce2c0ae59c30c6e3e14808de224c0005935bf3565b1e"
     },
     "te_IN/te_IN.dic": {
       "url": "https://raw.githubusercontent.com/elastic/hunspell/cc1e74c4ca711f0625f6b73f883197794379aa97/dicts/te_IN/te_IN.dic",
       "encoding": "raw",
-      "source_sha256": "d8f2eb5301199b1e8874545c9ffc5058fc1d2cc76ea1fdf0765338501906b719",
-      "sha256": "d8f2eb5301199b1e8874545c9ffc5058fc1d2cc76ea1fdf0765338501906b719",
-      "transform": "identity"
+      "sha256": "d8f2eb5301199b1e8874545c9ffc5058fc1d2cc76ea1fdf0765338501906b719"
     },
     "tr/tr.aff": {
       "url": "https://chromium.googlesource.com/chromium/deps/hunspell_dictionaries/+/00f6e69c905b30fdf701cdcef6a517582d7e0028/tr.aff?format=TEXT",
       "encoding": "base64",
-      "source_sha256": "f1b4cdcf8f95cd86b315a7f57e87514d39008d76b187cfeb13b58065ba6b3f43",
-      "sha256": "f1b4cdcf8f95cd86b315a7f57e87514d39008d76b187cfeb13b58065ba6b3f43",
-      "transform": "identity"
+      "sha256": "f1b4cdcf8f95cd86b315a7f57e87514d39008d76b187cfeb13b58065ba6b3f43"
     },
     "tr/tr.dic": {
       "url": "https://chromium.googlesource.com/chromium/deps/hunspell_dictionaries/+/00f6e69c905b30fdf701cdcef6a517582d7e0028/tr.dic?format=TEXT",
       "encoding": "base64",
-      "source_sha256": "02bd6d708fb745b8d85407f6840c9f091bcaa76ccd35041752d2a95b18b2c0d8",
-      "sha256": "02bd6d708fb745b8d85407f6840c9f091bcaa76ccd35041752d2a95b18b2c0d8",
-      "transform": "identity"
+      "sha256": "02bd6d708fb745b8d85407f6840c9f091bcaa76ccd35041752d2a95b18b2c0d8"
     },
     "vi_VI/vi_VI.aff": {
       "url": "https://chromium.googlesource.com/chromium/deps/hunspell_dictionaries/+/6ca3863723b3ac1cea32028dc3203ce20aba4d40/vi_VI.aff?format=TEXT",
       "encoding": "base64",
-      "source_sha256": "5229b11906ed0253aa6ae8b4b8aa05fd0e6a6b6505d5ecc3465a7242daaa23a2",
-      "sha256": "5229b11906ed0253aa6ae8b4b8aa05fd0e6a6b6505d5ecc3465a7242daaa23a2",
-      "transform": "identity"
+      "sha256": "5229b11906ed0253aa6ae8b4b8aa05fd0e6a6b6505d5ecc3465a7242daaa23a2"
     },
     "vi_VI/vi_VI.dic": {
       "url": "https://chromium.googlesource.com/chromium/deps/hunspell_dictionaries/+/6ca3863723b3ac1cea32028dc3203ce20aba4d40/vi_VI.dic?format=TEXT",
       "encoding": "base64",
-      "source_sha256": "32fd19dd9fa79aba3754820fc9474e951541012a32a9eacabf5f6493b0678b68",
-      "sha256": "32fd19dd9fa79aba3754820fc9474e951541012a32a9eacabf5f6493b0678b68",
-      "transform": "identity"
+      "sha256": "32fd19dd9fa79aba3754820fc9474e951541012a32a9eacabf5f6493b0678b68"
     },
     "vi_VN/vi_VN.aff": {
       "url": "https://chromium.googlesource.com/chromium/deps/hunspell_dictionaries/+/00f6e69c905b30fdf701cdcef6a517582d7e0028/vi_VN.aff?format=TEXT",
       "encoding": "base64",
-      "source_sha256": "32fcca73da23005c458f087ff090b4c6bb942215def1461257685d92ff84e6a3",
-      "sha256": "32fcca73da23005c458f087ff090b4c6bb942215def1461257685d92ff84e6a3",
-      "transform": "identity"
+      "sha256": "32fcca73da23005c458f087ff090b4c6bb942215def1461257685d92ff84e6a3"
     },
     "vi_VN/vi_VN.dic": {
       "url": "https://chromium.googlesource.com/chromium/deps/hunspell_dictionaries/+/00f6e69c905b30fdf701cdcef6a517582d7e0028/vi_VN.dic?format=TEXT",
       "encoding": "base64",
-      "source_sha256": "10643c4a14126158ad4c40a05797e08106181d6573167f892f7f90f6645f674c",
-      "sha256": "10643c4a14126158ad4c40a05797e08106181d6573167f892f7f90f6645f674c",
-      "transform": "identity"
+      "sha256": "10643c4a14126158ad4c40a05797e08106181d6573167f892f7f90f6645f674c"
     },
     "ja_JP/ja_JP.aff": {
       "url": "https://raw.githubusercontent.com/Ajatt-Tools/hunspell-ja/9854fc6b0bb44e1196732042419a1cbceb96f690/ja_JP.aff",
       "encoding": "raw",
-      "source_sha256": "7fed37f77163e938821c638e78accc80934aeac346d12dda3aaaf0dbbbe347c9",
-      "sha256": "7fed37f77163e938821c638e78accc80934aeac346d12dda3aaaf0dbbbe347c9",
-      "transform": "identity"
+      "sha256": "7fed37f77163e938821c638e78accc80934aeac346d12dda3aaaf0dbbbe347c9"
     },
     "ja_JP/ja_JP.dic": {
       "url": "https://raw.githubusercontent.com/Ajatt-Tools/hunspell-ja/9854fc6b0bb44e1196732042419a1cbceb96f690/ja_JP.dic",
       "encoding": "raw",
-      "source_sha256": "6ba2a5f978fa61363beab3c1598d2ff1e41ec58caa30f1e3d07be805a00143f0",
-      "sha256": "0e8db683d1ef54d048b3456160ab5e5a3509d217980a02e4afe7c044ff9192e1",
-      "transform": "japanese"
+      "sha256": "6ba2a5f978fa61363beab3c1598d2ff1e41ec58caa30f1e3d07be805a00143f0"
     }
   },
   "urdu": {

@@ -76,11 +76,9 @@ def calendar_window(local, frequency, day, last_sent):
     else:
         previous = midnight - timedelta(days=7 if frequency == "weekly" else 1)
     start = int(previous.timestamp())
-    if last_sent is not None:
-        if last_sent > local.timestamp() - 12 * 3600:
-            return None
-        if last_sent >= start - 86400 and local.hour != 1:
-            return None
+    # Wait for the files that finish around midnight. Any later hour still sends a report that an outage held up.
+    if last_sent is not None and (last_sent >= midnight.timestamp() or local.hour < 1):
+        return None
     return start, int(midnight.timestamp()) - 0.001
 
 
@@ -325,6 +323,8 @@ def configure(con,obj):
     if obj.get("action") == "state":
         if enabled is None:
             raise ValueError("Choose an enabled or disabled state")
+        if enabled:
+            resume(con, obj["id"], time.time())
         con.execute("UPDATE report_schedules SET enabled=? WHERE id=? AND enabled<>?", (enabled, obj["id"], enabled))
         return
     name = obj.get("name")
@@ -365,6 +365,8 @@ def configure(con,obj):
         hour,minute=map(int,clock.split(":"))
         due=next_due(start,freq,day,hour,minute)
     if "id" in obj:
+        if enabled:
+            resume(con, obj["id"], start)
         updated = con.execute("""UPDATE report_schedules SET name=COALESCE(?,name),recipient=?,recipients=?,
                 filters=CASE WHEN report_type=? THEN COALESCE(?,filters) ELSE ? END,
                 report_type=?,direction=?,agent=?,enabled=COALESCE(?,enabled),
@@ -1582,9 +1584,27 @@ SERVER_CALENDAR_REPORTS = {
 }
 
 
+def latest_due(due, now, *clock):
+    """Return the last delivery time that has passed and the first one that has not."""
+    while (upcoming := next_due(due, *clock)) <= now:
+        due = upcoming
+    return due, upcoming
+
+
+def resume(con, key, now):
+    """Start a schedule that was off at its next delivery time, without the reports it was off for."""
+    row = con.execute("""SELECT due,frequency,day,hour,minute FROM report_schedules
+                         WHERE id=? AND enabled=0 AND timing='utc' AND due<=?""", (key, now)).fetchone()
+    if row:
+        since, due = latest_due(row[0], now, *row[1:])
+        con.execute("UPDATE report_schedules SET since=?,due=? WHERE id=?", (since, due, key))
+
+
 def deliver_one(db,now):
+    # The report is put together from one read snapshot. Only claiming the delivery takes the write lock.
     with closing(db()) as con,con:
-        con.execute("BEGIN IMMEDIATE")
+        con.execute("BEGIN" if getattr(con, "data", None) is None else
+                    "SET TRANSACTION ISOLATION LEVEL REPEATABLE READ READ ONLY")
         row=con.execute("""SELECT id,recipient,recipients,frequency,day,hour,minute,since,due,report_type,
                                   direction,agent,filters,timing,last_due,name
                            FROM report_schedules WHERE enabled=1 AND due<=? ORDER BY due,id LIMIT 1""",(now,)).fetchone()
@@ -1596,13 +1616,15 @@ def deliver_one(db,now):
             upcoming = next_calendar_check(local, freq, day)
             period = calendar_window(local, freq, day, last_sent)
             if period is None:
-                con.execute("UPDATE report_schedules SET due=? WHERE id=?", (upcoming,key))
+                con.commit()
+                con.execute("UPDATE report_schedules SET due=? WHERE id=? AND due=?", (upcoming,key,due))
                 return True
             since, until = period
             attempt = int(now)
         else:
-            until = attempt = due
-            upcoming = next_due(due, freq, day, hour, minute)
+            # After an outage one report covers every delivery that was missed.
+            until, upcoming = latest_due(due, now, freq, day, hour, minute)
+            attempt = until
         filters = json.loads(saved) if saved else None
         report = SERVER_CALENDAR_REPORTS.get(kind) if timing == "server" else None
         if kind == "processing-summary" and timing == "server":
@@ -1611,8 +1633,11 @@ def deliver_one(db,now):
             subject, body, charts, table = report(con, since, until, filters)
         else:
             subject, body, charts, table = compose(con, kind, since, until, direction=direction, agent=agent, filters=filters)
-        con.execute("UPDATE report_schedules SET since=?,due=?,last_due=?,status='Sending' WHERE id=?",
-                    (until,upcoming,attempt,key))
+    with closing(db()) as con,con:
+        claimed = con.execute("""UPDATE report_schedules SET since=?,due=?,last_due=?,status='Sending'
+                                 WHERE id=? AND enabled=1 AND due=?""", (until,upcoming,attempt,key,due))
+        if not claimed.rowcount:
+            return True
     attachments={"report_title":report_title(kind), "require_all_recipients": True, "html_only": True}
     if charts: attachments["charts"]=charts
     if table: attachments["table"]=table
