@@ -16,6 +16,7 @@ LOG = logging.getLogger("noctiflux.workshop")
 CALLBACK = "/oauth2/callback"
 STATE_COOKIE = "hf_workshop_oidc"
 STATE_LIFETIME = 600
+NO_GROUP = "Set OidcRequiredGroup to the group that may administer the Workshop, then restart it."
 FAILURES = (ValueError, TypeError, KeyError, OSError)
 
 
@@ -53,7 +54,10 @@ class Provider:
         self.callback = callback
         self.port = port
         self.base = {"issuer": issuer, "client": client, "secret": secret, "group": group}
-        self.policy = oidc_login.digest(json.dumps((issuer, client, group, callback), separators=(",", ":")))
+        # Without a group every account at the provider would be an administrator, so nobody gets in. The
+        # changed policy also ends the sessions that were opened before a group was needed.
+        rule = (issuer, client, group, callback) if group else (issuer, client, "no group", callback, "closed")
+        self.policy = oidc_login.digest(json.dumps(rule, separators=(",", ":")))
 
     def config(self, handler):
         if self.callback:
@@ -72,6 +76,8 @@ class Provider:
                                      "Lax", cfg["callback"].startswith("https:"))
 
     def begin(self, handler, store):
+        if not self.base["group"]:
+            raise oidc_login.SignInError(NO_GROUP)
         cfg = self.config(handler)
         discovery = oidc_login.metadata(cfg)
         state, nonce, browser, verifier = (token_urlsafe(32) for _ in range(4))
@@ -123,11 +129,10 @@ class Provider:
             login = "OIDC account"
         else:
             login = login[:100]
-        if cfg["group"]:
-            groups = profile.get("groups", identity.get("groups", ()))
-            if not isinstance(groups, list) or cfg["group"] not in groups:
-                LOG.warning("Workshop OIDC sign-in denied for %s. Required group is missing.", login)
-                return False
+        groups = profile.get("groups", identity.get("groups", ()))
+        if not cfg["group"] or not isinstance(groups, list) or cfg["group"] not in groups:
+            LOG.warning("Workshop OIDC sign-in denied for %s. Required group is missing.", login)
+            return False
         LOG.info("Workshop OIDC sign-in completed for %s.", login)
         return True
 

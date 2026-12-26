@@ -25,7 +25,7 @@ def server_timezone(name):
 
 
 class ScheduledReports(unittest.TestCase):
-    def test_server_calendar_windows_use_local_dates_and_the_reference_delivery_heuristics(self):
+    def test_server_calendar_windows_use_local_dates_and_send_once_a_day(self):
         from zoneinfo import ZoneInfo
 
         zone = ZoneInfo("America/Chicago")
@@ -55,10 +55,11 @@ class ScheduledReports(unittest.TestCase):
 
         now = at(2027,3,15,5)
         yesterday = at(2027,3,14,1).timestamp()
-        self.assertIsNone(report_schedules.calendar_window(now, "daily", 1, yesterday))
-        self.assertIsNotNone(report_schedules.calendar_window(now.replace(hour=1), "daily", 1, yesterday))
-        self.assertIsNone(report_schedules.calendar_window(now, "daily", 1, at(2027,3,14,23).timestamp()))
-        self.assertIsNotNone(report_schedules.calendar_window(now, "daily", 1, at(2027,3,12).timestamp()))
+        for last_sent in (yesterday, at(2027,3,14,23).timestamp(), at(2027,3,12).timestamp()):
+            # A server that was down at one o'clock still sends the report later that day.
+            self.assertIsNotNone(report_schedules.calendar_window(now, "daily", 1, last_sent))
+            self.assertIsNone(report_schedules.calendar_window(now.replace(hour=0), "daily", 1, last_sent))
+        self.assertIsNone(report_schedules.calendar_window(now, "daily", 1, at(2027,3,15,1).timestamp()))
         self.assertEqual(report_schedules.next_calendar_check(at(2027,2,27,23,57), "daily", 1),
                          at(2027,2,28).timestamp())
         self.assertEqual(report_schedules.next_calendar_check(at(2027,2,27,23,58), "daily", 1),
@@ -641,6 +642,48 @@ class ScheduledReports(unittest.TestCase):
         self.assertEqual(len(charts), 5)
         self.assertEqual((body, empty), ("", None))
 
+    def test_missed_deliveries_become_one_report_and_a_paused_schedule_skips_them(self):
+        from pathlib import Path
+        from tempfile import TemporaryDirectory
+        from unittest.mock import patch
+
+        day = 86400
+        with TemporaryDirectory() as folder:
+            def db():
+                return sqlite3.connect(Path(folder)/"reports.sqlite", timeout=0.1)
+
+            with closing(db()) as con, con:
+                con.execute("PRAGMA journal_mode=WAL")
+                report_schedules.setup(con)
+                report_schedules.configure(con, {"name": "Daily", "recipient": "fixture@example.invalid",
+                                                 "frequency": "daily", "day": 1, "time": "00:00",
+                                                 "report_type": "library-savings"})
+                con.execute("UPDATE report_schedules SET since=0,due=?", (day,))
+            periods = []
+
+            def compose(con, kind, since, until, **options):
+                periods.append((since, until))
+                # A long report must not keep other writers out.
+                with closing(db()) as other, other:
+                    other.execute("CREATE TABLE IF NOT EXISTS written(value)")
+                return "Fixture", "Report", [], None
+
+            now = 30*day + 60
+            with patch("report_schedules.compose", side_effect=compose), \
+                    patch("native_email.send", return_value=1) as mail:
+                self.assertTrue(report_schedules.deliver_one(db, now))
+                self.assertFalse(report_schedules.deliver_one(db, now))
+                self.assertEqual((mail.call_count, periods), (1, [(0, 30*day)]))
+                with closing(db()) as con, con:
+                    due, = con.execute("SELECT due FROM report_schedules").fetchone()
+                    self.assertEqual(due, 31*day)
+                    report_schedules.configure(con, {"action": "state", "id": 1, "enabled": False})
+                    with patch("report_schedules.time.time", return_value=60*day + 60):
+                        report_schedules.configure(con, {"action": "state", "id": 1, "enabled": True})
+                self.assertFalse(report_schedules.deliver_one(db, 60*day + 60))
+                self.assertTrue(report_schedules.deliver_one(db, 61*day))
+                self.assertEqual(periods[1:], [(60*day, 61*day)])
+
     def test_library_report_migrates_and_dispatches(self):
         import tempfile
         from pathlib import Path
@@ -704,7 +747,7 @@ class ScheduledReports(unittest.TestCase):
                 self.assertTrue(report_schedules.deliver_one(db, 86400))
                 self.assertFalse(report_schedules.deliver_one(db, 86400))
                 self.assertEqual(mail.call_args.args[0], ["alpha@example.invalid"])
-                with closing(db()) as con, con:
+                with closing(db()) as con, con, patch("report_schedules.time.time", return_value=80000):
                     report_schedules.configure(con, {"action": "state", "id": zulu["id"], "enabled": True})
                     self.assertEqual(report_schedules.snapshot(con)[1]["due"], zulu["due"])
                 self.assertTrue(report_schedules.deliver_one(db, 86400))

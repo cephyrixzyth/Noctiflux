@@ -19,7 +19,7 @@ import tempfile
 import logging
 import file_properties
 import re
-from interchange import LOG_CONTAINS, LOG_IMAGE, TYPES, normalize_part_names
+from interchange import LOG_CONTAINS, LOG_IMAGE, PATTERN_MATCH, TYPES, normalize_part_names
 import notification_delivery as outgoing
 
 BATCH_SIZE = 40
@@ -368,7 +368,7 @@ def configure(con,obj):
 
 
 def condition_output(step, fields, log=lambda message: None):
-    from interchange import EXTENSION, FAIL_MATCH, MATCH, PATTERN_MATCH, RANDOM
+    from interchange import EXTENSION, FAIL_MATCH, MATCH, RANDOM
     from native_variables import SET, evaluate, expand
     kind = step.get("kind", SET)
     model = step["model"]
@@ -386,9 +386,6 @@ def condition_output(step, fields, log=lambda message: None):
     if kind == MATCH:
         from file_properties import string_matches
         return 1 if string_matches(expand(model["value"],fields),filename) else 2
-    if kind == PATTERN_MATCH:
-        from graph import pattern_match
-        return pattern_match(model, fields, filename, log)
     return evaluate(kind,model,fields,log)
 
 
@@ -740,14 +737,30 @@ def finish_assignments(con):
         con.execute("DELETE FROM assigned_failure_runs WHERE job=?", (job,))
 
 
+def pattern_result(pattern, path, name):
+    from graph import pattern_match
+
+    messages, fields = [], {"file.path": path}
+    try:
+        port = pattern_match({"pattern": pattern}, fields, name, messages.append)
+    except (OSError,ValueError,subprocess.SubprocessError) as exc:
+        return {"error":str(exc),"messages":messages}
+    return {"port":port,"messages":messages,"match":fields.get("PatternMatch")}
+
+
 def render_pending_images(con):
+    """Read images and match patterns, which can take long, while nothing holds the write lock."""
     from graph import image_log_entries
     pending = con.execute("SELECT run,position,arguments FROM failure_images WHERE result IS NULL ORDER BY run LIMIT ?",
                           (BATCH_SIZE,)).fetchall()
     for run,position,arguments in pending:
+        arguments = json.loads(arguments)
         try:
-            port,messages = image_log_entries(*json.loads(arguments))
-            result = {"port":port,"messages":messages}
+            if isinstance(arguments,dict):
+                result = pattern_result(**arguments)
+            else:
+                port,messages = image_log_entries(*arguments)
+                result = {"port":port,"messages":messages}
         except (OSError,ValueError,subprocess.SubprocessError) as exc:
             result = {"error":str(exc)}
         with con:
@@ -1395,27 +1408,38 @@ def tick(con):
                     continue
                 if step["action"] in ("NativeSetVariable","NativeCondition"):
                     try:
-                        if step.get("kind")==LOG_IMAGE:
-                            from native_variables import expand
-                            db_file = con.execute("PRAGMA database_list").fetchone()[2]
-                            if not db_file or not job or Path(job).name != job or job in (".",".."):
-                                raise ValueError("Job input is unavailable")
-                            original = Path(db_file).parent/job/"input"
-                            target = expand(step["model"].get("image_file") or "",fields)
+                        if step.get("kind")==PATTERN_MATCH and not step["model"].get("pattern"):
+                            port=1
+                        elif step.get("kind") in (LOG_IMAGE,PATTERN_MATCH):
                             saved = con.execute("SELECT result FROM failure_images WHERE run=? AND position=?",
                                                 (id_,position)).fetchone()
                             if saved is None:
-                                args = [target,str(original),str(original),fields["file.original.path"],fields["file.path"]]
+                                if step["kind"]==PATTERN_MATCH:
+                                    name = PurePosixPath(str(fields["Filename"] or "").replace(chr(92),"/")).name
+                                    args = {"pattern":step["model"]["pattern"],"path":fields["file.path"],"name":name}
+                                else:
+                                    from native_variables import expand
+                                    db_file = con.execute("PRAGMA database_list").fetchone()[2]
+                                    if not db_file or not job or Path(job).name != job or job in (".",".."):
+                                        raise ValueError("Job input is unavailable")
+                                    original = Path(db_file).parent/job/"input"
+                                    target = expand(step["model"].get("image_file") or "",fields)
+                                    args = [target,str(original),str(original),fields["file.original.path"],fields["file.path"]]
                                 con.execute("INSERT INTO failure_images VALUES(?,?,?,NULL)",(id_,position,json.dumps(args)))
                                 con.execute("INSERT INTO failure_sleeps VALUES(?,0,?,?)",(id_,position,encode_fields(fields)))
                                 con.execute("UPDATE failure_runs SET status='Rendering' WHERE id=?",(id_,))
                                 break
                             result = json.loads(saved[0])
                             con.execute("DELETE FROM failure_images WHERE run=?",(id_,))
+                            if step["kind"]==PATTERN_MATCH:
+                                for detail in result.get("messages",()):
+                                    con.execute("INSERT INTO events(job,message) VALUES(?,?)",(job,handler+" · "+detail))
+                                if result.get("match") is not None:
+                                    fields["PatternMatch"] = result["match"]
                             if "error" in result:
                                 raise ValueError(result["error"])
-                            port,messages = result["port"],result["messages"]
-                            for detail in messages:
+                            port = result["port"]
+                            for detail in result["messages"] if step["kind"]==LOG_IMAGE else ():
                                 message = detail+" ["+handler+"]" if port==1 else handler+" · "+detail
                                 con.execute("INSERT INTO events(job,message) VALUES(?,?)",(job,message))
                         elif step.get("kind")==LOG_CONTAINS:
@@ -1549,6 +1573,8 @@ def start(db, data):
                     if tick(con) == BATCH_SIZE:
                         delay = 0
                     clean_script_scratch(con, data)
+                    if con.execute("SELECT 1 FROM failure_images WHERE result IS NULL LIMIT 1").fetchone():
+                        delay = 0
                     wake = con.execute("SELECT MIN(s.wake) FROM failure_sleeps s JOIN failure_runs r ON s.run=r.id WHERE r.status='Sleeping'").fetchone()[0]
                     if wake is not None:
                         delay = min(delay,max(0,wake-time.time()))

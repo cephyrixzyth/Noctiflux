@@ -62,7 +62,6 @@ class SigningTests(unittest.TestCase):
 class SignedRequests:
     def send(self, method, path, data=None, token=None, *, tamper=False, db=None, raw=False):
         request = Request()
-        request.search_order = getattr(self, "search_order", None)
         request.library_detail_names = getattr(self, "library_detail_names", None)
         request.path = path
         request.command = method

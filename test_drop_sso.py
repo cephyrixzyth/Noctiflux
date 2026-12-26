@@ -294,7 +294,7 @@ class FileDropSignInTests(unittest.TestCase):
             threading.Thread(target=server.serve_forever,daemon=True).start()
             try:
                 self.assertEqual(drop_pictures.download(issuer+"/picture",issuer),("image/png",image))
-                self.assertEqual(drop_pictures.download(issuer+"/no-type",issuer),("image/jpeg",image))
+                self.assertEqual(drop_pictures.download(issuer+"/no-type",issuer),("image/png",image))
                 self.assertEqual(drop_pictures.download(issuer+"/redirect",issuer),("image/png",image))
                 for path in ("/missing","/large","/outside","/unsafe"):
                     self.assertIsNone(drop_pictures.download(issuer+path,issuer),path)

@@ -229,15 +229,14 @@ def backfill_processing_order(con):
                     ((rank, key) for key, rank in legacy.items()))
 
 
-def move_to_top(con, keys, *, rerank_existing=False):
-    if not keys and not rerank_existing:
-        return []
+def move_to_top(con, keys):
+    if not keys:
+        return
     ranked = list(dict.fromkeys([*keys, *ranked_queue(con)]))
     count = len(ranked)
     con.executemany("""INSERT INTO job_controls(job,queue_order,processing_order) VALUES(?,?,?)
         ON CONFLICT(job) DO UPDATE SET queue_order=excluded.queue_order,processing_order=excluded.processing_order""",
         ((key, rank - count - 1, rank) for rank, key in enumerate(ranked, 1)))
-    return ranked
 
 
 def remember_force_before_active_edit(con, key):
