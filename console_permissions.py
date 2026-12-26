@@ -16,7 +16,7 @@ READ = {
     "/formula-export/": "Flows", "/definition-export/": "Flows", "/failure-export/": "Flows", "/failure-graph/": "Flows",
     "/failure-revisions/": "Revisions", "/events/": "Log", "/job-log/": "Log", "/revisions/": "Revisions",
     "/thumbnail/": "Files", "/job-status/": "Files", "/output/": "Files",
-    "/manual-job-sources": "Files",
+    "/manual-job-sources": "Files", "/library-setup": "Libraries",
     "/output-extras/": "Files", "/output-extra/": "Files",
     "/api/reports/elements": "Reports", "/api/reports/detected-file-types": "Reports",
     "/api/reports/export": "Reports", "/report-schedule-options": "Reports", "/report-preview": "Reports", "/console-plugins": "Plugins",
@@ -74,7 +74,7 @@ def route_allowed(role, path, write):
     path = path.partition("?")[0]
     if path in ("/my-devices", "/walkthrough") or write and path in OWN_ACCOUNT:
         return True
-    if not write and (path in ("/", "/api", "/oidc-identity") or (path.count("/") == 1 and path.endswith(".js"))):
+    if not write and (path in ("/", "/api", "/oidc-identity") or (path.count("/") == 1 and path.endswith((".js", ".css"))) or path.startswith("/fonts/")):
         return True
     if write and path == "/repository" or not write and path.startswith("/repository-file/"):
         return bool(selected & (FLAGS["Resources"] | FLAGS["Flows"]))

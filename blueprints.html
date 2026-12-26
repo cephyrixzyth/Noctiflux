@@ -4,26 +4,20 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Blueprints · Noctiflux</title>
+<link rel="stylesheet" href="/theme.css"><script src="/shell.js"></script>
 <style>
-:root{--bg:#0E1A2B;--panel:#13233A;--line:#2B4263;--line2:#3A5680;--text:#E6EEF8;--muted:#9DB2CC;--accent:#F2B24C;
---link:#6FD3F5;--good:#8FE3B0;--warn:#F5C97A;--bad:#FF9E8A;--chip:#172A45;--chip2:#1F3A5F;
---sans:Inter,"Segoe UI",system-ui,sans-serif;--head:"Space Grotesk",Inter,"Segoe UI",system-ui,sans-serif;
---mono:"JetBrains Mono",Consolas,ui-monospace,monospace}
-*{box-sizing:border-box}
 html,body{height:100%;margin:0}
-body{background:var(--bg);color:var(--text);font:14px/1.45 var(--sans);display:grid;grid-template-rows:56px 1fr;overflow:hidden}
-button,input,select,textarea{font:inherit;color:inherit}
+body{display:grid;grid-template-rows:58px 1fr;overflow:hidden}
 button{background:var(--chip);border:1px solid var(--line);border-radius:8px;padding:6px 12px;cursor:pointer;white-space:nowrap}
 button:hover{border-color:var(--line2);background:var(--chip2)}
-button.primary{background:var(--accent);border-color:var(--accent);color:#1A1405;font-weight:600}
+button.primary{background:var(--accent);border-color:var(--accent);color:var(--accent-ink);font-weight:600}
 button.quiet{background:none;border-color:transparent;color:var(--muted)}
 button.danger{color:var(--bad)}
 button:disabled{opacity:.45;cursor:default}
-:focus-visible{outline:2px solid var(--link);outline-offset:1px}
 input[type=text],input[type=number],input[type=search],select,textarea{width:100%;background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:7px 9px}
 textarea{resize:vertical;min-height:64px;font-family:var(--mono);font-size:12.5px}
 header{display:flex;align-items:center;gap:12px;padding:0 16px;background:var(--panel);border-bottom:1px solid var(--line)}
-.brand{font:700 18px var(--head);color:var(--accent);text-decoration:none;letter-spacing:.2px}
+.brand{display:flex;align-items:center;gap:10px;font:600 18px var(--head);color:var(--text);text-decoration:none;letter-spacing:-.04em}
 .crumb{color:var(--muted)}
 #name{width:260px;min-width:90px;font:600 15px var(--head);background:transparent;border-color:transparent}
 #name:hover,#name:focus{border-color:var(--line);background:var(--bg)}
@@ -50,12 +44,12 @@ h3{font:600 17px var(--head);margin:0 0 2px}
 #tabs button{background:none;border:0;border-bottom:2px solid transparent;border-radius:0;padding:11px 12px;color:var(--muted)}
 #tabs button[aria-selected=true]{color:var(--text);border-bottom-color:var(--accent)}
 #stage{position:relative;overflow:auto;min-height:0}
-#surface{position:relative;width:4000px;height:3000px;background-image:linear-gradient(#16263F 1px,transparent 1px),linear-gradient(90deg,#16263F 1px,transparent 1px);background-size:24px 24px}
+#surface{position:relative;width:4000px;height:3000px;background-image:linear-gradient(color-mix(in srgb,var(--text) 6%,transparent) 1px,transparent 1px),linear-gradient(90deg,color-mix(in srgb,var(--text) 6%,transparent) 1px,transparent 1px);background-size:24px 24px}
 #wires{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
 #wires path{fill:none;stroke-width:2;pointer-events:stroke;cursor:pointer}
 #wires path:hover{stroke-width:4}
 .node{position:absolute;width:168px;background:var(--panel);border:1px solid var(--line2);border-radius:10px;cursor:grab;user-select:none;box-shadow:0 4px 14px #0006}
-.node.selected{border-color:var(--accent);box-shadow:0 0 0 2px #F2B24C55,0 4px 14px #0006}
+.node.selected{border-color:var(--accent);box-shadow:0 0 0 2px var(--accent-soft),0 4px 14px #0006}
 .node.source{border-top:3px solid var(--accent)}
 .node.problem{border-color:var(--bad)}
 .node header{display:block;padding:8px 10px 6px;background:none;border:0;border-bottom:1px solid var(--line);border-radius:0}
@@ -138,6 +132,7 @@ menu button{display:flex;justify-content:space-between;gap:10px;width:100%;text-
   </section>
   <aside id="inspector" aria-label="Step settings"></aside>
 </main>
+<script>document.querySelector(".brand").prepend(consoleShell.mark(30))</script>
 <script src="/blueprints/editor.js"></script>
 <script src="/walkthrough.js"></script>
 </body>

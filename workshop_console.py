@@ -23,6 +23,7 @@ import workshop_console_oidc
 import workshop_db
 import workshop_service
 import forms_security
+import page_style
 import service_logs
 
 COOKIE = "hf_workshop_session"
@@ -43,22 +44,22 @@ PAGE_HEADERS = {
     "X-Content-Type-Options": "nosniff",
     "Referrer-Policy": "same-origin",
 }
-STYLE = """
-:root{color-scheme:dark;background:#12171a;color:#eff4f3;font:16px/1.5 system-ui,sans-serif}
+STYLE = page_style.ROLES + """
+:root{background:var(--bg);color:var(--text);font:15px/1.5 var(--sans)}
 *{box-sizing:border-box}body{margin:0}header,main{max-width:78rem;margin:0 auto;padding:1.2rem 1.5rem}
 [hidden]{display:none!important}
 header{display:flex;gap:1rem;align-items:center;justify-content:space-between;flex-wrap:wrap}
 .sign-out-actions{display:flex;align-items:center;gap:1rem;flex-wrap:wrap}
-nav{display:flex;gap:.45rem;flex-wrap:wrap;align-items:center}a{color:#a4e6d2}a[aria-current=page]{color:#fff}
-nav a,nav button{padding:.38rem .58rem;margin:0}h1,h2,h3{line-height:1.2;margin-top:.6em}
-header>strong{letter-spacing:.02em;font-size:1.16rem}main{border-top:1px solid #425451}
-.sign-in{max-width:34rem;margin:8vh auto;padding:1.8rem;border:1px solid #425451;border-radius:1rem;background:#192324}
+nav{display:flex;gap:.45rem;flex-wrap:wrap;align-items:center}a{color:var(--link)}a[aria-current=page]{color:var(--text)}
+nav a,nav button{padding:.38rem .7rem;margin:0}nav a{border-radius:7px;color:var(--muted);text-decoration:none}nav a[aria-current=page]{background:var(--chip);box-shadow:inset 0 -2px var(--accent)}h1,h2,h3{line-height:1.2;margin-top:.6em}
+header>strong{display:flex;align-items:center;gap:.7rem;letter-spacing:.02em;font-size:1.16rem}main{border-top:1px solid var(--line)}
+.sign-in{max-width:34rem;margin:8vh auto;padding:1.8rem;border:1px solid var(--line);border-radius:1rem;background:var(--panel)}
 label{display:block;margin:.75rem 0}input,select,textarea,button{font:inherit;color:inherit}
-input:not([type=checkbox]),select,textarea,button{background:#232f31;border:1px solid #607873;border-radius:.4rem;padding:.45rem .65rem}
+input:not([type=checkbox]),select,textarea,button{background:var(--chip);border:1px solid var(--line2);border-radius:.4rem;padding:.45rem .65rem}
 input:not([type=checkbox]),select,textarea{display:block;margin:.25rem 0;width:min(100%,32rem)}
 textarea{min-height:5rem}button{margin:.3rem .4rem .3rem 0;cursor:pointer}button:disabled{opacity:.55;cursor:default}
-button[type=submit]{background:#a4e6d2;color:#17302b;font-weight:650}a:focus-visible,button:focus-visible,input:focus-visible{outline:3px solid #dec889;outline-offset:2px}
-[role=status]{color:#d0e3c2}[role=alert]{color:#ffbdad}pre{padding:1rem;background:#1c2628;border-radius:.5rem}
+button[type=submit]{background:var(--accent);border-color:var(--accent);color:var(--accent-ink);font-weight:650}a:focus-visible,button:focus-visible,input:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+[role=status]{color:var(--good)}[role=alert]{color:var(--bad)}pre{padding:1rem;background:var(--panel);border-radius:.5rem}
 li+li{margin-top:.5rem}dt{font-weight:650}dd{margin-left:0}form section{padding:.25rem 0}
 """
 
@@ -349,7 +350,7 @@ class Console:
                         '<a href="/logout">Sign out of identity provider</a></div>')
         else:
             sign_out = '<form method="post" action="/logout"><button type="submit">Sign out</button></form>'
-        menu = f'<header><strong>Noctiflux Workshop</strong><nav aria-label="Workshop">{links}</nav>{sign_out}</header>'
+        menu = f'<header><strong>{page_style.MARK}Noctiflux Workshop</strong><nav aria-label="Workshop">{links}</nav>{sign_out}</header>'
         body = (self.log_page(handler) if path == "/log" else
                 f'<p id="error" role="status"></p><section id="workshop-panel" aria-label="{title}"></section>')
         display = f'{menu}<main data-workshop-live="{path}"><h1>{title}</h1>{body}</main>'

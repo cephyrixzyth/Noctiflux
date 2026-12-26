@@ -191,7 +191,7 @@
     const version=JSON.stringify(data.webhooks);if(version===prev)return;prev=version
     list.replaceChildren(...data.webhooks.map(h=>{
       const card=el('div');card.className='item'
-      card.append(el('strong',h.name),el('small',[h.enabled?'Enabled':'Disabled',h.method,location.origin+'/webhook/'+h.route,h.auth,h.mode].join(' · ')),
+      card.append(el('strong',h.name),el('small',[h.method,location.origin+'/webhook/'+h.route,h.auth,h.mode].join(' · ')),
         button('Edit',()=>edit(h)))
       const error=el('p');error.setAttribute('role','alert')
       const share=button('Share',async()=>{
@@ -213,7 +213,8 @@
           runs.append(button(new Date(run.started*1000).toLocaleString()+' · '+state,()=>history(h,run.id)))
         }
         card.append(runs)
-      }card.append(window.auditObjectButton('Webhook',h.id));return card
+      }card.append(window.auditObjectButton('Webhook',h.id))
+      return consoleShell.line(card,h.enabled?['Enabled','good']:['Disabled','off'])
     }))
     if(!data.webhooks.length)list.append(el('small','No configured webhooks.'))
   }

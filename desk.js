@@ -743,7 +743,7 @@ function renderFlowLibrary(flows,deleted,canEdit,formulas,canPublish){
             if (!canExportBlueprint(flow)) return row
             const choice = make('input', '')
             choice.type = 'checkbox'
-            choice.className = 'flow-export-choice'
+            choice.className = 'flow-export-choice item-choice'
             choice.setAttribute('aria-label', 'Select ' + flow.name)
             choice.checked = selectedFlowExports.has(flow.id)
             choice.onchange = () => {
@@ -870,7 +870,18 @@ function flowItem(flow,canEdit,canPublish) {
             return post('/flows',{action:'delete',id:flow.id,version:flow.version})
         }
     }))
-    return row
+    // The everyday buttons stay in view and the rest folds away.
+    const everyday = [flow.steps.blueprint ? 'Open in editor' : 'Edit definition','Use template','Duplicate','Compatibility details']
+    const buttons = [...row.querySelectorAll(':scope > button')]
+    const shown = everyday.flatMap(title => buttons.filter(button => button.textContent === title))
+    const more = make('details','')
+    more.className = 'item-more'
+    const menu = make('div','')
+    menu.className = 'item-menu'
+    menu.append(...buttons.filter(button => !shown.includes(button)))
+    more.append(make('summary','More'),menu)
+    row.append(...shown,more)
+    return consoleShell.line(row)
 }
 function compareRevision(previous,current){
     const definition=flow=>({name:flow.name,steps:flow.steps.blueprint||flow.steps})
@@ -909,7 +920,7 @@ function stepInfoText(info) {
 function jobItem(job) {
     const files = consoleArea(deskAccess,'Files')
     const state = job.hold_until ? 'On hold until '+new Date(job.hold_until*1000).toLocaleString() : job.queueStatus || job.status
-    const row = item(job.display_name || job.name, [job.display_name && job.display_name!==job.name ? job.name : null,job.flow,state,job.stage].filter(Boolean).join(' · '))
+    const row = item(job.display_name || job.name, [job.display_name && job.display_name!==job.name ? job.name : null,job.flow,job.stage].filter(Boolean).join(' · '))
     row.dataset.row = job.id
     const choice = queueFileSelection.checkbox(job)
     if (job.forced && job.status==='Queued') {
@@ -936,7 +947,6 @@ function jobItem(job) {
         const preview = document.createElement('img')
         preview.src = '/thumbnail/' + encodeURIComponent(job.id)
         preview.alt = job.display_name || job.name
-        preview.style.cssText = 'max-width:125px;max-height:125px;display:block'
         row.prepend(preview)
     }
     if (job.has_output) {
@@ -960,6 +970,7 @@ function jobItem(job) {
         row.append(actionButton('Log',()=>showJobViewer(job,'runner')))
         if (job.has_server_log) row.append(actionButton('Server log',()=>showJobViewer(job,'server')))
     }
+    consoleShell.line(row,[state,job.hold_until ? 'off' : {Complete:'good',Running:'busy',Stopping:'busy',Failed:'bad'}[job.status] || 'off'])
     if (files || logs) row.ondblclick = event => {
         if (event.target.closest('button,a,input,label')) return
         showJobViewer(job, logs && ['Running','Stopping'].includes(job.status) ? 'runner' : 'info')
@@ -993,6 +1004,8 @@ const queueFileSelection = (() => {
         disk.disabled = busy || !jobs.length || jobs.some(job => !job.can_delete_file)
         mark.disabled = busy || !jobs.length || jobs.some(job => job.archived || job.status === 'Complete')
         move.disabled = force.disabled = busy || !pending
+        toolbar.hidden = !allowed || !jobs.length
+        find('queueFileCount').textContent = jobs.length + ' selected'
     }
 
     function available(job) {
@@ -1001,7 +1014,6 @@ const queueFileSelection = (() => {
 
     function sync(data) {
         allowed = consoleArea(data,'Files') && data.role !== 'viewer'
-        toolbar.hidden = !allowed
         if (selected.size) {
             const current = new Map(data.jobs.filter(available).map(job => [job.id,job]))
             for (const id of selected.keys()) {
@@ -1015,7 +1027,7 @@ const queueFileSelection = (() => {
     function checkbox(job) {
         if (!available(job)) return null
         const label = make('label','')
-        label.className = 'queue-file-choice'
+        label.className = 'item-choice'
         const input = make('input','')
         input.type = 'checkbox'
         input.checked = selected.has(job.id)
@@ -1025,7 +1037,7 @@ const queueFileSelection = (() => {
             else selected.delete(job.id)
             buttons()
         }
-        label.append(input,make('span','Select file'))
+        label.append(input)
         return label
     }
 
@@ -1131,7 +1143,7 @@ const queueViews = (() => {
     }
 
     function query() {
-        if (field('queue').hidden && location.hash !== '#queue') return '?jobs=view'
+        if (field('queue').hidden && location.hash !== '#queue') return '?jobs=view' + (field('dashboard').hidden ? '' : '&dashboard=1')
         return '?' + new URLSearchParams({jobs:'view',shown,queue:'1',status:tab,...applied}).toString()
     }
 
@@ -1262,7 +1274,17 @@ const queueViews = (() => {
         })
     }
 
-    return {query,apply,emptyMessage:()=>Object.values(applied).some(value=>value && value!=='0')
+    // Another page links straight to one of the lists.
+    function open(status) {
+        shown = PAGE
+        applied = {}
+        form.reset()
+        searchMode = false
+        tab = status
+        updateControls()
+    }
+
+    return {query,apply,open,emptyMessage:()=>Object.values(applied).some(value=>value && value!=='0')
         ? 'No files match these filters.' : 'No files in this view.'}
 })()
 
@@ -1287,11 +1309,11 @@ function updateSettings(settings) {
         const replace=make('input','')
         replace.type='checkbox'
         replace.style.width='auto'
-        const label=make('label','Replace edited defaults')
+        const label=make('label','Also put back the ones I changed')
         label.prepend(replace)
         const status=make('p','')
         status.setAttribute('role','alert')
-        const restore=actionButton('Restore',async()=>{
+        const restore=actionButton('Add',async()=>{
             restore.disabled=true
             try{
                 await post('/flows',{action:'restore-defaults',replaceExisting:replace.checked})
@@ -1299,7 +1321,7 @@ function updateSettings(settings) {
             }catch(error){status.textContent=error.message}
             finally{restore.disabled=false}
         })
-        dialog.append(make('h2','Restore default blueprints'),label,status,restore,actionButton('Cancel',()=>dialog.close()))
+        dialog.append(make('h2','Add starter blueprints'),make('p','Adds the ready-made blueprints that are missing, such as Video to HEVC and Music to MP3.'),label,status,restore,actionButton('Cancel',()=>dialog.close()))
         document.body.append(dialog)
         dialog.onclose=()=>dialog.remove()
         dialog.showModal()
@@ -1314,38 +1336,55 @@ function updateSettings(settings) {
     }
 }
 function identityControls(data) {
-    const bar=el('identity')
-    if (bar.dataset.user===data.user) return
-    bar.dataset.user=data.user
-    if (consoleArea(data,'Agents',data.role==='admin')) bar.append(actionButton('Processing agents',editProcessingAgents))
-    if (consoleArea(data,'Plugins',data.role==='admin')) bar.append(actionButton('Integrations',showPluginManager))
-    if (consoleArea(data,'Log',data.role==='admin')) bar.append(actionButton('Server and node logs',showServiceLogs))
-    if (consoleArea(data,'Variables',data.role==='admin')) bar.append(actionButton('Variables',()=>editConsoleCatalog('variable')))
-    if (consoleArea(data,'Tags',data.role==='admin')) bar.append(actionButton('Tags',()=>editConsoleCatalog('tag')))
-    if (Array.isArray(data.permissions) && consoleArea(data,'Revisions')) bar.append(actionButton('Blueprint revisions',showRevisionCatalog))
-    if (data.role==='admin') bar.append(actionButton('Media connections',editMediaConnections))
-    if (data.role==='admin') bar.append(actionButton('Email settings',editEmailSettings))
-    if (data.role==='admin') bar.append(actionButton('Logging settings',editLoggingSettings))
-    if (data.role==='admin') bar.append(actionButton('API settings',editApiSettings))
-    if (consoleArea(data,'DockerMods',data.role==='admin')) bar.append(actionButton('Docker Mods',editDockerMods))
-    if (data.role==='admin') bar.append(actionButton('Draftboard connections',editDraftboard))
-    if (data.role==='admin') bar.append(actionButton('Server maintenance',editMaintenance))
-    if (data.role==='admin') bar.append(actionButton('Backups',editBackups))
-    if (data.role==='admin') bar.append(actionButton('Workshop',editWorkshop))
-    if (data.role==='admin') bar.append(actionButton('File Server',editFileServer))
-    if (data.role==='admin') bar.append(actionButton('Sign-in settings',editSignInSettings))
-    if (data.role==='admin') bar.append(actionButton('Network access',editAccessRules))
-    if (data.role==='admin') bar.append(actionButton('Audit log',()=>window.openAudit()))
-    if (!data.secured) return
-    bar.append(actionButton('My devices',showMyDevices))
-    if (data.localAccount) bar.append(actionButton('Change password',editOwnPassword))
-    if (data.oidcAccount) bar.append(actionButton('Sign-in identity',showSignInIdentity))
-    const form=document.createElement('form')
-    form.style.display='inline'
-    form.method='post'
-    form.action='/logout'
-    form.append(make('button','Sign out '+data.user))
-    bar.append(form)
+    const bar=el('identity'), account=JSON.stringify([data.user,data.role,data.permissions,data.secured])
+    if (bar.dataset.account===account) return
+    bar.dataset.account=account
+    const admin=data.role==='admin'
+    // Each entry: icon, label, whether this account may use it, what it opens.
+    const sections={
+        'Processing setup':[
+            ['machine','Processing agents',consoleArea(data,'Agents',admin),editProcessingAgents],
+            ['plug','Integrations',consoleArea(data,'Plugins',admin),showPluginManager],
+            ['play','Media connections',admin,editMediaConnections],
+            ['bench','Workshop',admin,editWorkshop],
+            ['link','Draftboard connections',admin,editDraftboard],
+            ['box','Docker Mods',consoleArea(data,'DockerMods',admin),editDockerMods],
+        ],
+        'Shared values':[
+            ['braces','Variables',consoleArea(data,'Variables',admin),()=>editConsoleCatalog('variable')],
+            ['tag','Tags',consoleArea(data,'Tags',admin),()=>editConsoleCatalog('tag')],
+            ['history','Blueprint revisions',Array.isArray(data.permissions) && consoleArea(data,'Revisions'),showRevisionCatalog],
+        ],
+        'Access and security':[
+            ['shield','Sign-in settings',admin,editSignInSettings],
+            ['globe','Network access',admin,editAccessRules],
+            ['key','API settings',admin,editApiSettings],
+            ['lines','Audit log',admin,()=>window.openAudit()],
+        ],
+        'Server':[
+            ['tools','Server maintenance',admin,editMaintenance],
+            ['archive','Backups',admin,editBackups],
+            ['mail','Email settings',admin,editEmailSettings],
+            ['libraries','File Server',admin,editFileServer],
+            ['lines','Server and node logs',consoleArea(data,'Log',admin),showServiceLogs],
+            ['settings','Logging settings',admin,editLoggingSettings],
+        ],
+    }
+    for (const [title,entries] of Object.entries(sections)) {
+        sections[title]=entries.filter(entry=>entry[2]).map(([icon,label,,open])=>[icon,actionButton(label,open)])
+    }
+    const own=[]
+    if (data.secured) {
+        own.push(['machine',actionButton('My devices',showMyDevices)])
+        if (data.localAccount) own.push(['key',actionButton('Change password',editOwnPassword)])
+        if (data.oidcAccount) own.push(['user',actionButton('Sign-in identity',showSignInIdentity)])
+        const form=document.createElement('form')
+        form.method='post'
+        form.action='/logout'
+        form.append(make('button','Sign out'))
+        own.push(['leave',form])
+    }
+    consoleShell.settings(sections,own,data.user)
 }
 
 async function showMyDevices() {

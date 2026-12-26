@@ -47,7 +47,7 @@ def handles(path):
 
 def login_page(con, local_page):
     if enabled(con):
-        return local_page.replace(b"</html>", b'<p><a href="/oidc/login">Sign in with OpenID Connect</a></p></html>')
+        return local_page.replace(b"</main>", b'<p><a href="/oidc/login">Sign in with OpenID Connect</a></p></main>')
     return local_page
 
 

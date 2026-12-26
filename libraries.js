@@ -237,7 +237,7 @@
         actions.append(
             button('Duplicate', () => configure('duplicate', 'Duplicate library', [
                 input('Library name', 'name', library.name + ' copy'),
-                input('Folder on this computer', 'path', library.path)
+                input('Folder on the server', 'path', library.path)
             ])),
             button('Migrate', () => configure('migrate', 'Migrate library', [
                 description('Point the library and its existing file records to a folder you have already moved.'),
@@ -262,13 +262,14 @@
     }
     function mount(host) {
         host.innerHTML = `<section style="margin-top:18px"><div class="row"><h2>Watched libraries</h2>
-            <button type="button" id="lib-add">New library</button>
+            <button type="button" id="lib-add" class="hot">New library</button>
+            <button type="button" id="lib-add-full">New library with every setting</button>
             <button type="button" id="lib-rescan-all">Rescan enabled</button></div>
             <div id="lib-list"></div><p role="alert" id="lib-status"></p></section>
             <dialog id="lib-dialog"><form id="lib-form">
             <h2 id="lib-heading">New library</h2>
             <label>Library name<input name="name" required maxlength="200"></label>
-            <label>Folder on this computer<input name="path" required placeholder="/path/to/files"></label>
+            <label>Folder on the server<span class="path-field"><input name="path" required placeholder="/path/to/files"><button type="button" data-browse="path">Browse</button></span></label>
             <label>Input type<select name="input_type"><option value="file">Files</option><option value="folder">Folders</option></select></label>
             <label>Process with<select name="processor"><option value="flow">Blueprint</option><option value="formula">Formula</option></select></label>
             <label>Processing blueprint<select name="flow" required></select></label>
@@ -301,7 +302,7 @@
             <small id="lib-uid-help">Use the library UUID from Noctiflux to match this folder in imported blueprints.</small>
             </details><details><summary>Output destination</summary>
             <label>Output mode<select name="output_mode"><option value="existing">Configured destination or download only</option><option value="replace">Replace original</option><option value="new_location">New location</option></select></label>
-            <label>Output folder (required for New location)<input name="destination" placeholder="/path/to/finished"></label>
+            <label>Output folder (required for New location)<span class="path-field"><input name="destination" placeholder="/path/to/finished"><button type="button" data-browse="destination">Browse</button></span></label>
             <label style="display:block"><input style="width:auto" type="checkbox" name="preserve_path" checked> Preserve relative folder structure</label>
             <label>On completion in new location<select name="completion"><option value="keep">Keep original</option><option value="delete_file">Delete original file</option><option value="delete_folder">Delete original and clean its folder</option></select></label>
             <label>Unprocessed files in new location<select name="unprocessed"><option value="leave">Leave original</option><option value="move">Move to output folder</option></select></label>
@@ -346,7 +347,19 @@
             catch (error) { byId('lib-status').textContent = error.message; }
             finally { target.disabled = false; }
         };
-        byId('lib-add').onclick = () => edit();
+        byId('lib-add').onclick = async () => {
+            byId('lib-status').textContent = '';
+            try { await window.librarySetup.open(); }
+            catch (error) { byId('lib-status').textContent = error.message; }
+        };
+        byId('lib-add-full').onclick = () => edit();
+        for (const browse of byId('lib-form').querySelectorAll('[data-browse]')) browse.onclick = async () => {
+            const field = byId('lib-form').elements[browse.dataset.browse];
+            try {
+                const path = await window.librarySetup.pickFolder('Choose a folder', field.value.trim());
+                if (path) field.value = path;
+            } catch (error) { byId('lib-error').textContent = error.message; }
+        };
         byId('lib-cancel').onclick = () => byId('lib-dialog').close();
         byId('lib-form').onsubmit = async event => {
             event.preventDefault();
@@ -400,6 +413,7 @@
         const host = byId('libraries');
         if (!host) return;
         if (!mounted) { mount(host); mounted = true; }
+        for (const id of ['lib-add', 'lib-add-full']) byId(id).hidden = !window.librarySetup.allowed(data);
         byId('lib-rescan-all').hidden = !consoleArea(data,'Libraries',data.role === 'admin');
         // Only what a row shows: the choices behind a blueprint or formula name count too.
         redraw(byId('lib-list'), data.libraries || [], () => rows(data),
@@ -416,7 +430,7 @@
             const summary = document.createElement('small');
             const flow = lib.formula ? (data.libraryFormulas || data.formulas).find(f=>f.uid===lib.formula)
                 : flowChoices(data).find(f => f.id === lib.flow);
-            summary.textContent = [lib.path, flow?.name, lib.enabled ? 'Enabled' : 'Paused',
+            summary.textContent = [lib.path, flow?.name, 
                 lib.files + ' tracked', 'Priority ' + lib.priority, lib.schedule ? 'Scheduled' : '', lib.issue].filter(Boolean).join(' · ');
             row.append(title, summary, button('Edit', () => edit(lib)),window.auditObjectButton('Library',lib.id));
             if (consoleArea(data,'Libraries',data.role === 'admin')) row.append(button('Manage', () => manage(lib)));
@@ -424,9 +438,9 @@
                 try { await save({id: lib.id, name: lib.name, action: 'rescan'}); }
                 catch (error) { byId('lib-status').textContent = error.message; }
             }));
-            list.append(row);
+            list.append(consoleShell.line(row, lib.issue ? ['Needs attention', 'bad'] : lib.enabled ? ['Watching', 'good'] : ['Paused', 'off']));
         }
-        if (!list.children.length) list.append('No watched folders yet.');
+        if (!list.children.length) list.append('No libraries yet. A library is a folder Noctiflux watches: files in it go through a blueprint by themselves.');
         return [...list.childNodes];
     }
 })();

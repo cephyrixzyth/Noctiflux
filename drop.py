@@ -285,7 +285,7 @@ def flow_history(con, owner, flow, data):
 def branding(con):
     row=con.execute("SELECT name,heading,accent FROM portal_brand WHERE id=1").fetchone()
     css,home=con.execute("SELECT css,home FROM portal_content WHERE id=1").fetchone() or ("","")
-    return dict(zip(("name","heading","accent"),row or ("Noctiflux","FileDrop","#ffad95")),css=css,home=home)
+    return dict(zip(("name","heading","accent"),row or ("Noctiflux","FileDrop","#F2B24C")),css=css,home=home)
 
 
 LOGIN_ERRORS = {
@@ -309,11 +309,11 @@ def login_message(con,message):
     return f"""<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>{name} · {heading}</title><style>
-body{{font:1rem system-ui;background:#171715;color:#f5f1e9;margin:0}}
+body{{font:1rem "IBM Plex Sans","Segoe UI",system-ui,sans-serif;background:#0B111C;color:#F1F5FB;margin:0}}
 main{{max-width:32rem;margin:12vh auto;padding:1.5rem}}
 header{{color:{html.escape(brand["accent"])};font-size:1.5rem}}
-form{{padding:1.5rem;background:#232320;margin-top:1rem;text-align:center}}
-p{{white-space:pre-wrap}}button{{font:inherit;padding:.6rem 1.4rem}}
+form{{padding:1.5rem;background:#131C2C;border:1px solid #2B313C;border-radius:10px;margin-top:1rem;text-align:center}}
+p{{white-space:pre-wrap}}button{{font:inherit;font-weight:600;padding:.6rem 1.4rem;border:0;border-radius:7px;background:#F2B24C;color:#1A1405}}
 </style><link rel="stylesheet" href="/portal.css"></head>
 <body class="login-page"><main><header>{name}</header><form id="form-login-form" action="/login" method="get">
 <p>{html.escape(message)}</p><button type="submit">Login</button></form></main></body></html>""".encode()

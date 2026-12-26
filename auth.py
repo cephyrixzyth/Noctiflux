@@ -13,6 +13,7 @@ import desk_visits
 import walkthrough
 import forms_security
 import oidc_login
+import page_style
 import getpass
 import hashlib
 import hmac
@@ -27,11 +28,9 @@ from http.cookies import SimpleCookie
 from pathlib import Path
 from urllib.parse import parse_qs
 
-LOGIN = b"""<!doctype html><html lang="en"><meta charset="utf-8"><title>Noctiflux sign in</title>
-<style>body{background:#171715;color:white;font:18px system-ui;max-width:24em;margin:10vh auto}label,input{display:block;margin:12px 0}input,button{padding:10px}</style>
-<h1>Noctiflux</h1><form method="post" action="/login"><label>Username<input name="user" required autocomplete="username"></label>
+LOGIN = page_style.card("Sign in", """<form method="post" action="/login"><label>Username<input name="user" required autocomplete="username"></label>
 <label>Password<input name="password" type="password" required autocomplete="current-password"></label><button>Sign in</button></form>
-<p><a href="/forgot-password">Forgot password?</a></p></html>"""
+<p><a href="/forgot-password">Forgot password?</a></p>""").encode()
 LOCAL_ROLES = ("viewer", "operator", "admin")
 MIN_ACCOUNT_PASSWORD = 12
 LOGIN_FORM_LIMIT = 4096
