@@ -707,8 +707,9 @@ updates. Browser sessions keep their independent lifetime.
 
 For Workshop OpenID Connect, install `requirements-oidc.txt` in the compute
 interpreter. Set `OidcAuthority`, `OidcClientId` and, for a confidential
-client, `OidcClientSecret`. The optional `OidcRequiredGroup` restricts browser
-access to members of that exact group. Register `/oauth2/callback` at
+client, `OidcClientSecret`. Set `OidcRequiredGroup` to the group whose members
+may administer the Workshop. Without it nobody can sign in to its console, while
+workers and tasks keep running. The provider must send a `groups` claim. Register `/oauth2/callback` at
 the Workshop address with your identity provider. Set `OidcCallbackAddress`
 to the public base URL when serving the Workshop through a proxy. If the
 provider supports sign-out redirection, register `/signed-out` too.
