@@ -57,6 +57,9 @@ class FormerNamesTests(unittest.TestCase):
                 restore_former_schema(con)
                 con.execute("INSERT INTO jobs VALUES('a','clip.mkv','Flux Video',?,'Queued','','')", (steps,))
                 con.execute("INSERT INTO flux_jobs(job,client,upload,media) VALUES('a','desk','u','Video')")
+                con.execute("CREATE TABLE signed_search_cache_changes(seq INTEGER PRIMARY KEY,job,added)")
+                con.execute("""CREATE TRIGGER search_cache_add_job AFTER INSERT ON jobs
+                               BEGIN INSERT INTO signed_search_cache_changes(job,added) VALUES(NEW.id,1); END""")
                 con.execute("UPDATE flux_settings SET enabled=1")
                 con.execute("INSERT INTO flux_connections VALUES('desk','hash','127.0.0.1',9e9)")
                 con.execute("INSERT INTO flux_output_folders SELECT 'f','Movies','/srv/movies','id'")

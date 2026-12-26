@@ -30,6 +30,13 @@ WORKSHOP_TABLES = {
     "forge_oidc_transactions": "workshop_oidc_transactions",
 }
 WORKSHOP_INDEXES = ("forge_queue", "forge_occupying")
+# 1.0 also recorded every change to the queue for a search order that nothing used.
+RETIRED_ORDER = {
+    **dict.fromkeys(("signed_search_cache_changes", "signed_queue_cache_ranks"), "TABLE"),
+    **dict.fromkeys(("search_cache_add_job", "search_cache_remove_job", "search_cache_hide_job", "search_cache_show_job",
+                     "signed_queue_rank_claim", "signed_queue_rank_remove", "signed_queue_rank_hide",
+                     "signed_queue_rank_requeue"), "TRIGGER"),
+}
 UPLOAD_MARK = "FluxUpload"
 # Saved blueprints keep this mark inside each job's own copy of its steps.
 REMARK_JOBS = f"""UPDATE jobs SET steps=replace(steps,'"{UPLOAD_MARK}"','"DraftboardUpload"')
@@ -77,6 +84,10 @@ def worker_job(job, headers):
 def rename_server_records(con):
     """Rename the 1.0 tables of a SQLite server database. Their triggers and index are created anew by setup."""
     names = {name for name, in con.execute("SELECT name FROM sqlite_schema")}
+    # Triggers first, because they write to the tables.
+    for name, kind in sorted(RETIRED_ORDER.items(), key=lambda item: item[1], reverse=True):
+        if name in names:
+            con.execute(f"DROP {kind} {name}")
     for name in SERVER_TRIGGERS.keys() & names:
         con.execute(f"DROP TRIGGER {name}")
     for name in SERVER_INDEXES.keys() & names:

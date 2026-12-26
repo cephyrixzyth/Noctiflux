@@ -937,6 +937,9 @@ class DropHTTPTests(unittest.TestCase):
                         con.execute("UPDATE drop_policy SET required=1")
                         drop.accounts.register(con,"portal@invalid.test","Portal","OldPass123!")
                         token=drop.accounts.login(con,"portal@invalid.test","OldPass123!")
+                    self.assertEqual(request("GET","/flows?view=portal"),(200,b"[]"))
+                    signed_in=json.loads(request("GET","/flows",headers={"Cookie":"hf_drop="+token})[1])
+                    self.assertEqual([flow["name"] for flow in signed_in],["Compress"])
                     with closing(http.client.HTTPConnection("127.0.0.1",server.server_port)) as client:
                         client.request("GET","/account")
                         response=client.getresponse()
@@ -1035,8 +1038,11 @@ class DropHTTPTests(unittest.TestCase):
                     with closing(db()) as con, con:
                         self.assertIsNone(con.execute("SELECT id FROM jobs").fetchone())
                         drop.publish(con, dict(action="price",flow=1,cost=0))
-                    code, body=request('POST','/submit',b'hello',upload)
-                    self.assertEqual(code,201)
+                    for steps, expected in (('{"blueprint":{"enabled":false}}',404),('["Gzip compress"]',201)):
+                        with closing(db()) as con, con:
+                            con.execute("UPDATE flows SET steps=? WHERE id=1",(steps,))
+                        code, body=request('POST','/submit',b'hello',upload)
+                        self.assertEqual(code,expected)
                     self.assertTrue(wake.is_set())
                     token=json.loads(body)['token']
                     auth={'Authorization':'Bearer '+token}

@@ -156,6 +156,8 @@ class Console:
         workshop_console_oidc.LOG.setLevel("DEBUG")
         workshop_console_oidc.LOG.addHandler(self.logs)
         workshop_console_oidc.LOG.info("Workshop browser console started with %s sign-in.", "OIDC" if self.oidc else "Forms")
+        if self.oidc and not self.oidc.base["group"]:
+            workshop_console_oidc.LOG.warning("Nobody can sign in to the Workshop console. %s", workshop_console_oidc.NO_GROUP)
 
     def close(self):
         workshop_console_oidc.LOG.removeHandler(self.logs)
@@ -201,6 +203,8 @@ class Console:
         return handler.data_reply(shell(title, body), "text/html; charset=utf-8", 200, headers=headers)
 
     def oidc_begin(self, handler):
+        if not self.oidc.base["group"]:
+            return self.oidc_page(handler, "Sign-in unavailable", workshop_console_oidc.NO_GROUP)
         try:
             location, state = self.oidc.begin(handler, self.store)
         except workshop_console_oidc.FAILURES:

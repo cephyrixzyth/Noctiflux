@@ -625,7 +625,7 @@ After a successful upload and restore, the original ZIP appears as **Imported**.
 
 In the restore dialog, **OpenID Connect** can keep the Noctiflux provider, import the archived provider with sign-in disabled, or import it with the archived sign-in state. Keep Noctiflux settings is the default. Restoring enabled sign-in or replacing an active provider requires a local administrator account. When deployment environment variables control the provider, restore keeps its settings together. Review the callback address under **Sign-in settings → OpenID Connect** when the new server uses a different address.
 
-In-place restore uses the AgentPlugins directory inside the server data folder. Noctiflux keeps the existing backup list and retains the replaced data in the private `.restore/<id>/previous` directory. Cold backups skip that recovery directory. The Backups dialog shows the most recent restore result.
+In-place restore uses the AgentPlugins directory inside the server data folder. Noctiflux keeps the existing backup list and retains the replaced data in the private `.restore/<id>/previous` directory for 30 days. The first normal start after that removes it. Cold backups skip that recovery directory. The Backups dialog shows the most recent restore result.
 
 To copy only the database while the server is running, use the SQLite snapshot command with a new destination path.
 
@@ -646,7 +646,7 @@ New PostgreSQL copies install the durable job, reporting, task, FileDrop and con
 
 ### Run the main server on PostgreSQL
 
-Set `NOCTIFLUX_SERVER_DATABASE` to the PostgreSQL connection for the main server preview. Start Noctiflux normally. A new data directory can initialize an empty schema. For an existing data directory, stop the server and use `server_database.py --restore` to transfer its SQLite database before switching. Keep the same data directory for job files and the credential key. The server holds a PostgreSQL lock while it owns the schema. The startup account needs permission to update the schema and its triggers.
+Set `NOCTIFLUX_SERVER_DATABASE` to the PostgreSQL connection for the main server preview. Start Noctiflux normally. A new data directory can initialize an empty schema. For an existing data directory, stop the server and use `server_database.py --restore` to transfer its SQLite database before switching. Keep the same data directory for job files and the credential key. The server holds a PostgreSQL lock while it owns the schema, and takes it again after PostgreSQL restarts. The startup account needs permission to update the schema and its triggers.
 
 The **Backups** panel restores a saved snapshot or a full Noctiflux archive into the configured PostgreSQL schema through the normal restart. Noctiflux stages the archive locally and replaces its database tables in one transaction. The restore receipt distinguishes a committed restore from a rollback after an interruption. A full archive can also restore job files in the server data directory.
 
@@ -720,8 +720,9 @@ updates. Browser sessions keep their independent lifetime.
 
 For Workshop OpenID Connect, install `requirements-oidc.txt` in the compute
 interpreter. Set `OidcAuthority`, `OidcClientId` and, for a confidential
-client, `OidcClientSecret`. The optional `OidcRequiredGroup` restricts browser
-access to members of that exact group. Register `/oauth2/callback` at
+client, `OidcClientSecret`. Set `OidcRequiredGroup` to the group whose members
+may administer the Workshop. Without it nobody can sign in to its console, while
+workers and tasks keep running. The provider must send a `groups` claim. Register `/oauth2/callback` at
 the Workshop address with your identity provider. Set `OidcCallbackAddress`
 to the public base URL when serving the Workshop through a proxy. If the
 provider supports sign-out redirection, register `/signed-out` too.

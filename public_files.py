@@ -887,7 +887,7 @@ def native_compact_list(con, filters, values, ordering, limit, offset, name, *, 
     return rows, total
 
 
-def filtered_rows(con, query, *, compact, console=False, loaded_list=False):
+def filtered_rows(con, query, *, compact, console=False):
     filters, values = [], []
     raw_status = query.get("status")
     external_signed = not console and getattr(con, "data", None) is not None
@@ -960,12 +960,6 @@ def filtered_rows(con, query, *, compact, console=False, loaded_list=False):
         ordering = "seq ASC"
     else:
         ordering = "seq DESC"
-    if loaded_list and status is None:
-        loaded = "signed_loaded_list_file(id)"
-        created = (f"CASE WHEN {loaded} THEN unixepoch(substr(detected,1,19)) * {TICKS_PER_SECOND} "
-                   "ELSE detection_ticks END")
-        rank = f"CASE WHEN {loaded} THEN signed_search_rank(id) ELSE seq END"
-        ordering = f"{created} ASC, {loaded} DESC, {rank} ASC, seq ASC"
     if sort:
         ordering = f"{sort}, {ordering}"
     input_order = None
@@ -1073,7 +1067,7 @@ def search_path_snapshot(con):
         yield
 
 
-def search(con, model, *, signed=False, cached_order=False, data=None):
+def search(con, model, *, signed=False, data=None):
     filters, values = [], []
     if signed:
         for key, column, operator in (("fromdate", "source_creation_ticks", ">="), ("todate", "source_creation_ticks", "<="),
@@ -1110,9 +1104,7 @@ def search(con, model, *, signed=False, cached_order=False, data=None):
     order = 1 if isinstance(raw_order, str) and raw_order.casefold() == "savings" else number(raw_order, "search order", maximum=1)
     database_order = signed and getattr(con, "data", None) is not None
     ordering = "seq DESC"
-    if cached_order:
-        ordering = "signed_search_rank(id), seq DESC"
-    elif database_order:
+    if database_order:
         ordering = "detection_ticks IS NULL, detection_ticks DESC"
     if order and (not signed or status == STATUS["processed"]):
         savings = "original_size-signed_final_size" if signed else "savings"
@@ -1558,9 +1550,8 @@ def update_options(con, key, state, action, model, replacement, target, *, keep_
 
 
 def perform_action(con, ip, action, model, *, actor="Signed API", actor_type="api", signed_data=None, signed=False,
-                   abort_fallback=None, rank_cache=None):
-    requested = identifiers(model, preserve_duplicates=action == "toggle-force" or rank_cache is not None)
-    keys = list(dict.fromkeys(requested)) if rank_cache is not None else requested
+                   abort_fallback=None):
+    keys = identifiers(model, preserve_duplicates=action == "toggle-force")
     external_signed = signed and getattr(con, "data", None) is not None
     stopping = set()
     with con:
@@ -1578,16 +1569,7 @@ def perform_action(con, ip, action, model, *, actor="Signed API", actor_type="ap
                 if not flow or (replacement := selected_flow(con, flow, missing_ok=True)) is None:
                     return
         if action == "move-to-top":
-            selected = [key for key, row in existing if row and row[0] == "Queued"]
-            if rank_cache is not None and requested:
-                rank_cache.refresh(con)
-                before = {row["id"]: row for row in query_files(con, """SELECT id,status,signed_file_order
-                         FROM files WHERE job_status='Queued' AND
-                         (queue_order<0 OR id IN (SELECT value FROM json_each(?)))""", (json.dumps(selected),))}
-                ranked = queue_controls.move_to_top(con, selected, rerank_existing=True)
-                rank_cache.promote_ranks(con, before, ranked, requested)
-            else:
-                queue_controls.move_to_top(con, selected)
+            queue_controls.move_to_top(con, [key for key, row in existing if row and row[0] == "Queued"])
         for key, row in existing:
             if not row:
                 continue

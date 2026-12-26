@@ -1,13 +1,15 @@
 """Transfer the Noctiflux server database between SQLite and database servers."""
 
 import argparse
-from contextlib import closing, contextmanager, nullcontext, suppress
+from contextlib import ExitStack, closing, contextmanager, nullcontext, suppress
 from functools import lru_cache
 import json
+import logging
 import os
 from pathlib import Path
 import re
 import sqlite3
+import threading
 from uuid import uuid4
 
 import backup
@@ -18,6 +20,7 @@ from workshop_db import connection_fields, postgres_parameters
 import server_database_audit
 import server_database_triggers
 
+LOG = logging.getLogger(__name__)
 CONNECTION_SETTING = "NOCTIFLUX_SERVER_DATABASE_TRANSFER"
 SERVER_CONNECTION = "NOCTIFLUX_SERVER_DATABASE"
 PANEL_PORTS = {"postgres": 5432}
@@ -36,6 +39,7 @@ ASCII_UPPER = "ABCDEFGHIJKLMNOPQRSTUVWXYZ"
 ASCII_LOWER = ASCII_UPPER.lower()
 WRITE_LOCK = "SELECT pg_advisory_xact_lock(hashtext(current_database()), hashtext(current_schema()))"
 OWNER_KEY = "hashtext(current_database() || ' noctiflux server'),hashtext(current_schema())"
+OWNER_CHECK_SECONDS = 15
 OWNER_LOCK = f"SELECT pg_try_advisory_lock({OWNER_KEY})"
 BINDINGS = re.compile(r"""'(?:[^']|'')*'|"(?:[^"]|"")*"|--[^\n]*|/\*.*?\*/|\?\d*""", re.DOTALL)
 USER_COLUMN = re.compile(r"""'(?:[^']|'')*'|"(?:[^"]|"")*"|\b(user)\b""", re.IGNORECASE)
@@ -325,11 +329,71 @@ RUNTIME_METADATA = """CREATE OR REPLACE VIEW sqlite_master AS
     WHERE n.nspname=current_schema() AND c.relkind IN ('r','i','v','p')"""
 
 
+class SchemaOwner:
+    """Hold the lock that keeps a second server out of this schema, also after PostgreSQL restarts."""
+
+    def __init__(self, config, connection):
+        self.config = config
+        self.connection = connection
+        self.closing = threading.Event()
+
+    def check(self):
+        """Return whether the lock is held, after an attempt to take it again when its connection was lost."""
+        import psycopg
+
+        if self.connection is not None:
+            try:
+                self.connection.execute("SELECT 1")
+                self.connection.commit()
+                return True
+            except psycopg.Error:
+                self.connection.close()
+                self.connection = None
+        try:
+            connection = connect_postgres(self.config, SERVER_CONNECTION)
+        except DatabaseUnavailable:
+            return False
+        try:
+            held = connection.execute(OWNER_LOCK).fetchone()[0]
+            connection.commit()
+        except psycopg.Error:
+            held = False
+        if not held:
+            connection.close()
+            return False
+        self.connection = connection
+        return True
+
+    def watch(self):
+        held = True
+        while not self.closing.wait(OWNER_CHECK_SECONDS):
+            before, held = held, self.check()
+            if before and not held:
+                LOG.error("This server lost its lock on the PostgreSQL schema. Another server could start using it.")
+            elif held and not before:
+                LOG.warning("This server holds its lock on the PostgreSQL schema again.")
+
+    def start(self):
+        self.watcher = threading.Thread(target=self.watch, name="postgres-owner", daemon=True)
+        self.watcher.start()
+
+    def close(self):
+        import psycopg
+
+        self.closing.set()
+        self.watcher.join()
+        if self.connection is not None:
+            with suppress(psycopg.Error):
+                self.connection.execute(f"SELECT pg_advisory_unlock({OWNER_KEY})")
+            self.connection.close()
+
+
 def open_server(config, data, guard, *, reserve_filedrop=None, seed=None, upgrade_backup=False):
     reject_mysql(config, setting=SERVER_CONNECTION)
     import server_restore
 
-    owner = guard.enter_context(closing(connect_postgres(config, SERVER_CONNECTION)))
+    opening = guard.enter_context(ExitStack())
+    owner = opening.enter_context(closing(connect_postgres(config, SERVER_CONNECTION)))
 
     if not owner.execute("SELECT current_schema()").fetchone()[0]:
         raise ValueError("Choose an existing PostgreSQL schema")
@@ -337,12 +401,6 @@ def open_server(config, data, guard, *, reserve_filedrop=None, seed=None, upgrad
         raise DatabaseUnavailable("Another Noctiflux server already owns this PostgreSQL schema")
     owner.commit()
     import psycopg
-
-    def release_owner():
-        with suppress(psycopg.Error):
-            owner.execute(f"SELECT pg_advisory_unlock({OWNER_KEY})")
-
-    guard.callback(release_owner)
 
     def connect():
         dsn, options = postgres_parameters(config, setting=SERVER_CONNECTION)
@@ -383,6 +441,10 @@ def open_server(config, data, guard, *, reserve_filedrop=None, seed=None, upgrad
             initialize_runtime(con, data)
 
     server_restore.initialize(data, setup, database=connect, reserve_filedrop=reserve_filedrop)
+    opening.pop_all()
+    holder = SchemaOwner(config, owner)
+    holder.start()
+    guard.callback(holder.close)
     return connect
 
 
@@ -813,11 +875,9 @@ def migrate_drop_portal(con, manifest, physical_columns, add):
 
 
 def inventory(source):
-    from signed_search_order import LOCAL_SCHEMA
-
     entries = list(source.execute("""SELECT type,name,tbl_name,sql FROM sqlite_schema
         WHERE sql IS NOT NULL AND name NOT GLOB 'sqlite_*' ORDER BY rowid"""))
-    entries = [row for row in entries if row[1] not in LOCAL_SCHEMA]
+    entries = [row for row in entries if row[1] not in former_names.RETIRED_ORDER]
     tables = {name for kind, name, _, _ in entries if kind == "table"}
     if not {"flows", "jobs", "settings"} <= tables or MANIFEST in tables:
         raise ValueError("Choose a Noctiflux server SQLite database")
