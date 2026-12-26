@@ -26,6 +26,8 @@
                 text: 'Search finds any page, setting or action by name. Theme changes the colors of the console on this device.'},
             {page: 'dashboard', title: 'The dashboard', target: () => [document.querySelector('#dashboard .dash-tiles')],
                 text: 'What Noctiflux is doing now, what is waiting and what went wrong. Click a number to see those files.'},
+            {page: 'dashboard', title: 'Move the panels', target: () => [document.querySelector('#layouts:not([hidden])>summary'), document.querySelector('#dashboard [data-panel=running]:not([data-off]) .panel-head')],
+                text: 'Drag a panel by its title to move it, and drag its corner to resize it. The buttons in its title also fold it, hide it or open it in its own window. Layout keeps an arrangement under a name and brings hidden panels back. The Queue and the Blueprint editor work the same way.'},
             {page: 'libraries', title: 'Libraries', target: () => [sectionOf('lib-list')],
                 text: me.may('Libraries') && !me.viewer ? 'A library is a folder Noctiflux watches. Press New library and answer three short questions: where the files are, what should happen to them, and where the results go.'
                     : 'A library is a folder Noctiflux watches. New files in it are processed without anyone queueing them.'},
@@ -84,6 +86,8 @@
                 'File Server': 'let workers deliver finished files to folders on this server',
                 'Server and node logs': 'what the server and agents wrote',
                 'Logging settings': 'how much is logged'}],
+            ['Make it yours', {
+                'Look and density': 'theme, accent color, text size, spacing, hidden names and motion'}],
             ['Your account', {
                 'My devices': 'see where you are signed in, and sign out elsewhere',
                 'Change password': 'choose a new password'}],
@@ -117,25 +121,25 @@
                 text: me.viewer ? 'Check lists anything missing. Your account can look at blueprints but not save them.'
                     : 'Check lists anything missing. Save keeps a new version. Run on a file tries the saved blueprint on one file.'},
             {title: 'Your other blueprints', target: () => [byId('open')],
-                text: 'Open any saved blueprint from this menu. The Noctiflux name on the left goes back to the console.'},
+                text: 'Open any saved blueprint from this menu. The Noctiflux name on the left goes back to the console. Layout moves, folds or hides the panels on the sides.'},
         ]
     }
 
     // ----- the overlay
     const style = `
-#walkthrough{position:fixed;inset:0;width:100vw;height:100vh;height:100dvh;max-width:none;max-height:none;margin:0;padding:0;border:0;border-radius:0;background:none;overflow:hidden;color:var(--text);font:14px/1.5 var(--sans)}
+#walkthrough{position:fixed;inset:0;width:100vw;height:100vh;height:100dvh;max-width:none;max-height:none;margin:0;padding:0;border:0;border-radius:0;background:none;overflow:hidden;color:var(--text);font:calc(14px*var(--text-scale))/1.5 var(--sans)}
 #walkthrough::backdrop{background:none;backdrop-filter:none}
 #walkthrough svg{position:absolute;inset:0;width:100%;height:100%}
 #walkthrough .shade{fill:#060C16;fill-opacity:.72;fill-rule:evenodd}
 #walkthrough .ring{fill:none;stroke:var(--accent);stroke-width:2}
 #walkthrough article{position:absolute;box-sizing:border-box;width:min(380px,calc(100vw - 24px));max-height:calc(100dvh - 24px);overflow:auto;padding:18px 20px 16px;background:var(--chip);border:1px solid var(--line2);border-radius:12px;box-shadow:0 14px 40px #000a}
-#walkthrough h2{margin:0 0 8px;color:inherit;font:600 18px var(--head);letter-spacing:0;text-transform:none}
+#walkthrough h2{margin:0 0 8px;color:inherit;font:600 calc(18px*var(--text-scale)) var(--head);letter-spacing:0;text-transform:none}
 #walkthrough h2:focus{outline:none}
 #walkthrough p{margin:0 0 12px}
 #walkthrough dl{margin:0 0 12px}
 #walkthrough dt{font-weight:600}
 #walkthrough dd{margin:0 0 6px;color:var(--muted)}
-#walkthrough .place{margin:0;color:var(--muted);font-size:13px;font-variant-numeric:tabular-nums}
+#walkthrough .place{margin:0;color:var(--muted);font-size:calc(13px*var(--text-scale));font-variant-numeric:tabular-nums}
 #walkthrough footer{display:flex;align-items:center;flex-wrap:wrap;gap:8px;margin:4px 0 0}
 #walkthrough footer .place{margin-right:auto}
 #walkthrough button{margin:0;padding:7px 12px;border:1px solid var(--line2);border-radius:8px;background:var(--chip2);color:var(--text);font:inherit;cursor:pointer}
@@ -343,6 +347,8 @@
     }
 
     async function begin() {
+        // A panel in its own window is part of a page, not a place to start.
+        if (consoleShell.solo) return
         const reply = await fetch('/walkthrough', {cache: 'no-store'})
         if (!reply.ok) return
         const state = await reply.json()

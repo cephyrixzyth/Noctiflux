@@ -6,7 +6,18 @@ The console has a dashboard of current work and results, a page for blueprints, 
 
 The first time an account opens the console, a walkthrough offers to show every page it can use. Administrators are also shown the settings. The Blueprint editor has its own short tour. **Skip the tour** closes it for good, and **Walkthrough** in the side menu or the editor starts it again.
 
-**Search** (Ctrl+K) finds any page, setting or action by name. **Theme** changes the colors of the console and the Blueprint editor in that browser. The console's colors are roles in `theme.css`; pages use the roles and never a color of their own. The bundled IBM Plex fonts are under the SIL Open Font License (`fonts/LICENSE`).
+**Search** (Ctrl+K) finds any page, setting or action by name. **Theme** changes the colors of the console and the Blueprint editor. The console's colors are roles in `theme.css`; pages use the roles and never a color of their own. The bundled IBM Plex fonts are under the SIL Open Font License (`fonts/LICENSE`).
+
+### Panels, layouts and the look
+
+The Dashboard, the Queue and the side panels of the Blueprint editor can be arranged:
+
+- **Move** a panel by dragging its title, **resize** it by dragging its corner (in the editor, its edge). The buttons in its title do the same from a menu or with the arrow keys, and also **fold** it, **hide** it or open it **in its own window**. A panel returns to its place when that window closes. Needs attention can be folded but not hidden.
+- **Layout** in the top bar lists the layouts of the page. Save an arrangement under a name, switch, undo, reset, and export or import layouts as a file. Its **Panels** list brings hidden panels back.
+- **Look and density** (under Theme, or in the side menu under Appearance) sets the theme, accent color, text size, density, corners, page width and motion, and can hide panel titles and button names. Hidden names stay available to screen readers.
+- Ctrl+\\ switches the side menu between names and icons, and Ctrl+Shift+\\ hides it.
+
+Layouts and the look are kept with the account and follow it to other devices. The size of the side menu belongs to the device. On small screens the panels stand in one column and can be folded, hidden, and moved up or down.
 
 ## Blueprints
 

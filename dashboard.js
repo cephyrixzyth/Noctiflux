@@ -10,7 +10,6 @@
     }
     const many = (count, one, more = one + 's') => count.toLocaleString() + ' ' + (count === 1 ? one : more)
     const agentStates = {0: ['Offline', 'bad'], 1: ['Ready', 'good'], 2: ['Working', 'busy'], 3: ['Disabled', 'off'], 4: ['Outside its schedule', 'off'], 8: ['Set to run no jobs', 'off']}
-    const HIDDEN = 'noctiflux.dashboard.start.hidden'
     let built = null
 
     function size(bytes) {
@@ -35,30 +34,48 @@
     const link = (text, page, status) => {
         const created = node('a', '', text)
         created.href = '#' + page
+        if (status !== undefined) created.dataset.status = status
         if (status !== undefined) created.onclick = () => queueViews.open(status)
         return created
     }
 
     function panel(title, className, ...rest) {
-        const body = node('div', 'dash-body')
-        const heading = node('h2', '', title)
-        const section = node('section', className, node('div', 'dash-head', heading, ...rest), body)
-        return {section, body}
+        const body = node('div', 'dash-body panel-body')
+        const count = node('span', 'dash-count')
+        const section = node('section', className, node('div', 'panel-head', node('h2', '', title), count, ...rest), body)
+        return {section, body, count}
     }
 
+    // A panel that is all picture: its title and controls lie over it.
+    function bare(title) {
+        return node('div', 'panel-bare', node('div', 'panel-head', node('h2', '', title)))
+    }
+
+    let arrange = null
     function build() {
         const parts = {
-            cover: node('div', 'dash-cover'), says: node('div', ''), actions: node('div', 'dash-actions'), start: node('section', 'dash-start'), paused: node('section', 'dash-paused'),
+            cover: node('div', 'dash-cover'), says: node('div', ''), actions: node('div', 'dash-actions'), start: panel('Get started', 'dash-start'), paused: node('section', 'dash-paused'),
             tiles: node('div', 'dash-tiles'),
+            overview: bare('Overview'), numbers: bare('Numbers'),
             running: panel('In progress', ''), attention: panel('Needs attention', ''),
             activity: panel('Last 14 days', ''), finished: panel('Just finished', '', link('See all', 'queue', '1')),
             libraries: panel('Libraries', 'dash-libraries', link('Manage libraries', 'libraries')), agents: panel('Agents', 'dash-agents', link('See agents', 'agentResources')),
         }
         parts.cover.append(drawing(), parts.says, parts.actions)
-        host().append(parts.cover, parts.paused, parts.start, parts.tiles,
-            node('div', 'dash-columns', parts.running.section, parts.attention.section),
-            node('div', 'dash-columns', parts.activity.section, parts.finished.section),
-            parts.libraries.section, parts.agents.section)
+        parts.overview.append(parts.cover)
+        parts.numbers.append(parts.tiles)
+        const board = node('div')
+        // The notice that the queue is paused is no panel: it stays on top in every layout.
+        host().append(parts.paused, board)
+        const panels = [['overview', 'Overview', parts.overview, 6], ['start', 'Get started', parts.start.section, 6], ['numbers', 'Numbers', parts.numbers, 6],
+            ['running', 'In progress', parts.running.section, 3], ['attention', 'Needs attention', parts.attention.section, 3], ['activity', 'Last 14 days', parts.activity.section, 3],
+            ['finished', 'Just finished', parts.finished.section, 3], ['libraries', 'Libraries', parts.libraries.section, 6], ['agents', 'Agents', parts.agents.section, 6]]
+            .map(([id, title, element, w]) => ({id, title, element, w, needed: id === 'attention', floating: ['overview', 'numbers'].includes(id)}))
+        arrange = () => panelBoards.board({id: 'dashboard', name: 'Dashboard', host: board, panels, layouts: {
+            Default: panels.map(({id}) => ({id})),
+            'Watch the work': [{id: 'overview', hide: true}, {id: 'start'}, {id: 'running', w: 4}, {id: 'attention', w: 2}, {id: 'numbers'}, {id: 'finished'}, {id: 'activity'}, {id: 'agents'}, {id: 'libraries', fold: true}],
+            'Numbers first': [{id: 'overview', hide: true}, {id: 'start'}, {id: 'numbers'}, {id: 'activity', w: 4}, {id: 'attention', w: 2}, {id: 'finished'}, {id: 'running'}, {id: 'libraries'}, {id: 'agents'}],
+        }})
         return parts
     }
 
@@ -188,15 +205,10 @@
         return steps
     }
     function addFiles() { document.getElementById('manualOpen').click() }
-    const hidden = () => { try { return localStorage.getItem(HIDDEN) === '1' } catch { return false } }
 
     function drawStart(steps) {
         const next = steps.findIndex(step => !step.done)
-        const hide = actionButton('Hide', () => {
-            try { localStorage.setItem(HIDDEN, '1') } catch {}
-            built.start.hidden = true
-        })
-        return [node('div', 'dash-head', node('h2', '', 'Get started'), hide), node('ol', 'dash-steps', ...steps.map((step, index) => {
+        return [node('ol', 'dash-steps', ...steps.map((step, index) => {
             const row = node('li', step.done ? 'done' : '', node('div', '', node('strong', '', step.title),
                 node('small', '', step.done ? 'Done' : step.text)))
             row.dataset.row = step.title
@@ -226,6 +238,7 @@
             if (agent.status === 0) notices.push(notice('agent-' + agent.uid, 'Agent ' + agent.name, 'Offline', link('See agents', 'agentResources')))
         }
         const others = (view.counts?.[4] || 0) - (view.cancelled || 0) - rows.length
+        built.attention.count.textContent = notices.length + rows.length + Math.max(0, others) || ''
         const more = others > 0 ? [node('p', 'dash-more', link('See all failed files', 'queue', '4'))] : []
         return notices.length + rows.length ? [...notices, ...rows, ...more] : [node('p', 'dash-empty', 'Nothing needs you right now.')]
     }
@@ -257,8 +270,8 @@
 
         const steps = start(data, view)
         const unfinished = steps.some(step => !step.done)
-        built.start.hidden = !unfinished || hidden() || data.role === 'viewer'
-        if (!built.start.hidden) redraw(built.start, steps.map(step => [step.title, step.done, step.text, Boolean(step.action)]), () => drawStart(steps))
+        built.start.section.hidden = !unfinished || data.role === 'viewer'
+        if (!built.start.section.hidden) redraw(built.start.body, steps.map(step => [step.title, step.done, step.text, Boolean(step.action)]), () => drawStart(steps))
 
         redraw(built.actions, access, () => {
             const row = []
@@ -327,5 +340,7 @@
             row.dataset.row = agent.uid
             return row
         }))
+        // Laid out once the panels this account may not see are out of the way.
+        if (arrange) { arrange(); arrange = null; dispatchEvent(new Event('boardready')) }
     }
 })()

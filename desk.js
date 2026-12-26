@@ -1342,6 +1342,7 @@ function identityControls(data) {
     const admin=data.role==='admin'
     // Each entry: icon, label, whether this account may use it, what it opens.
     const sections={
+        'Appearance':[['theme','Look and density',true,()=>window.lookPage.open()]],
         'Processing setup':[
             ['machine','Processing agents',consoleArea(data,'Agents',admin),editProcessingAgents],
             ['plug','Integrations',consoleArea(data,'Plugins',admin),showPluginManager],

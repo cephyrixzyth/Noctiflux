@@ -1,6 +1,7 @@
 "use strict"
 // Blueprint editor: one document, three views (canvas, outline, rules) and a step inspector.
-const $ = id => document.getElementById(id)
+// A side panel can be open in its own window, and its controls with it.
+const $ = id => document.getElementById(id) || panelBoards.lookup(id)
 const el = (tag, props = {}, ...kids) => {
     const node = Object.assign(document.createElement(tag), props)
     node.append(...kids.filter(kid => kid !== null && kid !== undefined))
@@ -151,7 +152,7 @@ function drawPalette() {
         return el("div", {className: "group"}, head, ...(open ? items.map(item => {
             const row = el("button", {type: "button", className: "item", draggable: true, title: "Click or drag onto the canvas",
                 onclick: () => addStep(item.id, freeSpot())},
-                el("span", {className: "dot", style: item.source ? "background:var(--accent)" : ""}),
+                el("span", {className: "dot", style: item.source ? "background:var(--warn)" : ""}),
                 el("span", {}, el("div", {textContent: item.label}), el("small", {textContent: item.id})))
             row.addEventListener("dragstart", event => event.dataTransfer.setData("text/plain", item.id))
             return row
@@ -363,7 +364,7 @@ function control(item, field) {
 function drawFields(item) {
     const known = kindOf(item), host = $("fields"); if (!host) return
     const settings = item.settings || {}, fields = known ? known.settings.filter(field => shown(field, settings)) : []
-    const active = document.activeElement && document.activeElement.dataset ? document.activeElement.dataset.field : null
+    const active = host.ownerDocument.activeElement?.dataset?.field
     host.replaceChildren(...fields.map(field => {
         const input = control(item, field)
         // These lists decide how many outcomes the step has.
@@ -501,7 +502,20 @@ async function save() {
         } else { show(saved); if (selected && step(selected)) select(selected); stage.scrollTo(...place) }
     } catch (error) { status(error.message, "bad") } finally { state.saving = $("save").disabled = false }
 }
+function arrange() {
+    const side = name => document.querySelector(`main>[data-panel=${name}]`)
+    const layouts = panelBoards.layoutMenu(() => "editor")
+    $("import").before(layouts, consoleShell.themeMenu())
+    panelBoards.board({id: "editor", name: "Blueprint editor", kind: "columns", host: document.querySelector("main"),
+        panels: [{id: "elements", title: "Elements", element: side("elements"), w: 248}, {id: "canvas", title: "Canvas", element: $("centre"), main: true},
+            {id: "settings", title: "Settings", element: side("settings"), w: 320}],
+        layouts: {Default: [{id: "elements"}, {id: "canvas"}, {id: "settings"}], "Canvas only": [{id: "elements", fold: true}, {id: "canvas"}, {id: "settings", fold: true}],
+            "Wide settings": [{id: "elements", fold: true}, {id: "canvas"}, {id: "settings", w: 520}], "Settings on the left": [{id: "settings"}, {id: "canvas"}, {id: "elements"}]}})
+    layouts.show()
+    consoleShell.prefs.load()
+}
 async function start() {
+    arrange()
     canvasEvents()
     $("search").addEventListener("input", drawPalette)
     $("open").addEventListener("click", openList)

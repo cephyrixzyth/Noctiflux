@@ -18,6 +18,7 @@
       return line;
     };
     nodes.replaceChildren(...data.nodes.map(n=>row('Agent',n.name,n.name+' · last seen '+new Date(n.seen*1000).toLocaleString(),n.uid)));
+    nodes.closest('section').hidden=!(data.nodes.length || (data.role==='admin' && data.ops.some(n=>n.startsWith('Plugin · '))));
     const names=data.ops.filter(n=>n.startsWith('Plugin · '));
     plugins.replaceChildren(...(names.length && data.role==='admin' ? [tags('h3','Installed plugins'),...names.map(n=>row('Plugin',n,n.slice('Plugin · '.length)))] : []));
   };

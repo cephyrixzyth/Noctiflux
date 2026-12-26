@@ -8,7 +8,7 @@
 :root{
   color-scheme:dark;
   --bg:#0B111C;--panel:#131C2C;--chip:#1A2539;--text:#F1F5FB;--muted:#B0BFD5;
-  --accent:#F2B24C;--accent-ink:#1A1405;--link:#7CCBF0;
+  --accent:#7CCBF0;--accent-ink:#07131F;--link:#7CCBF0;
   --good:#8FE3B0;--warn:#F5C97A;--bad:#FF9E8A;--fail:#E0685A;--series:#4C9BE8;
   --side:color-mix(in srgb,var(--panel) 72%,var(--bg));
   --chip2:color-mix(in srgb,var(--text) 9%,var(--chip));
@@ -20,10 +20,14 @@
   --sans:"IBM Plex Sans","Segoe UI",system-ui,sans-serif;--head:var(--sans);
   --mono:"IBM Plex Mono",Consolas,ui-monospace,monospace;
   --radius:7px;--radius-lg:10px;
+  /* set on the Look and density page */
+  --text-scale:1;--space:1;
 }
-:root[data-theme="charcoal"]{--bg:#141413;--panel:#20201E;--chip:#2A2A27;--text:#F7F4EC;--muted:#C2BDB1}
-:root[data-theme="tape-room"]{--bg:#181817;--panel:#242421;--chip:#2F2F2B;--text:#FCF6EA;--muted:#C7C2B7;--accent:#FF9A63;--link:#FFB78F}
+:root[data-theme="lamplight"]{--accent:#F2B24C;--accent-ink:#1A1405}
+:root[data-theme="charcoal"]{--bg:#141413;--panel:#20201E;--chip:#2A2A27;--text:#F7F4EC;--muted:#C2BDB1;--accent:#F2B24C;--accent-ink:#1A1405}
+:root[data-theme="tape-room"]{--bg:#181817;--panel:#242421;--chip:#2F2F2B;--text:#FCF6EA;--muted:#C7C2B7;--accent:#FF9A63;--accent-ink:#1A1405;--link:#FFB78F}
 :root[data-theme="aurora"]{--bg:#0B0D10;--panel:#141820;--chip:#1C2230;--text:#F2F4F8;--muted:#C4CCD8;--accent:#2FD67B;--accent-ink:#0B0D10;--link:#86EFAC}
+:root[data-theme="true-black"]{--bg:#000000;--panel:#0B0E13;--chip:#161B24}
 :root[data-theme="drafting-paper"]{
   color-scheme:light;
   --bg:#EEF2F7;--panel:#FFF;--chip:#F3F6FA;--text:#14233A;--muted:#4A5C76;
@@ -31,8 +35,13 @@
   --good:#1B6E42;--warn:#85540A;--bad:#A93325;--fail:#C4483A;--series:#2F7AC8;
   --side:color-mix(in srgb,var(--panel) 60%,var(--bg));--scrim:#14233A80;--shadow:0 14px 40px #14233A33}
 
+:root[data-density="compact"]{--space:.65}
+:root[data-density="roomy"]{--space:1.35}
+:root[data-corners="sharp"]{--radius:2px;--radius-lg:3px}
+:root[data-corners="round"]{--radius:11px;--radius-lg:18px}
+
 *{box-sizing:border-box}
-body{margin:0;background:var(--bg);color:var(--text);font:14px/1.45 var(--sans)}
+body{margin:0;background:var(--bg);color:var(--text);font:calc(14px*var(--text-scale))/1.45 var(--sans)}
 button,input,select,textarea{font:inherit;color:inherit}
 input[type=checkbox],input[type=radio],progress{accent-color:var(--accent)}
 code,pre,kbd{font-family:var(--mono)}
@@ -44,3 +53,5 @@ a{color:var(--link)}
 .brand-mark{display:block;flex:none;border-radius:22%}
 .icon{display:block;flex:none;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms!important;transition-duration:.01ms!important;scroll-behavior:auto!important}}
+:root[data-motion="reduced"] *{animation-duration:.01ms!important;transition-duration:.01ms!important;scroll-behavior:auto!important}
+:root[data-motion="reduced"] *::before,:root[data-motion="reduced"] *::after{animation-duration:.01ms!important;transition-duration:.01ms!important;scroll-behavior:auto!important}

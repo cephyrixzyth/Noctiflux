@@ -1,0 +1,163 @@
+/* What the console and the Blueprint editor share: menus in the bar, movable panels, layouts and the Look and density page.
+   Colors come from theme.css. */
+
+/* menus in the bar */
+.bar-button{display:inline-flex;align-items:center;gap:8px;min-height:34px;margin:0;padding:5px 10px;border:1px solid var(--line);border-radius:var(--radius);background:var(--panel);color:var(--muted);font-weight:500;font-size:calc(13px*var(--text-scale));white-space:nowrap;list-style:none;cursor:pointer}
+.bar-button::-webkit-details-marker{display:none}
+.bar-button:hover{color:var(--text);border-color:var(--line2)}
+.bar-button.plain{width:34px;justify-content:center;padding:0;background:none;border-color:transparent}
+.bar-button kbd{padding:1px 5px;border-radius:4px;background:var(--chip2);font-size:calc(11px*var(--text-scale))}
+.bar-menu{position:relative}
+.bar-menu>div{position:absolute;right:0;top:calc(100% + 7px);min-width:220px;padding:6px;border:1px solid var(--line2);border-radius:var(--radius-lg);background:var(--panel);box-shadow:var(--shadow)}
+.bar-menu>div>small{padding:4px 11px 8px;margin:0 0 6px;border-bottom:1px solid var(--line);overflow-wrap:anywhere}
+.bar-menu .rail-link[aria-pressed=true]{background:var(--accent-soft);color:var(--text)}
+.bar-menu form{margin:0}
+.theme-chip{flex:none;width:34px;height:20px;border-radius:5px;border:1px solid var(--line2);background:linear-gradient(100deg,var(--swatch) 62%,var(--swatch-accent) 62%)}
+.bar-menu .theme-chip{align-self:start;margin-top:2px}
+.bar-menu>div{max-height:calc(100dvh - 72px);overflow-y:auto;z-index:30}
+.bar-menu>div .rail-link{display:flex;align-items:center;gap:12px;width:100%;margin:0 0 2px;padding:7px 11px;border:1px solid transparent;border-radius:var(--radius);background:none;color:var(--muted);font:500 calc(13.5px*var(--text-scale)) var(--sans);text-align:left;white-space:normal;cursor:pointer}
+.bar-menu>div .rail-link:hover:enabled{background:var(--chip2);color:var(--text)}
+.bar-menu>div .rail-link:disabled{opacity:.5;cursor:default}
+.bar-menu>div .rail-link small{display:block;margin:2px 0 0;color:var(--muted);font-size:calc(12px*var(--text-scale));font-weight:400}
+.bar-menu .rail-link>span{overflow:hidden;text-overflow:ellipsis}
+.bar-menu hr,.panel-menu hr{height:1px;margin:6px 4px;border:0;background:var(--line)}
+#layouts>div{width:270px}#layouts .rail-link{flex-wrap:wrap}#layouts .rail-link small{flex-basis:100%}
+#layouts>div>small{display:block;color:var(--muted);font-size:calc(12px*var(--text-scale))}
+#layouts label{display:flex;align-items:center;gap:10px;margin:0;padding:6px 11px;border-radius:var(--radius);color:var(--text);cursor:pointer}
+#layouts label:hover{background:var(--chip2)}#layouts label input{width:auto;margin:0}#layouts label small{margin:0 0 0 auto;color:var(--muted)}
+#themes>div{width:270px}
+
+/* panels */
+.panels{--gap:calc(16px*var(--space))}
+.panels-grid{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:var(--gap);margin-bottom:var(--gap)}
+.panels-grid>.panel{position:relative;grid-column:span var(--w,6);min-width:0;margin:0}
+.panels-grid>.folded{align-self:start}
+.panel[data-off]{display:none!important}
+.panel.sized{display:flex;flex-direction:column}
+.panel.sized>.panel-body{flex:1;min-height:0;overflow:auto}
+.panel-head{display:flex;align-items:center;gap:10px;margin-bottom:calc(12px*var(--space));user-select:none;container-type:inline-size;min-height:28px}
+.panel-head>h2{flex:0 1 auto;min-width:0;margin:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.panel-head>h2:only-of-type:not(:has(+.dash-count)),.panel-head>.dash-count{margin-right:auto}
+.panel-head>a{flex:none;font-size:calc(13px*var(--text-scale))}.panel-head>button:not(.panel-tool){flex:none;margin:0}
+.dash-count{color:var(--bad);font-weight:600;font-size:calc(13px*var(--text-scale))}
+.panel-tools{display:flex;flex:none;gap:1px;margin:-3px -8px -3px 0}
+button.panel-tool{display:grid;place-items:center;flex:none;width:28px;height:28px;min-height:0;margin:0;padding:0;border:1px solid transparent;border-radius:calc(var(--radius) - 1px);background:none;color:var(--muted);opacity:.55;cursor:pointer}
+button.panel-tool:hover,button.panel-tool:focus-visible,button.panel-tool[aria-expanded=true]:not(.fold){background:var(--chip2);border-color:transparent;color:var(--text)}
+.panel:hover>.panel-head .panel-tool,.panel:focus-within>.panel-head .panel-tool{opacity:1}
+button.panel-tool.move{cursor:grab;touch-action:none}
+button.panel-tool.more{display:none}
+.panel-tool:is(.move,.more) .icon{stroke-width:2.8}
+@container(max-width:260px){.panel-tool:not(.more){display:none!important}button.panel-tool.more{display:grid}}
+.panel.folded>:not(.panel-head){display:none!important}
+.panel.folded>.panel-head{margin-bottom:0}
+@media(min-width:901px) and (pointer:fine){.panels-grid>.panel>.panel-head{cursor:grab}}
+.panel-size{position:absolute;right:0;bottom:0;width:18px;height:18px;cursor:nwse-resize;touch-action:none;opacity:0;background:linear-gradient(135deg,transparent 52%,var(--muted) 52% 60%,transparent 60% 72%,var(--muted) 72% 80%,transparent 80%);border-bottom-right-radius:var(--radius-lg)}
+.panel:hover>.panel-size,.panel-dragging .panel-size{opacity:.8}
+.panels-empty{padding:40px 20px;border:1px dashed var(--line2);border-radius:var(--radius-lg);color:var(--muted);text-align:center}
+
+/* a panel that is all picture: title and controls lie over it */
+.panel-bare>.panel-head{position:absolute;z-index:2;top:8px;right:14px;left:14px;margin:0;pointer-events:none}
+.panel-bare:not(.folded)>.panel-head>h2{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+.panel-bare:not(.folded)>.panel-head>.panel-tools{margin:0 0 0 auto;padding:2px;border-radius:var(--radius);background:var(--panel);pointer-events:auto;opacity:0;box-shadow:0 0 0 1px var(--line)}
+.panel-bare:hover>.panel-head>.panel-tools,.panel-bare:focus-within>.panel-head>.panel-tools{opacity:1}
+.panel-bare>:not(.panel-head,.panel-size){margin:0;height:100%}
+.panel-bare.folded{padding:calc(14px*var(--space)) calc(20px*var(--space));border:1px solid var(--line);border-radius:var(--radius-lg);background:var(--panel)}
+.panel-bare.folded>.panel-head{position:static}.panel-bare.folded .panel-tools{pointer-events:auto}
+@media(hover:none){
+  .panel-tool{opacity:1!important}
+  .panel-bare>.panel-head{position:static;margin-bottom:6px;pointer-events:auto}
+  .panel-bare:not(.folded)>.panel-head>h2{position:static;width:auto;height:auto;clip-path:none}
+  .panel-bare:not(.folded)>.panel-head>.panel-tools{margin:0;padding:0;background:none;box-shadow:none;opacity:1}
+  .panel-bare>:not(.panel-head,.panel-size){height:auto}
+}
+@media(pointer:coarse){button.panel-tool{width:40px;height:40px}.panel-menu button,.bar-menu>div .rail-link,#layouts label{min-height:44px}}
+
+/* while something is dragged */
+.panel-dragging,.panel-dragging *{cursor:grabbing!important;user-select:none!important}
+.panel.dragging{opacity:.45}
+.drop-before,.drop-after{position:relative}
+.drop-before::before,.drop-after::before{content:"";position:absolute;z-index:5;top:0;bottom:0;width:4px;border-radius:2px;background:var(--accent)}
+.drop-before::before{left:calc(var(--gap,8px)/-2 - 2px)}.drop-after::before{right:calc(var(--gap,8px)/-2 - 2px)}
+.drop-across::before{left:0!important;right:0!important;width:auto;height:4px}
+.drop-across.drop-before::before{top:calc(var(--gap)/-2 - 2px);bottom:auto}.drop-across.drop-after::before{top:auto;bottom:calc(var(--gap)/-2 - 2px)}
+
+/* panels beside a main area, as in the Blueprint editor */
+.panels-columns>.panel{position:relative;display:flex;flex-direction:column;min-width:0;min-height:0;background:var(--panel);border-inline:1px solid var(--line)}
+.panels-columns>.panel>.panel-body,.panel-window>.panel>.panel-body{flex:1;min-height:0;overflow:auto}
+.panels-columns>.panel>.panel-head{margin:0;padding:8px 14px;cursor:grab}
+.panels-columns .panel-size{top:0;right:-4px;width:8px;height:auto;border-radius:0;background:var(--accent);cursor:col-resize;z-index:4;opacity:0}
+.panels-columns .panel-size.before{right:auto;left:-4px}
+.panels-columns .panel:hover>.panel-size{opacity:0}.panels-columns .panel>.panel-size:hover{opacity:.7}
+.panels-columns>.folded>.panel-head{flex-direction:column-reverse;justify-content:flex-end;gap:12px;height:100%;padding:8px 7px;container-type:normal}
+.panels-columns>.folded>.panel-head>h2{writing-mode:vertical-rl;margin:0!important}
+.panels-columns>.folded .panel-tools{margin:0}.panels-columns>.folded .panel-tool:not(.fold){display:none}
+
+/* a panel in its own window */
+.panel-window{display:block;height:100vh;margin:0;overflow:hidden;background:var(--panel)}
+.panel-window>.panel{display:flex;flex-direction:column;height:100vh!important;border:0}
+.panel-window>.panel[data-off]{display:flex!important}
+.panel-window>.panel>.panel-head{margin:0;padding:12px 16px 6px}
+.panel-window .panel-tools,.panel-window .panel-size{display:none}
+.solo{padding:0}
+.solo :is(#rail,.rail-scrim,.page-head,.dash-paused,.panel-tools,.panel-size),.solo>header{display:none!important}
+.solo>main{max-width:none;padding:14px}
+
+/* the small menu under a panel's button */
+.panel-menu{position:fixed;inset:auto;margin:0;min-width:180px;max-height:calc(100dvh - 16px);overflow:auto;padding:5px;border:1px solid var(--line2);border-radius:var(--radius-lg);background:var(--panel);color:var(--text);box-shadow:var(--shadow)}
+.panel-menu button{display:block;width:100%;margin:0;padding:7px 11px;border:0;border-radius:var(--radius);background:none;color:var(--text);font:500 calc(13px*var(--text-scale)) var(--sans);text-align:left;cursor:pointer}
+.panel-menu button:hover:enabled,.panel-menu button:focus-visible{background:var(--chip2)}
+.panel-menu button:disabled{opacity:.5;cursor:default}
+.panel-menu [aria-checked=true]{background:var(--accent-soft)}.panel-menu [aria-checked=true]::after{content:"✓";float:right;margin-left:16px;color:var(--accent)}
+
+/* what a change says */
+.panel-said{position:fixed;z-index:60;bottom:18px;left:50%;display:flex;align-items:center;gap:14px;max-width:min(560px,calc(100vw - 28px));padding:10px 16px;border:1px solid var(--line2);border-radius:var(--radius-lg);background:var(--chip);color:var(--text);box-shadow:var(--shadow);transform:translateX(-50%)}
+.panel-said:not(.shown){width:1px;height:1px;padding:0;overflow:hidden;clip-path:inset(50%)}
+.panel-said button{flex:none;margin:0;padding:4px 12px;border:1px solid var(--line2);border-radius:var(--radius);background:none;color:var(--link);font-weight:600;cursor:pointer}
+
+/* dialogs for layouts and the look */
+.tool-dialog{box-sizing:border-box;width:min(480px,calc(100vw - 24px));max-height:calc(100dvh - 24px);overflow:auto;padding:22px 24px;border:1px solid var(--line2);border-radius:var(--radius-lg);background:var(--panel);color:var(--text);box-shadow:var(--shadow);font:calc(14px*var(--text-scale))/1.45 var(--sans)}
+.tool-dialog::backdrop{background:var(--scrim)}
+.tool-dialog h2{margin:0 0 14px;color:var(--text);font:600 calc(18px*var(--text-scale)) var(--head);letter-spacing:-.015em;text-transform:none}
+.tool-dialog p{margin:0 0 12px;color:var(--muted)}.tool-dialog .tool-error{color:var(--bad)}.tool-dialog :is(.tool-error,.look-warning):empty{display:none}
+.tool-dialog button{margin:0;padding:7px 13px;border:1px solid var(--line2);border-radius:var(--radius);background:var(--chip);color:var(--text);font:500 calc(14px*var(--text-scale)) var(--sans);cursor:pointer}
+.tool-dialog button.hot{border-color:var(--accent);background:var(--accent);color:var(--accent-ink);font-weight:600}
+.tool-dialog button:disabled{opacity:.5;cursor:default}
+.tool-dialog footer{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:8px;margin-top:18px}
+.tool-dialog form>label{display:grid;gap:6px;margin:0 0 10px;color:var(--muted)}
+.tool-dialog form>label input{width:100%;padding:8px 11px;border:1px solid var(--line2);border-radius:var(--radius);background:var(--bg);color:var(--text)}
+.tool-list>div{display:flex;align-items:center;gap:8px;padding:9px 0;border-bottom:1px solid var(--line)}
+.tool-list strong{flex:1;min-width:0;font-weight:600;overflow-wrap:anywhere}
+
+/* the Look and density page: kept to the side, so the page behind shows each change */
+.look-dialog{width:min(430px,calc(100vw - 24px));margin:12px 12px 12px auto;height:calc(100dvh - 24px)}
+.look-dialog::backdrop{background:#0003;backdrop-filter:none}
+.look-dialog fieldset{margin:0 0 18px;padding:0;border:0}
+.look-dialog legend{padding:0;margin-bottom:7px;font-weight:600}
+.look-dialog fieldset>small{display:block;margin-top:7px;color:var(--muted);font-size:calc(12.5px*var(--text-scale))}
+.look-options,.look-accent{display:flex;flex-wrap:wrap;gap:6px}
+.look-dialog label{display:flex;align-items:center;gap:8px;margin:0;border:1px solid var(--line2);border-radius:var(--radius);color:var(--text);font-size:calc(13px*var(--text-scale));cursor:pointer}
+.look-options label{padding:6px 11px}
+.look-dialog label:has(:checked){border-color:var(--accent);background:var(--accent-soft)}
+.look-dialog label:has(:focus-visible){outline:2px solid var(--accent);outline-offset:2px}
+.look-dialog input[type=radio]{position:absolute;width:1px;height:1px;margin:0;opacity:0}
+.look-dialog label{position:relative}
+.look-themes{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:6px}
+.look-themes label{align-items:flex-start;padding:9px 11px}.look-themes small{display:block;margin:2px 0 0;color:var(--muted);font-size:calc(12px*var(--text-scale))}
+.look-accent input[type=color]{width:64px;height:36px;padding:3px;border:1px solid var(--line2);border-radius:var(--radius);background:var(--bg);cursor:pointer}
+.look-dialog .look-warning{margin:8px 0 0;color:var(--warn)}
+.look-dialog footer{position:sticky;bottom:-22px;margin:0 -24px -22px;padding:12px 24px;background:var(--panel);border-top:1px solid var(--line)}
+
+/* names that can be hidden. What a warning says never is. */
+[data-labels=hover] .panel:not(.folded)>.panel-head>h2{opacity:0;transition:opacity .12s}
+[data-labels=hover] .panel:hover>.panel-head>h2,[data-labels=hover] .panel:focus-within>.panel-head>h2{opacity:1}
+[data-labels=hidden] .panel:not(.folded,[data-panel=attention])>.panel-head>h2,[data-labels=hidden] body>header .bar-button>span,[data-labels=hidden] #viewAbout{position:absolute;width:1px;height:1px;margin:0;overflow:hidden;clip-path:inset(50%)}
+[data-labels=hover] [data-panel=attention]>.panel-head>h2{opacity:1!important}
+[data-labels=hidden] .panel:not(.folded,[data-panel=attention])>.panel-head{justify-content:flex-end}
+
+/* one column on small screens: fold, hide, and move up or down */
+@media(max-width:900px){
+  .panels-grid>.panel{grid-column:1/-1}
+  .panel-tool:is(.width,.window),.panel-size{display:none!important}
+  .panels-columns>.folded>.panel-head{flex-direction:row;height:auto;padding:8px 14px}
+  .panels-columns>.folded>.panel-head>h2{writing-mode:initial;margin-right:auto!important}
+}

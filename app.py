@@ -62,6 +62,7 @@ import server_restore
 import server_upgrade_backup
 import auth
 import console_permissions
+import console_preferences
 import desk_claim
 import desk_gate
 import desk_tls
@@ -1151,6 +1152,8 @@ class Handler(BaseHTTPRequestHandler):
                                   headers={"Cache-Control": "no-store"})
             if path == "/walkthrough":
                 return self.reply(walkthrough.state(con, *self.actor[:2]), headers={"Cache-Control": "no-store"})
+            if path == "/console-preferences":
+                return self.reply(console_preferences.state(con, self.actor[0]), headers={"Cache-Control": "no-store"})
             if self.path == "/sign-in-settings":
                 if self.actor[1]!="admin": return self.send_error(403)
                 return self.reply(forms_security.settings(con), headers={"Cache-Control":"no-store"})
@@ -1238,11 +1241,11 @@ class Handler(BaseHTTPRequestHandler):
                 return audit_log.handle(self,con)
             if self.path == "/":
                 return self.reply((ROOT / "index.html").read_bytes(), "text/html; charset=utf-8")
-            if self.path in ("/theme.css", "/console.css"):
+            if self.path in ("/theme.css", "/console.css", "/panels.css"):
                 return self.reply((ROOT / self.path[1:]).read_bytes(), "text/css; charset=utf-8")
             if self.path.startswith("/fonts/") and self.path.removeprefix("/fonts/") in FONTS:
                 return self.reply((ROOT / self.path[1:]).read_bytes(), "font/woff2", headers={"Cache-Control": "private, max-age=604800"})
-            if self.path in ("/shell.js", "/dashboard.js", "/library_setup.js"):
+            if self.path in ("/shell.js", "/panels.js", "/look.js", "/dashboard.js", "/library_setup.js"):
                 return self.reply((ROOT / self.path[1:]).read_bytes(), "text/javascript")
             if self.path in ("/graph.js", "/audit.js", "/libraries.js", "/desk.js", "/formula_editor.js", "/reporting.js", "/drop.js","/tasks.js","/interchange.js","/repository.js","/drop_forms.js","/failure_flows.js","/webhooks.js","/docker_mods.js","/draftboard.js","/maintenance.js","/workshop.js","/agent_resources.js","/walkthrough.js"):
                 return self.reply((ROOT / self.path[1:]).read_bytes(), "text/javascript")
@@ -2271,6 +2274,8 @@ class Handler(BaseHTTPRequestHandler):
                                            *self.actor, self.client_address[0])
                 elif self.path == "/walkthrough":
                     walkthrough.mark(con, *self.actor[:2], obj.get("seen"))
+                elif self.path == "/console-preferences":
+                    console_preferences.save(con, self.actor[0], obj.get("part"), obj.get("value"))
                 elif self.path == "/report-schedules":
                     report_schedules.configure(con,obj)
                 elif self.path == "/media-connections":

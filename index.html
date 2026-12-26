@@ -1,9 +1,9 @@
 <!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Noctiflux</title>
-<link rel="stylesheet" href="/theme.css"><link rel="stylesheet" href="/console.css"><script src="/shell.js"></script>
+<link rel="stylesheet" href="/theme.css"><link rel="stylesheet" href="/console.css"><link rel="stylesheet" href="/panels.css"><script src="/shell.js"></script>
 <a class="skip-link" href="#content">Skip to the page</a>
 <div id="rail"><a class="rail-brand" href="#dashboard" aria-label="Noctiflux dashboard"><span>Noctiflux</span></a>
 <div class="rail-scroll"><nav aria-label="Workspace"></nav><div id="identity" role="group" aria-label="Settings"></div></div><div class="rail-foot"></div></div>
-<header></header><main id="content" tabindex="-1"><div class="page-head"><div><h1 id="viewTitle">Dashboard</h1><p id="viewAbout"></p></div></div><div id="dashboard"></div><div class="grid" id="blueprints"><section><h2>Try a blueprint on one file</h2><form id="run"><label id="fileLabel">Input file<input id="file" type="file" required></label><label id="urlLabel" hidden>Input URL<input id="sourceUrl" type="url" placeholder="https://example.org/file"></label><label>Blueprint<select id="pick"></select></label><button class="hot">Queue file</button></form></section><section><div class="row"><h2>Blueprints</h2><a class="button hot" href="/blueprints/editor#new:process">New blueprint</a><button id="restoreDefaults">Add starter blueprints</button></div><details><summary>Other ways to create one</summary><a class="button" href="/blueprints/editor#new:module">New module</a> <button id="create">Linear blueprint</button> <button id="graphCreate">Branching blueprint</button></details><label>Show<select id="flowGroup"></select></label><label hidden>Filter by tag<select id="flowTag"></select></label><div id="library"></div><label>Import a blueprint<input type="file" id="importFlow" accept=".json"></label></section></div><div id="libraries"></div><section id="queue"><div class="row manual-queue-heading"><h2>Processing queue</h2><div class="row"><button type="button" id="queueRescan" hidden>Rescan</button><button type="button" id="manualOpen" class="hot" hidden>Add jobs</button></div></div><p id="manualQueueStatus" role="status" hidden></p><p id="queueRescanStatus" role="status" hidden></p><div class="row queue-run"><button id="pause"></button><label>Local runners<input id="runners" type="number" min="0" max="100" step="1" required></label><label><input id="scanWhenPaused" type="checkbox"> Scan while paused</label></div><div id="nodeList"></div><div id="pluginAuditList"></div><div id="queueViewTabs" class="row queue-tabs" aria-label="File status" role="group">
+<header></header><main id="content" tabindex="-1"><div class="page-head"><div><h1 id="viewTitle">Dashboard</h1><p id="viewAbout"></p></div></div><div id="dashboard"></div><div class="grid" id="blueprints"><section><h2>Try a blueprint on one file</h2><form id="run"><label id="fileLabel">Input file<input id="file" type="file" required></label><label id="urlLabel" hidden>Input URL<input id="sourceUrl" type="url" placeholder="https://example.org/file"></label><label>Blueprint<select id="pick"></select></label><button class="hot">Queue file</button></form></section><section><div class="row"><h2>Blueprints</h2><a class="button hot" href="/blueprints/editor#new:process">New blueprint</a><button id="restoreDefaults">Add starter blueprints</button></div><details><summary>Other ways to create one</summary><a class="button" href="/blueprints/editor#new:module">New module</a> <button id="create">Linear blueprint</button> <button id="graphCreate">Branching blueprint</button></details><label>Show<select id="flowGroup"></select></label><label hidden>Filter by tag<select id="flowTag"></select></label><div id="library"></div><label>Import a blueprint<input type="file" id="importFlow" accept=".json"></label></section></div><div id="libraries"></div><div id="queue"><section data-panel="controls"><div class="panel-head"><h2>Processing</h2><button type="button" id="queueRescan" hidden>Rescan</button><button type="button" id="manualOpen" class="hot" hidden>Add jobs</button></div><div class="panel-body"><p id="manualQueueStatus" role="status" hidden></p><p id="queueRescanStatus" role="status" hidden></p><div class="row queue-run"><button id="pause"></button><label>Local runners<input id="runners" type="number" min="0" max="100" step="1" required></label><label><input id="scanWhenPaused" type="checkbox"> Scan while paused</label></div></div></section><section data-panel="files"><div class="panel-head"><h2>Files</h2></div><div class="panel-body"><div id="queueViewTabs" class="row queue-tabs" aria-label="File status" role="group">
   <button type="button" data-status="0" aria-pressed="true">Unprocessed <small aria-hidden="true">0</small></button>
   <button type="button" data-status="2" aria-pressed="false">Processing <small aria-hidden="true">0</small></button>
   <button type="button" data-status="1" aria-pressed="false">Processed <small aria-hidden="true">0</small></button>
@@ -43,7 +43,7 @@
     <button id="queueSearchClear" type="button">Clear filters</button></div>
   <p id="queueViewError" role="alert"></p>
 </form></details>
-<div id="queueFileActions" class="row queue-file-actions" hidden><strong id="queueFileCount" role="status"></strong><button id="queueMoveTop" type="button" disabled>Move to top</button><button id="queueMark" type="button" disabled>Mark as processed</button><button id="queueToggleForce" type="button" disabled>Toggle force processing</button><button id="queueRemove" type="button" disabled>Remove records</button><button id="queueDelete" type="button" disabled>Delete files</button></div><p id="queueFileStatus" role="status" hidden></p><div id="jobs"></div></section><section id="agentResources" hidden>
+<div id="queueFileActions" class="row queue-file-actions" hidden><strong id="queueFileCount" role="status"></strong><button id="queueMoveTop" type="button" disabled>Move to top</button><button id="queueMark" type="button" disabled>Mark as processed</button><button id="queueToggleForce" type="button" disabled>Toggle force processing</button><button id="queueRemove" type="button" disabled>Remove records</button><button id="queueDelete" type="button" disabled>Delete files</button></div><p id="queueFileStatus" role="status" hidden></p><div id="jobs"></div></div></section><section data-panel="nodes" hidden><div class="panel-head"><h2>Agents and plugins</h2></div><div class="panel-body"><div id="nodeList"></div><div id="pluginAuditList"></div></div></section></div><section id="agentResources" hidden>
   <div class="agent-resource-controls">
     <div><label for="resourceAgent">Processing agent</label><select id="resourceAgent"></select></div>
     <span id="resourceAgentState"></span>
@@ -105,9 +105,12 @@
 </form>
 </dialog>
 <dialog id="editor"><form id="builder"><h2>New blueprint</h2><label>Blueprint name<input id="nameField" maxlength="200" required></label><label>Processing steps</label><div id="steps"></div><button type="button" id="add">Add step</button><footer><button type="button" id="cancel">Cancel</button><button class="hot">Save blueprint</button></footer><p role="alert" id="formError"></p></form></dialog>
-<script src="/library_setup.js"></script><script src="/dashboard.js"></script>
+<script src="/panels.js"></script><script src="/look.js"></script><script src="/library_setup.js"></script><script src="/dashboard.js"></script>
 <script src="/graph.js"></script><script src="/libraries.js"></script><script src="/reporting.js"></script><script src="/drop_forms.js"></script><script src="/drop.js"></script><script src="/tasks.js"></script><script src="/interchange.js"></script><script src="/repository.js"></script><script src="/failure_flows.js"></script><script src="/webhooks.js"></script><script src="/audit.js"></script><script src="/formula_editor.js"></script><script src="/docker_mods.js"></script><script src="/draftboard.js"></script><script src="/maintenance.js"></script><script src="/workshop.js"></script><script src="/desk.js"></script><script src="/agent_resources.js"></script><script src="/walkthrough.js"></script><script>
 consoleShell.start()
+// Which page's panels the Layout menu arranges.
+const layouts=panelBoards.layoutMenu(()=>document.body.dataset.page)
+document.getElementById('layoutSlot').replaceWith(layouts)
 const el=id=>document.getElementById(id)
 const make=(tag,value)=>{const node=document.createElement(tag);node.textContent=value;return node}
 let ops=[], flowKey='', deskAccess={}
@@ -202,10 +205,27 @@ function navigate(){
  const entries=shown.map(([id,title])=>[id,title,'#'+id])
  if(!Array.isArray(deskAccess.permissions)||consoleArea(deskAccess,'Flows'))entries.push(['editor','Blueprint editor','/blueprints/editor'])
  consoleShell.pages(entries,active[0])
+ layouts.show()
 }
 const load=()=>refresh().catch(x=>{refresh.failed=el('error').textContent=x.message})
 // The next poll waits for this one, so a slow server is not asked again while it is still answering.
 const poll=async()=>{await load();setTimeout(poll,2000)}
+{
+ const queue=el('queue'), section=name=>queue.querySelector('[data-panel="'+name+'"]')
+ panelBoards.board({id:'queue',name:'Queue',host:queue,panels:[
+  {id:'controls',title:'Processing',element:section('controls'),w:6},{id:'files',title:'Files',element:section('files'),w:6},{id:'nodes',title:'Agents and plugins',element:section('nodes'),w:6}],
+  layouts:{Default:[{id:'controls'},{id:'files'},{id:'nodes'}],'Files first':[{id:'files'},{id:'controls',w:3},{id:'nodes',w:3}],
+   'Side by side':[{id:'files',w:4},{id:'controls',w:2},{id:'nodes',hide:true}]}})
+}
+window.addEventListener('boardready',()=>layouts.show())
+// A panel in its own window sends its links here.
+window.addEventListener('message',event=>{
+ if(event.origin!==location.origin||event.data?.noctiflux!=='open')return
+ const {address,status}=event.data
+ if(!/^(#[a-z]+|\/blueprints\/editor(#[\w:-]*)?)$/i.test(address))return
+ if(status!==undefined&&/^-?\d$/.test(status))queueViews.open(status)
+ if(address[0]==='#')location.hash=address;else location.href=address
+})
 navigate();bindAgentResources();window.addEventListener('hashchange',()=>{navigate();load()})
 document.querySelector('.skip-link').onclick=event=>{event.preventDefault();el('content').focus()}
 // Lists and charts drawn in the old theme's colors are drawn again.
