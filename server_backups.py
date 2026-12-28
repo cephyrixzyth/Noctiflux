@@ -309,12 +309,15 @@ def download(handler, data, key):
 
 
 def start(database, data):
+    import backup_copies
+
     def work():
         while True:
             changed.clear()
             try:
                 with closing(database()) as con:
-                    run(con, data)
+                    if run(con, data):
+                        backup_copies.changed.set()
             except (OSError, sqlite3.Error, ValueError) as error:
                 logging.getLogger(__name__).warning("Scheduled backup could not finish: %s", error)
             changed.wait(30)

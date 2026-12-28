@@ -55,6 +55,7 @@ import reporting
 import public_statistics
 import report_schedules
 import backup
+import backup_copies
 import server_backups
 import server_database
 import server_database_switch
@@ -176,6 +177,7 @@ def setup():
         worker_updates.setup(con)
         server_updates.setup(con)
         server_backups.setup(con)
+        backup_copies.setup(con)
         server_upgrade_backup.setup(con)
         workshop_settings.setup(con)
         public_api.setup(con)
@@ -1325,7 +1327,7 @@ class Handler(BaseHTTPRequestHandler):
                 if params.get("dashboard") == "1":
                     overview = dashboard.snapshot(con, DATA, time.time(), files=visible("Files") or visible("Log"),
                                                   libraries=visible("Libraries"), reports=visible("Reports"),
-                                                  agents=visible("Agents"))
+                                                  agents=visible("Agents"), server=self.actor[1] == "admin")
                     con.row_factory = sqlite3.Row
                 # The console asks for the rows of its current queue view; without that, every job is sent.
                 in_view, wanted = "", ()
@@ -1604,7 +1606,7 @@ class Handler(BaseHTTPRequestHandler):
         self.reply({"id": key}, code=201)
 
     def backup_details(self, con):
-        return {**server_backups.details(con, DATA), "restore": server_restore.state(DATA)}
+        return {**server_backups.details(con, DATA), "copies": backup_copies.details(con), "restore": server_restore.state(DATA)}
 
     def restore_backup(self, **archive):
         with closing(db()) as con:
@@ -1817,11 +1819,15 @@ class Handler(BaseHTTPRequestHandler):
                     return self.restore_backup(key=obj.get("id"), options=obj.get("options"))
                 with closing(db()) as con:
                     if action == "settings":
+                        copies = backup_copies.prepare(con, obj["copyFolder"], DATA) if "copyFolder" in obj else None
                         with con:
                             server_backups.configure(con, obj)
+                            if "copyFolder" in obj:
+                                backup_copies.save(con, copies)
                             audit_log.observed(con, "System", "backup-policy", "Saved", "Backup policy",
                                                *self.actor, self.client_address[0])
                         server_backups.changed.set()
+                        backup_copies.changed.set()
                     elif action == "create":
                         try:
                             record = server_backups.run(con, DATA, manual=True)
@@ -1830,6 +1836,7 @@ class Handler(BaseHTTPRequestHandler):
                         with con:
                             audit_log.observed(con, "System", record["id"], "Created", "Server backup",
                                                *self.actor, self.client_address[0])
+                        backup_copies.changed.set()
                     elif action == "delete":
                         server_backups.erase(DATA, obj.get("id"))
                         with con:
@@ -2473,6 +2480,7 @@ if __name__ == "__main__":
     agents.start_media_probe(db,DATA,wake)
     report_schedules.start(db)
     server_backups.start(db, DATA)
+    backup_copies.start(db, DATA)
     job_events.start_retention(db)
     public_statistics.start_storage_sync(db)
     detail_names = libraries.DetailNames() if external_db is not None else None

@@ -461,6 +461,7 @@ def migrate_update_channel(con, manifest, create):
 
 
 def migrate_runtime_storage(con, manifest, create, *, drop_default_index):
+    import backup_copies
     import console_preferences
     import server_upgrade_backup
     from drop_credits import GUARD_SCHEMA, GUARD_TABLE, REFUND_SCHEMA, REFUND_TRIGGER
@@ -510,6 +511,7 @@ def migrate_runtime_storage(con, manifest, create, *, drop_default_index):
                (RUNNER_BOUNDARY_TABLE, RUNNER_BOUNDARY_SCHEMA),
                (FENRUS_TABLE, FENRUS_SCHEMA),
                (console_preferences.TABLE, console_preferences.SCHEMA),
+               (backup_copies.TABLE, backup_copies.SCHEMA),
                (server_upgrade_backup.TABLE, server_upgrade_backup.SCHEMA))
     missing = [(table, schema) for table, schema in storage if table not in existing]
     triggers = {name for kind, name, _, _ in entries if kind == "trigger"}
