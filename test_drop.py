@@ -91,17 +91,6 @@ class DropHTTPTests(unittest.TestCase):
         self.assertEqual(drop.receipt_name(f"{identifier}.mp3", original, storage), "Café.mp3")
         self.assertEqual(drop.receipt_name("Explicit.mp3", original, storage), "Explicit.mp3")
 
-    def test_reference_flow_name_normalization(self):
-        for name, route in (
-            (None, ""), ("FileDrop: ", ""), ("Hello_There", "hellothere"),
-            ("FileDrop: Cre\u0301ation", "cre\u0301ation"),
-            ("File\u00adDrop: Step①²ⅧTwice", "steptwice"),
-            ("Hello‿There", "hello‿there"), ("İstanbul", "İstanbul"),
-            ("ΟΣ", "οσ"), ("𐐀Old Script", "oldscript"), ("Step٣３", "step٣３"),
-        ):
-            with self.subTest(name=name):
-                self.assertEqual(drop.drop_events.normalize(name), route)
-
     def test_reference_download_recovers_retained_failed_upload_for_owner(self):
         root = Path(self.enterContext(tempfile.TemporaryDirectory()))
 
@@ -126,7 +115,8 @@ class DropHTTPTests(unittest.TestCase):
             for email in owners:
                 self.assertTrue(drop.accounts.register(con, email, "", "FixturePassword9!"))
                 cookies.append("hf_drop=" + drop.accounts.login(con, email, "FixturePassword9!"))
-            owner, = con.execute("SELECT id FROM drop_users WHERE email=?", (owners[0],)).fetchone()
+            owner, visitor = [con.execute("SELECT id FROM drop_users WHERE email=?", (email,)).fetchone()[0]
+                              for email in owners]
             con.execute("INSERT INTO jobs VALUES(?,?,'Fixture','Queued','')", (job.hex, "Source file.txt"))
             con.execute("INSERT INTO drop_owners VALUES(?,?,0)", (job.hex, owner))
             con.execute("INSERT INTO drop_submissions(digest,job,flow_uid) VALUES(?,?,?)",
@@ -148,10 +138,9 @@ class DropHTTPTests(unittest.TestCase):
         def download(cookie):
             return get(f"/download/{job}",cookie)
 
-        def history(cookie):
-            status, _, markup = get(f"/api/rflow/{publication}/files",cookie)
-            self.assertEqual(status,200)
-            return markup
+        def history(user):
+            with closing(db()) as con:
+                return [item["name"] for items in drop.file_drop_histories(con, user, root).values() for item in items]
 
         self.assertEqual(download(cookies[0])[0], 404)
         with closing(db()) as con, con:
@@ -159,10 +148,10 @@ class DropHTTPTests(unittest.TestCase):
         self.assertEqual(download(cookies[0]),
                          (200, "attachment; filename*=UTF-8''Source%20file.txt", b"Original fixture"))
         self.assertEqual(download(cookies[1])[0], 401)
-        self.assertIn(b"Source file.txt", history(cookies[0]))
-        self.assertNotIn(b"Source file.txt", history(cookies[1]))
+        self.assertEqual(history(owner), ["Source file.txt"])
+        self.assertEqual(history(visitor), [])
         snapshot.unlink()
-        self.assertNotIn(b"Source file.txt", history(cookies[0]))
+        self.assertEqual(history(owner), [])
         self.assertEqual(download(cookies[0])[0], 404)
 
         storage_id = uuid4()
@@ -238,25 +227,22 @@ class DropHTTPTests(unittest.TestCase):
 
         def history(mode):
             drop.publish(con, {"action":"preview-mode", "flow":1, "mode":mode})
-            return {job["id"]:job for job in drop.flow_history(con,"fixture-owner",1,root)}
+            return {job["id"]:job for job in drop.file_drop_histories(con,"fixture-owner",root)[1,publication]}
 
         images = history(1)
         self.assertEqual(images[resize]["mime_type"], "image/png")
         self.assertEqual(images[document]["mime_type"], "text/plain")
-        self.assertIn(f'src="/my-image/{resize}"', drop.drop_events.row(images[resize]))
-        self.assertNotIn(f'src="/my-image/{document}"', drop.drop_events.row(images[document]))
-        self.assertIn(f'href="/download/{document}"', drop.drop_events.row(images[document]))
-        self.assertIn("Preview unavailable", drop.drop_events.row(images[document]))
+        self.assertTrue(images[resize]["image_available"])
+        self.assertFalse(images[document]["image_available"])
+        self.assertTrue(images[document]["output_available"])
         thumbnails = history(2)
         self.assertNotIn(expired, thumbnails)
         self.assertEqual(len(thumbnails), 10)
         self.assertNotIn(older[0], thumbnails)
         self.assertIn(older[1], thumbnails)
         self.assertTrue(thumbnails[resize]["thumbnail_available"])
-        self.assertIn(f'src="/thumbnail/{resize}"', drop.drop_events.row(thumbnails[resize]))
         self.assertFalse(thumbnails[failed]["thumbnail_available"])
-        self.assertNotIn("<img", drop.drop_events.row(thumbnails[failed]))
-        self.assertNotIn("<img", drop.drop_events.row(history(0)[resize]))
+        self.assertNotIn("thumbnail_available", history(0)[resize])
 
     @unittest.skipUnless(drop.drop_multipart.AVAILABLE, "Requires the FileDrop multipart parser")
     def test_signed_upload_field_rejections_preserve_native_response_types(self):
@@ -353,7 +339,7 @@ class DropHTTPTests(unittest.TestCase):
             drop.drop_multipart.read_form(
                 ShortReads(content+ending), len(content+ending), mime, sink, len(payload)-1)
 
-    def test_named_events_reach_different_flows_of_one_account(self):
+    def test_live_stream_follows_each_page_and_stays_with_its_account(self):
         data = Path(self.enterContext(tempfile.TemporaryDirectory()))
         self.enterContext(patch("drop_accounts.urlopen", side_effect=OSError))
 
@@ -365,15 +351,12 @@ class DropHTTPTests(unittest.TestCase):
                 CREATE TABLE flows(id INTEGER PRIMARY KEY,name TEXT,steps TEXT);
                 CREATE TABLE jobs(id TEXT PRIMARY KEY,name,flow,status,result);
                 CREATE TABLE report_jobs(job TEXT PRIMARY KEY,input_bytes,output_bytes,finished);
-                INSERT INTO flows VALUES(1,'FileDrop: First Flow','[]'),(2,'Second Flow','[]'),(3,'Unwatched','[]');
+                INSERT INTO flows VALUES(1,'FileDrop: First Flow','[]'),(2,'Second Flow','[]');
             """)
             drop.setup(con)
-            for key in (1, 2, 3):
+            for key in (1, 2):
                 drop.publish(con, {"flow":key,"published":True})
-            first, second, third = [row[0] for row in con.execute("SELECT uid FROM drop_flows ORDER BY flow")]
-            con.execute("INSERT INTO flows VALUES(4,?,?)", ("FileDrop: Cre\u0301 ‿ İS ΟΣ ①", "[]"))
-            drop.publish(con, {"flow": 4, "published": True})
-            unicode_flow, = con.execute("SELECT uid FROM drop_flows WHERE flow=4").fetchone()
+            first, second = [row[0] for row in con.execute("SELECT uid FROM drop_flows ORDER BY flow")]
             con.execute("UPDATE drop_policy SET required=1,initial_tokens=5")
             cookies = []
             for email in ("event-owner@invalid.test", "event-other@invalid.test"):
@@ -420,13 +403,10 @@ class DropHTTPTests(unittest.TestCase):
         self.assertEqual(stream.readline(), b"\n")
         self.assertEqual(connect("/sse?uid="+page, cookies[1]).status, 401)
         route = "/api/rflow/"
-        html = connect(route+"first-flow/"+page, cookies[0]).read().decode()
-        self.assertIn('data-uid="'+first+'"', html)
-        self.assertIn('sse-swap="queue-'+first+'"', html)
-        unicode_slug = quote("cre\u0301‿İsοσ")
-        unicode_html = connect(route + unicode_slug + "/" + str(uuid4()), cookies[0]).read().decode()
-        self.assertIn('data-uid="' + unicode_flow + '"', unicode_html)
-        self.assertEqual(connect(route + second + "/" + page + "?view=portal", cookies[1]).status, 404)
+        self.assertEqual(connect(route + first + "/files", cookies[0]).status, 400)
+        self.assertEqual(connect(route + "first-flow/" + page, cookies[0]).status, 404)
+        self.assertEqual(connect(route + first + "/" + str(uuid4()), cookies[0]).status, 404)
+        self.assertEqual(connect(route + second + "/" + page, cookies[1]).status, 404)
         other_page, foreign_page = str(uuid4()), str(uuid4())
         sibling = connect("/sse?uid=" + other_page, other_session)
         foreign = connect("/sse?uid=" + foreign_page, cookies[1])
@@ -434,8 +414,16 @@ class DropHTTPTests(unittest.TestCase):
             self.assertEqual(response.status, 200)
             self.assertEqual(response.readline(), b": keep-alive\n")
             self.assertEqual(response.readline(), b"\n")
-        self.assertEqual(connect(route + "second-flow/" + other_page, other_session).status, 200)
-        self.assertEqual(connect(route + "first-flow/" + foreign_page, cookies[1]).status, 200)
+        for uid, target, cookie in ((first, page, cookies[0]), (second, other_page, other_session),
+                                    (first, foreign_page, cookies[1])):
+            self.assertEqual(connect(route + uid + "/" + target, cookie).status, 204)
+
+        def state(response, **options):
+            return json.loads(event(response, "flow-state", **options))
+
+        self.assertEqual(state(stream), {"flow": 1, "history": [], "price": 0})
+        self.assertEqual(state(sibling), {"flow": 2, "history": [], "price": 0})
+        self.assertEqual(state(foreign), {"flow": 1, "history": [], "price": 0})
 
         job = uuid4().hex
         (data / job).mkdir()
@@ -445,65 +433,99 @@ class DropHTTPTests(unittest.TestCase):
             con.execute("INSERT INTO jobs VALUES(?,'<video>.txt','First','Queued','')", (job,))
             con.execute("INSERT INTO drop_owners VALUES(?,?,2)", (job,owner))
             con.execute("INSERT INTO drop_submissions(digest,job,flow_uid) VALUES('fixture',?,?)", (job,first))
-        for response in (stream, sibling):
-            self.assertEqual(event(response, "token-count"), "3")
-            queue = event(response, "queue-" + first)
-            self.assertIn("&lt;video&gt;.txt", queue)
-            self.assertNotIn("<video>", queue)
-        self.assertNotIn(job, connect(route+first+"/files", cookies[1]).read().decode())
+        self.assertEqual(event(stream, "token-count"), "3")
+        self.assertEqual([(item["id"], item["name"], item["status"]) for item in state(stream)["history"]],
+                         [(job, "<video>.txt", "Queued")])
+        # The other tab shows another blueprint, so only the balance changes there.
+        self.assertEqual(event(sibling, "token-count", exclude=("flow-state",)), "3")
 
         with closing(db()) as con, con:
             con.execute("UPDATE jobs SET status='Failed' WHERE id=?", (job,))
-        for response in (stream, sibling):
-            self.assertEqual(event(response, "token-count"), "5")
-            self.assertNotIn(job, event(response, "queue-" + first))
-            self.assertIn(job, event(response, "processed-" + first))
+        self.assertEqual(event(stream, "token-count"), "5")
+        self.assertEqual([item["status"] for item in state(stream)["history"]], ["Failed"])
+        self.assertEqual(event(sibling, "token-count", exclude=("flow-state",)), "5")
+        self.assertEqual(connect(route + first + "/" + other_page, other_session).status, 204)
+        self.assertEqual([item["id"] for item in state(sibling)["history"]], [job])
 
-        unwatched = uuid4().hex
         with closing(db()) as con, con:
-            con.execute("DELETE FROM drop_submissions WHERE job=?", (job,))
-            con.execute("INSERT INTO jobs VALUES(?,'unwatched.txt','Unwatched','Queued','')", (unwatched,))
-            con.execute("INSERT INTO drop_owners VALUES(?,?,0)", (unwatched, owner))
-            con.execute("INSERT INTO drop_submissions(digest,job,flow_uid) VALUES('unwatched',?,?)", (unwatched, third))
             con.execute("UPDATE drop_users SET tokens=7 WHERE email='event-other@invalid.test'")
-        self.assertNotIn(job, event(stream, "files"))
-        self.assertIn(unwatched, event(stream, "queue-" + third))
-        self.assertIn(unwatched, event(sibling, "queue-" + third, exclude=("files",)))
-        self.assertEqual(event(foreign, "token-count", exclude=("queue-" + first, "processed-" + first,
-                                                                 "queue-" + third, "files")), "7")
-
-        self.assertEqual(connect(route+"second-flow/"+page, cookies[0]).status, 200)
-        next_job = uuid4().hex
-        with closing(db()) as con, con:
-            con.execute("INSERT INTO jobs VALUES(?,'second.txt','Second','Queued','')", (next_job,))
-            con.execute("INSERT INTO drop_owners VALUES(?,?,0)", (next_job,owner))
-            con.execute("INSERT INTO drop_submissions(digest,job,flow_uid) VALUES('next',?,?)", (next_job,second))
-        self.assertIn(next_job, event(stream, "queue-"+second))
-        fast_job = uuid4().hex
-        with closing(db()) as con, con:
-            con.execute("INSERT INTO jobs VALUES(?,'fast.txt','Unwatched','Queued','')", (fast_job,))
-            con.execute("INSERT INTO drop_owners VALUES(?,?,0)", (fast_job,owner))
-            con.execute("INSERT INTO drop_submissions(digest,job,flow_uid) VALUES('fast',?,?)", (fast_job,third))
-            con.execute("UPDATE jobs SET status='Running' WHERE id=?", (fast_job,))
-            con.execute("UPDATE jobs SET status='Complete' WHERE id=?", (fast_job,))
-        for response in (stream, sibling):
-            queued = event(response, "queue-" + third, exclude=("processed-" + third,))
-            self.assertRegex(queued, f'data-job="{fast_job}"[^<]*><strong>fast.txt</strong> · Queued')
-            running = event(response, "queue-" + third, exclude=("processed-" + third,))
-            self.assertRegex(running, f'data-job="{fast_job}"[^<]*><strong>fast.txt</strong> · Running')
-            self.assertNotIn(fast_job, event(response, "queue-" + third, exclude=("processed-" + third,)))
-            self.assertIn(fast_job, event(response, "processed-" + third))
-
-        with closing(db()) as con, con:
-            con.execute("UPDATE jobs SET status='Queued' WHERE id=?", (fast_job,))
-            con.rollback()
-            self.assertEqual(con.execute("SELECT status FROM drop_status_events WHERE job=? ORDER BY rowid",
-                                         (fast_job,)).fetchall(), [("Queued",), ("Running",), ("Complete",)])
+        self.assertEqual(event(foreign, "token-count", exclude=("flow-state",)), "7")
 
         with closing(db()) as con, con:
             con.execute("DELETE FROM drop_sessions WHERE user=?", (owner,))
         self.assertEqual(event(stream, "signout"), "{}")
         self.assertEqual(event(sibling, "signout"), "{}")
+
+    def test_visitors_without_an_account_are_limited_per_address(self):
+        import drop_limits
+
+        clock = self.enterContext(patch.object(drop_limits.time, "monotonic", return_value=1000.0))
+        visitors = drop_limits.Visitors(2)
+        self.assertEqual([visitors.admit("203.0.113.9") for _ in range(3)], [0, 0, 3600])
+        self.assertEqual(visitors.admit("::ffff:203.0.113.9"), 3600)
+        self.assertEqual(visitors.admit("203.0.113.10"), 0)
+        clock.return_value += 3599.5
+        self.assertEqual(visitors.admit("203.0.113.9"), 1)
+        clock.return_value += 1
+        self.assertEqual(visitors.admit("203.0.113.9"), 0)
+        self.assertEqual([visitors.admit("2001:db8:1:2::" + end) for end in ("1", "2", "3")][-1], 3600)
+        self.assertEqual(visitors.admit("2001:db8:1:3::1"), 0)
+        self.assertEqual([drop_limits.Visitors(0).admit("203.0.113.9") for _ in range(9)], [0] * 9)
+        with patch.object(drop_limits, "TRACKED", 3):
+            for last in range(9):
+                visitors.admit(f"198.51.100.{last}")
+            self.assertEqual(len(visitors._seen), 3)
+        self.assertEqual([drop_limits.read(text) for text in (None, "", "0", "25")], [100, 100, 0, 25])
+        for text in ("-1", "many", "1.5"):
+            with self.assertRaisesRegex(ValueError, "NOCTIFLUX_DROP_HOURLY_LIMIT"):
+                drop_limits.read(text)
+
+    def test_raw_uploads_without_an_account_stop_at_the_hourly_limit(self):
+        self.enterContext(patch("drop_limits.HOURLY", 2))
+        self.enterContext(patch("drop_accounts.urlopen", side_effect=OSError))
+        data = Path(self.enterContext(tempfile.TemporaryDirectory()))
+
+        def db():
+            return sqlite3.connect(data / "queue.sqlite", timeout=5)
+
+        with closing(db()) as con, con:
+            con.executescript("""
+                CREATE TABLE flows(id INTEGER PRIMARY KEY,name TEXT,steps TEXT);
+                CREATE TABLE jobs(id TEXT PRIMARY KEY,name,flow,steps,status,stage,result);
+                INSERT INTO flows VALUES(1,'Compress','["Gzip compress"]');
+            """)
+            drop.setup(con)
+            drop.publish(con, {"flow": 1, "published": True})
+            drop.publish(con, {"action": "upload-limits", "flow": 1, "extensions": ["txt", "bin"], "max_bytes": None})
+            con.execute("UPDATE drop_policy SET required=1")
+            drop.accounts.register(con, "member@invalid.test", "", "FixturePassword9!")
+            member = drop.accounts.login(con, "member@invalid.test", "FixturePassword9!")
+            con.execute("UPDATE drop_policy SET required=0")
+        server = self.enterContext(ThreadingHTTPServer(("127.0.0.1", 0), drop.handler(db, data, threading.Event())))
+        threading.Thread(target=server.serve_forever, daemon=True).start()
+        self.addCleanup(server.shutdown)
+
+        def submit(name, body=b"fixture", **headers):
+            with closing(http.client.HTTPConnection("127.0.0.1", server.server_port, timeout=5)) as client:
+                client.request("POST", "/submit", body, {"Content-Type": "application/octet-stream", "X-Flow": "1",
+                                                         "X-Filename": name, **headers})
+                response = client.getresponse()
+                return response.status, response.getheader("Retry-After"), json.loads(response.read())
+
+        # A file that the blueprint does not take is turned away without using up a submission.
+        self.assertEqual(submit("picture.jpg")[0], 400)
+        self.assertEqual([submit("note.txt")[0] for _ in range(2)], [201, 201])
+        # The sender still gets the answer while most of a large file is on its way.
+        for body in (b"fixture", bytes(4 * 1024 * 1024)):
+            self.assertEqual(submit("large.bin", body), (429, "3600", {
+                "error": "Too many files from this address. Try again in 60 minutes."}))
+        # Another address in a header is not believed without a trusted proxy.
+        self.assertEqual(submit("note.txt", **{"X-Forwarded-For": "203.0.113.9"})[0], 429)
+        with patch("desk_gate.RELAYS", drop.desk_gate.read_relays("127.0.0.1")):
+            self.assertEqual(submit("note.txt", **{"X-Forwarded-For": "203.0.113.9"})[0], 201)
+        self.assertEqual([submit("note.txt", Cookie="hf_drop=" + member)[0] for _ in range(3)], [201] * 3)
+        with closing(db()) as con:
+            self.assertEqual(con.execute("SELECT count(*) FROM jobs").fetchone(), (6,))
 
     def test_seven_day_file_retention_is_confined_to_owned_terminal_jobs(self):
         now = datetime(2025, 2, 20, 9).timestamp()
@@ -707,7 +729,7 @@ class DropHTTPTests(unittest.TestCase):
         self.assertIsNotNone(json.loads(request("GET","/account",cookie=renewed)[2])["user"])
         job = str(uuid4())
         for path in ("/", "/register", "/api/home", "/api/home?view=portal", "/api/files",
-                     f"/api/rflow/{job}/files", f"/download/{job}", f"/thumbnail/{job}", f"/sse?uid={job}"):
+                     f"/api/rflow/{job}/{job}", f"/download/{job}", f"/thumbnail/{job}", f"/sse?uid={job}"):
             with self.subTest(path=path):
                 code, redirect, body = request("GET", path, cookie=initial)
                 self.assertEqual((code, redirect["Location"], body), (302, "/login", b""))
@@ -844,10 +866,6 @@ class DropHTTPTests(unittest.TestCase):
         encoded = json.dumps(compiled)
         fields = drop_fields.schema(doc)
         format_id, quality_id = (field["variable"] for field in fields)
-        form = drop.drop_multipart.upload_form(str(uuid4()), "fixture-proof", fields)
-        self.assertIn(f'<input type="radio" name="field_{format_id}" value="WebP" checked>', form)
-        self.assertIn(f'<input type="range" name="field_{quality_id}" value="70" min="1" max="100">', form)
-        self.assertIn(f'data-condition="{format_id}" data-condition-value="/(jpeg|webp)/"', form)
         with self.assertRaisesRegex(ValueError,"Unknown FileDrop field"):
             drop_fields.validate(fields,{format_id:"Png",quality_id:70,"arbitrary":1})
         with self.assertRaisesRegex(ValueError,"allowed range"):

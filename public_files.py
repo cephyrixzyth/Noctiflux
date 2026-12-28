@@ -5,14 +5,9 @@ import re
 import sqlite3
 import stat
 import time
-from contextlib import ExitStack, contextmanager
-from datetime import datetime, timedelta, timezone
-from functools import lru_cache
-from itertools import groupby
-from operator import itemgetter
+from contextlib import ExitStack
+from datetime import datetime, timezone
 from pathlib import Path
-from random import shuffle
-from typing import NamedTuple
 from urllib.parse import quote
 from uuid import UUID
 
@@ -24,17 +19,14 @@ import job_records
 import job_lifecycle
 import libraries
 import library_inputs
-from native_collation import culture_contains, invariant_lower, invariant_sort_key
 import native_files
 import native_job_logs
 import job_events
 import public_metadata
-import public_statistics
 import queue_controls
 import reporting
 import reprocess
 import server_formulas
-import task_scripts
 
 
 STATUS = {"unprocessed": 0, "processed": 1, "processing": 2, "processingfailed": 4,
@@ -44,7 +36,6 @@ SORT = {1: "original_size ASC", 2: "original_size DESC", 3: "savings ASC",
 MANUAL_PATH_SOURCE = "(s.job IS NOT NULL AND q.job_id IS NULL)"
 MIN_DATE = "0001-01-01T00:00:00"
 EPOCH_DATE = "1970-01-01T00:00:00Z"
-SIGNED_LIST_STATUS = "CASE WHEN external_queued_claim=1 THEN 0 ELSE signed_status END"
 TICKS_PER_SECOND = 10_000_000
 LOCAL_AGENT = "Built-in Worker"
 SOURCE_CREATION_NS = """COALESCE(json_extract(s.source_times,'$.created_ns'),
@@ -53,8 +44,8 @@ FILE_DETECTION_TIME = "COALESCE(detection.detected,r.queued)"
 
 FILE_ROWS_TEMPLATE = """
 WITH facts AS (
-    SELECT j.rowid AS seq, {heap_position} AS heap_position, j.id, j.name, j.flow AS flow_name,
-           {native_queue_rules} AS native_queue_rules, '{worker_clock_provider}' AS worker_clock_provider,
+    SELECT j.rowid AS seq, j.id, j.name, j.flow AS flow_name,
+           {native_queue_rules} AS native_queue_rules,
            j.result, j.stage, j.status AS job_status,
            r.queued, r.started, r.finished, r.agent, COALESCE(folder_reason.reason, j.stage) AS failure_reason,
            {detection_time} AS detected, {detection_ticks} AS detection_ticks,
@@ -64,9 +55,6 @@ WITH facts AS (
                 ELSE COALESCE(r.input_bytes, (SELECT bytes FROM original_size_overrides WHERE job=j.id), {snapshot_size})
            END AS original_size,
            COALESCE(missing.bytes, r.output_bytes, 0) AS final_size,
-           COALESCE(CAST(json_extract(c.signed_status_metadata,'$.finalSize') AS BIGINT),
-                    missing.bytes,r.output_bytes,0) AS signed_final_size,
-           c.signed_status_metadata, c.signed_workflow_metadata, c.signed_worker_clock, c.signed_reprocess_worker_clock,
            CASE WHEN r.output_bytes IS NOT NULL AND (
                      json_extract(j.steps,'$.assignedFailure') IS NOT NULL OR lp.path=s.path)
                 THEN 1 ELSE 0 END AS retained_source_output,
@@ -80,17 +68,11 @@ WITH facts AS (
            COALESCE(f.uid,json_extract(j.steps,'$.blueprint.id'), {child_flow},
                     json_extract(j.steps,'$.formulaDocument.Uid')) AS flow_uid,
            {agent_identity} AS agent_uid, v.config AS custom_variables,
-           {queue_override} AS status_override, c.signed_queue_status, c.signed_detail_forced,
-           c.signed_filedrop_hold_cache,
+           c.status_override,
            COALESCE(c.forced,0) AS forced, COALESCE(c.queue_order,0) AS queue_order,
            CASE WHEN j.status='Running' THEN c.running_status_override
                 WHEN j.status='Failed' AND EXISTS ({active_default_handler}) THEN 2 END AS active_status,
-           CASE WHEN {native_queue_rules}=1 AND j.status='Running'
-                     AND (c.running_status_override IS NULL OR c.running_status_override IN (-3,4))
-                THEN NULL
-           END AS external_lease_transport,
            COALESCE(c.processing_order,0) AS processing_order,
-           COALESCE(c.processing_order,CASE WHEN q.job_id IS NOT NULL THEN -1 ELSE 0 END) AS signed_file_order,
            l.id AS queue_library_id, COALESCE(l.library_priority,0) AS library_priority,
            COALESCE(c.priority,0)+COALESCE(l.library_priority,0) AS queue_priority,
            l.enabled AS watched_library_enabled,
@@ -109,7 +91,7 @@ WITH facts AS (
              WHEN j.status='Complete' THEN 1
              WHEN j.status IN ('Running','Stopping') THEN 2
              WHEN j.status IN ('Failed','Cancelled') THEN 4
-             ELSE COALESCE({queue_override},0)
+             ELSE COALESCE(c.status_override,0)
            END AS stored_status,
            CASE WHEN h.ready>? THEN 1 ELSE 0 END AS hold_active,
            CASE WHEN l.id IS NOT NULL AND {inactive} THEN 1 ELSE 0 END AS library_outside_schedule
@@ -142,8 +124,6 @@ WITH facts AS (
 ), file_states AS (
     SELECT *, CASE WHEN unmanaged_source=1 OR filedrop OR watched_library_enabled=0
                    THEN 1 ELSE 0 END AS disabled_library,
-           CASE WHEN external_lease_transport='polling' AND COALESCE(active_status,0)<>4
-                THEN 1 ELSE 0 END AS external_queued_claim,
            CASE WHEN stored_status<>0 OR status_override IS NOT NULL THEN stored_status
                    WHEN hold_active=1 THEN -3
                    WHEN forced=0 AND watched_library_enabled=0 THEN -2
@@ -183,11 +163,8 @@ def file_time_columns(seconds, fraction):
 
 FILE_ROWS = FILE_ROWS_TEMPLATE.format(
     manual_path_source=MANUAL_PATH_SOURCE,
-    heap_position="j.rowid",
     active_default_handler=ACTIVE_DEFAULT_HANDLER,
     native_queue_rules=0,
-    worker_clock_provider="sqlite",
-    queue_override="c.status_override",
     folder_original_size=reporting.FOLDER_ORIGINAL_SIZE_SQL,
     snapshot_size="snapshot_bytes(j.id)",
     child_flow="""json_extract(j.steps,'$.definitions."'||json_extract(j.steps,'$.root')||'".blueprint.id')""",
@@ -201,15 +178,11 @@ FILE_ROWS = FILE_ROWS_TEMPLATE.format(
 )
 
 SQLITE_FILE_ID_ROWS = FILE_ROWS.replace("snapshot_bytes(j.id)", "0")
-PERSISTED_QUEUE_OVERRIDE = "CASE WHEN c.signed_queue_status IS NULL THEN c.status_override END"
 
 POSTGRES_FILE_ROWS = FILE_ROWS_TEMPLATE.format(
     manual_path_source=MANUAL_PATH_SOURCE,
-    heap_position="j.ctid",
     active_default_handler=ACTIVE_DEFAULT_HANDLER,
     native_queue_rules=1,
-    worker_clock_provider="postgres",
-    queue_override=PERSISTED_QUEUE_OVERRIDE,
     folder_original_size=reporting.FOLDER_ORIGINAL_SIZE_SQL,
     snapshot_size="(?::jsonb ->> j.id)::bigint",
     child_flow="(j.steps::json #>> ARRAY['definitions',j.steps::json ->> 'root','blueprint','id'])",
@@ -374,61 +347,13 @@ def date_ticks(value):
     return second * TICKS_PER_SECOND + int(fraction[:7].ljust(7, "0"))
 
 
-class WorkerClock(NamedTuple):
-    started: str | None = None
-    finished: str | None = None
-    storage: str | None = None
-
-
-def clock_precision(value, storage):
-    if not value or storage is None:
-        return value
-    if storage == "postgres":
-        return value[:23]
-    return value[:19]
-
-
-def signed_worker_clock(row, *, previous=False, persisted=False):
-    value = row["signed_reprocess_worker_clock" if previous else "signed_worker_clock"]
-    if not value:
-        return WorkerClock()
-    clock = json.loads(value)
-    started, finished = clock.get("started"), clock.get("finished")
-    if not started or not finished:
-        return WorkerClock()
-    provider = row["worker_clock_provider"]
-    live = clock.get("generation") == queue_controls.SIGNED_WORKER_CLOCK_GENERATION
-    external = provider == "postgres"
-    if live and not (persisted and external):
-        return WorkerClock(started, clock.get("published") or finished)
-    storage = provider if external or provider == "sqlite" else None
-    return WorkerClock(clock_precision(started, storage), clock_precision(finished, storage), storage)
-
-
-def external_claim_clock(row, started, finished, previous):
-    if row["external_lease_transport"] == "polling":
-        return previous.started, previous.finished
-    provider = row["worker_clock_provider"]
-    return clock_precision(started, provider), clock_precision(finished, provider)
-
-
-def failed_edit_duration(started, finished):
-    if started and finished and started[:4] >= "2000" and finished[:4] >= "2000":
-        return timespan(date_ticks(finished) - date_ticks(started))
-    return timespan(0)
-
-
-def processing_time(row, *, signed=False, clock=WorkerClock()):
-    retained = signed and row["signed_status_metadata"]
-    started = clock.started or row["started"] or (row["previous_started"] if retained else None)
-    if not started:
+def processing_time(row):
+    if not row["started"]:
         return timespan(0)
-    status = reported_status(row, signed=True) if retained or signed and awaiting_failure_handler(row) else row["status"]
-    if status == 2:
-        return timespan(max(0, time.time_ns() // 100 - date_ticks(started)))
-    finished = clock.finished or row["finished"] or (row["previous_finished"] if retained else None)
-    if finished and (status in (1, 4) or retained and status < 0):
-        return timespan(max(0, date_ticks(finished) - date_ticks(started)))
+    if row["status"] == 2:
+        return timespan(max(0, time.time_ns() // 100 - date_ticks(row["started"])))
+    if row["finished"] and row["status"] in (1, 4):
+        return timespan(max(0, date_ticks(row["finished"]) - date_ticks(row["started"])))
     return timespan(0)
 
 
@@ -464,22 +389,9 @@ def output_path(con, row, data):
     return str(staged) if staged.is_file() else None
 
 
-def signed_output_path(con, row, data):
-    if awaiting_failure_handler(row):
-        return None
-    if stored := row["signed_status_metadata"]:
-        return json.loads(stored)["outputPath"]
-    path = output_path(con, row, data)
-    if path is None and (downloads_watched_source(row)
-                         or (row["job_status"] == "Complete" and row["reported_missing_path"] == "")):
-        return ""
-    return path
-
-
 def downloads_watched_source(row):
     return (row["job_status"] in ("Queued", "Failed") and row["queue_library_id"] is not None
-            and not row["folder_source"] and not row["filedrop"]
-            and row["delivered_path"] in (None, row["source"]) and not row["signed_status_metadata"])
+            and not row["folder_source"] and not row["filedrop"] and row["delivered_path"] in (None, row["source"]))
 
 
 def reported_source_path(con, row, data):
@@ -488,44 +400,13 @@ def reported_source_path(con, row, data):
     return row["source"]
 
 
-def captured_status_metadata(con, data, key):
-    """Capture signed metadata before changing a file's processing state."""
-    row = file_row(con, key)
-    if row["signed_status_metadata"]:
-        snapshot = json.loads(row["signed_status_metadata"])
-        return snapshot, queue_controls.populated_workflow_metadata(snapshot)
-    if row["job_status"] not in ("Complete", "Failed"):
-        return None, None
-    detail = job_records.details(con, data, key)
-    fields = workflow_metadata(detail, row, signed=True)
-    snapshot = None
-    if row["job_status"] == "Complete" and row["started"] and row["finished"]:
-        snapshot = {"outputPath": output_path(con, row, data), "finalSize": row["final_size"],
-                    "dateModified": row["finished"], **fields}
-    return snapshot, queue_controls.populated_workflow_metadata(fields)
-
-
-def save_status_metadata(con, key, snapshot, workflow):
-    if not snapshot and not workflow:
-        return
-    values = tuple(json.dumps(value) if value else None for value in (snapshot, workflow))
-    con.execute("""INSERT INTO job_controls(job,signed_status_metadata,signed_workflow_metadata) VALUES(?,?,?)
-        ON CONFLICT(job) DO UPDATE SET signed_status_metadata=excluded.signed_status_metadata,
-            signed_workflow_metadata=COALESCE(excluded.signed_workflow_metadata,job_controls.signed_workflow_metadata)""",
-                (key, *values))
-
-
 def agent_name(row):
     return LOCAL_AGENT if row["agent"] == "Local" else row["agent"]
 
 
-def reported_status(row, *, signed=False):
-    if signed and row["active_status"] is not None:
-        return row["active_status"]
+def reported_status(row):
     if row["workflow_reprocess"] is not None and row["status"] in (-3, -2, -1, 0):
         return 1 if row["workflow_reprocess"] else 0
-    if signed and row["native_queue_rules"] and row["stored_status"] == 0 and row["hold_active"]:
-        return 0
     if row["status_override"] is None:
         if row["status"] == -1 or (row["status"] in (-3, -2) and row["library_options"] is not None):
             return 0  # The watched library affects current eligibility, while the stored status stays unprocessed.
@@ -536,18 +417,16 @@ def awaiting_failure_handler(row):
     return row["active_status"] == 2 and row["job_status"] == "Failed"
 
 
-def reported_failure_reason(row, *, signed=False):
-    if signed and awaiting_failure_handler(row):
-        return ""
+def reported_failure_reason(row):
     if row["status"] == 4:
         reason = row["failure_reason"]
         if row["job_status"] == "Cancelled" and row["started"] and row["agent"] == "Local":
             if reason and reason.startswith("Unexpected exit code: "):
                 return reason
             return queue_controls.CANCELLATION_REASON
-        return "" if signed and reason in (None, queue_controls.STATUS_EDIT_STAGE) else reason
+        return reason
     drop_retry = row["previous_drop_output"] is not None or (row["filedrop"] and row["previous_finished"] is not None)
-    if signed or row["status"] == 1 or (row["status"] == 0 and drop_retry):
+    if row["status"] == 1 or (row["status"] == 0 and drop_retry):
         return ""
 
 
@@ -571,109 +450,50 @@ def projected_final_metadata(detail):
     return metadata
 
 
-def workflow_metadata(detail, row, *, signed):
-    current = {"originalMetadata": detail.get("original_metadata"), "finalMetadata": projected_final_metadata(detail)}
-    if signed and row["signed_workflow_metadata"]:
-        for field, value in json.loads(row["signed_workflow_metadata"]).items():
-            if not current[field]:
-                current[field] = value
-    return current
-
-
-def full(con, row, data, *, signed=False, library_name=None, cached_detail=False, queue_list=False,
-         projected_rank=None):
+def full(con, row, data):
     key = row["id"]
     detail = job_records.details(con, data, key)
     dates = libraries.source_times(con, key, data / key / "input") or {}
     name = agent_name(row)
-    additional = detail.get("extra")
-    queued_reprocess = row["status"] == 0 and bool(row["signed_reprocess_worker_clock"])
-    clock = signed_worker_clock(row, persisted=queued_reprocess) if signed else WorkerClock()
-    previous_clock = signed_worker_clock(row, previous=True, persisted=True) if signed else WorkerClock()
-    started = clock.started or row["started"] or row["previous_started"]
-    retained_end = previous_clock.finished if not clock.finished and not row["finished"] else None
-    ended = clock.finished or row["finished"] or retained_end or row["previous_finished"]
-    processing_start = database_date(started, without_zone=clock.storage == "sqlite") if started else EPOCH_DATE
-    bare_end = clock.storage == "sqlite" or bool(retained_end and previous_clock.storage == "sqlite")
-    processing_end = database_date(ended, without_zone=bare_end) if ended else EPOCH_DATE
-    date_storage = clock.storage or previous_clock.storage
-    queued_claim = queue_list and row["external_queued_claim"]
-    if queue_list and row["external_lease_transport"] is not None:
-        date_storage = row["worker_clock_provider"]
-        started, ended = external_claim_clock(row, started, ended, previous_clock)
-        processing_start = database_date(started) if started else EPOCH_DATE
-        processing_end = database_date(ended) if ended else EPOCH_DATE
-    if signed and row["active_status"] == 4:
-        duration = failed_edit_duration(started, ended)
-    else:
-        duration = timespan(0) if queued_claim else processing_time(row, signed=signed, clock=clock)
-    if library_name is None:
-        library_name = row["library_name"]
+    started = row["started"] or row["previous_started"]
+    ended = row["finished"] or row["previous_finished"]
     hold_until = timestamp_date(row["ready"])
     if row["workflow_reprocess"] and row["ready"] == 0:
         hold_until = EPOCH_DATE
-    if signed and row["filedrop"]:
-        use_cache = cached_detail or getattr(con, "data", None) is None
-        if use_cache and row["signed_filedrop_hold_cache"]:
-            hold_until = EPOCH_DATE.removesuffix("Z")
-        elif not row["ready"] or row["ready"] == 1 and cached_detail:
-            hold_until = EPOCH_DATE
-    rank = row["signed_file_order" if signed else "processing_order"]
-    if projected_rank is not None:
-        rank = projected_rank
-    result = dict(
+    flags = int(bool(row["forced"]))
+    return dict(
         uid=str(UUID(key)), name=reported_source_path(con, row, data),
         relativePath="" if row["manual_path_source"] else row["relative"],
-        outputPath=signed_output_path(con, row, data) if signed else output_path(con, row, data),
-        failureReason=reported_failure_reason(row, signed=signed),
+        outputPath=output_path(con, row, data),
+        failureReason=reported_failure_reason(row),
         flow=reference(row["flow_uid"], row["flow_name"], "Flow"), flowUid=row["flow_uid"], flowName=row["flow_name"],
-        library=reference(row["library_uid"], library_name, "Library"),
-        libraryUid=row["library_uid"], libraryName=library_name,
+        library=reference(row["library_uid"], row["library_name"], "Library"),
+        libraryUid=row["library_uid"], libraryName=row["library_name"],
         originalSize=detail["original_bytes"] or 0, finalSize=detail["final_bytes"] or 0,
         agent=reference(row["agent_uid"], name, "Agent"), agentUid=row["agent_uid"], agentName=name,
         workerUid=None, processOnAgentUid=row["target"],
-        processingStarted=processing_start, processingEnded=processing_end,
-        status=0 if queued_claim else reported_status(row, signed=signed),
-        order=rank,
+        processingStarted=database_date(started) if started else EPOCH_DATE,
+        processingEnded=database_date(ended) if ended else EPOCH_DATE,
+        status=reported_status(row),
+        order=row["processing_order"],
         noLongerExistsAfterProcessing=(row["job_status"] == "Complete" and not row["delivered_path"]
                                        and not row["reported_missing_path"]
                                        and Path(row["source"]).is_absolute()
                                        and not Path(row["source"]).exists()),
-        isDirectory=detail["is_folder"], flags=int(bool(row["forced"])),
-        processingTime=duration,
+        isDirectory=detail["is_folder"], flags=flags, isForcedProcessing=bool(flags),
+        processingTime=processing_time(row),
         holdUntil=hold_until, creationTime=ticks_date(dates.get("created_ns")),
         lastWriteTime=ticks_date(dates.get("modified_ns")), steps=detail["steps"],
         customVariables=json.loads(row["custom_variables"]) if row["custom_variables"] else None,
-        additional=additional or None,
+        additional=detail.get("extra") or None,
         tags=detail["tags"],
-        dateCreated=database_date(clock_precision(row["detected"], date_storage), without_zone=date_storage == "sqlite"),
+        dateCreated=database_date(row["detected"]),
         dateModified=database_date(row["finished"] or row["started"] or row["queued"]),
-        **workflow_metadata(detail, row, signed=signed),
+        originalMetadata=detail.get("original_metadata"), finalMetadata=projected_final_metadata(detail),
     )
-    if signed and row["signed_status_metadata"]:
-        retained = json.loads(row["signed_status_metadata"])
-        modified = row["started"] if row["job_status"] == "Running" else retained["dateModified"]
-        result.update(finalSize=retained["finalSize"], dateModified=database_date(modified))
-        for field in queue_controls.SIGNED_WORKFLOW_METADATA_FIELDS:
-            if field in retained:
-                result[field] = retained[field]
-    if cached_detail:
-        if row["signed_queue_status"] is not None and row["job_status"] == "Queued":
-            result["status"] = row["signed_queue_status"]
-        if row["signed_detail_forced"] is not None:
-            result["flags"] = row["signed_detail_forced"]
-    if signed:
-        if awaiting_failure_handler(row):
-            result.update(finalSize=0, processingEnded=EPOCH_DATE)
-        for field in queue_controls.SIGNED_WORKFLOW_METADATA_FIELDS:
-            if result[field] is None:
-                result[field] = {}
-    result["isForcedProcessing"] = bool(result["flags"] & 1) and (not signed or result["status"] == 0)
-    return result
 
 
-def select_files(con, filters, values, order, limit, *, offset=0, text=None,
-                 count=False, identities=False, match=None, input_order=None):
+def select_files(con, filters, values, order, limit, *, text=None, identities=False, match=None):
     data = getattr(con, "data", None)
     external = data is not None
     sizes = "original_size" in order or order.startswith("savings")
@@ -685,40 +505,26 @@ def select_files(con, filters, values, order, limit, *, offset=0, text=None,
         filters = [*filters, predicate]
         values = [*values, needle]
     where = " WHERE " + " AND ".join(filters) if filters else ""
-    source = " FROM files" + where
-    if input_order:
-        source = f" FROM (SELECT *{source} ORDER BY {input_order}) AS input_files"
-    tail = source + f" ORDER BY {order}"
+    tail = " FROM files" + where + f" ORDER BY {order}"
     if text and external:
         column, needle = text
         sql = f"SELECT *, {column} AS match_text" + tail
         arguments = file_query(con, sql, values, sizes=sizes, identities=identities)
         rows = []
-        matched = 0
         with con.stream(*arguments) as cursor:
             for row in cursor:
                 candidate = row["match_text"] or ""
-                if not (match(candidate, needle) if match else needle in candidate.casefold()):
-                    continue
-                matched += 1
-                if matched > offset and (limit is None or len(rows) < limit):
+                if match(candidate, needle) if match else needle in candidate.casefold():
                     rows.append(row)
-                if not count and limit is not None and len(rows) == limit:
-                    break
-        total = matched if count else None
+                    if len(rows) == limit:
+                        break
     else:
         bound = None if external else -1
-        arguments = (*values, bound if limit is None else limit, offset)
-        query = file_query(con, "SELECT *" + tail + " LIMIT ? OFFSET ?", arguments,
+        arguments = (*values, bound if limit is None else limit)
+        query = file_query(con, "SELECT *" + tail + " LIMIT ?", arguments,
                            sizes=sizes, identities=identities)
         rows = con.execute(*query).fetchall()
-        total = None
-        if count:
-            query = file_query(con, "SELECT COUNT(*) FROM files" + where, values, identities=identities)
-            total = con.execute(*query).fetchone()[0]
-    if external:
-        rows = [complete_file_row(data, dict(row)) for row in rows]
-    return rows, total
+    return [complete_file_row(data, dict(row)) for row in rows] if external else rows
 
 
 def queue_path_matches(source, term):
@@ -728,266 +534,52 @@ def queue_path_matches(source, term):
     return term in path
 
 
-def list_integer(value):
-    if value is None:
-        return None
-    try:
-        return public_statistics.integer(value, "List parameter")
-    except ValueError:
-        return None
-
-
-def list_status(raw_status, compact):
-    default = 0 if compact else None
-    if raw_status is None:
-        return default
-    name = raw_status.strip().casefold()
-    if name in STATUS:
-        return STATUS[name]
-    code = list_integer(raw_status)
-    if code is None:
-        return default
-    return code if compact or code in STATUS.values() else None
-
-
-def compact_offset(query):
-    page = list_integer(query.get("page")) or 0
-    return (page * 500 + 2**31) % 2**32 - 2**31
-
-
-def list_guid(value):
-    if value is None:
-        return None
-    try:
-        return str(guid(value.strip()))
-    except ValueError:
-        return None
-
-
-def list_text_case(value):
-    if value.isascii():
-        return value.upper()
-    mapped = []
-    for character in value:
-        uppercase = character.upper()
-        if len(uppercase) != 1:
-            uppercase = character.title()
-        if len(uppercase) != 1 or (uppercase.isascii() and not character.isascii()):
-            uppercase = character
-        mapped.append(uppercase)
-    return "".join(mapped)
-
-
-def list_text_matches(source, pattern):
-    return pattern in list_text_case(source or "")
-
-
-def queue_library_group(row):
-    library = row["queue_library_id"]
-    if library is None and not row["unmanaged_source"] and not row["filedrop"]:
-        return -row["queue_priority"], 0
-    return -row["library_priority"], library or 0
-
-
-def order_signed_queue(rows, explicit_sort):
-    ranked = sorted((row for row in rows if row["signed_file_order"] > 0),
-                    key=itemgetter("signed_file_order"))
-    waiting = sorted((row for row in rows if row["signed_file_order"] <= 0), key=queue_library_group)
-    for _, members in groupby(waiting, key=queue_library_group):
-        group = list(members)
-        options = json.loads(group[0]["library_options"] or "{}")
-        mode = options.get("processing_order", 0)
-        if mode == 1:
-            shuffle(group)
-        elif mode in (2, 3):
-            group.sort(key=lambda row: row["original_size"] or 0, reverse=mode == 3)
-        elif mode in (4, 5):
-            group.sort(key=lambda row: row["source_creation_ticks"] or 0, reverse=mode == 4)
-        elif mode == 6:
-            group.sort(key=lambda row: invariant_sort_key(row["source"]))
-        ranked.extend(group)
-    if explicit_sort in SORT:
-        field = ("original_size", "savings", "duration_ticks")[(explicit_sort - 1) // 2]
-        ranked.sort(key=lambda row: row[field] or 0, reverse=explicit_sort % 2 == 0)
-    return ranked
-
-
-def native_default_list_order():
-    mode = "CAST(json_extract(library_options,'$.processing_order') AS INTEGER)"
-    eligible = f"""EXISTS (SELECT 1 FROM files WHERE stored_status=0 AND
-                          disabled_library=0 AND library_outside_schedule=0 AND {mode}<>0)"""
-    created = "detection_ticks"
-    source_seconds = f"(CAST(source_creation_ticks AS DECIMAL(27,7)) / {TICKS_PER_SECOND})"
-    random_key = "RANDOM()"
-    return f"""
-        CASE WHEN signed_file_order>0 THEN signed_file_order ELSE 1000000000 END ASC,
-        library_priority DESC,
-        CASE WHEN {eligible} THEN
-            CASE {mode}
-                WHEN 1 THEN {random_key}
-                WHEN 2 THEN original_size
-                WHEN 3 THEN -original_size
-                WHEN 4 THEN -{source_seconds}
-                WHEN 5 THEN {source_seconds}
-            END
-        END,
-        CASE WHEN {eligible} AND {mode}=6 THEN relative END,
-        {created} ASC
-    """
-
-
-def native_signed_list_order(status, sort_code):
-    modified = "modified_ticks"
-    if status == -2:
-        return f"{modified} ASC"
-    if status == -3:
-        return f"ready ASC, {modified} ASC"
-    if status not in (1, 2, 4):
-        return None
-    started = "COALESCE(start_ticks,0)"
-    ended = "COALESCE(finish_ticks,0)"
-    fallback = "modified_ticks DESC NULLS LAST"
-    if status != 2:
-        fallback = f"GREATEST({started},{ended}) DESC, {fallback}"
-    ordering = {
-        1: "original_size ASC",
-        2: "original_size DESC",
-        3: "CASE WHEN signed_final_size>0 THEN original_size-signed_final_size ELSE 9223372036854775807 END ASC",
-        4: "CASE WHEN signed_final_size>0 THEN original_size-signed_final_size ELSE 0 END DESC",
-        5: f"{ended}-{started} ASC",
-        6: f"{ended}-{started} DESC",
-    }.get(sort_code)
-    return f"{ordering}, {fallback}" if ordering else fallback
-
-
-def native_compact_list(con, filters, values, ordering, limit, offset, name, *, status, library, identities, input_order):
-    # The signed page filters on RelativePath. The total reports matches
-    # against the stored Name, which includes the path of a manual file.
-    relative_filter, name_filter, pattern = [], [], ()
-    if name:
-        comparison = "LIKE LOWER(CAST(? AS TEXT))"
-        pattern = (f"%{name}%",)
-        relative = "CASE WHEN manual_path_source=1 THEN '' ELSE COALESCE(relative,'') END"
-        relative_filter.append(f"LOWER({relative}) {comparison}")
-        name_filter.append(f"LOWER(source) {comparison}")
-    rows, _ = select_files(con, [*filters, *relative_filter], (*values, *pattern),
-                           ordering, limit, offset=offset, identities=identities, input_order=input_order)
-    if status in (-3, -2):
-        # PostgreSQL counts by library eligibility and stored name. The
-        # force flag, agent and flow conditions apply only to the page.
-        eligibility = "disabled_library=1" if status == -2 else "disabled_library=0 AND hold_active=1"
-        filters = ["stored_status=0", eligibility]
-        values = ()
-        if library:
-            filters.append("lower(library_uid)=?")
-            values = (library,)
-    count = " AND ".join([*filters, *name_filter])
-    total, = con.execute(*file_query(con, f"SELECT COUNT(*) FROM files WHERE {count}", (*values, *pattern),
-                                     identities=identities)).fetchone()
-    return rows, total
-
-
-def filtered_rows(con, query, *, compact, console=False):
+def filtered_rows(con, query):
     filters, values = [], []
-    raw_status = query.get("status")
-    external_signed = not console and getattr(con, "data", None) is not None
-    if console:
-        status = status_value(raw_status) if raw_status else None
-    else:
-        status = list_status(raw_status, compact)
-    external_default = external_signed and status is None
-    if external_default:
-        filters.append("(forced=1 OR (disabled_library=0 AND library_outside_schedule=0))")
-    elif status is not None:
-        filters.append("status=?" if console else f"({SIGNED_LIST_STATUS})=?")
+    status = status_value(query["status"]) if query.get("status") else None
+    if status is not None:
+        filters.append("status=?")
         values.append(status)
-    read_guid = optional_guid if console else list_guid
-    agent, library, flow = (read_guid(query.get(key)) for key in ("agent", "library", "flow"))
+    agent, library, flow = (optional_guid(query.get(key)) for key in ("agent", "library", "flow"))
     for identifier, column in ((agent, "agent_uid"), (library, "library_uid"), (flow, "flow_uid")):
         if identifier:
             filters.append(f"lower({column})=?")
             values.append(identifier)
-    tag = read_guid(query.get("tag"))
-    if tag:
+    if tag := optional_guid(query.get("tag")):
         filters.append("EXISTS(SELECT 1 FROM file_tags WHERE job=files.id AND uid=?)")
         values.append(tag)
-    if console and query.get("flowname"):
+    if query.get("flowname"):
         filters.append("flow_name=?")
         values.append(query["flowname"])
-    name = query.get("filter", "").strip()
-    if console:
-        pattern = name.casefold().replace("\\", "/").removeprefix("./")
-        match = queue_path_matches
-    else:
-        pattern = list_text_case(name)
-        match = list_text_matches
-    text = ("source", pattern) if pattern else None
-    if compact:
-        limit = 500
-        offset = max(0, compact_offset(query))
-    else:
-        if console:
-            top = number(query.get("top", "0"), "top")
-            offset = number(query.get("skip", "0"), "skip")
-        else:
-            top = max(0, list_integer(query.get("top")) or 0)
-            offset = max(0, list_integer(query.get("skip")) or 0)
-        limit = top if top or offset else None
+    pattern = query.get("filter", "").strip().casefold().replace("\\", "/").removeprefix("./")
     raw_sort = query.get("sortby", "0")
     sort_names = ("size", "sizedesc", "savings", "savingsdesc", "time", "timedesc")
     sort_code = next((i for i, name in enumerate(sort_names,1) if name == raw_sort.casefold()), None)
     if sort_code is None:
-        sort_code = number(raw_sort, "sort order", maximum=6) if console else list_integer(raw_sort)
+        sort_code = number(raw_sort, "sort order", maximum=6)
     sort = SORT.get(sort_code)
-    count = compact and any((text, agent, library, flow))
-    if not console and status == 0:
-        if len(filters) > 1:
-            selection = " AND ".join(filters[1:])
-            filters = [filters[0], f"(forced=1 OR ({selection}))"]
-        rows, _ = select_files(con, filters, values, "seq ASC", None, identities=bool(agent))
-        if text:
-            rows = [row for row in rows if row["forced"] or list_text_matches(row["source"], pattern)]
-        ordered = order_signed_queue(rows, sort_code)
-        end = None if limit is None else offset + limit
-        return ordered[offset:end], len(rows) if count else None
     if status == 2:
         ordering = "detected ASC, seq ASC"
     elif status in (1, 4):
         ordering = "latest_processing_ticks DESC, modified_ticks IS NULL, modified_ticks DESC, seq DESC"
     elif not sort and status == 0:
         ordering = "forced DESC, queue_order ASC, queue_priority DESC, seq ASC"
-    elif not console and status in (None, -2):
-        ordering = "seq ASC"
     else:
         ordering = "seq DESC"
     if sort:
         ordering = f"{sort}, {ordering}"
-    input_order = None
-    if external_signed:
-        if external_default:
-            ordering = native_default_list_order()
-        native_order = native_signed_list_order(status, sort_code)
-        if native_order:
-            ordering = native_order
-            # PostgreSQL uses the heap as input to its own sort, including
-            # bounded sorts that can reorder rows whose keys compare equal.
-            input_order = "heap_position"
-        native_count = status in (-3, -2) or (name and status in (1, 2, 4))
-        if compact and count and native_count:
-            return native_compact_list(con, filters, values, ordering, limit, offset, name,
-                                       status=status, library=library, identities=bool(agent),
-                                       input_order=input_order)
-    return select_files(con, filters, values, ordering, limit, offset=offset, text=text,
-                        count=count, identities=bool(agent), match=match, input_order=input_order)
+    return select_files(con, filters, values, ordering, None,
+                        text=("source", pattern) if pattern else None, identities=bool(agent),
+                        match=queue_path_matches)
 
 
 def signed_status_counts(con):
-    grouped = con.execute(*file_query(con, f"""
+    grouped = con.execute(*file_query(con, """
         SELECT 0 AS queue_group,signed_stored_status,COUNT(*) AS tally,MIN(seq) AS first_seen FROM files
-        WHERE external_queued_claim=0 AND (signed_stored_status>0 OR signed_status IS NULL) GROUP BY signed_stored_status
+        WHERE signed_stored_status>0 OR signed_status IS NULL GROUP BY signed_stored_status
         UNION ALL
-        SELECT 1,({SIGNED_LIST_STATUS}),COUNT(*),MIN(seq) FROM files
-        WHERE ({SIGNED_LIST_STATUS})<=0 GROUP BY ({SIGNED_LIST_STATUS})
+        SELECT 1,signed_status,COUNT(*),MIN(seq) FROM files
+        WHERE signed_status<=0 GROUP BY signed_status
         ORDER BY queue_group,first_seen
     """, identity_only=True))
     stored, queue = [], {}
@@ -1007,84 +599,13 @@ def search_date_value(text):
     return parsed if parsed.tzinfo is not None else parsed.replace(tzinfo=timezone.utc)
 
 
-SIGNED_SEARCH_QUEUE_FILTERS = {
-    -3: "hold_active=1",
-    -2: "COALESCE(watched_library_enabled,0)=0",
-    # The pinned Search endpoint excludes libraries with closed schedule slots for -1.
-    -1: "library_outside_schedule=0",
-}
-
-
-def search_paths(con, data, filters, values):
-    # Resolve the same published and retained fields returned to the
-    # caller. Pending files without any output or owned upload need no lookup.
-    clause = " AND ".join(["""(signed_status_metadata IS NOT NULL
-                 OR previous_drop_output IS NOT NULL OR drop_owner IS NOT NULL
-                 OR job_status IN ('Complete','Failed','Cancelled'))""", *filters])
-    rows = query_files(con, f"""SELECT id,source,signed_status_metadata,drop_owner,
-             previous_drop_output,job_status,active_status,started,agent,
-             delivered_path,live_output_facts,retained_source_output,reported_missing_path,
-             delivery_generation,result FROM files WHERE {clause}""", values).fetchall()
-    sources, outputs = {}, {}
-    for row in rows:
-        name = reported_source_path(con, row, data)
-        if name != row["source"]:
-            sources[row["id"]] = name
-        if output := signed_output_path(con, row, data):
-            outputs[row["id"]] = output
-    return sources, outputs
-
-
-@contextmanager
-def search_path_predicate(con, data, path, filters, values):
-    sources, outputs = search_paths(con, data, filters, values)
-    needle = invariant_lower(path)
-    if getattr(con, "data", None) is not None:
-        lookup = "(?::jsonb ->> id)"
-        comparison = "LIKE ?"
-        pattern = (f"%{needle}%",)
-        yield (f"(lower(COALESCE({lookup},source)) {comparison} OR lower({lookup}) {comparison})",
-               (json.dumps(sources), *pattern, json.dumps(outputs), *pattern))
-        return
-
-    def matches(job, source):
-        return culture_contains(sources.get(job, source), needle) or culture_contains(outputs.get(job), needle)
-
-    con.create_function("signed_search_path_matches", 2, matches)
-    try:
-        yield "signed_search_path_matches(id,source)", ()
-    finally:
-        con.create_function("signed_search_path_matches", 2, None)
-
-
-@contextmanager
-def search_path_snapshot(con):
-    with con:
-        if getattr(con, "data", None) is not None:
-            con.execute("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ READ ONLY")
-        else:
-            con.execute("BEGIN")
-        yield
-
-
-def search(con, model, *, signed=False, data=None):
+def search(con, model):
     filters, values = [], []
-    if signed:
-        for key, column, operator in (("fromdate", "source_creation_ticks", ">="), ("todate", "source_creation_ticks", "<="),
-                                      ("finishedprocessingfrom", "finish_ticks", ">="), ("finishedprocessingto", "finish_ticks", "<=")):
-            bound = model.get(key)
-            if bound is not None:
-                ticks, year = bound
-                if key == "todate" and year <= 2000:
-                    continue
-                filters.append(f"COALESCE({column},0){operator}?")
-                values.append(ticks)
-    else:
-        for key, column, operator in (("fromdate", "queued", ">="), ("todate", "queued", "<="),
-                                      ("finishedprocessingfrom", "finished", ">="), ("finishedprocessingto", "finished", "<=")):
-            if model.get(key) and model[key] != MIN_DATE:
-                filters.append(f"unixepoch({column}){operator}?")
-                values.append(search_date_value(model[key]).timestamp())
+    for key, column, operator in (("fromdate", "queued", ">="), ("todate", "queued", "<="),
+                                  ("finishedprocessingfrom", "finished", ">="), ("finishedprocessingto", "finished", "<=")):
+        if model.get(key) and model[key] != MIN_DATE:
+            filters.append(f"unixepoch({column}){operator}?")
+            values.append(search_date_value(model[key]).timestamp())
     path = model.get("path")
     if path and not isinstance(path, str):
         raise ValueError("Expected file path")
@@ -1093,40 +614,13 @@ def search(con, model, *, signed=False, data=None):
         values.append(identifier)
     status = model.get("status")
     if status is not None:
-        status = status_value(status)
-        queue_filter = SIGNED_SEARCH_QUEUE_FILTERS.get(status) if signed else None
-        if queue_filter is not None:
-            filters.extend(("signed_stored_status<=0", queue_filter))
-        else:
-            filters.append("signed_stored_status=?" if signed else "status=?")
-            values.append(status)
+        filters.append("status=?")
+        values.append(status_value(status))
     raw_order = model.get("orderby") or 0
     order = 1 if isinstance(raw_order, str) and raw_order.casefold() == "savings" else number(raw_order, "search order", maximum=1)
-    database_order = signed and getattr(con, "data", None) is not None
-    ordering = "seq DESC"
-    if database_order:
-        ordering = "detection_ticks IS NULL, detection_ticks DESC"
-    if order and (not signed or status == STATUS["processed"]):
-        savings = "original_size-signed_final_size" if signed else "savings"
-        ordering = f"{savings} DESC" if database_order else f"{savings} DESC, {ordering}"
-    limit = number(model.get("limit", 0), "limit") or (None if signed else 500)
-    input_order = None
-    if database_order:
-        from server_database import PostgresConnection
-
-        if isinstance(con, PostgresConnection):
-            input_order = "heap_position"
-    if signed and path:
-        if database_order and "\0" in path:
-            return []
-        with search_path_predicate(con, data, path, filters, values) as (predicate, bindings):
-            path_filters, path_values = [*filters, predicate], [*values, *bindings]
-            rows, _ = select_files(con, path_filters, path_values, ordering, limit,
-                                   input_order=input_order)
-    else:
-        text = ("source", path.casefold()) if path else None
-        rows, _ = select_files(con, filters, values, ordering, limit, text=text, input_order=input_order)
-    return rows
+    ordering = "savings DESC, seq DESC" if order else "seq DESC"
+    return select_files(con, filters, values, ordering, number(model.get("limit", 0), "limit") or 500,
+                        text=("source", path.casefold()) if path else None)
 
 
 def console_queue(con, data, query, *, can_filter):
@@ -1165,7 +659,7 @@ def console_queue(con, data, query, *, can_filter):
         keys = ("filter", "library", "sortby", "agent", "flowname")
         scoped = {key: query[key] for key in keys if key in query} if can_filter else {}
         scoped["status"] = status or "0"
-        rows, _ = filtered_rows(con, scoped, compact=False, console=True)
+        rows = filtered_rows(con, scoped)
     total = len(rows)
     if query.get("shown"):
         rows = rows[:number(query["shown"], "shown", minimum=1)]
@@ -1500,7 +994,7 @@ def manual_target(con, value):
     return target
 
 
-def update_options(con, key, state, action, model, replacement, target, *, keep_rank=False, preserve_force=False):
+def update_options(con, key, state, action, model, replacement, target, *, keep_rank=False):
     custom = model.get("customvariables")
     raw_mode = model.get("mode", 0)
     mode = {"original":0, "merge":1, "replace":2}.get(str(raw_mode).casefold(), raw_mode)
@@ -1517,7 +1011,7 @@ def update_options(con, key, state, action, model, replacement, target, *, keep_
         con.execute("""INSERT INTO job_run_variables VALUES(?,?)
             ON CONFLICT(job) DO UPDATE SET config=excluded.config""", (key, json.dumps(variables,allow_nan=False)))
     if action == "reprocess":
-        old_target, old_rank, old_forced = con.execute("""SELECT h.target,c.queue_order,c.forced FROM jobs j
+        old_target, old_rank = con.execute("""SELECT h.target,c.queue_order FROM jobs j
             LEFT JOIN reprocess_queue h ON h.job=j.id LEFT JOIN job_controls c ON c.job=j.id
             WHERE j.id=?""", (key,)).fetchone()
         if target is None:
@@ -1528,8 +1022,6 @@ def update_options(con, key, state, action, model, replacement, target, *, keep_
                            WHERE job=?""", (key,))
         else:
             queue_controls.apply(con, key, "retry")
-            if preserve_force and old_forced:
-                queue_controls.force_processing(con, key)
             if keep_rank and old_rank is not None and old_rank < 0:
                 con.execute("UPDATE job_controls SET queue_order=? WHERE job=?", (old_rank, key))
             elif bottom:
@@ -1549,11 +1041,8 @@ def update_options(con, key, state, action, model, replacement, target, *, keep_
             ON CONFLICT(job) DO UPDATE SET target=excluded.target""", (key,target))
 
 
-def perform_action(con, ip, action, model, *, actor="Signed API", actor_type="api", signed_data=None, signed=False,
-                   abort_fallback=None):
+def perform_action(con, ip, action, model, *, actor="Signed API", actor_type="api"):
     keys = identifiers(model, preserve_duplicates=action == "toggle-force")
-    external_signed = signed and getattr(con, "data", None) is not None
-    stopping = set()
     with con:
         con.execute("BEGIN IMMEDIATE")
         existing = [(key, con.execute("SELECT status FROM jobs WHERE id=?", (key,)).fetchone())
@@ -1574,44 +1063,19 @@ def perform_action(con, ip, action, model, *, actor="Signed API", actor_type="ap
             if not row:
                 continue
             state = row[0]
-            if action == "abort" and signed:
-                if (state in ("Running", "Stopping")
-                        and (task_scripts.file_function_running(key) or reporting.script_abort_pending(key))):
-                    stopping.add(key)
-                elif state == "Cancelled" and reporting.awaiting_polling_cancellation(key):
-                    stopping.add(key)
-                if abort_fallback is not None and state != "Running":
-                    if key not in stopping:
-                        abort_fallback.append(key)
-                    continue
             if action == "abort" and state in ("Queued", "Running"):
-                if queue_controls.apply(con, key, "cancel") and signed:
-                    stopping.add(key)
+                queue_controls.apply(con, key, "cancel")
             elif action in ("reprocess", "set-process-options") and state not in ("Running", "Stopping"):
-                signed_reprocess = action == "reprocess" and signed_data is not None
-                snapshot, workflow = (captured_status_metadata(con, signed_data, key)
-                                      if signed_reprocess else (None, None))
-                previous_clock = (con.execute("SELECT signed_worker_clock FROM job_controls WHERE job=?", (key,)).fetchone()
-                                  if signed_reprocess and state in ("Complete", "Failed") else None)
-                update_options(con, key, state, action, model, replacement, target, keep_rank=True,
-                               preserve_force=signed_data is not None)
-                if previous_clock and previous_clock[0]:
-                    con.execute("UPDATE job_controls SET signed_reprocess_worker_clock=? WHERE job=?", (previous_clock[0], key))
-                if snapshot:
-                    snapshot["dateModified"] = datetime.now(timezone.utc).isoformat(
-                        sep=" ", timespec="milliseconds").removesuffix("+00:00")
-                save_status_metadata(con, key, snapshot, workflow)
+                update_options(con, key, state, action, model, replacement, target, keep_rank=True)
             elif action == "force-processing":
-                queue_controls.force_processing(con, key, release_hold=state == "Queued", signed=signed)
+                queue_controls.force_processing(con, key, release_hold=state == "Queued")
             elif action == "toggle-force":
-                queue_controls.toggle_force(con,key,cache_detail=external_signed)
+                queue_controls.toggle_force(con,key)
             elif action == "unhold" and state == "Queued":
-                queue_controls.apply(con, key, "unhold", signed_unhold=signed, retain_signed_status=external_signed)
+                queue_controls.apply(con, key, "unhold")
             elif action != "move-to-top" or state != "Queued":
                 continue
-            log_action(con, ip, key, action, event=not (signed_data is not None and action == "reprocess"),
-                       actor=actor, actor_type=actor_type)
-    return stopping
+            log_action(con, ip, key, action, actor=actor, actor_type=actor_type)
 
 
 def log_action(con, ip, key, action, *, event=True, actor="Signed API", actor_type="api"):
@@ -1667,35 +1131,26 @@ def append_manually(con, data, ip, model):
 
 
 def set_status(con, ip, keys, desired, *, actor="Signed API", actor_type="api",
-               stage=queue_controls.STATUS_EDIT_STAGE, allow_running=False, signed_data=None, abort_fallback=False):
+               stage=queue_controls.STATUS_EDIT_STAGE, allow_running=False):
     with con:
         con.execute("BEGIN IMMEDIATE")
         selected = [(key,con.execute("SELECT status FROM jobs WHERE id=?", (key,)).fetchone())
                     for key in keys if not libraries.is_replaced(con, key)]
-        if abort_fallback:
-            selected = [(key, row) for key, row in selected if row and row[0] in ("Queued", "Running", "Complete")]
         protected = ("Stopping",) if allow_running else ("Running", "Stopping")
         if desired != 2 and any(row and row[0] in protected for _, row in selected):
             raise job_lifecycle.Busy("Stop running jobs before changing their status")
-        manual_failures = [(key,) for key, row in selected if row and desired == 4 and row[0] != "Running"
-                           and (not abort_fallback or row[0] == "Complete")]
+        manual_failures = [(key,) for key, row in selected if row and desired == 4 and row[0] != "Running"]
         if manual_failures:
             con.executemany("INSERT INTO drop_manual_failures(job) VALUES(?)", manual_failures)
         for key, row in selected:
             if row:
-                if abort_fallback and row[0] == "Queued":
-                    queue_controls.apply(con, key, "cancel-queued")
-                elif allow_running and row[0] == "Running":
+                if allow_running and row[0] == "Running":
                     queue_controls.set_running_status(con, key, desired)
                 else:
-                    snapshot, workflow = (captured_status_metadata(con, signed_data, key)
-                                          if signed_data is not None and row[0] != "Stopping" else (None, None))
-                    queue_controls.set_status(con, key, row[0], desired, stage=stage, signed=signed_data is not None)
+                    queue_controls.set_status(con, key, row[0], desired, stage=stage)
                     if desired == 0 and row[0] != "Queued":
                         libraries.reset_delivery(con, key)
-                    save_status_metadata(con, key, snapshot, workflow)
-                action = "abort" if abort_fallback else f"set-status {desired}"
-                log_action(con, ip, key, action, actor=actor, actor_type=actor_type)
+                log_action(con, ip, key, f"set-status {desired}", actor=actor, actor_type=actor_type)
         if manual_failures:
             con.executemany("DELETE FROM drop_manual_failures WHERE job=?", manual_failures)
 

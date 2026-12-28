@@ -16,12 +16,11 @@ from pathlib import Path
 
 from media_ops import INPUT_OPTIONS, MEDIA_FORMATS
 
-
 _progress_lock = threading.Lock()
 _active_progress = {}
 _integrated_manual_runs = {}
 _script_aborts = {}
-_original_polling_cancellations = {}
+
 STEP_INFO_TTL = 60
 MISSING_OUTPUT_TABLE = "reported_missing_outputs"
 MISSING_OUTPUT_SCHEMA = f"""CREATE TABLE {MISSING_OUTPUT_TABLE}(
@@ -188,11 +187,6 @@ def script_abort(lease):
         return abort if abort is not None and abort.expires > time.monotonic() else None
 
 
-def script_abort_pending(job):
-    with _progress_lock:
-        return any(abort.job == job for abort in _script_aborts.values())
-
-
 def expired_script_aborts():
     with _progress_lock:
         now = time.monotonic()
@@ -214,15 +208,6 @@ def retire_script_abort(lease):
             return False
         del _script_aborts[lease]
         return True
-
-
-def awaiting_polling_cancellation(job):
-    with _progress_lock:
-        now = time.monotonic()
-        for key, (owner, deadline) in list(_original_polling_cancellations.items()):
-            if deadline <= now:
-                del _original_polling_cancellations[key]
-        return any(owner == job for owner, _ in _original_polling_cancellations.values())
 
 
 def valid_step_percent(value):

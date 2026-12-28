@@ -418,6 +418,8 @@ FileDrop renders the processing fields declared by a published blueprint. For a 
 
 `POST /submit` accepts raw file bytes and URL-encoded JSON options in `X-Fields`. Both routes validate options and apply any token surcharge. Values aimed at a node property are bound to the saved graph for that job. Docker and the Draftboard requirements include the multipart parser. For a standalone server that uses only FileDrop, install it with `python3 -m pip install python-multipart==0.0.34`. The portal uses the raw route when the parser is unavailable.
 
+Visitors without a portal account can submit 100 files per hour from one address. Set `NOCTIFLUX_DROP_HOURLY_LIMIT` to another number, or to `0` for no limit. Submissions from signed-in accounts do not count. The count is kept in memory and starts again after a restart. Behind a reverse proxy, list the proxy in `NOCTIFLUX_RELAYS`. Otherwise every visitor shares the proxy's address and its limit.
+
 To require hCaptcha for FileDrop registration, save the site ID and secret under **FileDrop → Portal accounts and tokens**. Clearing the site ID disables the challenge. For a portal served through a TLS reverse proxy, set `NOCTIFLUX_DROP_PUBLIC_ORIGIN` to its HTTPS origin and preserve the public `Host` header when proxying to the FileDrop port. Use the portal hostname configured for the hCaptcha site. [hCaptcha integration](https://docs.hcaptcha.com/)
 
 FileDrop can also terminate TLS itself. Place a PKCS#12 file containing the certificate, private key and any intermediate chain in `certificates/filedrop.pfx` under the Noctiflux data directory, then restart the server. Use a PKCS#12 file with an empty password. The certificate and the configured FileDrop port determine the listener, and the desk opens the HTTPS portal. For an externally named portal, set `NOCTIFLUX_DROP_PUBLIC_ORIGIN` to match the browser origin. Install `requirements-oidc.txt` for the native TLS dependency. Docker installs already include it.
@@ -817,7 +819,7 @@ The configured provider receives the dialogue and context in each batch. **Creat
 
 In **Task settings → Convert bitmap subtitles**, select an image-capable model as the vision provider. You can select a second provider and allow installed OCR to run after the configured providers. Installed OCR remains the default. The Workshop sends the subtitle bitmap and language hint to the selected service. Repeated bitmaps can reuse their result within the same job. Download the timed SRT from the completed task.
 
-For raw Blu-ray PGS uploads, the Workshop assembles subtitle frames before running OCR. Visually repeated frames and nearby repeated caption text share a cue. The queued result contains the SRT text, cue count and submitted language. A blank language uses English.
+For raw Blu-ray PGS uploads, the Workshop assembles subtitle frames before running OCR. Visually repeated frames share a cue, and so does the same caption read twice in a row with at most a misread letter. The queued result contains the SRT text, cue count and submitted language. A blank language uses English.
 
 ### Faster-Whisper
 

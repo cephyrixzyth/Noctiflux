@@ -161,6 +161,16 @@ class WorkshopTests(unittest.TestCase):
             self.assertEqual(result, {"srtContent":"1\n00:00:01,000 --> 00:00:09,000\nMORNING\n\n",
                                       "cueCount":1,"language":"eng"})
 
+    def test_raw_workshop_bitmaps_join_repeats_and_keep_every_other_line(self):
+        for first, second in (("I told you not to come back here.", "Where were you last night?\nWe waited until 3 a.m."),
+                              ('The "Meridian" leaves at 10:45, gate 7!', "You can't be serious."),
+                              ("- Is he here?", "- Is he here?\n- No."), ("Room 214, please, sir.", "Room 215, please, sir."),
+                              ("...", "?!")):
+            self.assertFalse(workshop_tasks.workshop_bitmap.duplicate(first, second), first)
+        for first, second in (("Come with me.", "Come with me."), ("I said come with me now.", "l said come with me now!"),
+                              ("...", "...")):
+            self.assertTrue(workshop_tasks.workshop_bitmap.duplicate(first, second), first)
+
     def test_subtitle_generation_splits_outputs_and_reuses_translations(self):
         lines = [(0, 1, "Hello"), (2, 3, "Hola"), (3, 4, "Hola"), (5, 6, "(Music)")]
         from unittest.mock import Mock

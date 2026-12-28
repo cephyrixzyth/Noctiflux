@@ -60,6 +60,9 @@ class FormerNamesTests(unittest.TestCase):
                 con.execute("CREATE TABLE signed_search_cache_changes(seq INTEGER PRIMARY KEY,job,added)")
                 con.execute("""CREATE TRIGGER search_cache_add_job AFTER INSERT ON jobs
                                BEGIN INSERT INTO signed_search_cache_changes(job,added) VALUES(NEW.id,1); END""")
+                con.execute("CREATE TABLE drop_status_events(rowid INTEGER PRIMARY KEY AUTOINCREMENT,job,status)")
+                con.execute("""CREATE TRIGGER drop_status_changed AFTER UPDATE OF status ON jobs
+                               BEGIN INSERT INTO drop_status_events(job,status) VALUES(NEW.id,NEW.status); END""")
                 con.execute("UPDATE flux_settings SET enabled=1")
                 con.execute("INSERT INTO flux_connections VALUES('desk','hash','127.0.0.1',9e9)")
                 con.execute("INSERT INTO flux_output_folders SELECT 'f','Movies','/srv/movies','id'")

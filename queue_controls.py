@@ -1,6 +1,5 @@
 import json
 import time
-from uuid import uuid4
 
 import native_job_logs
 import failure_flows
@@ -21,7 +20,6 @@ SIGNED_FILEDROP_HOLD_CACHE_COLUMN = "signed_filedrop_hold_cache INTEGER"
 SIGNED_WORKER_CLOCK_COLUMN = "signed_worker_clock TEXT"
 SIGNED_REPROCESS_WORKER_CLOCK_COLUMN = "signed_reprocess_worker_clock TEXT"
 FORCE_BEFORE_ACTIVE_EDIT_COLUMN = "force_before_active_edit INTEGER"
-SIGNED_WORKER_CLOCK_GENERATION = uuid4().hex
 JOB_CONTROL_COLUMNS = (RENAMED_REPROCESS_COLUMN, PROCESSING_ORDER_COLUMN, RUNNING_STATUS_COLUMN,
                        SIGNED_STATUS_METADATA_COLUMN, SIGNED_QUEUE_STATUS_COLUMN, SIGNED_DETAIL_FORCED_COLUMN,
                        SIGNED_FILEDROP_HOLD_CACHE_COLUMN, SIGNED_WORKFLOW_METADATA_COLUMN, SIGNED_WORKER_CLOCK_COLUMN,
@@ -143,20 +141,11 @@ def clear_cached_edits(con):
         WHERE signed_queue_status IS NOT NULL OR signed_detail_forced IS NOT NULL OR signed_filedrop_hold_cache IS NOT NULL""")
 
 
-def expire_hold(con, key, *, signed=False):
-    if signed:
-        con.execute("""INSERT INTO reprocess_queue(job,ready) VALUES(?,1)
-            ON CONFLICT(job) DO UPDATE SET ready=excluded.ready""", (key,))
-    else:
-        con.execute("UPDATE reprocess_queue SET ready=0 WHERE job=?", (key,))
+def expire_hold(con, key):
+    con.execute("UPDATE reprocess_queue SET ready=0 WHERE job=?", (key,))
 
 
-def cache_filedrop_hold(con, key):
-    con.execute("""UPDATE job_controls SET signed_filedrop_hold_cache=1
-        WHERE job=? AND EXISTS(SELECT 1 FROM drop_submissions WHERE job=?)""", (key,key))
-
-
-def apply(con,key,action,value=None,*,signed_unhold=False,retain_signed_status=False):
+def apply(con,key,action,value=None):
     row=con.execute("SELECT status FROM jobs WHERE id=?",(key,)).fetchone()
     if not row:
         raise ValueError("Unknown job")
@@ -167,15 +156,8 @@ def apply(con,key,action,value=None,*,signed_unhold=False,retain_signed_status=F
     elif action=="force" and status=="Queued":
         force_processing(con, key, release_hold=True)
     elif action=="unhold" and status=="Queued":
-        expire_hold(con, key, signed=signed_unhold)
-        if retain_signed_status:
-            con.execute("""UPDATE job_controls SET status_override=NULL
-                WHERE job=? AND status_override=-3 AND signed_queue_status IS NULL""", (key,))
-        else:
-            con.execute("""UPDATE job_controls SET status_override=NULL,signed_queue_status=NULL
-                WHERE job=? AND status_override=-3""", (key,))
-            if signed_unhold:
-                cache_filedrop_hold(con, key)
+        expire_hold(con, key)
+        con.execute("UPDATE job_controls SET status_override=NULL WHERE job=? AND status_override=-3", (key,))
     elif (action, status) in (("cancel", "Queued"), ("cancel", "Running"), ("cancel-queued", "Queued")):
         lease = con.execute("SELECT token FROM leases WHERE job=?", (key,)).fetchone()
         remote = con.execute("DELETE FROM leases WHERE job=?", (key,)).rowcount
@@ -246,24 +228,18 @@ def remember_force_before_active_edit(con, key):
             COALESCE(job_controls.force_before_active_edit,job_controls.forced,0)""", (key,))
 
 
-def force_processing(con, key, *, release_hold=False, signed=False):
+def force_processing(con, key, *, release_hold=False):
     remember_force_before_active_edit(con, key)
     con.execute("""INSERT INTO job_controls(job,forced) VALUES(?,1)
         ON CONFLICT(job) DO UPDATE SET forced=1,signed_detail_forced=NULL""", (key,))
     if release_hold:
         con.execute("UPDATE reprocess_queue SET ready=0 WHERE job=? AND ready>1", (key,))
-    if signed:
-        cache_filedrop_hold(con, key)
 
 
-def toggle_force(con, key, *, cache_detail=False):
+def toggle_force(con, key):
     remember_force_before_active_edit(con, key)
-    con.execute("""INSERT INTO job_controls(job,forced,signed_detail_forced) VALUES(?,1,?)
-        ON CONFLICT(job) DO UPDATE SET
-        signed_detail_forced=CASE WHEN excluded.signed_detail_forced IS NOT NULL
-            AND job_controls.force_before_active_edit IS NULL
-            THEN COALESCE(job_controls.signed_detail_forced,job_controls.forced,0) END,
-        forced=1-COALESCE(job_controls.forced,0)""", (key, 0 if cache_detail else None))
+    con.execute("""INSERT INTO job_controls(job,forced) VALUES(?,1)
+        ON CONFLICT(job) DO UPDATE SET forced=1-COALESCE(job_controls.forced,0)""", (key,))
 
 
 def move_to_bottom(con, key):
@@ -280,7 +256,7 @@ def set_running_status(con, key, desired):
         ON CONFLICT(job) DO UPDATE SET running_status_override=excluded.running_status_override""", (key, visible))
 
 
-def set_status(con, key, current, desired, *, stage=STATUS_EDIT_STAGE, signed=False):
+def set_status(con, key, current, desired, *, stage=STATUS_EDIT_STAGE):
     """Apply a manual file status without dispatching a synthetic processing event."""
     if current in ("Running","Stopping"):
         if desired != 2:
@@ -288,24 +264,16 @@ def set_status(con, key, current, desired, *, stage=STATUS_EDIT_STAGE, signed=Fa
         return
     con.execute("INSERT OR IGNORE INTO job_controls(job) VALUES(?)", (key,))
     con.execute("UPDATE job_controls SET status_override=NULL,signed_queue_status=NULL,stop=0 WHERE job=?", (key,))
-    if signed and desired < 0:
-        con.execute("UPDATE jobs SET status='Queued',stage='' WHERE id=?", (key,))
-        con.execute("UPDATE job_controls SET status_override=?,signed_queue_status=? WHERE job=?", (desired,desired,key))
-    elif desired in (-3,-2,-1,2):
+    if desired in (-3,-2,-1,2):
         con.execute("UPDATE jobs SET status='Queued',stage='' WHERE id=?", (key,))
         con.execute("UPDATE job_controls SET status_override=?,forced=0 WHERE job=?", (desired,key))
     elif desired == 0:
-        expire_hold(con, key, signed=signed)
+        expire_hold(con, key)
         if current != "Queued":
             prior = con.execute("SELECT ready,target FROM reprocess_queue WHERE job=?", (key,)).fetchone()
-            forced = con.execute("SELECT forced FROM job_controls WHERE job=?", (key,)).fetchone()[0]
             apply(con, key, "retry")
-            if prior and (prior[1] or signed and prior[0] == 1):
-                con.execute("INSERT INTO reprocess_queue VALUES(?,?,?)", (key,prior[0],prior[1]))
-            if signed and forced:
-                con.execute("UPDATE job_controls SET forced=? WHERE job=?", (forced,key))
-        if signed and getattr(con, "data", None) is None:
-            cache_filedrop_hold(con, key)
+            if prior and prior[1]:
+                con.execute("INSERT INTO reprocess_queue VALUES(?,?,?)", (key,*prior))
     else:
         # Triggers see the regular terminal state, while file status editing
         # does not dispatch failure-flow or processing-task executions.

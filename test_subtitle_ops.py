@@ -100,6 +100,29 @@ class SubtitleOpsTests(unittest.TestCase):
                     self.assertIn("HELLO",dest.read_text().upper())
                     if name.endswith(".srt"):self.assertIn("00:00:01,000 --> 00:00:03,000",dest.read_text())
 
+    def test_tesseract_reads_a_track_in_its_own_language(self):
+        for given,code in (("de","deu"),("ger","deu"),("German","deu"),("fre","fra"),("fr","fra"),("pt-BR","por"),
+                           ("zh","chi_sim"),("chi","chi_sim"),("zh-TW","chi_tra"),("chi_tra","chi_tra"),
+                           ("eng+de","eng+deu"),("",""),(None,"")):
+            self.assertEqual(subtitles.tesseract_language(given),code,given)
+        used = []
+
+        def run(args):
+            used.append(args[args.index("-l")+1])
+            return b"| said no.\n"
+
+        installed = frozenset(("eng","deu","ita"))
+        with (patch.dict(subtitles.os.environ,{"NOCTIFLUX_TESSERACT":"tesseract"}),
+              patch.object(subtitles,"installed_ocr_languages",return_value=installed),
+              patch.object(subtitles,"run",side_effect=run)):
+            subtitles.os.environ.pop("NOCTIFLUX_OCR_LANGUAGE",None)
+            for language in ("ger",None,"und","rus"):
+                self.assertEqual(subtitles.recognize("cue.png",language),"I said no.")
+            subtitles.os.environ["NOCTIFLUX_OCR_LANGUAGE"] = "ita"
+            subtitles.recognize("cue.png","de")
+            subtitles.recognize("cue.png","und")
+        self.assertEqual(used,["deu","eng","eng","eng","deu","ita"])
+
     def test_merged_bitmap_preserves_ocr_cue_timing(self):
         import native_builder as builder
         if not self.helper.exists():

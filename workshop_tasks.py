@@ -64,7 +64,10 @@ def convert_bitmaps(path, language, settings, progress, *, raw_pgs=False):
         blank, failure = False, None
         for index, provider in enumerate(engines):
             try:
-                text = workshop_llm.read_bitmap(provider, image, language) if provider else subtitle_ops.recognize(image)
+                if provider:
+                    text = workshop_llm.read_bitmap(provider, image, language)
+                else:
+                    text = subtitle_ops.recognize(image, language)
             except (ValueError, OSError, subprocess.SubprocessError) as error:
                 failure = error
                 continue
