@@ -258,7 +258,9 @@ class ConditionalDeliveryTests(unittest.TestCase):
             if metrics is not None:
                 req.headers["X-Optimization"] = json.dumps(metrics)
             req.rfile=io.BytesIO(b"out")
-            with patch.dict(os.environ,NOCTIFLUX_NODE_TOKEN="secret"), patch.object(remote.libraries,"deliver",return_value=None) as deliver, patch.object(remote.reporting,"measure_media"), patch.object(remote.reporting,"record_sizes"):
+            with patch.dict(os.environ,NOCTIFLUX_NODE_TOKEN="secret"), patch.object(remote.libraries,"deliver",return_value=None) as deliver, \
+                    patch.multiple(remote.rehearsal, waits=lambda *args: False, hold=lambda *args, **options: None), \
+                    patch.object(remote.reporting,"measure_media"), patch.object(remote.reporting,"record_sizes"):
                 remote.handle(req,con,self.root,"")
             self.assertEqual(deliver.called,published)
             self.assertEqual((self.root/key/"output").read_bytes(),b"out")

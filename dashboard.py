@@ -2,6 +2,7 @@
 import backup_copies
 import public_agents
 import public_files
+import safeguards
 import server_backups
 
 DAYS = 14
@@ -74,6 +75,7 @@ def snapshot(con, data, now, *, files, libraries, reports, agents, server=False)
     if server:
         result["backups"] = [error for error in (server_backups.policy(con)["error"], backup_copies.policy(con)["error"])
                              if error]
+        result["safeguards"] = safeguards.notices(con)
     if reports:
         result["saved"] = savings(con)
     if agents:

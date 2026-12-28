@@ -200,8 +200,23 @@ const manualQueue = (() => {
         }
     }
 
+    // Another page can borrow this browser to have one file picked.
+    let picked = null
+    window.pickServerFile = (chosen, start) => {
+        picked = chosen
+        field('manualFilter').value = ''
+        field('manualChooseFolder').hidden = true
+        browser.showModal()
+        void loadDirectory(start.replace(/[^\\/]*$/, '') || field('manualDirectory').value)
+    }
+    browser.addEventListener('close', () => { picked = null; field('manualChooseFolder').hidden = false })
     function choosePath(path) {
         if (!path) return
+        if (picked) {
+            picked(path)
+            browser.close()
+            return
+        }
         addSource(path)
         browser.close()
         source.focus()

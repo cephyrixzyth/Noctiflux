@@ -151,11 +151,14 @@
         for (const name of ['disable_filesystem_events','ignore_file_size_changes','downloads_directory','skip_file_access_tests']) {
             fields[name].checked = library[name] ?? false;
         }
+        fields.recycle_days.value = library.recycle_days ?? 0;
+        fields.ask_first.checked = library.ask_first ?? false;
         fields.file_access_interval.value = library.file_access_interval ?? (library.id ? '' : 0);
         fields.file_type.value = library.file_type ?? (library.extensions?.length ? 'custom' : 'any');
         const showMediaFilters = () => {
             fields.extensions.closest('label').hidden = fields.file_type.value !== 'custom';
             fields.recursive.closest('label').hidden = fields.input_type.value === 'folder';
+            fields.ask_first.closest('label').hidden = fields.input_type.value === 'folder';
             for (const group of form.querySelectorAll('[data-media-type]')) {
                 group.hidden = fields.input_type.value === 'folder' || group.dataset.mediaType !== fields.file_type.value;
             }
@@ -307,6 +310,8 @@
             <label>On completion in new location<select name="completion"><option value="keep">Keep original</option><option value="delete_file">Delete original file</option><option value="delete_folder">Delete original and clean its folder</option></select></label>
             <label>Unprocessed files in new location<select name="unprocessed"><option value="leave">Leave original</option><option value="move">Move to output folder</option></select></label>
             <label>Existing filename<select name="collision"><option value="skip">Skip delivery</option><option value="unique">Save with a numbered filename</option></select></label>
+            <label>Keep replaced and deleted originals in the recycle bin for how many days (0 to delete them at once)<input name="recycle_days" type="number" min="0" max="3650" value="0" required></label>
+            <label style="display:block"><input style="width:auto" type="checkbox" name="ask_first"> Ask before changing originals. Results wait on the Safeguards page</label>
             </details><details><summary>Scan settings</summary>
             <label>Queue priority (higher runs first)<input name="priority" type="number" min="-2147483648" max="2147483647" value="0" required></label>
             <label>Hold minutes<input name="hold_minutes" type="number" min="0" max="2147483647" value="0" required></label>
@@ -367,10 +372,11 @@
             const payload = Object.fromEntries(new FormData(form));
             if (form.dataset.id) payload.id = Number(form.dataset.id);
             if (payload.flow && !payload.flow.startsWith('failure:')) payload.flow = Number(payload.flow);
-            for (const name of ['interval','settle','min_size','max_size','priority','hold_minutes','max_runners','processing_order']) { if(name in payload) payload[name] = Number(payload[name]); }
+            for (const name of ['interval','settle','min_size','max_size','priority','hold_minutes','max_runners','processing_order','recycle_days']) { if(name in payload) payload[name] = Number(payload[name]); }
             if (payload.file_access_interval === '') delete payload.file_access_interval;
             else payload.file_access_interval = Number(payload.file_access_interval);
-            for (const name of ['enabled','recursive','exclude_hidden','preserve_path','disable_filesystem_events','ignore_file_size_changes','downloads_directory','skip_file_access_tests']) payload[name] = form.elements[name].checked;
+            for (const name of ['enabled','recursive','exclude_hidden','preserve_path','disable_filesystem_events','ignore_file_size_changes','downloads_directory','skip_file_access_tests','ask_first']) payload[name] = form.elements[name].checked;
+            if (payload.input_type === 'folder') payload.ask_first = false;
             payload.filter_syntax = {};
             for (const name of ['include','exclude']) {
                 const saved = JSON.parse(form.elements[name].dataset.savedRules || '[]');

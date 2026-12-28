@@ -45,6 +45,8 @@
                 text: 'Add jobs queues many files at once: paths on the server, web addresses or uploads from your own device.'},
             {page: 'queue', needs: me.may('PauseProcessing', me.admin), title: 'Control the pace', target: () => [byId('pause'), byId('runners')?.closest('label')],
                 text: 'Pause queue stops new jobs from starting. Local runners sets how many jobs this server works on at the same time.'},
+            {page: 'safeguards', needs: me.admin, title: 'Safeguards', target: () => [byId('safeguards')],
+                text: 'Try a blueprint on a copy before it touches your files, approve results, and take originals back from the recycle bin. Checks for damaged files and pause rules are here too.'},
             {page: 'agentResources', title: 'Agents', target: () => [byId('agentResources')],
                 text: 'Agents are the machines that do the work. This server is one, and other computers can join. The charts show how busy each one is.'},
             {page: 'reports', title: 'Reports', target: () => [byId('reports')],

@@ -8,6 +8,7 @@ from pathlib import Path
 from uuid import uuid4
 
 import native_files as fs
+import recycle_bin
 from native_move import claim, entry_info, fingerprint, locked_directory
 from path_filters import MOVE_RECORD_PREFIX
 
@@ -333,7 +334,7 @@ def holding_name(token, operation):
     return MOVE_RECORD_PREFIX + hashlib.sha256(f"{token}:{operation}".encode()).hexdigest()
 
 
-def retire_original(parent, name, expected, token):
+def retire_original(parent, name, expected, token, logical=None):
     with locked_directory(parent, holding_name(token, "original")) as held:
         current = entry_info(parent, name)
         saved = entry_info(held, "claimed")
@@ -344,7 +345,10 @@ def retire_original(parent, name, expected, token):
             return  # The recorded deletion already removed the original.
         else:
             claim(parent, name, held, expected)
-        os.unlink("claimed", dir_fd=held)
+        if logical is None:
+            os.unlink("claimed", dir_fd=held)
+        else:
+            recycle_bin.discard(held, "claimed", logical, "Deleted")
         os.fsync(held)
 
 

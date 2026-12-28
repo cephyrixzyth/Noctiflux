@@ -134,6 +134,18 @@ The Windows build supports the desk, local uploads, watched file and folder disc
 
 The Repository tab stores checksum-verified versions of named resources and blueprint templates. Templates capture their modules and recreate them when instantiated. The reports view can export stored media stream measurements even after the source file is unavailable.
 
+### Keep your originals safe
+
+The **Safeguards** page (administrators) collects what protects your files. The Dashboard says under **Needs attention** when something there waits for you.
+
+- **Trial run**: runs a blueprint on a private copy of one file and shows the size before and after, the log and the result. For video and sound it can take a sample of one or five minutes from the middle. Your file is never touched. Steps that would change, send or start something elsewhere are skipped, take their first outcome and are listed with the result. That includes scripts, functions, programs, notifications and media server updates, so a blueprint that decides with them can take another path than in a real run. A trial counts in no statistic, starts no task or failure blueprint, and is removed after 7 days.
+- **Ask before changing originals**: a setting of each library of files, under **Output destination**. Replacing or removing an original then waits for you on the Safeguards page, where you can compare the sizes, the tracks and pictures from both files side by side. **Approve** carries it out, **Keep original** throws the result away. If the original has changed in the meantime, it is left alone. Only what the library itself, **Replace Original** and **Delete Original** do can wait. Steps such as **Move File** and **Rename by Pattern** make the job fail before they change the original. Scripts, programs and copies to other folders still run at once.
+- **Recycle bin**: set how many days a library keeps its originals, under **Output destination**. 0, the default, deletes them at once. Replaced and deleted originals go to a hidden `.noctiflux-recycle` folder inside the library, on the same disk, so they keep using space until they expire. **Restore** puts one back and moves the file that has its place into the bin. An original that cannot be kept is not removed. The bin covers what Noctiflux itself replaces or deletes, not what your scripts delete. On Windows, a step that deletes a whole folder is refused while the bin is on.
+- **File health**: reads the files of the libraries you choose with FFmpeg, at the lowest priority, and lists the damaged ones. ZIP, CBZ and EPUB files are tested too. *Quick* reads the start, middle and end of long files, *Full* reads everything. Files are never changed.
+- **Pause rules**: new files wait while a disk has less free space than you allow, or while somebody watches Plex, Jellyfin or Emby. Files that are already being processed finish. A file you start by hand goes ahead during playback, but not on a full disk. The free space of a worker on another machine is not checked.
+
+Workers from an earlier version get no jobs from libraries that use the recycle bin or ask first, and no trial runs. Update the server before its workers.
+
 ## Signed API
 
 Open **API settings** as an administrator to enable the API, supply a token, or generate and rotate a token. You can also set `NOCTIFLUX_API_TOKEN` as the environment default. Use **API documentation** or open `/api/help` for endpoint examples and an interactive request form. The form signs requests locally in the browser.

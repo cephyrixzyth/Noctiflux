@@ -486,11 +486,12 @@ def record_native_execution(con, job, handler, steps, reason, element, status):
 
 @contextmanager
 def suppress_dispatch(con, job):
-    con.execute("INSERT INTO failure_dispatch_guard(job) VALUES(?)", (job,))
+    added = con.execute("INSERT OR IGNORE INTO failure_dispatch_guard(job) VALUES(?)", (job,)).rowcount
     try:
         yield
     finally:
-        con.execute("DELETE FROM failure_dispatch_guard WHERE job=?", (job,))
+        if added:
+            con.execute("DELETE FROM failure_dispatch_guard WHERE job=?", (job,))
 
 
 def fail_without_dispatch(con, job, reason, result=""):
@@ -665,6 +666,8 @@ def start_assignment(con, data, job, filename, encoded, agent, agent_name, messa
     fields = dict(context.pop("globalVariables",{}))
     fields.update(context.pop("agentVariables",{}))
     fields.update(context.pop("customVariables",{}))
+    for internal in ("RecycleBin", "Rehearsal"):
+        context.pop(internal, None)
     fields.update(context)
     runner_name = "Internal Agent" if agent_name == "Local" else agent_name
     fields.update(AgentName=runner_name,NodeName=runner_name)

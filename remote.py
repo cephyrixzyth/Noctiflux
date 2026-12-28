@@ -52,6 +52,8 @@ from agent_workflow_services import insert_script_notification, script_cache
 import agent_workspace
 from datetime import datetime
 import native_files
+import recycle_bin
+import rehearsal
 
 import docker_mods
 import draftboard
@@ -415,7 +417,14 @@ def handle(handler, con, data, claim_query):
         linked_inputs = handler.headers.get("X-Linked-Folder-Inputs") == "1"
         deferred_sources = handler.headers.get(DEFERRED_LIBRARY_SOURCE) == "1"
 
+        recycles = handler.headers.get(recycle_bin.HEADER) == "1"
+        rehearses = handler.headers.get(rehearsal.HEADER) == "1"
+
         def compatible(candidate):
+            if not recycles and recycle_bin.used_by(con, candidate.job):
+                return False
+            if not rehearses and rehearsal.mode(con, candidate.job):
+                return False
             if (not deferred_sources and candidate.source_times
                     and json.loads(candidate.source_times).get("access_deferred") is True
                     and not (data / candidate.job / "input").is_file()
@@ -484,7 +493,7 @@ def handle(handler, con, data, claim_query):
         context[source_recovery.TREE_CONTEXT] = tree_effects
         provenance = libraries.job_provenance(con, key)
         watched_audio = bool(handler.headers.get(audio_source.CAPABILITY) == "1"
-                             and audio_source.enabled(plan, provenance)
+                             and audio_source.enabled(plan, provenance) and not rehearsal.mode(con, key)
                              and audio_source.current_watched_generation(con, key))
         context[source_recovery.FOLDER_PENDING] = (
             (provenance or {}).get("input_type") == "folder" and source_recovery.has_checkpoint(data, key)
@@ -916,7 +925,7 @@ def handle(handler, con, data, claim_query):
         # Copy to the library before taking the write lock; under the lock the copy is only published.
         staged_delivery = bool(
             status == "Complete" and temp and terminal is None and not draftboard.storage_expired(con, key)
-            and runner.should_deliver(definition, visited == "1")
+            and runner.should_deliver(definition, visited == "1") and not rehearsal.waits(con, key)
             and not (draftboard_extras.requested(definition) and queue_controls.stopped(con, key))
             and libraries.prestage_delivery(con, key, folder / "output", name, relative, source=temp))
         staged_as = (name, relative) if staged_delivery else None
@@ -957,7 +966,10 @@ def handle(handler, con, data, claim_query):
                         raise
                 else:
                     delivery = None
-                    if runner.should_deliver(definition,visited=="1"):
+                    delivers = runner.should_deliver(definition,visited=="1")
+                    if waiting := rehearsal.hold(con, key, folder / "output", name, relative, deliver=delivers):
+                        stage = waiting
+                    elif delivers:
                         delivery = libraries.deliver(
                             con,key,folder / "output",name,relative,
                             on_publish=draftboard_extras.for_library(thumbnails, warnings))
@@ -1464,6 +1476,8 @@ def work(server, node, token, once, shutdown=None, capacity=None):
         claim_headers["X-Agent-Runners"] = str(capacity)
     claim_headers["X-Linked-Folder-Metrics"] = "1"
     claim_headers["X-Linked-Folder-Inputs"] = "1"
+    claim_headers[recycle_bin.HEADER] = "1"
+    claim_headers[rehearsal.HEADER] = "1"
     claim_headers[audio_source.CAPABILITY] = "1"
     if os.name == "nt":
         claim_headers["X-Native-Windows-Source-Folders"] = "1"

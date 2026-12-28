@@ -796,16 +796,25 @@ def claim_verified(parent,name,expected):
                     raise
 
 
-def remove_verified(parent,name,expected):
+def remove_verified(parent,name,expected,*,logical=None,reason="Deleted"):
+    """Delete a verified file. One with a logical path is an original that the recycle bin may keep."""
+    import recycle_bin
+
     if isinstance(parent, Path):
         from library_inputs import open_file
         from windows_files import remove_open_file
 
         with open_file(parent, name, expected, delete=True) as selected:
-            remove_open_file(selected.fileno())
+            if logical is None:
+                remove_open_file(selected.fileno())
+            else:
+                recycle_bin.discard_open(selected, logical, reason)
         return
     with claim_verified(parent,name,expected) as (hold,_):
-        os.unlink("claimed",dir_fd=hold)
+        if logical is None:
+            os.unlink("claimed",dir_fd=hold)
+        else:
+            recycle_bin.discard(hold,"claimed",logical,reason)
 
 
 def remove_selected_working_file(source, original, previous, renamed_signature):
@@ -1618,7 +1627,8 @@ def recover_watched_replacement(source, job, save=None, on_committed=None):
             callback = (lambda entries: save(part, entries)) if save else None
             record_restored_replacement(source, changes, callback)
 
-        if resume_replacement(parent, parts[-1], source["signature"], job, restored, on_committed):
+        if resume_replacement(parent, parts[-1], source["signature"], job, restored, on_committed,
+                              logical=Path(source["root"], *parts[:-1])):
             if on_committed:
                 return True
             raise ValueError("A previous Replace Original already installed its result before interruption")
@@ -1627,6 +1637,7 @@ def recover_watched_replacement(source, job, save=None, on_committed=None):
 def mapped_delete(selected, workspace, variables, source):
     """Remove a named entry in the workspace or under an operator mapping."""
     import library_inputs
+    import recycle_bin
 
     windows = os.name == "nt"
     if windows:
@@ -1642,7 +1653,8 @@ def mapped_delete(selected, workspace, variables, source):
     else:
         base = source_path.parent if source_path else workspace
         logical = base.joinpath(*relative_parts(selected.replace(chr(92), "/")))
-    if isinstance(logical, local_path_type) and logical.is_relative_to(workspace):
+    in_workspace = isinstance(logical, local_path_type) and logical.is_relative_to(workspace)
+    if in_workspace:
         root, parts = workspace, logical.relative_to(workspace).parts
     else:
         root, parts = resolve_mapping(str(logical))
@@ -1708,15 +1720,20 @@ def mapped_delete(selected, workspace, variables, source):
                                 raise ValueError("Source identity changed since enqueue")
                     except FileNotFoundError:
                         pass
-                if windows:
+                if not in_workspace and recycle_bin.keep_folder(parent, parts[-1], logical, "Deleted"):
+                    pass
+                elif windows:
                     remove_directory(path, recursive=True)
                 else:
                     shutil.rmtree(parts[-1], dir_fd=parent)
             elif windows:
                 with library_inputs.open_file(parent, parts[-1], expected, delete=True) as opened:
-                    remove_open_file(opened.fileno())
+                    if in_workspace:
+                        remove_open_file(opened.fileno())
+                    else:
+                        recycle_bin.discard_open(opened, logical, "Deleted")
             else:
-                remove_verified(parent, parts[-1], expected or signature(info))
+                remove_verified(parent, parts[-1], expected or signature(info), logical=None if in_workspace else logical)
     except FileNotFoundError:
         if os.path.lexists(extended_path(target) if windows else target):
             raise
@@ -1864,7 +1881,7 @@ def delete_source_folder_tree(model, source, variables, recovery):
 
         if not progress["complete"] or entry_info(parent, holding_name(token, "folder")) is not None:
             retire_folder(parent, name, progress, token, completed=progress["complete"],
-                          finish=finish, reject_replacement=True)
+                          finish=finish, reject_replacement=True, logical=Path(source["root"], *parts[:depth]))
         if progress.get("retained"):
             retained_source_result(variables, source, progress, parent / name)
             return 2
@@ -1932,6 +1949,7 @@ def evaluate(kind,model,working,original,name,variables,source,original_working=
     if not recorded_source:
         raise ValueError("Verified library enqueue provenance is required for native file operations")
     parts=relative_parts(source["relative"])
+    original_library_path = Path(source["root"], *parts)
     if len(source["directories"]) != len(parts) + int(folder_prune):
         raise ValueError("Incomplete library directory provenance")
     if kind == DELETE and (recovery or folder_prune or os.name == "nt"):
@@ -1972,7 +1990,7 @@ def evaluate(kind,model,working,original,name,variables,source,original_working=
             token = json.dumps((source["root"], source["relative"], source["signature"], sibling, expected),
                                ensure_ascii=True, separators=(",", ":"))
             if entry_info(parent, sibling) is not None or entry_info(parent, holding_name(token, "original")) is not None:
-                retire_original(parent, sibling, expected, token)
+                retire_original(parent, sibling, expected, token, original_path.parent / sibling)
             return 1
         if parent is None:
             if kind == DELETE_ORIGINAL:
@@ -1997,10 +2015,10 @@ def evaluate(kind,model,working,original,name,variables,source,original_working=
                     except FileNotFoundError:
                         pass
                 if effect:
-                    retire_original(parent,filename,source["signature"],effect["token"])
+                    retire_original(parent,filename,source["signature"],effect["token"],original_library_path)
             else:
                 try:
-                    remove_verified(parent,filename,source["signature"])
+                    remove_verified(parent,filename,source["signature"],logical=original_library_path)
                 except FileNotFoundError:
                     try:
                         os.stat(filename,dir_fd=parent,follow_symlinks=False)
@@ -2095,7 +2113,7 @@ def evaluate(kind,model,working,original,name,variables,source,original_working=
                             for folder, leaf_name, expected in entries]
                 installed = journaled_replace(parent, filename, target, reader, manifest, dates, on_warning,
                                               replacement_job, replacement_part, lambda _, changes: remember_restored(changes),
-                                              before_commit=finish)
+                                              before_commit=finish, logical=original_library_path.parent)
             if target==filename:
                 source_record["signature"] = installed
             else:
@@ -2195,14 +2213,16 @@ def evaluate(kind,model,working,original,name,variables,source,original_working=
             effect = recovery(dict(source=source["signature"], destination=str(logical_name),
                                    installed=installed, delete=remove_original, consumed=consumed))["effect"]
         if remove_original:
+            # Moving an unchanged original is not a deletion: it is at its destination now.
+            kept = None if moving_original and not explicit else original_library_path
             try:
                 if parent is not None:
                     if effect:
                         from source_recovery import retire_original
 
-                        retire_original(parent,filename,source["signature"],effect["token"])
+                        retire_original(parent,filename,source["signature"],effect["token"],kept)
                     else:
-                        remove_verified(parent,filename,source["signature"])
+                        remove_verified(parent,filename,source["signature"],logical=kept)
             except (ValueError,OSError) as exc:
                 if on_warning:
                     on_warning(f"File delivered, original removal failed: {exc}")
