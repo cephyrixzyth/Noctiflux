@@ -350,7 +350,9 @@
         res=await fetch('/submit',{method:'POST',headers,body:f})
         if(!res.ok){
           const detail=await res.json().catch(()=>({}))
-          throw Error(detail.error||'Submission failed. Check the account and file.')
+          // A refused large file can cut the connection before the reason arrives.
+          throw Error(detail.error||(res.status===429?'Too many files from this address. Try again later.'
+            :'Submission failed. Check the account and file.'))
         }
         token=(await res.json()).token
       }

@@ -1586,7 +1586,7 @@ def bitmap_subtitle_text(plan,stream,root):
     language = (stream.get("lang") or "").strip().lower() or "eng"
     hint = WORKSHOP_BITMAP_LANGUAGE_ALIASES.get(language, language)
     result = (compute.request("subtitle-pgs",{"language":hint},bitmap) if compute.configured()
-              else subtitle_ops.process("subtitle-pgs",bitmap))
+              else subtitle_ops.process("subtitle-pgs",bitmap,language=hint))
     return result["srt"]
 
 

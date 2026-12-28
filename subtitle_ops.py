@@ -1,6 +1,7 @@
 """Offline subtitle image recognition, transcription and text language identification."""
 import agent_workspace
 import child_process
+from functools import lru_cache
 import json
 import os
 from pathlib import Path
@@ -45,10 +46,43 @@ def translate_text(text,source,target):
     return result.stdout
 
 
-def recognize(path):
+def tesseract_language(language):
+    """The name Tesseract gives a subtitle language: "de", "ger" and "German" are all "deu"."""
+    from native_builder import canon, original_language_codes
+
+    parts = []
+    for part in (language or "").split("+"):
+        name = part.strip().lower().replace("-","_")
+        base,_,region = name.partition("_")
+        code = canon(original_language_codes(name if name.startswith("chi_") else base)[0])
+        if code == "zho":
+            code = "chi_tra" if region in ("tw","hk","mo","hant") else "chi_sim"
+        parts.append(code)
+    return "+".join(parts)
+
+
+@lru_cache(maxsize=8)
+def installed_ocr_languages(tesseract, tessdata):
+    try:
+        listed = child_process.run([tesseract,"--list-langs"],stdin=subprocess.DEVNULL,capture_output=True,timeout=60)
+    except (OSError,subprocess.SubprocessError):
+        return frozenset()
+    return frozenset(listed.stdout.decode(errors="replace").split())
+
+
+def without_bars(text):
+    """Tesseract reads a capital I in a plain typeface as a vertical bar, which subtitles do not use."""
+    return text.replace("|","I")
+
+
+def recognize(path, language=None):
     tesseract=os.environ.get("NOCTIFLUX_TESSERACT") or shutil.which("tesseract")
     if tesseract:
-        return run([tesseract,str(path),"stdout","-l",os.environ.get("NOCTIFLUX_OCR_LANGUAGE","eng"),"--psm","6"]).decode().strip()
+        code = tesseract_language(language)
+        if not set(code.split("+")) <= installed_ocr_languages(tesseract,os.environ.get("TESSDATA_PREFIX")):
+            code = os.environ.get("NOCTIFLUX_OCR_LANGUAGE","eng")
+        text = run([tesseract,str(path),"stdout","-l",code,"--psm","6"]).decode().strip()
+        return without_bars(text)
     helper=Path(os.environ.get("NOCTIFLUX_SUBTITLE_MACOS",TOOLS/"subtitle-macos"))
     if not helper.is_file():raise ValueError("Install Tesseract or build subtitle_macos.m on macOS")
     return run([helper,"ocr",path,os.environ.get("NOCTIFLUX_VISION_LANGUAGE","en-US")]).decode().strip()
@@ -144,8 +178,7 @@ def composite_bitmap(width,height,refs,objects,palette,out):
     write_subtitle_png(canvas,w,h,out)
 
 
-def pgs(path,temp,recognizer=None):
-    read_text = recognizer or recognize
+def pgs(path,temp,read_text=recognize):
     palettes={};objects={};display=None;active=None;cues=[]
     with path.open("rb") as source:
         while header:=source.read(13):
@@ -280,8 +313,7 @@ def dvb_canvas(path):
     return []
 
 
-def rendered_subtitles(path,root,codec,recognizer=None):
-    read_text = recognizer or recognize
+def rendered_subtitles(path,root,codec,read_text=recognize):
     packets = json.loads(run(["ffprobe","-v","error",*INPUT_OPTIONS,"-select_streams","s:0",
                               "-show_entries","packet=pts_time,duration_time,pos","-of","json",path])).get("packets",[])
     canvas = dvb_canvas(path) if codec == "dvb_subtitle" else []
@@ -336,9 +368,10 @@ def rendered_subtitles(path,root,codec,recognizer=None):
     return srt(cues)
 
 
-def process(task,path,*,forced_language=None,recognizer=None):
+def process(task,path,*,forced_language=None,language=None,recognizer=None):
     path=Path(path)
-    if task=="subtitle-ocr":return {"text":recognize(path)}
+    recognizer = recognizer or (lambda image: recognize(image,language))
+    if task=="subtitle-ocr":return {"text":recognizer(path)}
     if task == "subtitle-language":
         from subtitle_language import identify
 

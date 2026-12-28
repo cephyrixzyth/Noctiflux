@@ -30,19 +30,7 @@ AUDIT_FIELDS = {
 }
 ENGINE_MESSAGE_LIMIT = 16 * 1024 * 1024
 SYSTEM_PROMISE_SYNTAX = re.compile(r"\b(?:Promise|async|queueMicrotask)\b")
-_file_job = ContextVar("javascript_file_job", default=None)
 _remote_function = ContextVar("javascript_remote_function", default=None)
-_active_functions = set()
-_active_functions_lock = threading.Lock()
-
-
-@contextmanager
-def local_file_workflow(job):
-    token = _file_job.set(job)
-    try:
-        yield
-    finally:
-        _file_job.reset(token)
 
 
 @contextmanager
@@ -60,22 +48,7 @@ def track_file_function():
         with remote[0]():
             yield
         return
-    job = _file_job.get()
-    if job is None:
-        yield
-        return
-    with _active_functions_lock:
-        _active_functions.add(job)
-    try:
-        yield
-    finally:
-        with _active_functions_lock:
-            _active_functions.discard(job)
-
-
-def file_function_running(job):
-    with _active_functions_lock:
-        return job in _active_functions
+    yield
 
 
 def script_environment():

@@ -17,7 +17,6 @@ LOCALES = json.loads((ROOT / "workshop_ocr_locales.json").read_text(encoding="ut
 EASY_LANGUAGES = {"eng":"en", "deu":"de", "fra":"fr", "spa":"es", "ita":"it",
                   "jpn":"ja", "kor":"ko", "zho":"ch_sim", "chi":"ch_sim"}
 EASY_THRESHOLD = struct.unpack("f", struct.pack("f", 0.3))[0]
-ENGLISH_WHITELIST = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789.,?!'\"-() \n\r"
 
 
 def dictionary_languages(language):
@@ -78,22 +77,23 @@ def tesseract_text(image, language):
     executable = os.environ.get("NOCTIFLUX_TESSERACT") or (installed if installed.is_file() else shutil.which(binary))
     if not executable:
         raise FileNotFoundError(f"{binary} was not found")
+    language = subtitle_ops.tesseract_language(language) or "eng"
     options = []
     default_tessdata = tool_root / "share/tessdata" if executable == installed else "/usr/share/tesseract-ocr/5/tessdata"
     tessdata = os.environ.get("TESSDATA_PREFIX") or default_tessdata
     if Path(tessdata).is_dir():
         options.extend(("--tessdata-dir", tessdata))
     options.extend(("-l", language, "--psm", "3"))
-    if language.lower() == "eng":
-        options.extend(("-c", "tessedit_char_whitelist=" + ENGLISH_WHITELIST))
-    elif language.lower() in ("kor", "jpn", "chi_sim"):
+    if language in ("kor", "jpn", "chi_sim"):
         options.extend(("-c", "preserve_interword_spaces=1"))
     options.extend(("-c", "load_system_dawg=1", "-c", "load_freq_dawg=1"))
     with TemporaryDirectory(prefix="workshop-tesseract-") as work:
         target = Path(work) / "output"
         process = subprocess.run([executable, image, target, *options], capture_output=True, timeout=120)
         text = target.with_suffix(".txt")
-        return text.read_text(encoding="utf-8").strip() if process.returncode == 0 and text.is_file() else ""
+        if process.returncode or not text.is_file():
+            return ""
+        return subtitle_ops.without_bars(text.read_text(encoding="utf-8")).strip()
 
 
 def easy_language(language):

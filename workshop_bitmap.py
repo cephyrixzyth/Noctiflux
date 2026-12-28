@@ -15,10 +15,6 @@ def normalize(text):
     return " ".join(cleaned.split())
 
 
-def tokens(text):
-    return list(dict.fromkeys(word for word in text.split() if len(word) >= 3))
-
-
 @lru_cache(maxsize=256)
 def similarity(left, right):
     if not left or not right:
@@ -34,40 +30,13 @@ def similarity(left, right):
     return 1 - previous[-1] / max(len(left), len(right))
 
 
-def similar_token(left, right):
-    if left in right or right in left:
-        return True
-    if min(len(left), len(right)) < 3:
-        return False
-    if similarity(left, right) >= 0.75:
-        return True
-    for width in range(min(len(left), len(right)), 2, -1):
-        for i in range(len(left) - width + 1):
-            for j in range(len(right) - width + 1):
-                if similarity(left[i:i + width], right[j:j + width]) >= 0.75:
-                    return True
-    return False
-
-
 def duplicate(first, second):
+    """Whether two recognized texts are one caption read twice, allowing for a misread letter."""
     left, right = normalize(first), normalize(second)
-    if left in right or right in left:
-        return True
-    words, other_words = tokens(left), tokens(right)
-    matching = sum(any(similar_token(word, other) for other in other_words) for word in words)
-    comparable_lengths = min(len(left), len(right)) / max(len(left), len(right)) >= 0.55
-    if len(left) <= 35:
-        if matching >= 2 and len(right) <= 90:
-            return True
-        if matching and len(right) <= 35 and comparable_lengths:
-            return True
-    if matching and matching / max(len(words), len(other_words)) >= 0.72 and comparable_lengths:
-        return True
-    if similarity(left, right) >= 0.68:
-        return True
-    a = {left[i:i + 2] for i in range(len(left) - 1)}
-    b = {right[i:i + 2] for i in range(len(right) - 1)}
-    return bool(a and b and len(a & b) / len(a | b) >= 0.8)
+    if not left or not right:
+        return first.split() == second.split()
+    digits = [[letter for letter in text if letter.isdecimal()] for text in (left, right)]
+    return digits[0] == digits[1] and similarity(left, right) >= 0.9
 
 
 def timestamp(seconds):

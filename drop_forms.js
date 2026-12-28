@@ -431,7 +431,7 @@
       }
     }
     const page=crypto.randomUUID()
-    const connection=new EventSource('/sse?view=portal&uid='+page)
+    const connection=new EventSource('/sse?uid='+page)
     stream=connection
     const watching=()=>stream===connection&&version===refreshVersion
     let selection=Promise.resolve()
@@ -440,7 +440,7 @@
       selection=selection.then(async()=>{
         if(!uid || !watching() || connection.readyState!==EventSource.OPEN ||
            uid!==select.selectedOptions[0]?.dataset.uid)return
-        const response=await fetch('/api/rflow/'+encodeURIComponent(uid)+'/'+page+'?view=portal')
+        const response=await fetch('/api/rflow/'+encodeURIComponent(uid)+'/'+page)
         if(response.redirected&&watching()){await refresh();return}
         if(!response.ok&&watching()&&uid===select.selectedOptions[0]?.dataset.uid)
           throw Error('Could not load live status for this blueprint.')

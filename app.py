@@ -542,7 +542,6 @@ def process_jobs(slot, runs):
                 )
             with (plugin_settings.using(integrations),
                   ExitStack() as work,
-                  task_scripts.local_file_workflow(key),
                   agent_workspace.using(agent_workspace.file_settings(config),lambda msg: log_message('Output',msg)),
                   workshop_settings.using(workshop_connection, name, config.get("name"), cancelled)):
                 workspace = folder

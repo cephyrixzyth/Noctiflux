@@ -30,12 +30,13 @@ WORKSHOP_TABLES = {
     "forge_oidc_transactions": "workshop_oidc_transactions",
 }
 WORKSHOP_INDEXES = ("forge_queue", "forge_occupying")
-# 1.0 also recorded every change to the queue for a search order that nothing used.
-RETIRED_ORDER = {
-    **dict.fromkeys(("signed_search_cache_changes", "signed_queue_cache_ranks"), "TABLE"),
+# 1.0 also recorded every change to the queue for a search order that nothing used,
+# and through 1.1 the portal kept a journal of status changes for a page that no longer exists.
+RETIRED = {
+    **dict.fromkeys(("signed_search_cache_changes", "signed_queue_cache_ranks", "drop_status_events"), "TABLE"),
     **dict.fromkeys(("search_cache_add_job", "search_cache_remove_job", "search_cache_hide_job", "search_cache_show_job",
                      "signed_queue_rank_claim", "signed_queue_rank_remove", "signed_queue_rank_hide",
-                     "signed_queue_rank_requeue"), "TRIGGER"),
+                     "signed_queue_rank_requeue", "drop_status_added", "drop_status_changed"), "TRIGGER"),
 }
 UPLOAD_MARK = "FluxUpload"
 # Saved blueprints keep this mark inside each job's own copy of its steps.
@@ -85,7 +86,7 @@ def rename_server_records(con):
     """Rename the 1.0 tables of a SQLite server database. Their triggers and index are created anew by setup."""
     names = {name for name, in con.execute("SELECT name FROM sqlite_schema")}
     # Triggers first, because they write to the tables.
-    for name, kind in sorted(RETIRED_ORDER.items(), key=lambda item: item[1], reverse=True):
+    for name, kind in sorted(RETIRED.items(), key=lambda item: item[1], reverse=True):
         if name in names:
             con.execute(f"DROP {kind} {name}")
     for name in SERVER_TRIGGERS.keys() & names:
@@ -97,6 +98,27 @@ def rename_server_records(con):
         con.execute(f"ALTER TABLE {old} RENAME TO {new}")
     if any(old == "flux_jobs" for old, _ in renamed):
         con.execute(REMARK_JOBS)
+
+
+def retire_server_records(con, manifest):
+    """Remove the retired tables and triggers from PostgreSQL. Returns whether the manifest changed."""
+    entries = manifest["schema"]
+    kept = [entry for entry in entries if entry[1] not in RETIRED and entry[2] not in RETIRED]
+    if len(kept) == len(entries):
+        return False
+    connection = con.connection
+    for table, name in connection.execute("""SELECT c.relname,t.tgname FROM pg_trigger t
+            JOIN pg_class c ON c.oid=t.tgrelid JOIN pg_namespace n ON n.oid=c.relnamespace
+            WHERE n.nspname=current_schema() AND NOT t.tgisinternal""").fetchall():
+        if re.sub(r"^hf_\d{4}_", "", name) in RETIRED:
+            connection.execute(f'DROP TRIGGER "{name}" ON "{table}"')
+            connection.execute(f'DROP FUNCTION IF EXISTS "{name}"()')
+    for name, kind in RETIRED.items():
+        if kind == "TABLE":
+            connection.execute(f"DROP TABLE IF EXISTS {name}")
+    entries[:] = kept
+    manifest["sequence"] = [row for row in manifest["sequence"] if row[0] not in RETIRED]
+    return True
 
 
 def rename_server_manifest(con, manifest, triggers):
