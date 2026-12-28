@@ -1,6 +1,8 @@
 """What the console's Dashboard page shows: current work, recent results and the state of each library."""
+import backup_copies
 import public_agents
 import public_files
+import server_backups
 
 DAYS = 14
 # Fine enough for the browser to sort results into days of any time zone.
@@ -49,7 +51,7 @@ def savings(con):
     return dict(files=files, before=int(before), after=int(after))
 
 
-def snapshot(con, data, now, *, files, libraries, reports, agents):
+def snapshot(con, data, now, *, files, libraries, reports, agents, server=False):
     """Leave out every part that belongs to an area the account cannot open."""
     result = {"days": DAYS}
     if files:
@@ -69,6 +71,9 @@ def snapshot(con, data, now, *, files, libraries, reports, agents):
             result["counts"] = counts
         if libraries:
             result["libraries"] = per_library
+    if server:
+        result["backups"] = [error for error in (server_backups.policy(con)["error"], backup_copies.policy(con)["error"])
+                             if error]
     if reports:
         result["saved"] = savings(con)
     if agents:

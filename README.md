@@ -617,6 +617,14 @@ From **Server maintenance → Database connection**, choose PostgreSQL and give 
 
 SQLite runs with a write-ahead log, so pages keep loading while a job writes. While the server runs, recent changes can be in `queue.sqlite-wal`, so do not copy `queue.sqlite` by itself; use the copy command below. If the data folder is on a network share or another file system that cannot hold such a log, set `NOCTIFLUX_SQLITE_JOURNAL=delete`.
 
+**Backups** (administrators) makes a copy of the database and its credential key every few days, and keeps as many as you choose. They are stored in `backups` in the data folder. **Also copy backups to this folder** keeps a second set on another disk or share:
+
+- Noctiflux makes a `noctiflux-backups` folder inside the one you choose, copies every backup it has made there, and reads each copy back. Imported archives are not copied.
+- In Docker, map the folder first, for example `-v /mnt/other-disk/backups:/backups`, and enter `/backups`. The account set by `PUID` and `PGID` needs write access. A folder that is not mapped is refused, because it would disappear with the container.
+- The keep count applies to the second folder too while automatic backups are on. Only copies made by this server are removed. Deleting a backup in the console leaves its copy until newer ones replace it.
+- If the disk or share is not connected, the backup itself is still made, the Dashboard says so under **Needs attention**, and copying is tried again every ten minutes. After replacing the disk, save the settings again.
+- To recover on a new server, open **Backups**, choose **Import backup** and pick a file from `noctiflux-backups`. The files hold the key to saved passwords and tokens, so keep them private.
+
 When two independently created records share a name, they remain individually addressable by UID. Name lookup selects the existing destination record until it is renamed or deleted. Workflows can apply either tag by UID and receive the destination value for a same-name global variable.
 
 Select **Restore** beside a saved archive or **Import backup** to upload a Noctiflux ZIP. Stop or finish active processing before starting the restore. Noctiflux validates the archive and restarts with the restored data. Sign in again with an account from the backup. Online snapshots replace the database and managed plugin directory and use any job files already present. Queued jobs whose stored inputs are missing become cancelled. A cold backup also restores the job inputs and outputs included in its archive.
