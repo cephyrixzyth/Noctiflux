@@ -172,7 +172,12 @@ def for_plan(con, plan):
               and providers[node["native"]] not in ("Email", "Local")}
     if isinstance(plan, dict):
         needed.update(package["name"] for package in plan.get("nativePluginPackages", {}).values())
-    return {name.casefold(): model for name in needed if (model := values(con, name))}
+    import native_storage
+
+    storages = native_storage.for_nodes(con, [node for definition in plans if isinstance(definition, dict)
+                                              for node in definition.get("nodes", [])])
+    return {name.casefold(): model for name, model in
+            (*((name, values(con, name)) for name in needed), *storages.items()) if model}
 
 
 @contextmanager

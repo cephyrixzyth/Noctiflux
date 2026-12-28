@@ -9,12 +9,13 @@ MARKER = ".ffignore"
 MOVE_RECORD_PREFIX = ".noctiflux-move-"
 MOVE_STAGE_PREFIX = ".noctiflux-move-stage-"
 RECYCLE_FOLDER = ".noctiflux-recycle"
+FETCH_FOLDER = ".noctiflux-fetch"  # Downloads that are not complete yet.
 _MOVE_DIRECTORY = re.compile(r"\.noctiflux-move-(?:[a-f0-9]{64}|stage-[a-f0-9]{32})")
 
 
 def move_directory(name):
     """Whether this is one of our own folders, which a scan passes over."""
-    return name == RECYCLE_FOLDER or _MOVE_DIRECTORY.fullmatch(name) is not None
+    return name in (RECYCLE_FOLDER, FETCH_FOLDER) or _MOVE_DIRECTORY.fullmatch(name) is not None
 
 
 def rules_allow(root, relative, options, *, invalid=False):

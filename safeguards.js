@@ -27,6 +27,8 @@
         return share > 0 ? share + '% smaller' : share < 0 ? -share + '% larger' : 'the same size'
     }
     const picture = file => Boolean(file?.video)
+    // Other pages are built from the same pieces.
+    window.pageKit = {node, button, many, when, size, field, numberInput, checkbox, part}
 
     let state = null, built = null, loading = false, readAt = 0
     async function request(body) {
