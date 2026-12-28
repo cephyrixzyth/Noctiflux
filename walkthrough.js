@@ -58,6 +58,8 @@
                 text: 'Tasks are jobs for the server itself, such as a scheduled script. The history below shows how each run went.'},
             {page: 'failures', title: 'When something fails', target: () => [byId('failures')],
                 text: 'A failure handler is a blueprint that runs when a job fails, for example to send a message. Notifications are collected here too.'},
+            {page: 'feeds', needs: me.admin, title: 'Feeds', target: () => [byId('feeds')],
+                text: 'Follow a podcast, a channel or a playlist. New items are downloaded to a folder, where a library can pick them up.'},
             {page: 'storage', needs: me.admin, title: 'Storage', target: () => [byId('storage')],
                 text: 'Connect S3, SFTP or WebDAV storage. Files can be fetched from there for a library, and a blueprint can send results back.'},
             {page: 'webhooks', needs: me.may('Webhooks', me.admin), title: 'Webhooks', target: () => [byId('webhooks')],

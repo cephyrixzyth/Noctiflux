@@ -152,6 +152,15 @@ The **Download Subtitles** element looks on OpenSubtitles.com and saves one `.sr
 
 It first asks for subtitles made for exactly this file, then searches by title, year or episode unless you turn that off. Machine translations are left out. A language that already has its file is not asked for again. Run it before a step that replaces the original, because the service recognizes the released file and not your re-encoded one.
 
+### Follow podcasts, channels and playlists
+
+The **Feeds** page (administrators) downloads new items by itself to a folder on this server, for example one that a library watches.
+
+- **Podcast or other feed**: any RSS or Atom feed whose entries have a file attached. Works without extra software.
+- **Video channel or playlist**: any site that yt-dlp knows by name. Install yt-dlp yourself, for example with a Docker Mod, or set `NOCTIFLUX_YTDLP`. Keep it up to date, because sites change often. Some sites need a JavaScript runtime as well, see yt-dlp's own instructions. Download only what you are allowed to.
+
+Choose how many of the existing items to fetch at the start; after that everything new comes, up to 20 files per round. **Only titles with these words** takes a list separated by commas. Files are named after their date and title, and nothing is ever replaced. What you delete later is not fetched again. An item that fails is tried five times. Live streams are fetched once they are over.
+
 ### Use S3, SFTP and WebDAV storage
 
 The **Storage** page (administrators) holds the connections. Each one is tried before it is saved, and passwords and keys are stored encrypted.

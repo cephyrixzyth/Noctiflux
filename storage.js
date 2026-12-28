@@ -82,7 +82,7 @@
     }
 
     // A form in a dialog that closes once the server has accepted it.
-    function edit(title, body, ...content) {
+    function edit(title, submit, ...content) {
         const shown = node('dialog', 'storage-dialog'), heading = node('h2', '', title), error = node('p', 'guard-error')
         heading.id = 'storageDialogTitle'
         shown.setAttribute('aria-labelledby', heading.id)
@@ -95,7 +95,7 @@
             save.textContent = 'Checking…'
             error.textContent = ''
             try {
-                await request(body())
+                await submit()
                 shown.close()
             } catch (failure) { error.textContent = failure.message }
             finally { save.disabled = false; save.textContent = 'Save' }
@@ -105,6 +105,8 @@
         document.body.append(shown)
         shown.showModal()
     }
+
+    window.pageKit.edit = edit
 
     function editConnection(entry) {
         const name = node('input'), kind = node('select')
@@ -132,7 +134,7 @@
             }
         }
         kind.onchange()
-        edit(entry ? 'Edit ' + entry.name : 'Add connection', () => ({action: 'save-connection', existing: Boolean(entry), name: name.value, kind: kind.value,
+        edit(entry ? 'Edit ' + entry.name : 'Add connection', () => request({action: 'save-connection', existing: Boolean(entry), name: name.value, kind: kind.value,
             ...Object.fromEntries(Object.keys(fields[kind.value]).map(key => [key, inputs[key].value]))}),
         field('Name, as blueprints will use it', name), field('Kind of storage', kind), ...Object.values(labels),
         node('small', '', 'The connection is tried before it is saved. Passwords and keys are stored encrypted.'))
@@ -148,7 +150,7 @@
         const remove = checkbox('Delete each file from the storage after it was downloaded'), enabled = checkbox('Fetch new files')
         remove.input.checked = entry?.remove || false
         enabled.input.checked = entry?.enabled ?? true
-        edit(entry ? 'Edit fetched folder' : 'Add folder', () => ({action: 'save-pull', id: entry?.id ?? null, connection: from.value, remote: remote.value,
+        edit(entry ? 'Edit fetched folder' : 'Add folder', () => request({action: 'save-pull', id: entry?.id ?? null, connection: from.value, remote: remote.value,
             folder: folder.value, minutes: Number(minutes.value), remove: remove.input.checked, enabled: enabled.input.checked}),
         field('Connection', from), field('Folder on the storage (empty: everything in the connection)', remote), field('Folder on this server', folder),
         field('Look for new files every how many minutes', minutes), remove.label, enabled.label)

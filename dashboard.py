@@ -2,6 +2,7 @@
 import backup_copies
 import public_agents
 import public_files
+import feeds
 import safeguards
 import storage
 import server_backups
@@ -78,6 +79,7 @@ def snapshot(con, data, now, *, files, libraries, reports, agents, server=False)
                              if error]
         result["safeguards"] = safeguards.notices(con)
         result["storage"] = storage.problems(con)
+        result["feeds"] = feeds.problems(con)
     if reports:
         result["saved"] = savings(con)
     if agents:
