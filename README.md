@@ -146,6 +146,12 @@ The **Safeguards** page (administrators) collects what protects your files. The 
 
 Workers from an earlier version get no jobs from libraries that use the recycle bin or ask first, and no trial runs. Update the server before its workers.
 
+### Download subtitles
+
+The **Download Subtitles** element looks on OpenSubtitles.com and saves one `.srt` file per language beside the original, such as `Film.en.srt`. It needs an API key, which you get for free with an account there. Enter it under **Integrations → OpenSubtitles**. With your user name and password as well, the daily number of downloads of your account applies instead of the smaller one for guests.
+
+It first asks for subtitles made for exactly this file, then searches by title, year or episode unless you turn that off. Machine translations are left out. A language that already has its file is not asked for again. Run it before a step that replaces the original, because the service recognizes the released file and not your re-encoded one.
+
 ### Use S3, SFTP and WebDAV storage
 
 The **Storage** page (administrators) holds the connections. Each one is tried before it is saved, and passwords and keys are stored encrypted.

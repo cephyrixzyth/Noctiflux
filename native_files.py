@@ -504,7 +504,7 @@ def needs_provenance(steps,include_optional=False):
            or "cover_art" in n["model"]["tags_to_keep"]) for n in nodes):
         return True
     url_input = any(n.get("id") == steps.get("start") and n.get("native") == INPUT for n in nodes)
-    return any((n.get("native") in TYPES or (n.get("native") == NFO and
+    return any((n.get("native") in TYPES or (n.get("native") in (NFO, "subtitle.download") and
                 (include_optional or not (n["model"].get("destination_path") or "").strip())))
                and not (n.get("native") == DELETE_PATH and deletes_working_file(n["model"]) and not include_optional)
                and not transfer_destination_unset(n.get("native"), n.get("model", {}))

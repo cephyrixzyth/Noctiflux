@@ -486,6 +486,44 @@ def nfo(data, *, indent="    "):
     return b"\n".join(documents)+b"\n"
 
 
+def source_folder(stack, name, source_name, provenance):
+    """Open the folder of the verified original. Answers it, or None for an upload, and the original's name."""
+    source_fd = None
+    filename = Path(source_name or name).name
+    if provenance:
+        parts = native_files.relative_parts(provenance["relative"])
+        source_root = Path(provenance["root"])
+        if any(source_root.is_relative_to(key) for key in native_files.mappings()):
+            base_path,prefix = native_files.mapping(str(source_root))
+        else:
+            base_path,prefix = source_root,()
+        base = stack.enter_context(native_files.directory_fd(base_path))
+        library = native_files.descend(base,prefix,stack)[-1]
+        folders = native_files.descend(library,parts[:-1],stack)
+        if [native_files.identity(os.fstat(fd)) for fd in folders] != provenance["directories"]:
+            raise ValueError("Library directory changed since enqueue")
+        source_fd = folders[-1]
+        filename = parts[-1]
+        stack.enter_context(native_files.checked_file(source_fd,filename,provenance["signature"]))
+    return source_fd, filename
+
+
+def sidecar_folder(stack, name, destination, source_name, provenance, what="NFO"):
+    """Open the folder for a file that belongs to the original: beside it, or where ``destination`` says."""
+    source_fd, filename = source_folder(stack, name, source_name, provenance)
+    if source_fd is None and not Path(destination).is_absolute():
+        raise ValueError(f"An uploaded file needs a mapped absolute {what} destination")
+    fd = source_fd
+    if destination.strip():
+        if Path(destination).is_absolute():
+            root, components = native_files.mapping(destination)
+            directory = stack.enter_context(native_files.directory_fd(root))
+        else:
+            components, directory = native_files.relative_parts(destination), fd
+        fd = native_files.descend(directory, components, stack, create=True)[-1]
+    return fd, source_fd, filename
+
+
 def evaluate(kind,model,path,name,variables,source_name=None,provenance=None,log=lambda message: None):
     if not supports(kind,model):raise ValueError("Unsupported TMDB or sidecar settings")
     if kind == GENRE:
@@ -568,23 +606,7 @@ def evaluate(kind,model,path,name,variables,source_name=None,provenance=None,log
         except (ValueError,FileNotFoundError,NotADirectoryError):
             return 2
     with ExitStack() as stack:
-        source_fd = None
-        filename = Path(source_name or name).name
-        if provenance:
-            parts = native_files.relative_parts(provenance["relative"])
-            source_root = Path(provenance["root"])
-            if any(source_root.is_relative_to(key) for key in native_files.mappings()):
-                base_path,prefix = native_files.mapping(str(source_root))
-            else:
-                base_path,prefix = source_root,()
-            base = stack.enter_context(native_files.directory_fd(base_path))
-            library = native_files.descend(base,prefix,stack)[-1]
-            folders = native_files.descend(library,parts[:-1],stack)
-            if [native_files.identity(os.fstat(fd)) for fd in folders] != provenance["directories"]:
-                raise ValueError("Library directory changed since enqueue")
-            source_fd = folders[-1]
-            filename = parts[-1]
-            stack.enter_context(native_files.checked_file(source_fd,filename,provenance["signature"]))
+        source_fd, filename = source_folder(stack, name, source_name, provenance)
         fd = source_fd
         target = Path(filename).stem + ".nfo"
         if kind==EXISTS:
@@ -609,16 +631,7 @@ def evaluate(kind,model,path,name,variables,source_name=None,provenance=None,log
         if not native_files.leaf(target):
             raise ValueError("Invalid NFO destination filename")
         destination = expand(model.get("destination_path") or "",variables)
-        if source_fd is None and not Path(destination).is_absolute():
-            raise ValueError("An uploaded file needs a mapped absolute NFO destination")
-        if destination.strip():
-            if Path(destination).is_absolute():
-                root, components = native_files.mapping(destination)
-                directory = stack.enter_context(native_files.directory_fd(root))
-            else:
-                components = native_files.relative_parts(destination)
-                directory = fd
-            fd = native_files.descend(directory,components,stack,create=True)[-1]
+        fd, source_fd, filename = sidecar_folder(stack, name, destination, source_name, provenance)
         if source_fd is not None and target == filename and os.path.samestat(os.fstat(fd),os.fstat(source_fd)):
             raise ValueError("NFO destination overlaps the library source")
         temp=".noctiflux-"+uuid.uuid4().hex

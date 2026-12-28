@@ -35,6 +35,8 @@ INTEGRATIONS = {
     "Gotify": _SERVER,
     "Jellyfin": _SERVER,
     "Nextcloud": (_field("url"), _field("username"), _field("password", "password")),
+    "OpenSubtitles": (_field("api_key", "password"), _field("username", required=False),
+                      _field("password", "password", required=False)),
     "Plex": _SERVER,
     "Pushbullet": (_field("api_token", "password"),),
     "Pushover": (_field("api_token", "password"), _field("user_key", "password")),
@@ -164,8 +166,9 @@ def save(con, filename, obj):
 def for_plan(con, plan):
     from native_nextcloud import UPLOAD
     from native_notifications import PROVIDERS
+    from subtitle_download import DOWNLOAD, PROVIDER as OPENSUBTITLES
 
-    providers = {**PROVIDERS, UPLOAD: "Nextcloud"}
+    providers = {**PROVIDERS, UPLOAD: "Nextcloud", DOWNLOAD: OPENSUBTITLES}
     plans = plan["definitions"].values() if isinstance(plan, dict) and "definitions" in plan else (plan,)
     needed = {providers[node["native"]] for definition in plans if isinstance(definition, dict)
               for node in definition.get("nodes", []) if node.get("native") in providers
