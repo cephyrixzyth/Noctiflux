@@ -10,6 +10,7 @@ from contextlib import ExitStack, contextmanager
 from pathlib import Path
 
 import native_files as fs
+import recycle_bin
 from path_filters import MOVE_RECORD_PREFIX, MOVE_STAGE_PREFIX
 
 
@@ -426,14 +427,17 @@ def unpublish_replacement(parent, journal, record):
     os.fsync(journal)
 
 
-def recover_replacement_files(parent, journal, directory, record, on_rollback, on_committed=None):
+def recover_replacement_files(parent, journal, directory, record, on_rollback, on_committed=None, *, logical=None):
     with ExitStack() as stack:
         holders = replacement_holders(parent, journal, directory, record, stack)
         installed, states = verify_replacement_state(parent, journal, record, holders)
         if record["committed"]:
-            for _, holding, _, _ in holders:
+            for (_, holding, name, _), entry in zip(holders, record["entries"], strict=True):
                 if entry_info(holding, "claimed") is not None:
-                    os.unlink("claimed", dir_fd=holding)
+                    if logical is None or entry["selected"] is not None:
+                        os.unlink("claimed", dir_fd=holding)
+                    else:
+                        recycle_bin.discard(holding, "claimed", logical / name, "Replaced")
                     os.fsync(holding)
         else:
             if installed:
@@ -467,7 +471,7 @@ def recover_replacement_files(parent, journal, directory, record, on_rollback, o
     return record["committed"]
 
 
-def resume_replacement(parent, filename, expected, job, on_rollback, on_committed=None):
+def resume_replacement(parent, filename, expected, job, on_rollback, on_committed=None, *, logical=None):
     directory = replacement_directory(filename)
     if entry_info(parent, directory) is None:
         return False
@@ -479,7 +483,8 @@ def resume_replacement(parent, filename, expected, job, on_rollback, on_committe
         original, = (entry for entry in record["entries"] if entry["name"] == filename and entry["selected"] is None)
         if original["signature"].rsplit(":", 1)[0] != expected.rsplit(":", 1)[0]:
             raise ValueError("Replacement journal belongs to an earlier source identity")
-        return recover_replacement_files(parent, journal, directory, record, on_rollback, on_committed)
+        return recover_replacement_files(parent, journal, directory, record, on_rollback, on_committed,
+                                         logical=logical)
 
 
 def forget_cleaned_replacement(parent, filename, job, part, signature):
@@ -499,7 +504,8 @@ def forget_cleaned_replacement(parent, filename, job, part, signature):
         clear_replacement(journal)
 
 
-def journaled_replace(parent, filename, target, reader, entries, dates, on_warning, job, part, on_rollback, *, before_commit=None):
+def journaled_replace(parent, filename, target, reader, entries, dates, on_warning, job, part, on_rollback, *, before_commit=None,
+                      logical=None):
     directory = replacement_directory(filename)
     with locked_directory(parent, directory) as journal:
         if read_replacement(journal, filename, job) is not None:
@@ -537,5 +543,5 @@ def journaled_replace(parent, filename, target, reader, entries, dates, on_warni
             if current is not None:
                 recover_replacement_files(parent, journal, directory, current, on_rollback)
             raise
-        recover_replacement_files(parent, journal, directory, record, on_rollback)
+        recover_replacement_files(parent, journal, directory, record, on_rollback, logical=logical)
         return installed

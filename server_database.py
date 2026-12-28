@@ -463,6 +463,9 @@ def migrate_update_channel(con, manifest, create):
 def migrate_runtime_storage(con, manifest, create, *, drop_default_index):
     import backup_copies
     import console_preferences
+    import library_health
+    import processing_guards
+    import rehearsal
     import server_upgrade_backup
     from drop_credits import GUARD_SCHEMA, GUARD_TABLE, REFUND_SCHEMA, REFUND_TRIGGER
     from drop_retention import PREVIOUS_OUTPUTS_SCHEMA, PREVIOUS_OUTPUTS_TABLE, PREVIOUS_OUTPUT_TRIGGERS
@@ -512,6 +515,7 @@ def migrate_runtime_storage(con, manifest, create, *, drop_default_index):
                (FENRUS_TABLE, FENRUS_SCHEMA),
                (console_preferences.TABLE, console_preferences.SCHEMA),
                (backup_copies.TABLE, backup_copies.SCHEMA),
+               *processing_guards.STORAGE_SCHEMAS, *library_health.STORAGE_SCHEMAS, *rehearsal.STORAGE_SCHEMAS,
                (server_upgrade_backup.TABLE, server_upgrade_backup.SCHEMA))
     missing = [(table, schema) for table, schema in storage if table not in existing]
     triggers = {name for kind, name, _, _ in entries if kind == "trigger"}
@@ -530,7 +534,8 @@ def migrate_runtime_storage(con, manifest, create, *, drop_default_index):
             entries[index] = canonical
             clock_changed = True
     new_triggers.extend(["trigger", name, table, ddl] for name, (table, ddl) in
-                        (PREVIOUS_OUTPUT_TRIGGERS | draftboard.WIRE_TRIGGERS).items() if name not in triggers)
+                        (PREVIOUS_OUTPUT_TRIGGERS | draftboard.WIRE_TRIGGERS | rehearsal.TASK_TRIGGERS).items()
+                        if name not in triggers)
     new_triggers.extend(["trigger", name, table, ddl]
                         for name, (table, ddl) in CREATION_ORDER_TRIGGERS.items() if name not in triggers)
     if "retain_retired_failure_scratch" not in triggers:

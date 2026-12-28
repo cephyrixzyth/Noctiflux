@@ -19,6 +19,7 @@ import draftboard_output
 import libraries
 import library_inputs
 import native_files
+import recycle_bin
 
 
 MANUAL_UPLOAD_NAMES_TABLE = "manual_upload_names"
@@ -671,14 +672,12 @@ def remove_source(con, key, data):
     if ":" not in expected:
         raise ValueError("Invalid saved source identity")
     try:
-        with library_inputs.parent_directory(raw.parent) as parent:
+        with recycle_bin.for_job(con, key), library_inputs.parent_directory(raw.parent) as parent:
             if isinstance(parent, Path):
-                from windows_files import remove_open_file
-
                 with library_inputs.open_file(parent, raw.name, expected, delete=True) as source:
-                    remove_open_file(source.fileno())
+                    recycle_bin.discard_open(source, raw, "Deleted from the file list")
             else:
-                native_files.remove_verified(parent, raw.name, expected)
+                native_files.remove_verified(parent, raw.name, expected, logical=raw, reason="Deleted from the file list")
     except FileNotFoundError:
         # With its folder still there, the file is already gone. A missing folder may be an unmounted disk.
         if not raw.parent.is_dir():

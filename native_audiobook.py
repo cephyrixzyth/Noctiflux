@@ -90,6 +90,7 @@ def process(snapshot, model, variables, provenance):
     from contextlib import ExitStack
     from native_variables import expand
     from native_files import leaf, directory_fd, mapping, descend, publish, remove_verified, checked_file, mappings
+    from recycle_bin import original_path
     if (provenance or {}).get("input_type") != "folder":
         raise ValueError("Create Audio Book requires a folder library input")
     name = Path(provenance["relative"]).name + ".m4b"
@@ -134,5 +135,6 @@ def process(snapshot, model, variables, provenance):
             output.replace(working)
         if model.get("delete_source_files"):
             for track in used:
-                remove_verified(source,track.name,provenance["entries"][track.name])
+                remove_verified(source,track.name,provenance["entries"][track.name],
+                                logical=original_path(provenance)/track.name)
     return 1,working if model.get("update_working_file") else None

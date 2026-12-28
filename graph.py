@@ -18,6 +18,7 @@ import native_extract_subtitles
 import native_thumbnail
 import json
 import re
+import rehearsal
 import reprocess
 import subprocess
 import shutil
@@ -1375,7 +1376,8 @@ def iterate(steps, get_name, get_path, source_name=None, on_node=None, on_error=
             on_reported_size=None, script_temp=None, script_context=None, drop_upload=None, on_temporary_selection=None,
             downloaded_original=False, inline_library_output=None, workspace=None, *, report_native_title=False):
     from native_files import PATTERN_ALIAS_RECOVERY, PUBLISHED_WORKING, is_mapping_path, needs_provenance, reported_file_path, source_folder_mapping
-    if needs_provenance(steps) and not isinstance(provenance, dict):
+    if (needs_provenance(steps) and not isinstance(provenance, dict)
+            and (library_context or {}).get(rehearsal.CONTEXT) != rehearsal.TRIAL):
         raise ValueError("Verified library enqueue provenance is required for native file operations")
     from file_properties import ACCESS, WORKFLOW_METADATA_CONTEXT
     from native_plugins import metadata_payload
@@ -1494,6 +1496,7 @@ def iterate(steps, get_name, get_path, source_name=None, on_node=None, on_error=
         "LibraryPath":variables.get("library.path"),
         "LibraryOutput":variables.pop("LibraryOutput", None),
         "LibraryExtensions":variables.pop("LibraryExtensions", None),
+        rehearsal.CONTEXT:variables.pop(rehearsal.CONTEXT, None),
     }
     initial_path = get_path()
     if initial_path is not None:
@@ -2747,6 +2750,19 @@ def _run_native(node, name, path, original, original_name, source_name, variable
     from interchange import INPUT_FOLDER
 
     kind = node["native"]
+    if rehearsing := variables.get(_RUN_IDENTITIES, {}).get(rehearsal.CONTEXT):
+        from file_properties import ACCESS
+
+        def leads_to_original(value):
+            selected = native_variables.expand(value or "", variables)
+            source = Path(provenance["root"], provenance["relative"]) if provenance else None
+            return variables[_ORIGINAL_WORKING] and selected in ("", str(path)) or bool(source) and Path(selected) == source
+
+        port = rehearsal.intercept(
+            rehearsing, node, variables, was_original=variables[_ORIGINAL_WORKING], target=leads_to_original,
+            in_loop="Library" not in variables[_RUN_IDENTITIES], record=variables.get(ACCESS), say=lambda message: variables[_LOG] and variables[_LOG](node["id"], message))
+        if port is not None:
+            return port
     import element_plugins
     if element_plugins.owns(kind):
         visible = {key: value for key, value in variables.items() if isinstance(key, str)}

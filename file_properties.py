@@ -8,6 +8,7 @@ import re
 from native_variables import expand
 import public_metadata
 import public_statistics
+import rehearsal
 from source_recovery import ACTION as NATIVE_SOURCE_EFFECT
 from source_recovery import REPLACEMENT_RECHECK as NATIVE_REPLACEMENT_RECHECK
 from source_recovery import REPLACEMENT_ROLLBACK as NATIVE_REPLACEMENT_ROLLBACK
@@ -265,6 +266,9 @@ def access(con,job,action,name,value=None,*,data=None):
                        AND (SELECT status FROM jobs WHERE id=?)='Running'
                        AND NOT EXISTS(SELECT 1 FROM original_size_overrides WHERE job=?)""",
                     (value, job, job, job))
+        return
+    if action == rehearsal.NOTE:
+        rehearsal.note(con, job, name, value)
         return
     if action=="list-properties":
         return dict(con.execute("SELECT name,value FROM file_properties WHERE job=?", (job,)))

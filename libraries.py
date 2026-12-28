@@ -31,6 +31,8 @@ import library_inputs
 import library_events
 import draftboard_extras
 import path_filters
+import recycle_bin
+import rehearsal
 import server_formulas
 import public_api
 
@@ -261,6 +263,7 @@ def setup(con):
             con.execute("UPDATE libraries SET options=? WHERE id=?", (json.dumps(options),key))
         con.execute("UPDATE library_queue SET library_uid=? WHERE library_id=? AND library_uid IS NULL",
                     (options["library_uid"],key))
+    rehearsal.setup(con)
     con.execute(REPLACED_JOBS_SCHEMA.replace("CREATE TABLE", "CREATE TABLE IF NOT EXISTS", 1))
     con.execute(REPLACED_JOBS_CLEANUP.replace("CREATE TRIGGER", "CREATE TRIGGER IF NOT EXISTS", 1))
     for name, event in COMPACT_SAVINGS_EVENTS.items():
@@ -397,6 +400,8 @@ def workflow_library_context(con, key, fallback_name, *, global_variables=None):
         context["libraryFile.Uid"] = str(uuid.UUID(key))
     except ValueError:
         pass
+    if rehearsal.mode(con, key) == rehearsal.TRIAL:
+        context[rehearsal.CONTEXT] = rehearsal.TRIAL
     if row:
         name, current_name, path, uid, raw_options = row
         if raw_options:
@@ -410,6 +415,13 @@ def workflow_library_context(con, key, fallback_name, *, global_variables=None):
                     "Collision": options.get("collision", "skip"), "OwnOutputs": own_outputs(con, key),
                     "KeepFolders": options.get("output_mode") == "new_location",
                 }
+            if recycling := recycle_bin.context(options, path, key):
+                context[recycle_bin.CONTEXT] = recycling
+            if options.get(rehearsal.OPTION):
+                # The server publishes the result itself, once it has been approved.
+                context[rehearsal.CONTEXT] = rehearsal.ASK
+                context.pop("LibraryOutput", None)
+                context.pop("comicInfoSourceUpdates", None)
             extensions = options.get("extensions") or []
             context["LibraryExtensions"] = {
                 "Extensions": extensions, "Filters": options.get("include", []),
@@ -762,6 +774,8 @@ def create(con, obj, *, activate_dispatch=None, retain_disabling_scan=False):
                 con.execute(REQUEST_DISPATCH_SORT)
     policy = library_output.settings(obj,stored,options.get("destination"))
     options.update(policy)
+    options[recycle_bin.OPTION] = recycle_bin.days(obj.get(recycle_bin.OPTION, stored.get(recycle_bin.OPTION, 0)))
+    options[rehearsal.OPTION] = rehearsal.check_option(obj, stored, options)
     options["preserve_path"] = bool(obj.get("preserve_path", True))
     options["collision"] = obj.get("collision", "skip")
     if options["collision"] not in ("skip", "unique"):
@@ -1421,6 +1435,8 @@ def own_outputs(con, key):
 
 
 def queued_output_options(con, key):
+    if rehearsal.mode(con, key) == rehearsal.ASK:
+        return {}
     row = con.execute("""SELECT p.policy,d.destination,d.collision FROM library_output_policy p
                          JOIN library_delivery d ON d.job_id=p.job WHERE p.job=?""", (key,)).fetchone()
     if not row:

@@ -57,6 +57,11 @@ import report_schedules
 import backup
 import backup_copies
 import server_backups
+import recycle_bin
+import rehearsal
+import processing_guards
+import library_health
+import safeguards
 import server_database
 import server_database_switch
 import server_restore
@@ -177,12 +182,15 @@ def setup():
         worker_updates.setup(con)
         server_updates.setup(con)
         server_backups.setup(con)
+        processing_guards.setup(con)
+        library_health.setup(con)
         backup_copies.setup(con)
         server_upgrade_backup.setup(con)
         workshop_settings.setup(con)
         public_api.setup(con)
         docker_mods.setup(con)
         tasks.setup(con, failure_handlers=True)
+        rehearsal.setup_tasks(con)
         drop.setup(con)
         auth.setup(con)
         audit_log.setup(con)
@@ -280,12 +288,18 @@ CLAIM = f"""SELECT j.id,j.name,j.steps,l.options AS library_options,l.id AS libr
     AND (h.target IS NULL OR h.target=claimant.owner)
     AND c.status_override IS NULL
     AND (COALESCE(c.forced,0)=1 OR l.id IS NULL OR l.enabled<>0)
+    AND NOT {processing_guards.HELD}
     ORDER BY queue_rank,dispatch_priority DESC,queue_age"""
 
 
 runner_condition = threading.Condition()
 runner_count = 0
 runner_threads = []
+
+
+def local_temporary_folder():
+    with closing(db()) as con:
+        return agents.profile(con, agents.local_uid()).get("tempPath")
 
 
 def refresh_runners():
@@ -514,7 +528,8 @@ def process_jobs(slot, runs):
                 manual_workspace = manual_source and runner.explicit_output(definition)
                 watched_source = libraries.watched_file_source(connection, key)
                 audio_workspace = (watched_source and audio_source.enabled(definition, facts)
-                                   and audio_source.current_watched_generation(connection, key))
+                                   and audio_source.current_watched_generation(connection, key)
+                                   and not rehearsal.mode(connection, key))
                 if watched_source and not (folder / "input").is_file():
                     unreadable_original_size = libraries.deferred_original_size(connection, key)
                     if unreadable_original_size is not None:
@@ -665,6 +680,7 @@ def process_jobs(slot, runs):
                     status,stage = "Failed",str(error)
             staged_delivery = (has_output and status == "Complete" and not queue_controls.stopped(con,key)
                                and runner.should_deliver(definition,outcome.library_output)
+                               and not rehearsal.waits(con,key)
                                and libraries.prestage_delivery(con,key,folder / "output",name,outcome.formula_folder))
             con.execute("BEGIN IMMEDIATE")
             if retired(con):
@@ -680,7 +696,11 @@ def process_jobs(slot, runs):
                 try:
                     if has_output:
                         delivery = None
-                        if runner.should_deliver(definition,outcome.library_output):
+                        delivers = runner.should_deliver(definition,outcome.library_output)
+                        if waiting := rehearsal.hold(con,key,folder / "output",name,outcome.formula_folder,
+                                                     deliver=delivers):
+                            stage = waiting
+                        elif delivers:
                             delivery = libraries.deliver(
                                 con,key,folder / "output",name,outcome.formula_folder,
                                 on_publish=draftboard_extras.for_library(thumbnails, warnings))
@@ -758,6 +778,7 @@ def process_jobs(slot, runs):
             reporting.record_missing_result(con,key,missing_result)
             if missing_manual_source is not None:
                 reporting.record_missing_result(con, key, missing_manual_source, recover_selection=False)
+            rehearsal.changed.set()
             clean_audio = tagged_source is not None and audio_source.finished(con, DATA, key)
             unpublished_delivery = staged_delivery and status != "Complete"
         if unpublished_delivery:
@@ -1120,6 +1141,14 @@ class Handler(BaseHTTPRequestHandler):
                         return self.reply({"error": "Could not list server backups"}, code=500)
                     return self.reply(state, headers=server_backups.NO_STORE)
                 return server_backups.download(self, DATA, self.path.removeprefix("/backup-download/"))
+            if self.path == "/safeguards":
+                if self.actor[1] != "admin":
+                    return self.send_error(403)
+                return self.reply(safeguards.details(con, DATA), headers=server_backups.NO_STORE)
+            if self.path.startswith("/rehearsal/"):
+                if self.actor[1] != "admin":
+                    return self.send_error(403)
+                return safeguards.send_file(self, con, DATA)
             if self.path == "/draftboard-settings":
                 if self.actor[1] != "admin":
                     return self.send_error(403)
@@ -1248,7 +1277,7 @@ class Handler(BaseHTTPRequestHandler):
                 return self.reply((ROOT / self.path[1:]).read_bytes(), "font/woff2", headers={"Cache-Control": "private, max-age=604800"})
             if self.path in ("/shell.js", "/panels.js", "/look.js", "/dashboard.js", "/library_setup.js"):
                 return self.reply((ROOT / self.path[1:]).read_bytes(), "text/javascript")
-            if self.path in ("/graph.js", "/audit.js", "/libraries.js", "/desk.js", "/formula_editor.js", "/reporting.js", "/drop.js","/tasks.js","/interchange.js","/repository.js","/drop_forms.js","/failure_flows.js","/webhooks.js","/docker_mods.js","/draftboard.js","/maintenance.js","/workshop.js","/agent_resources.js","/walkthrough.js"):
+            if self.path in ("/graph.js", "/audit.js", "/libraries.js", "/desk.js", "/formula_editor.js", "/reporting.js", "/drop.js","/tasks.js","/interchange.js","/repository.js","/drop_forms.js","/failure_flows.js","/webhooks.js","/safeguards.js","/docker_mods.js","/draftboard.js","/maintenance.js","/workshop.js","/agent_resources.js","/walkthrough.js"):
                 return self.reply((ROOT / self.path[1:]).read_bytes(), "text/javascript")
             if path.startswith("/events/"):
                 key = unquote(path.removeprefix("/events/"))
@@ -1845,6 +1874,16 @@ class Handler(BaseHTTPRequestHandler):
                     else:
                         raise ValueError("Unknown backup action")
                     return self.reply(self.backup_details(con), headers=server_backups.NO_STORE)
+            if self.path == "/safeguards":
+                if self.actor[1] != "admin":
+                    return self.send_error(403)
+                with closing(db()) as con:
+                    try:
+                        answer = safeguards.act(con, DATA, obj, self.actor, self.client_address[0])
+                    except OSError as error:
+                        return self.reply({"error": f"The files could not be changed: {error}"}, code=409)
+                    wake.set()
+                    return self.reply({**safeguards.details(con, DATA), **answer}, headers=server_backups.NO_STORE)
             if self.path == "/agent-settings":
                 if not console_permissions.allows(self.actor[1], "Agents"):
                     return self.send_error(403)
@@ -2481,6 +2520,10 @@ if __name__ == "__main__":
     report_schedules.start(db)
     server_backups.start(db, DATA)
     backup_copies.start(db, DATA)
+    recycle_bin.start(db)
+    processing_guards.start(db, DATA, wake, temporary=local_temporary_folder)
+    library_health.start(db)
+    rehearsal.start(db, DATA, wake)
     job_events.start_retention(db)
     public_statistics.start_storage_sync(db)
     detail_names = libraries.DetailNames() if external_db is not None else None

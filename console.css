@@ -357,3 +357,20 @@ main caption{padding:0 0 6px;text-align:left;font-weight:600}
 .setup-dialog details{margin:10px 0}.setup-dialog summary{cursor:pointer;color:var(--muted)}
 .setup-actions{display:flex;gap:8px;margin-top:16px}.setup-dialog .setup-actions>button:first-child{margin-right:auto}
 .path-field{display:flex;gap:8px}.path-field input{flex:1;min-width:0}.path-field button{flex:none;margin:0}
+
+/* Safeguards */
+.guard-about{margin:-6px 0 14px;color:var(--muted);max-width:76ch}
+.guard-count{margin-left:10px;color:var(--muted);font-weight:500;font-size:calc(13px*var(--text-scale))}
+.guard-status:empty,.guard-error:empty{display:none}.guard-status{color:var(--good)}.guard-error{color:var(--bad);overflow-wrap:anywhere}
+.guard-now{color:var(--muted);overflow-wrap:anywhere}
+.guard-form{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));align-items:end;gap:calc(12px*var(--space)) 16px;margin-bottom:14px}
+.guard-form label{margin:0}.guard-form>button{justify-self:start}.guard-wide,.guard-libraries{grid-column:1/-1}
+.guard-form .guard-check{display:flex;align-items:center;gap:8px;color:inherit;font-size:inherit}.guard-check input{width:auto;flex:none}
+.guard-libraries{display:flex;flex-wrap:wrap;gap:8px 18px;margin:0;padding:0;border:0}.guard-libraries legend{padding:0 0 7px;color:var(--muted);font-size:calc(13px*var(--text-scale))}
+.guard-end{margin-top:12px}
+@media(min-width:760px){.guard-pairs{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.guard-pairs .guard-check{align-self:end;min-height:calc(38px*var(--text-scale))}}
+.guard-compare{width:min(1100px,94vw)}.guard-compare table{width:100%;border-collapse:collapse}
+.guard-compare :is(th,td){text-align:left;padding:calc(6px*var(--space)) 10px;border-bottom:1px solid var(--line)}
+.guard-pictures{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:12px;margin-top:14px}
+.guard-pictures figure{margin:0}.guard-pictures img{display:block;width:100%;min-height:120px;background:var(--bg);border-radius:var(--radius)}
+.guard-pictures figcaption{margin-top:5px;color:var(--muted);font-size:calc(13px*var(--text-scale))}

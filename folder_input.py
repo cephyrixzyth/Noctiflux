@@ -13,6 +13,7 @@ from pathlib import Path, PurePosixPath
 
 import native_files as fs
 import library_inputs
+import recycle_bin
 from native_files import checked_file, descend, signature
 from native_move import entry_info as posix_entry_info, fingerprint as entry_fingerprint, locked_directory, save_record
 from source_recovery import holding_name
@@ -799,7 +800,7 @@ def retain_junction_ancestors(held, folder, record, restore_folder):
     restore_folder()
 
 
-def retire_folder(parent, name, facts, token, *, completed=False, finish=None, pruning=False, reject_replacement=False):
+def retire_folder(parent, name, facts, token, *, completed=False, finish=None, pruning=False, reject_replacement=False, logical=None):
     source = facts["signature"]
     holding = holding_name(token, "folder")
     with cleanup_holding(parent, holding) as held:
@@ -877,10 +878,23 @@ def retire_folder(parent, name, facts, token, *, completed=False, finish=None, p
                     _walk_removal(folder, (), record["members"], remove=False)
                     if entry_info(held, "folder.json") is None:
                         record_removal(held, record)
-                    _walk_removal(folder, (), record["members"], remove=True)
-                    if not _matches_member(entry_info(held, "folder"), expected_folder):
+                    kept = False
+                    if logical is not None and recycle_bin.active():
+                        if isinstance(held, Path):
+                            raise ValueError("The recycle bin cannot keep whole folders on Windows")
+                        try:
+                            kept = recycle_bin.keep_folder(held, "folder", logical, "Deleted")
+                        except (OSError, ValueError):
+                            maybe_unlink(held, "folder.json")  # The folder goes back to its place.
+                            raise
+                    if kept:
+                        sync_directory(held)
+                    else:
+                        _walk_removal(folder, (), record["members"], remove=True)
+                    if not kept and not _matches_member(entry_info(held, "folder"), expected_folder):
                         raise ValueError("Held source folder changed during deletion")
-                    remove_folder()
+                    if not kept:
+                        remove_folder()
         except (OSError, ValueError):
             if entry_info(held, "folder.json") is None:
                 try:
@@ -1020,7 +1034,8 @@ def remove_source(facts, *, recovery=None):
                 proposal = {key: value for key, value in effect.items() if key != "token"}
                 proposal["complete"] = True
                 recovery(proposal)
-            retire_folder(parent, parts[-1], facts, effect["token"], completed=effect["complete"], finish=finish)
+            retire_folder(parent, parts[-1], facts, effect["token"], completed=effect["complete"], finish=finish,
+                          logical=Path(facts["root"], facts["relative"]))
         else:
             token = fingerprint([facts["root"], facts["relative"], facts["signature"]])
-            retire_folder(parent, parts[-1], facts, token)
+            retire_folder(parent, parts[-1], facts, token, logical=Path(facts["root"], facts["relative"]))

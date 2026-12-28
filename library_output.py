@@ -13,6 +13,7 @@ import agent_workspace
 import library_inputs
 import native_files as fs
 import path_filters
+import recycle_bin
 from ordinal_case import ORDINAL_CASE
 
 
@@ -64,7 +65,7 @@ def linked_replacement_entry(parent, name, expected, *, relocated=False):
     return observed
 
 
-def replace_same_name(fd,filename,output,expected,record,persist,*,linked=False):
+def replace_same_name(fd,filename,output,expected,record,persist,*,logical,linked=False):
     staged=record.get("stage")
     if staged is None:
         if linked:
@@ -111,7 +112,7 @@ def replace_same_name(fd,filename,output,expected,record,persist,*,linked=False)
         if not same_bytes(current,reader):
             raise ValueError("Replacement changed before completion")
     if captured is not None:
-        os.unlink(staged,dir_fd=fd)
+        recycle_bin.discard(fd,staged,logical,"Replaced")
     os.fsync(fd)
 
 
@@ -151,9 +152,9 @@ def mark_local_replacement(con, key, target, result):
         pass  # The scanner can rediscover a file changed or removed after publication.
 
 
-def replace_windows_original(folder, filename, output, signature, record, persist):
+def replace_windows_original(folder, filename, output, signature, record, persist, *, logical):
     from libraries import matches_stage, publish_delivery_stage, stage_delivery
-    from windows_files import remove_open_file, rename_open_file
+    from windows_files import rename_open_file
 
     original_path = library_inputs.child_path(folder, filename)
     if "stage" not in record:
@@ -203,7 +204,7 @@ def replace_windows_original(folder, filename, output, signature, record, persis
         try:
             with library_inputs.open_file(folder, holding, delete=True) as original:
                 check_original(original)
-                remove_open_file(original.fileno())
+                recycle_bin.discard_open(original, logical, "Replaced")
         except FileNotFoundError:
             pass  # Retry after removing the verified original.
 
@@ -353,13 +354,16 @@ def failed_folder_working(con, key, job_folder, original, selected, *, stage):
     record_folder_failure(con,key,size,folder_failure_reason(stage))
 
 
-def retire_published_file(parent, path, handle, signature):
+def retire_published_file(parent, path, handle, signature, *, logical=None):
     if isinstance(parent, Path):
         from windows_files import remove_open_file
 
-        remove_open_file(handle.fileno())
+        if logical is None:
+            remove_open_file(handle.fileno())
+        else:
+            recycle_bin.discard_open(handle, logical, "Removed after its output was saved")
     else:
-        fs.remove_verified(parent, path.name, signature)
+        fs.remove_verified(parent, path.name, signature, logical=logical, reason="Removed after its output was saved")
         os.fsync(parent)
 
 
@@ -517,12 +521,15 @@ def run_local_node(working, original, name, variables, facts, *, options, rename
                     source_parent = stack.enter_context(library_inputs.parent_directory(root, source_parts[:-1]))
                     if fs.identity(library_inputs.directory_stat(source_parent)) != facts["folder_root_parent"]:
                         raise ValueError("Linked folder parent changed since enqueue")
-                    replace_same_name(source_parent, source.name, working, facts["folder_root_link"], record, persist, linked=True)
+                    replace_same_name(source_parent, source.name, working, facts["folder_root_link"], record, persist, linked=True,
+                                      logical=recycle_bin.original_path(facts))
                     record["device"], record["inode"] = record["replacement"]
                 elif isinstance(source_parent, Path):
-                    replace_windows_original(source_parent, source.name, working, facts["signature"], record, persist)
+                    replace_windows_original(source_parent, source.name, working, facts["signature"], record, persist,
+                                             logical=recycle_bin.original_path(facts))
                 else:
-                    replace_same_name(source_parent, source.name, working, facts["signature"], record, persist)
+                    replace_same_name(source_parent, source.name, working, facts["signature"], record, persist,
+                                      logical=recycle_bin.original_path(facts))
                     record["device"], record["inode"] = record["replacement"]
                 dest_parent = source_parent
             else:
@@ -584,7 +591,8 @@ def run_local_node(working, original, name, variables, facts, *, options, rename
             if previous_handle is not None:
                 retire_published_file(older_parent, previous, previous_handle, previous_signature)
             if remove_source and source_handle is not None:
-                retire_published_file(source_parent, source, source_handle, facts["signature"])
+                retire_published_file(source_parent, source, source_handle, facts["signature"],
+                                      logical=recycle_bin.original_path(facts))
         return target, record["published"], removed, receipt
 
 
@@ -751,6 +759,7 @@ def restored_original_report(con, data, key, part, last_size=None):
     return path, last_size
 
 
+@recycle_bin.for_library(2)
 def apply_comic_info(con, data, key, part, archived_at):
     from libraries import job_provenance, save_receipt
     from native_book import COMIC_INFO, LEGACY_COMIC_TYPES, comic_info_plan, write_comic_info
@@ -808,7 +817,8 @@ def apply_comic_info(con, data, key, part, archived_at):
         if "final" not in record:
             if "written" not in record:
                 if record["writes_xml"]:
-                    replace_same_name(folder, filename, archive, record["source_before"], record, persist)
+                    replace_same_name(folder, filename, archive, record["source_before"], record, persist,
+                                      logical=recycle_bin.original_path(facts))
                 expected = None if record["writes_xml"] else record["source_before"]
                 with fs.checked_file(folder, filename, expected) as original:
                     current = os.fstat(original.fileno())
@@ -1021,6 +1031,7 @@ def remote_output_options(con, data, key):
     return facts, context
 
 
+@recycle_bin.for_library(1)
 def publish_remote_visit(con, key, folder, snapshot, name, digest, request, facts, context):
     from libraries import report_published_output, save_receipt
 
@@ -1082,6 +1093,7 @@ def publish_remote_visit(con, key, folder, snapshot, name, digest, request, fact
     return result
 
 
+@recycle_bin.for_library(1)
 def publish_terminal_handoff(con, key, output, name, handoff, *, tagged_original=False):
     from libraries import job_provenance, queued_output_options, record_cleanup_failure_publication, report_published_output
 
@@ -1118,6 +1130,7 @@ def publish_terminal_handoff(con, key, output, name, handoff, *, tagged_original
     return path.name, f"Saved output to {path}"
 
 
+@recycle_bin.for_library(1)
 def finish(con,key,output,name,policy,facts,copy,save,formula_folder="",*,on_publish=None):
     from libraries import delivery_lock
 
@@ -1199,9 +1212,11 @@ def finish(con,key,output,name,policy,facts,copy,save,formula_folder="",*,on_pub
             raise ValueError("Library directory changed since enqueue")
         folder=folders[-1]
         if same_name and isinstance(folder,Path):
-            replace_windows_original(folder,filename,output,facts["signature"],record,persist)
+            replace_windows_original(folder,filename,output,facts["signature"],record,persist,
+                                     logical=recycle_bin.original_path(facts))
         elif same_name:
-            replace_same_name(folder,filename,output,facts["signature"],record,persist)
+            replace_same_name(folder,filename,output,facts["signature"],record,persist,
+                              logical=recycle_bin.original_path(facts))
         else:
             if not record.get("cleaning"):
                 with library_inputs.open_file(folder,filename,facts["signature"]):
@@ -1225,12 +1240,11 @@ def finish(con,key,output,name,policy,facts,copy,save,formula_folder="",*,on_pub
                 persist()
             try:
                 if isinstance(folder,Path) and len(folders)==len(parts):
-                    from windows_files import remove_open_file
-
                     with library_inputs.open_file(folder,filename,facts["signature"],delete=True) as source:
-                        remove_open_file(source.fileno())
+                        recycle_bin.discard_open(source,recycle_bin.original_path(facts),"Removed after its output was saved")
                 elif not isinstance(folder,Path):
-                    fs.remove_verified(folder,filename,facts["signature"])
+                    fs.remove_verified(folder,filename,facts["signature"],logical=recycle_bin.original_path(facts),
+                                       reason="Removed after its output was saved")
             except FileNotFoundError:
                 pass  # Resume after a successful removal with persisted intent.
             if not isinstance(folder,Path):
