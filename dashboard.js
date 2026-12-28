@@ -237,6 +237,12 @@
         for (const agent of view.agents || []) {
             if (agent.status === 0) notices.push(notice('agent-' + agent.uid, 'Agent ' + agent.name, 'Offline', link('See agents', 'agentResources')))
         }
+        for (const [index, problem] of (view.backups || []).entries()) {
+            const open = node('button', '', 'Open backups')
+            open.type = 'button'
+            open.onclick = () => editBackups()
+            notices.push(notice('backups-' + index, 'Server backups', problem, open))
+        }
         const others = (view.counts?.[4] || 0) - (view.cancelled || 0) - rows.length
         built.attention.count.textContent = notices.length + rows.length + Math.max(0, others) || ''
         const more = others > 0 ? [node('p', 'dash-more', link('See all failed files', 'queue', '4'))] : []
@@ -325,7 +331,7 @@
             redraw(built.activity.body, list.map(day => [day.key, day.finished, day.failed]), () => list.some(day => day.finished || day.failed) ? chart(list)
                 : [node('p', 'dash-empty', 'A bar for each day appears here once files have been processed.')])
         }
-        redraw(built.attention.body, [view.failed, view.counts?.[4], view.cancelled, view.agents, data.libraries.map(library => [library.id, library.name, library.enabled, library.issue]),
+        redraw(built.attention.body, [view.failed, view.counts?.[4], view.cancelled, view.agents, view.backups, data.libraries.map(library => [library.id, library.name, library.enabled, library.issue]),
             (data.flows || []).filter(flow => flow.compatibilityError && flow.in_use).map(flow => [flow.id, flow.name, flow.compatibilityError]),
             data.jobs.filter(entry => (view.failed || []).some(record => record.id === entry.id))], () => attention(data, view), [access, minute])
 

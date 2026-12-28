@@ -61,6 +61,9 @@ dialog pre{overflow-wrap:anywhere}
 .backup-settings label:first-child{grid-column:1/-1;display:flex;align-items:center}
 .backup-settings input[type=checkbox]{width:auto;order:-1}
 .backup-settings button{grid-column:1/-1;justify-self:start}
+.backup-settings label:nth-of-type(4),.backup-hint{grid-column:1/-1}
+.backup-hint{margin:0;color:var(--muted);font-size:calc(13px*var(--text-scale))}
+.backup-problem{color:var(--bad)}
 .backup-actions{display:flex;flex-wrap:wrap;gap:8px}
 .activation-options label{display:inline-flex;align-items:center;margin:5px 14px 5px 0}
 .activation-options input{width:auto}

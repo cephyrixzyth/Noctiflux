@@ -365,7 +365,18 @@ async function editBackups() {
         element.append(field)
         return element
     }
-    const save = make('button', 'Save schedule')
+    const folder = document.createElement('input')
+    folder.type = 'text'
+    folder.maxLength = 4096
+    folder.placeholder = 'Leave empty for no second copy'
+    folder.setAttribute('aria-describedby', 'backupFolderHint')
+    const folderLabel = label('Also copy backups to this folder', folder)
+    const folderHint = make('p', 'Use a folder on another disk or share. In Docker or Unraid, map it to the container first and enter the path inside the container.')
+    folderHint.id = 'backupFolderHint'
+    folderHint.className = 'backup-hint'
+    const copies = make('p', '')
+    copies.setAttribute('role', 'status')
+    const save = make('button', 'Save settings')
     save.type = 'submit'
     const now = actionButton('Backup now', () => change({action:'create'}))
     const archive = document.createElement('input')
@@ -390,7 +401,7 @@ async function editBackups() {
     let poll
 
     function controls() {
-        enabled.disabled = save.disabled = !current || working
+        enabled.disabled = folder.disabled = save.disabled = !current || working
         frequency.disabled = count.disabled = !current || working || !enabled.checked
         now.disabled = !current || working || current.busy
         upload.disabled = !current || working || current.busy || !current.restore.available || current.restore.pending
@@ -410,7 +421,7 @@ async function editBackups() {
             const download = make('a', 'Export')
             download.href = '/backup-download/' + item.id
             const remove = actionButton('Delete', () => {
-                if (window.confirm('Delete this server backup?')) change({action:'delete',id:item.id})
+                if (window.confirm(current.copies.folder ? 'Delete this server backup? Its copy in the second folder is kept.' : 'Delete this server backup?')) change({action:'delete',id:item.id})
             })
             const restore = actionButton('Restore', () => {
                 const submit = options => replace('/backups', JSON.stringify({action:'restore',id:item.id,options}),
@@ -438,10 +449,18 @@ async function editBackups() {
             enabled.checked = state.settings.enabled
             frequency.value = state.settings.frequencyDays
             count.value = state.settings.keep
+            folder.value = state.copies.folder
         }
         due.textContent = !state.settings.enabled ? '' : state.nextDue
             ? 'Next backup due ' + date(state.nextDue) : 'First backup pending'
         due.hidden = !due.textContent
+        const second = state.copies
+        copies.hidden = !second.folder
+        copies.classList.toggle('backup-problem', Boolean(second.error))
+        copies.textContent = !second.folder ? '' : second.error || (second.checking ? 'Copying backups to the second folder…'
+            : `${second.count} ${second.count === 1 ? 'backup' : 'backups'} copied to ${second.folder}, in ${second.subfolder}`
+                + (second.copied ? '. Last copy ' + date(second.copied) : '')
+                + (second.sameDisk ? '. This may be the same disk as Noctiflux’s own data, so one failed disk could take both.' : ''))
         status.textContent = state.restore.pending ? 'Restart pending to apply the backup.'
             : state.busy ? 'A backup operation is running.'
             : state.settings.error || (state.restore.last ? (state.restore.last.outcome === 'Restored'
@@ -511,7 +530,7 @@ async function editBackups() {
             const state = await response.json()
             display(state)
             if (!state.settings.error) status.textContent = {
-                create:'Backup created.', settings:'Backup schedule saved.', delete:'Backup deleted.'
+                create:'Backup created.', settings:'Backup settings saved.', delete:'Backup deleted.'
             }[values.action]
         } catch (error) {
             status.textContent = error.message
@@ -567,14 +586,14 @@ async function editBackups() {
     }
     schedule.onsubmit = event => {
         event.preventDefault()
-        change({action:'settings', enabled:enabled.checked, frequencyDays:frequency.valueAsNumber, keep:count.valueAsNumber})
+        change({action:'settings', enabled:enabled.checked, frequencyDays:frequency.valueAsNumber, keep:count.valueAsNumber, copyFolder:folder.value})
     }
-    schedule.append(label('Automatic backups', enabled), label('Frequency in days', frequency), label('Keep backups', count), save)
+    schedule.append(label('Automatic backups', enabled), label('Frequency in days', frequency), label('Keep backups', count), folderLabel, folderHint, save)
     dialog.setAttribute('aria-label','Server backups')
     const actions = document.createElement('div')
     actions.className = 'backup-actions'
     actions.append(now, upload, archive, close)
-    dialog.append(make('h2','Server backups'), schedule, due, actions, status, search, results)
+    dialog.append(make('h2','Server backups'), schedule, due, copies, actions, status, search, results)
     dialog.onclose = () => {
         clearInterval(poll)
         dialog.remove()
