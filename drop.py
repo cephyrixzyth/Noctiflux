@@ -29,6 +29,7 @@ import queue_controls
 import drop_accounts as accounts
 import drop_credits
 import drop_events
+import drop_limits
 import drop_multipart
 import drop_sso
 import drop_fields
@@ -41,6 +42,8 @@ import native_media
 import native_files
 
 ROOT = Path(__file__).resolve().parent
+# How much of a refused upload is still taken in, so that its sender sees why.
+REFUSED_READ = 8 * 1024 * 1024
 
 
 def port():
@@ -100,7 +103,6 @@ def setup(con):
     if "relative" not in {row[1] for row in con.execute("PRAGMA table_info(drop_submissions)")}:
         con.execute("ALTER TABLE drop_submissions ADD COLUMN relative TEXT")
     drop_retention.setup(con)
-    drop_events.setup(con)
 
 
 def submission_details(con, job):
@@ -173,15 +175,6 @@ def field_options(con, flow, values):
     return drop_fields.validate(declared_fields(con, flow), values)
 
 
-def file_drop_histories(con, owner, data, flow=None):
-    histories, _, _ = file_drop_state(con, owner, data, flow)
-    return {key: history_payload(history) for key, history in histories.items()}
-
-
-def history_payload(history):
-    return [{key: value for key, value in row.items() if key != "job_order"} for row in history]
-
-
 FILE_DROP_HISTORY_LIMIT = 10
 
 
@@ -204,18 +197,16 @@ def describe_history_record(con, data, record):
     return True
 
 
-def file_drop_state(con, owner, data, flow=None, *, journal=False, since=None):
-    where = "o.user=?" if flow is None else "o.user=? AND p.flow=?"
-    history_params = (owner,) if flow is None else (owner, flow)
-    params = history_params
-    ranked = f"""WITH items AS (
+def file_drop_histories(con, owner, data):
+    """The account's submissions by (blueprint, publication): everything waiting, then the latest results."""
+    ranked = """WITH items AS (
                 SELECT j.id,j.name,j.flow,j.status,o.cost,p.preview_mode,s.mime_type,r.input_bytes,r.output_bytes,
                        j.result,p.flow AS publication,p.uid AS publication_uid,j.rowid AS job_order,r.finished,
                        CASE WHEN j.status IN ('Queued','Running','Stopping') THEN 0 ELSE 1 END AS terminal
                 FROM jobs j
                 JOIN drop_owners o ON o.job=j.id JOIN drop_submissions s ON s.job=j.id
                 JOIN drop_flows p ON p.uid=s.flow_uid LEFT JOIN report_jobs r ON r.job=j.id
-                WHERE {where}
+                WHERE o."user"=?
               ), ranked AS (
                 SELECT items.*, ROW_NUMBER() OVER (PARTITION BY publication,terminal ORDER BY
                     CASE WHEN terminal=0 THEN job_order END,
@@ -223,50 +214,20 @@ def file_drop_state(con, owner, data, flow=None, *, journal=False, since=None):
                     CASE WHEN terminal=1 THEN finished END DESC,job_order DESC) AS position
                 FROM items
               )"""
-    fields = """id,name,flow,status,cost,preview_mode,mime_type,input_bytes,output_bytes,
-                result,job_order"""
-    sql = ranked + f"""SELECT {fields},publication,publication_uid,0 AS kind,terminal,position AS serial
-                       FROM ranked WHERE terminal=0 OR position<={FILE_DROP_HISTORY_LIMIT}"""
-    if journal:
-        if since is not None:
-            sql += """ UNION ALL
-                SELECT e.job,e.job_name,e.flow,e.status,e.cost,p.preview_mode,e.mime_type,r.input_bytes,
-                       CASE WHEN j.status=e.status THEN r.output_bytes ELSE NULL END,e.result,
-                       e.job_order,p.flow,p.uid,1,0,e.rowid
-                FROM drop_status_events e JOIN drop_flows p ON p.uid=e.publication_uid
-                JOIN drop_owners o ON o.job=e.job AND o."user"=e.owner
-                JOIN drop_submissions s ON s.job=e.job AND s.flow_uid=e.publication_uid
-                JOIN jobs j ON j.id=e.job LEFT JOIN report_jobs r ON r.job=e.job
-                WHERE e.rowid>? AND e.owner=?"""
-            params += (since, owner)
-        sql += """ UNION ALL
-            SELECT NULL,NULL,NULL,NULL,NULL,NULL,NULL,NULL,NULL,NULL,NULL,NULL,NULL,2,0,COALESCE(MAX(rowid),0)
-            FROM drop_status_events"""
-    sql += " ORDER BY kind,terminal,serial"
-    histories, changes = {}, []
-    hidden = {}
-    cursor = since
-    for record in accounts.records(con.execute(sql, params)):
-        kind = record.pop("kind")
-        serial = record.pop("serial")
-        record.pop("terminal")
-        if kind == 2:
-            cursor = max(since or 0, serial)
-            continue
+    fields = "id,name,flow,status,cost,preview_mode,mime_type,input_bytes,output_bytes,result"
+    histories, hidden = {}, {}
+    for record in accounts.records(con.execute(ranked + f"""SELECT {fields},publication,publication_uid FROM ranked
+            WHERE terminal=0 OR position<={FILE_DROP_HISTORY_LIMIT} ORDER BY terminal,position""", (owner,))):
         key = (record.pop("publication"), event_uid(record.pop("publication_uid")))
-        if not describe_history_record(con, data, record):
-            if kind == 0:
-                hidden[key] = hidden.get(key, 0) + 1
-            continue
-        if kind == 0:
+        if describe_history_record(con, data, record):
             histories.setdefault(key, []).append(record)
-        elif key[1]:
-            changes.append((key, record))
+        else:
+            hidden[key] = hidden.get(key, 0) + 1
     # Missing outputs do not use up slots in the visible history.
     older_sql = ranked + f"""SELECT {fields} FROM ranked
         WHERE terminal=1 AND publication=? AND position>? ORDER BY position"""
     for key, missing in hidden.items():
-        with closing(con.execute(older_sql, (*history_params, key[0], FILE_DROP_HISTORY_LIMIT))) as rows:
+        with closing(con.execute(older_sql, (owner, key[0], FILE_DROP_HISTORY_LIMIT))) as rows:
             columns = [field[0] for field in rows.description]
             for row in rows:
                 record = dict(zip(columns, row))
@@ -275,11 +236,7 @@ def file_drop_state(con, owner, data, flow=None, *, journal=False, since=None):
                     missing -= 1
                     if not missing:
                         break
-    return histories, changes, cursor
-
-
-def flow_history(con, owner, flow, data):
-    return next(iter(file_drop_histories(con, owner, data, flow).values()), [])
+    return histories
 
 
 def branding(con):
@@ -458,6 +415,7 @@ def event_uid(value):
 def handler(db, data, wake):
     external = public_origin()
     pages = drop_events.Pages()
+    visitors = drop_limits.Visitors()
 
     class Portal(BaseHTTPRequestHandler):
         def parse_request(self):
@@ -547,7 +505,7 @@ def handler(db, data, wake):
             self.send_header("Content-Security-Policy", policy)
             super().end_headers()
 
-        def reply(self, value, status=200, content_type="application/json", cookie=None, *, filename=None):
+        def reply(self, value, status=200, content_type="application/json", cookie=None, *, filename=None, headers=None):
             raw = value if isinstance(value, bytes) else json.dumps(value).encode()
             self.send_response(status)
             if cookie:
@@ -555,49 +513,13 @@ def handler(db, data, wake):
             self.send_header("Content-Type", content_type)
             if filename is not None:
                 self.send_header("Content-Disposition", "attachment; filename*=UTF-8''" + quote(filename, safe=""))
+            for name, header in (headers or {}).items():
+                self.send_header(name, header)
             self.send_header("Content-Length", str(len(raw)))
             self.end_headers()
             self.wfile.write(raw)
 
-        def stream_flow(self,flow):
-            token=accounts.cookie_token(self)
-            with closing(db()) as con:
-                who=self.user(con,token)
-                if not who:
-                    return self.send_error(401)
-                token = getattr(self, "refreshed_drop_token", token)
-                owner=who["id"]
-                self.send_response(200)
-                self.send_header("Content-Type","text/event-stream")
-                self.end_headers()
-                previous=None
-                heartbeat=0
-                try:
-                    while not self.listener_retired():
-                        with con:
-                            who=accounts.user(con,token)
-                            if not accounts.portal_enabled(con) or not who or who["id"]!=owner:
-                                self.wfile.write(b"event: signout\ndata: {}\n\n")
-                                self.wfile.flush()
-                                return
-                            charge=con.execute("SELECT cost FROM drop_prices WHERE flow=?",(flow,)).fetchone()
-                            snapshot=json.dumps(dict(tokens=who["tokens"],price=charge[0] if charge else 0,
-                                                     history=flow_history(con,owner,flow,data)),separators=(",",":"))
-                        if previous!=snapshot:
-                            self.wfile.write(b"data: "+snapshot.encode()+b"\n\n")
-                            previous=snapshot
-                        elif time.monotonic()<heartbeat:
-                            time.sleep(1)
-                            continue
-                        else:
-                            self.wfile.write(b": heartbeat\n\n")
-                        self.wfile.flush()
-                        heartbeat=time.monotonic()+10
-                        time.sleep(1)
-                except (BrokenPipeError,ConnectionResetError):
-                    return
-
-        def events(self, page, portal):
+        def events(self, page):
             with closing(db()) as con, con:
                 owner = self.user(con)
             if not owner:
@@ -606,9 +528,6 @@ def handler(db, data, wake):
             with pages.connect(page, owner["id"]) as client:
                 if client is None:
                     return self.reply(b"Unauthorized", 401, "text/plain")
-                with closing(db()) as con, con:
-                    pages.refresh(client, lambda since: file_drop_state(
-                        con, owner["id"], data, journal=True, since=since))
                 self.send_response(200)
                 self.send_header("Content-Type", "text/event-stream")
                 self.send_header("Connection", "keep-alive")
@@ -626,25 +545,23 @@ def handler(db, data, wake):
                                 self.wfile.write(drop_events.frame("signout", "{}"))
                                 self.wfile.flush()
                                 return
-                            histories = pages.refresh(client, lambda since: file_drop_state(
-                                con, user["id"], data, journal=True, since=since))
                             pending = pages.drain(page, client)
                             if pending is None:
                                 return
-                            selection, frames, changes = pending
+                            selection, frames = pending
+                            histories = pages.histories(client, lambda: file_drop_histories(con, user["id"], data))
                             charge = (con.execute("SELECT cost FROM drop_prices WHERE flow=?", (selection[0],)).fetchone()
-                                      if portal and selection else None)
+                                      if selection else None)
                         if time.monotonic() >= heartbeat:
                             frames.append(b": keep-alive\n\n")
                             heartbeat = time.monotonic() + 10
                         if user["tokens"] != previous_tokens:
                             frames.append(drop_events.frame("token-count", user["tokens"]))
                             previous_tokens = user["tokens"]
-                        frames.extend(changes)
                         if selection is not previous_selection:
                             previous_selection, snapshot = selection, None
-                        if portal and selection:
-                            state = dict(flow=selection[0], history=history_payload(histories.get(selection, [])),
+                        if selection:
+                            state = dict(flow=selection[0], history=histories.get(selection, []),
                                          price=charge[0] if charge else 0)
                             if state != snapshot:
                                 frames.append(drop_events.frame("flow-state", json.dumps(state, separators=(",",":"))))
@@ -656,46 +573,19 @@ def handler(db, data, wake):
                 except (BrokenPipeError, ConnectionResetError):
                     return
 
-        def flow_fragment(self, name, target, portal):
+        def select_flow(self, name, page):
+            """Point the live stream of one open page at a blueprint."""
+            uid, page = event_uid(name), event_uid(page)
+            if not page:
+                return self.reply(b"Missing UID", 400, "text/plain")
             with closing(db()) as con, con:
                 owner = self.user(con)
                 if not owner:
                     return self.reply(b"Unauthorized", 401, "text/plain")
-                by_uid = target == "files" or portal
-                if by_uid:
-                    uid = event_uid(name)
-                    match = next((flow for flow in published(con, with_uid=True)
-                                  if event_uid(flow["uid"]) == uid), None) if uid else None
-                else:
-                    name = drop_events.normalize(name)
-                    match = next((flow for flow in published(con, with_uid=True)
-                                  if drop_events.normalize(flow["name"]) == name), None)
-                if not match:
-                    if portal:
-                        return self.reply(b"", 404, "text/plain")
-                    return self.reply(b"<h2>Flow Not Found</h2><p>The flow you requested could not be found.</p>",
-                                      content_type="text/html; charset=utf-8")
-                history = flow_history(con, owner["id"], match["id"], data)
-                uid = event_uid(match["uid"])
-                form = ""
-                if target != "files" and not portal and uid and drop_multipart.AVAILABLE:
-                    session = getattr(self, "refreshed_drop_token", None) or accounts.cookie_token(self)
-                    form = drop_multipart.upload_form(uid, accounts.form_token(session), declared_fields(con, match["id"]))
-            if target != "files":
-                page = event_uid(target)
-                if not page:
-                    return self.reply(b"Missing UID", 400, "text/plain")
-                selected = pages.select(page, owner["id"], (match["id"], uid))
-                if portal:
-                    return self.reply(b"", 204 if selected else 404, "text/plain")
-            fragment = drop_events.files(uid, *drop_events.split(history))
-            if target != "files":
-                name = html.escape(match["name"].removeprefix("FileDrop: "))
-                tokens = match.get("base_tokens", 0)
-                price = f'<p class="filedrop-flow-price">{tokens} tokens</p>' if tokens else ""
-                fragment = (f'<article id="content" data-page-type="flow" data-uid="{uid}">'
-                            f'<h2>{name}</h2>{price}{form}{fragment}</article>')
-            return self.reply(fragment.encode(), content_type="text/html; charset=utf-8")
+                match = next((flow for flow in published(con, with_uid=True)
+                              if uid and event_uid(flow["uid"]) == uid), None)
+            selected = match and pages.select(page, owner["id"], (match["id"], uid))
+            return self.reply(b"", 204 if selected else 404, "text/plain")
 
         def logout(self, destination):
             with closing(db()) as con, con:
@@ -802,29 +692,9 @@ def handler(db, data, wake):
                 page = event_uid(query.get("uid", [""])[0])
                 if not page:
                     return self.reply(b"Missing UID", 400, "text/plain")
-                return self.events(page, query.get("view") == ["portal"])
+                return self.events(page)
             if match := re.fullmatch(r"/api/rflow/([^/]+)/([^/]+)", path):
-                portal = parse_qs(self.path.partition("?")[2]).get("view") == ["portal"]
-                return self.flow_fragment(unquote(match[1]), match[2], portal)
-            if self.path.startswith("/flow-events?"):
-                flow=parse_qs(self.path.partition("?")[2]).get("flow",[""])[0]
-                if not flow.isascii() or not flow.isdigit() or len(flow)>18:
-                    return self.send_error(400)
-                return self.stream_flow(int(flow))
-            if self.path=="/my-jobs" or self.path.startswith("/my-jobs?"):
-                with closing(db()) as con:
-                    who=self.user(con)
-                    if not who: return self.send_error(401)
-                    if "?" in self.path:
-                        query=parse_qs(self.path.partition("?")[2])
-                        selected=query.get("flow",[""])[0]
-                        if not selected.isascii() or not selected.isdigit() or len(selected)>18:
-                            return self.send_error(400)
-                        return self.reply(flow_history(con,who["id"],int(selected),data))
-                    return self.reply(accounts.records(con.execute("""SELECT j.id,j.name,j.flow,j.status,o.cost FROM jobs j
-                        JOIN drop_owners o ON o.job=j.id JOIN drop_submissions s ON s.job=j.id
-                        WHERE o.user=?
-                        ORDER BY j.rowid DESC""",(who["id"],))))
+                return self.select_flow(unquote(match[1]), match[2])
             if self.path in ("/flows", "/flows?view=portal"):
                 with closing(db()) as con, con:
                     if accounts.policy(con)["required"] and not self.user(con):
@@ -835,27 +705,13 @@ def handler(db, data, wake):
                 if not uid:
                     return self.send_error(400)
                 return self.reference_file(uid.replace("-", ""), file_route[1])
-            if self.path.startswith("/my-thumbnail/"):
-                with closing(db()) as con:
-                    who=self.user(con)
-                    if not who:
-                        return self.send_error(404)
-                    key=self.path.rsplit("/",1)[-1]
-                    row = con.execute("""SELECT t.image,j.result FROM file_thumbnails t
-                        JOIN drop_owners o ON o.job=t.job JOIN jobs j ON j.id=t.job
-                        WHERE t.job=? AND o.user=? AND j.status='Complete'""", (key,who["id"])).fetchone()
-                    if not row:
-                        return self.send_error(404)
-                    if not row[1] or not drop_retention.output_available(data,key):
-                        return self.send_error(404)
-                    return self.reply(row[0],content_type="image/webp")
-            if self.path.startswith(("/my-output/","/my-image/")):
+            if self.path.startswith("/my-image/"):
                 with closing(db()) as con:
                     who=self.user(con)
                     key=self.path.rsplit("/",1)[-1]
                     if not who or not con.execute('SELECT 1 FROM drop_owners WHERE "user"=? AND job=?',(who["id"],key)).fetchone():
                         return self.send_error(404)
-                self.path="/image" if self.path.startswith("/my-image/") else "/download"
+                self.path="/image"
                 return self.private_result(None, key)
             bearer = self.headers.get("Authorization", "").split()
             if len(bearer) != 2 or bearer[0] != "Bearer":
@@ -1070,6 +926,19 @@ def handler(db, data, wake):
             self.send_header("Content-Length", "0")
             self.end_headers()
 
+        def refuse_visitor(self, wait, unread):
+            message = f"Too many files from this address. Try again in {forms_security.spoken(wait)}."
+            self.close_connection = True
+            self.reply(dict(error=message), 429, headers={"Retry-After": str(wait)})
+            # Closing on unread data resets the connection, and the browser then never shows the message.
+            try:
+                self.connection.settimeout(2)
+                unread = min(unread, REFUSED_READ)
+                while unread > 0 and (part := self.rfile.read1(min(65536, unread))):
+                    unread -= len(part)
+            except OSError:
+                pass
+
         def upload_raw(self):
             if self.headers.get("Content-Type") != "application/octet-stream":
                 return self.send_error(415)
@@ -1088,10 +957,14 @@ def handler(db, data, wake):
                     publication = open_publication(con, flow_id)
                     if not publication:
                         return self.send_error(404)
-                    if accounts.policy(con)["required"] and not self.user(con):
+                    account = self.user(con)
+                    if accounts.policy(con)["required"] and not account:
                         return self.send_error(401)
                     validate_upload(publication, name, length)
                     field_options(con, flow_id, values)
+                # Accounts are held to their tokens. Everyone else is counted before the file is read.
+                if not account and (wait := visitors.admit(self.client_address[0])):
+                    return self.refuse_visitor(wait, length)
                 with TemporaryDirectory(prefix=".filedrop-", dir=data) as temporary:
                     source = Path(temporary) / "input"
                     remaining = length
@@ -1370,7 +1243,6 @@ class PortalService:
             try:
                 with closing(self.db()) as con, con:
                     accounts.grant(con)
-                    drop_events.expire(con, time.time())
             except Exception as exc:
                 # A busy database is retried at the next pass. Anything else is reported, and the pass still returns.
                 if (getattr(exc,"sqlite_errorcode",None) or 0) & 0xFF not in (sqlite3.SQLITE_BUSY,sqlite3.SQLITE_LOCKED):

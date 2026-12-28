@@ -475,7 +475,6 @@ def migrate_runtime_storage(con, manifest, create, *, drop_default_index):
     from flow_lifecycle import (CREATION_ORDER_SCHEMA, CREATION_ORDER_TABLE, CREATION_ORDER_TRIGGERS,
                                 TYPE_LINKS_SCHEMA, TYPE_LINKS_TABLE, backfill_creation_order)
     from native_job_logs import RUNNER_BOUNDARY_SCHEMA, RUNNER_BOUNDARY_TABLE, RUNNER_BOUNDARY_TRIGGERS
-    import drop_events
     from libraries import (LIVE_OUTPUT_SCHEMA, LIVE_OUTPUT_TABLE, LIVE_OUTPUT_TRIGGERS, REPLACED_JOBS_CLEANUP,
                            REPLACED_JOBS_SCHEMA, REPLACED_JOBS_TABLE, backfill_replaced_jobs)
     from reporting import (FOLDER_FAILURE_REASON_SCHEMA, FOLDER_FAILURE_REASON_TABLE, FOLDER_FAILURE_REASON_TRIGGERS,
@@ -500,7 +499,7 @@ def migrate_runtime_storage(con, manifest, create, *, drop_default_index):
                (FOLDER_ORIGINAL_SIZE_TABLE, FOLDER_ORIGINAL_SIZE_SCHEMA),
                (FILE_DETECTION_TABLE, FILE_DETECTION_SCHEMA),
                (PREVIOUS_JOB_TIMES_TABLE, PREVIOUS_JOB_TIMES_SCHEMA),
-               *DROP_SSO_SCHEMAS, (GUARD_TABLE, GUARD_SCHEMA), (drop_events.TABLE, drop_events.SCHEMA),
+               *DROP_SSO_SCHEMAS, (GUARD_TABLE, GUARD_SCHEMA),
                (PREVIOUS_OUTPUTS_TABLE, PREVIOUS_OUTPUTS_SCHEMA),
                (TYPE_LINKS_TABLE, TYPE_LINKS_SCHEMA), (CREATION_ORDER_TABLE, CREATION_ORDER_SCHEMA),
                (ASSIGNMENTS_TABLE, ASSIGNMENTS_SCHEMA), (DISPATCH_GUARD_TABLE, DISPATCH_GUARD_SCHEMA),
@@ -529,7 +528,7 @@ def migrate_runtime_storage(con, manifest, create, *, drop_default_index):
             entries[index] = canonical
             clock_changed = True
     new_triggers.extend(["trigger", name, table, ddl] for name, (table, ddl) in
-                        (drop_events.TRIGGERS | PREVIOUS_OUTPUT_TRIGGERS | draftboard.WIRE_TRIGGERS).items() if name not in triggers)
+                        (PREVIOUS_OUTPUT_TRIGGERS | draftboard.WIRE_TRIGGERS).items() if name not in triggers)
     new_triggers.extend(["trigger", name, table, ddl]
                         for name, (table, ddl) in CREATION_ORDER_TRIGGERS.items() if name not in triggers)
     if "retain_retired_failure_scratch" not in triggers:
@@ -776,7 +775,7 @@ def initialize_runtime(con, data, *, install_triggers=True):
 
     manifest = read_manifest(con.connection)
     names_changed = former_names.rename_server_manifest(con, manifest, WIRE_TRIGGERS)
-    if names_changed:
+    if former_names.retire_server_records(con, manifest) or names_changed:
         con.execute(f"UPDATE {identifier(MANIFEST)} SET snapshot=?", (json.dumps(manifest),))
     def replace_public_name_index():
         from public_api import OBJECT_NAME_SCHEMA
@@ -879,7 +878,7 @@ def migrate_drop_portal(con, manifest, physical_columns, add):
 def inventory(source):
     entries = list(source.execute("""SELECT type,name,tbl_name,sql FROM sqlite_schema
         WHERE sql IS NOT NULL AND name NOT GLOB 'sqlite_*' ORDER BY rowid"""))
-    entries = [row for row in entries if row[1] not in former_names.RETIRED_ORDER]
+    entries = [row for row in entries if row[1] not in former_names.RETIRED]
     tables = {name for kind, name, _, _ in entries if kind == "table"}
     if not {"flows", "jobs", "settings"} <= tables or MANIFEST in tables:
         raise ValueError("Choose a Noctiflux server SQLite database")

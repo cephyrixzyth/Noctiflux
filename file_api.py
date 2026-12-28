@@ -175,7 +175,7 @@ def _listing(con, data, query):
         scoped["sortby"] = SORTS[query["sort"]]
     limit = _whole(query.get("limit"), "limit", 100, MAX_PAGE)
     offset = _whole(query.get("offset"), "offset", 0)
-    rows, _ = store.filtered_rows(con, scoped, compact=False, console=True)
+    rows = store.filtered_rows(con, scoped)
     if needle := query.get("search", "").strip().casefold():
         rows = [row for row in rows if needle in (row["source"] or "").replace("\\", "/").casefold()]
     page = rows[offset:offset + limit] if limit else []
