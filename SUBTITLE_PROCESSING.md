@@ -11,7 +11,7 @@ Each operation runs on the processing node. Set `NOCTIFLUX_COMPUTE_URL` and `NOC
 
 ## Image OCR and text language identification
 
-OCR uses Tesseract when present. `NOCTIFLUX_TESSERACT` can point to its executable, and `NOCTIFLUX_OCR_LANGUAGE` selects its installed language data. Otherwise macOS Vision provides OCR with `NOCTIFLUX_VISION_LANGUAGE` (default `en-US`).
+OCR uses Tesseract when present. `NOCTIFLUX_TESSERACT` can point to its executable, and it reads each track in the track's own language, or the language chosen for a Workshop task, when that language data is installed. The Docker image has English, German, French, Spanish, Italian, Portuguese, Japanese, Korean and Chinese. `NOCTIFLUX_OCR_LANGUAGE` (default `eng`) is used when the language is unknown or its data is missing. Otherwise macOS Vision provides OCR with `NOCTIFLUX_VISION_LANGUAGE` (default `en-US`).
 
 Build the helper from the Noctiflux runtime directory:
 
