@@ -97,9 +97,9 @@ RUN ln -s /usr/share/dotnet/dotnet /usr/local/bin/dotnet \
     && dotnet --list-runtimes
 
 WORKDIR /app
-COPY requirements-oidc.txt requirements-docker-mods.txt requirements-library-events.txt requirements-pdf.txt requirements-photos.txt requirements-pictures.txt requirements-sign-in.txt requirements-storage.txt requirements-torrents.txt requirements-voice.txt requirements-workshop-postgres.txt requirements-ldap.txt ./
+COPY requirements-oidc.txt requirements-docker-mods.txt requirements-pdf.txt requirements-photos.txt requirements-pictures.txt requirements-sign-in.txt requirements-storage.txt requirements-torrents.txt requirements-voice.txt requirements-workshop-postgres.txt ./
 RUN pip install --no-cache-dir -r requirements-oidc.txt -r requirements-docker-mods.txt \
-    -r requirements-library-events.txt -r requirements-pdf.txt -r requirements-photos.txt -r requirements-pictures.txt -r requirements-sign-in.txt -r requirements-storage.txt -r requirements-torrents.txt -r requirements-voice.txt -r requirements-workshop-postgres.txt -r requirements-ldap.txt ffsubsync==0.5.1 \
+    -r requirements-pdf.txt -r requirements-photos.txt -r requirements-pictures.txt -r requirements-sign-in.txt -r requirements-storage.txt -r requirements-torrents.txt -r requirements-voice.txt -r requirements-workshop-postgres.txt \
     && mkdir -p /app/common
 
 COPY *.py *.html *.css *.js *.mjs *.json ./

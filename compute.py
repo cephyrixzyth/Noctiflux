@@ -139,7 +139,7 @@ def measure(task,options,files,*,progress=None):
                             "-map","0:a:0","-ac","1","-ar","16000",wav],check=True,capture_output=True,timeout=600)
             original = root/("input."+options["format"])
             original.write_bytes(files[1].read_bytes())
-            return {"text":sync_subtitle_files(wav,original,root/("output."+options["format"]),options)}
+            return {"text":sync_subtitle_files(wav,original,options)}
     if task == "subtitle-speech" and options:
         if len(files) != 1 or set(options) != {"forced_language"} or not isinstance(options["forced_language"],str):
             raise ValueError("Expected one audio file and forced subtitle language")

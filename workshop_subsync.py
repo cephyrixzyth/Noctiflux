@@ -1,45 +1,17 @@
-"""Run the Workshop subtitle synchronization task with ffsubsync."""
+"""Run the Workshop subtitle synchronization task."""
 
 from contextlib import nullcontext
-from importlib.util import find_spec
 import os
 from pathlib import Path
-import re
-import shutil
 import subprocess
 import sys
 from tempfile import TemporaryDirectory
 from uuid import UUID
 
+import subtitle_timing
 from media_ops import INPUT_OPTIONS
 
-MISSING_TOOL = "ffsubsync is not installed in the Workshop runtime."
 MISSING_AUDIO = "Reference audio not found or expired. Upload a file first and pass its GUID."
-OFFSET = re.compile(r"offset seconds:\s*(-?[0-9]+(?:\.[0-9]+)?)", re.IGNORECASE)
-SCALE = re.compile(r"framerate scale factor:\s*(-?[0-9]+(?:\.[0-9]+)?)", re.IGNORECASE)
-ENTRYPOINT = "import sys; from ffsubsync.ffsubsync import main; sys.exit(main())"
-
-
-def tool_command():
-    configured = os.environ.get("NOCTIFLUX_WORKSHOP_SUBSYNC_PYTHON") or os.environ.get("WORKSHOP_PYTHON")
-    if configured:
-        return [configured, "-c", ENTRYPOINT]
-    tools = Path.home() / ".local/share/noctiflux/tools"
-    executable = "Scripts/python.exe" if os.name == "nt" else "bin/python"
-    installed = tools / "subsync-313" / executable
-    if installed.is_file():
-        return [str(installed), "-c", ENTRYPOINT]
-    if find_spec("ffsubsync") is not None:
-        return [sys.executable, "-c", ENTRYPOINT]
-    if tool := shutil.which("ffsubsync"):
-        return [tool]
-    raise ValueError(MISSING_TOOL)
-
-
-def timing(log):
-    offsets = OFFSET.findall(log)
-    scales = SCALE.findall(log)
-    return float(offsets[-1]) if offsets else 0.0, float(scales[-1]) if scales else 1.0
 
 
 def cue_count(text, format_):
@@ -59,11 +31,6 @@ def reference(root, value):
     raise ValueError(MISSING_AUDIO)
 
 
-def run_synchronizer(args):
-    result = subprocess.run(args, stdin=subprocess.DEVNULL, capture_output=True, timeout=600)
-    return result.returncode, (result.stdout + b"\n" + result.stderr).decode("utf-8", errors="replace")
-
-
 def synchronize(fields, root, settings, workspace=None):
     text = fields.get("subtitlecontent")
     if not isinstance(text, str) or not text.strip():
@@ -80,39 +47,20 @@ def synchronize(fields, root, settings, workspace=None):
     if type(offset) is not int or type(fix_framerate) is not bool:
         raise ValueError("Invalid subtitle synchronization inputs")
     max_offset = offset if offset > 0 else settings["offset"]
-    vad = settings["vad"].strip().lower() or "webrtc"
-    command = tool_command()
     ffmpeg_dir = os.environ.get("NOCTIFLUX_WORKSHOP_FFMPEG_DIR") or os.environ.get("WORKSHOP_FFMPEG_DIR")
-    ffprobe = str(Path(ffmpeg_dir) / ("ffprobe.exe" if os.name == "nt" else "ffprobe")) if ffmpeg_dir else "ffprobe"
+    ffmpeg = str(Path(ffmpeg_dir) / ("ffmpeg.exe" if os.name == "nt" else "ffmpeg")) if ffmpeg_dir else "ffmpeg"
     try:
-        probe = subprocess.run([ffprobe, "-v", "error", *INPUT_OPTIONS, "-show_entries", "format=format_name", "-i", audio],
-                               stdin=subprocess.DEVNULL, capture_output=True, timeout=30)
-        if probe.returncode:
-            raise ValueError("ffsubsync failed with exit code 1.")
         directory = nullcontext(workspace) if workspace else TemporaryDirectory(prefix="noctiflux-workshop-sync-")
         with directory as folder:
-            original = Path(folder) / f"input.{format_}"
-            synced = Path(folder) / f"synced.{format_}"
-            original.write_bytes(text.encode("utf-8"))
-            args = [*command, str(audio), "-i", str(original), "-o", str(synced), "--encoding", "utf-8",
-                    "--output-encoding", "utf-8", "--max-offset-seconds", str(max_offset), "--vad", vad]
-            if not fix_framerate:
-                args.append("--no-fix-framerate")
-            if ffmpeg_dir:
-                args.extend(("--ffmpeg-path", ffmpeg_dir))
-            code, log = run_synchronizer(args)
-            if code:
-                if "No module named" in log and "ffsubsync" in log:
-                    raise ValueError(MISSING_TOOL)
-                raise ValueError(f"ffsubsync failed with exit code {code}.")
-            if not synced.is_file():
-                raise ValueError("ffsubsync did not produce an output subtitle.")
-            output = synced.read_bytes().decode("utf-8-sig")
-    except (OSError, subprocess.TimeoutExpired):
+            wav = Path(folder) / "reference.wav"
+            decoded = subprocess.run([ffmpeg, "-nostdin", "-v", "error", "-y", *INPUT_OPTIONS, "-i", audio, "-map", "0:a:0",
+                                      "-ac", "1", "-ar", str(subtitle_timing.RATE), "-c:a", "pcm_s16le", wav],
+                                     stdin=subprocess.DEVNULL, capture_output=True, timeout=600)
+            if decoded.returncode:
+                raise ValueError("The reference audio could not be read.")
+            output, shift, scale = subtitle_timing.synchronize(wav, text, format_, max_offset, fix_framerate)
+    except (OSError, EOFError, subprocess.TimeoutExpired):
         raise ValueError("Failed to synchronize subtitle.") from None
-    if not output.strip():
-        raise ValueError("ffsubsync produced an empty subtitle.")
-    shift, scale = timing(log)
     count = cue_count(output, format_)
     if settings.get("verbose"):
         print("Synchronized subtitle:\n" + output, file=sys.stderr, flush=True)

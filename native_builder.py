@@ -23,6 +23,7 @@ from pathlib import Path
 
 from media_ops import INPUT_OPTIONS, encoder_device_args, planned_video_filters, subtitle_input, burn_subtitle_file, burn_subtitle_filter, ffmpeg_with_progress, ffmpeg_affinity_options
 import native_optimize
+import subtitle_timing
 import native_builder_hardware
 import video_looks
 from native_builder_model import builder_language, parsed_interlace, script_builder_model, source_model
@@ -1390,90 +1391,9 @@ def resolve_subtitles(plan, model, log=None):
     return changed
 
 
-def one_subtitle_passage(path, suffix):
-    text = path.read_text(encoding="utf-8-sig")
-    if suffix == "ass":
-        pattern = r"^Dialogue:[^,]*,(\d+:\d{2}:\d{2}\.\d{2}),(\d+:\d{2}:\d{2}\.\d{2}),"
-    else:
-        pattern = r"^(\d+:\d{2}:\d{2},\d{3}) --> (\d+:\d{2}:\d{2},\d{3})"
-    def time_key(stamp):
-        return tuple(map(int,re.split(r"[:,.]",stamp)))
-    spans = sorted((time_key(a),time_key(b)) for a,b in re.findall(pattern,text,re.M))
-    if not spans:
-        return False
-    end = spans[0][1]
-    for start, stop in spans[1:]:
-        if start > end:
-            return False
-        end = max(end,stop)
-    return True
-
-
-def sync_ass_cues(args, original, synced):
-    # Align a timing-only SRT, then update the original ASS event timestamps.
-    lines = original.read_text(encoding="utf-8-sig").splitlines(keepends=True)
-    cues = []
-    events = {}
-    for index, line in enumerate(lines):
-        if not line.startswith("Dialogue:"):
-            continue
-        fields = line.split(",", 9)
-        if len(fields) != 10:
-            continue
-        times = []
-        for value in fields[1:3]:
-            hour, minute, second = value.strip().split(":")
-            times.append(f"{int(hour):02d}:{minute}:{second.replace('.', ',')}0")
-        events[index] = fields
-        cues.append(f"{len(cues)+1}\n{times[0]} --> {times[1]}\ncue{index}\n\n")
-    if not cues:
-        return False
-    timing_input = original.with_suffix(".srt")
-    timing_output = synced.with_suffix(".srt")
-    timing_input.write_text("".join(cues),encoding="utf-8")
-    timing_output.unlink(missing_ok=True)
-    args[args.index("-i")+1] = str(timing_input)
-    args[args.index("-o")+1] = str(timing_output)
-    if child_process.run(args,capture_output=True).returncode or not timing_output.exists():
-        return False
-    timestamp = r"(\d+:\d{2}:\d{2},\d{3})"
-    pattern = timestamp + " --> " + timestamp + r"\ncue(\d+)\b"
-    for start, end, key in re.findall(pattern,timing_output.read_text(encoding="utf-8-sig")):
-        index = int(key)
-        fields = events.pop(index,None)
-        if fields is None:
-            return False
-        for position, value in enumerate((start,end),1):
-            hours, rest = value.split(":",1)
-            fields[position] = str(int(hours)) + ":" + rest[:-1].replace(",",".")
-        lines[index] = ",".join(fields)
-    if events:
-        return False
-    synced.write_text("".join(lines),encoding="utf-8")
-    return True
-
-
-def sync_subtitle_files(wav,original,synced,options):
-    installed = Path(__file__).resolve().parent.parent / "tools/subsync-313/bin/ffsubsync"
-    tool = shutil.which("ffsubsync") or shutil.which(str(installed))
-    if not tool:
-        raise ValueError("Subtitle Sync requires ffsubsync")
-    suffix = options["format"]
-    args = [tool,str(wav),"-i",str(original),"-o",str(synced),"--max-offset-seconds",str(options["max_offset"])]
-    if "vad" in options:
-        args.extend(["--vad",options["vad"]])
-    single_passage = one_subtitle_passage(original,suffix)
-    if single_passage:
-        # Matching silence can outweigh the only continuous spoken passage.
-        args.extend(["--non-speech-label","0.5"])
-    if not options["fix_framerate"] or single_passage:
-        args.append("--no-fix-framerate")
-    if suffix == "ass":
-        if not sync_ass_cues(args,original,synced):
-            return ""
-    elif child_process.run(args,capture_output=True).returncode or not synced.is_file():
-        return ""
-    return synced.read_text(encoding="utf-8-sig")
+def sync_subtitle_files(wav,original,options):
+    text = original.read_text(encoding="utf-8-sig")
+    return subtitle_timing.synchronize(wav,text,options["format"],options["max_offset"],options["fix_framerate"])[0]
 
 
 def sync_subtitles(plan, model, log=None):
@@ -1503,8 +1423,6 @@ def sync_subtitles(plan, model, log=None):
             selected += 1
             suffix = "ass" if sub["codec"] in ("ass","ssa") and not model.get("convert_to_srt") else "srt"
             original = Path(folder, "input." + suffix)
-            synced = Path(folder, "output." + suffix)
-            synced.unlink(missing_ok=True)
             try:
                 if "subtitle_text" in sub:
                     text_source = Path(folder,"generated." + ("ass" if sub["codec"] == "ass" else "srt"))
@@ -1540,7 +1458,7 @@ def sync_subtitles(plan, model, log=None):
                 if compute.configured():
                     synced_text = compute.request("subtitle-sync",options,wav,original)["text"]
                 else:
-                    synced_text = sync_subtitle_files(wav,original,synced,options)
+                    synced_text = sync_subtitle_files(wav,original,options)
             except InterruptedError:
                 raise
             except (ValueError,OSError,subprocess.SubprocessError) as exc:

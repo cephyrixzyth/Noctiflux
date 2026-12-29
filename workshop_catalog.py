@@ -59,7 +59,6 @@ def setting_fields(kind, data, providers=()):
         fields.append(field("threads","VMAF threads","number",value=1,min=0,max=100))
     if kind == "subtitlesync":
         fields.extend([
-            field("vad","Voice activity detector","select",value="webrtc",choices=["webrtc","auditok","silero"]),
             field("offset","Default offset (seconds)","number",value=60,min=5,max=600),
             field("verbose","Verbose debug output","check",value=False)])
     if kind in ("generatesubtitles","detectlanguage"):
