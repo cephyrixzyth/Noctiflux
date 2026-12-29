@@ -60,6 +60,9 @@ INTEGRATIONS = {
     "SABnzbd": _ARR,
     "Slack": (_field("webhook_url", "password"),),
     "Teams": (_field("webhook_url", "password"),),
+    "Trakt": (_field("client_id", "password"), _field("user")),
+    "TheTVDB": (_field("api_key", "password"), _field("pin", "password", required=False)),
+    "TMDB": (_field("access_token", "password"),),
     "Telegram": (_field("bot_token", "password"), _field("chat_id")),
 }
 _BY_KEY = {name.casefold(): name for name in INTEGRATIONS}
@@ -101,7 +104,7 @@ def editor(con, filename):
         elif key in model:
             visible[key] = model[key]
     return {"name": name, "package": package, "fields": schema, "values": visible, "stored": stored,
-            "hint": chat_notifications.HINTS.get(package, ""), "testable": package in chat_notifications.HINTS}
+            "hint": chat_notifications.HINTS.get(package, ""), "testable": package in chat_notifications.TESTABLE}
 
 
 def normalize(schema, model, *, required):
@@ -184,18 +187,22 @@ def save(con, filename, obj):
 
 def for_plan(con, plan):
     import download_programs
+    import watched
     from native_nextcloud import UPLOAD
     from native_notifications import PROVIDERS
     from file_protection import PROVIDERS as PROTECTION
     from pdf_tools import PROVIDERS as DOCUMENTS
+    from movie_extras import PROVIDERS as FILMS
     from music_tools import PROVIDER as ACOUSTID, RECOGNIZE
     from subtitle_download import DOWNLOAD, PROVIDER as OPENSUBTITLES
 
-    providers = {**PROVIDERS, **PROTECTION, **DOCUMENTS, UPLOAD: "Nextcloud", DOWNLOAD: OPENSUBTITLES, RECOGNIZE: ACOUSTID}
+    providers = {**PROVIDERS, **PROTECTION, **DOCUMENTS, **FILMS, UPLOAD: "Nextcloud", DOWNLOAD: OPENSUBTITLES, RECOGNIZE: ACOUSTID}
     plans = plan["definitions"].values() if isinstance(plan, dict) and "definitions" in plan else (plan,)
     needed = {providers[node["native"]] for definition in plans if isinstance(definition, dict)
               for node in definition.get("nodes", []) if node.get("native") in providers
               and providers[node["native"]] not in ("Email", "Local")}
+    needed.update(watched.TRAKT for definition in plans if isinstance(definition, dict) for node in definition.get("nodes", [])
+                  if watched.provider(node) == watched.TRAKT)
     needed.update(name for definition in plans if isinstance(definition, dict) for node in definition.get("nodes", [])
                   if (name := download_programs.provider(node)))
     if isinstance(plan, dict):

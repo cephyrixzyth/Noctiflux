@@ -15,12 +15,14 @@ from http.client import HTTPException
 import uuid
 import xml.etree.ElementTree as ET
 from datetime import date as calendar_date
-from contextlib import ExitStack
+from contextlib import ExitStack, contextmanager
+from contextvars import ContextVar
 from pathlib import Path
 from urllib.error import HTTPError
 from urllib.parse import urlencode
 from urllib.request import Request, urlopen
 import native_files
+import plugin_settings
 
 MOVIE="meta.movie_lookup"
 SHOW="meta.show_lookup"
@@ -69,10 +71,35 @@ class TMDBRequestError(ValueError):
     """A failed request to the configured metadata service."""
 
 
+_source = ContextVar("metadata_source", default=None)
+
+
+@contextmanager
+def using(source):
+    """Ask another service in place of TMDB. It answers the same questions in the same shape."""
+    token = _source.set(source)
+    try:
+        yield
+    finally:
+        _source.reset(token)
+
+
+def source_name():
+    return _source.get().name if _source.get() else "tmdb"
+
+
+def art_address(resource, size="w500"):
+    """TMDB gives the last part of a picture's address, other services all of it."""
+    return resource if resource.startswith("https://") else POSTER_BASE.replace("/w500", "/" + size) + "/" + resource.lstrip("/")
+
+
 def fetch(endpoint,**params):
-    token=os.environ.get("NOCTIFLUX_TMDB_TOKEN")
-    key=os.environ.get("NOCTIFLUX_TMDB_API_KEY")
-    if not token and not key:raise ValueError("Configure NOCTIFLUX_TMDB_TOKEN or NOCTIFLUX_TMDB_API_KEY")
+    if source := _source.get():
+        return source(endpoint, **params)
+    saved = plugin_settings.current("TMDB")
+    token = saved.get("access_token") or os.environ.get("NOCTIFLUX_TMDB_TOKEN")
+    key = None if token else os.environ.get("NOCTIFLUX_TMDB_API_KEY")
+    if not token and not key:raise ValueError("Configure NOCTIFLUX_TMDB_TOKEN or NOCTIFLUX_TMDB_API_KEY, or enter the access token for TMDB under Integrations")
     headers={"Accept":"application/json"}
     if token:headers["Authorization"]="Bearer "+token
     else:params["api_key"]=key
@@ -105,7 +132,7 @@ def download_poster(resource, workspace):
         return None
     target = None
     try:
-        with urlopen(POSTER_BASE + "/" + resource.lstrip("/"), timeout=20) as response:
+        with urlopen(art_address(resource, "w500"), timeout=20) as response:
             with tempfile.NamedTemporaryFile(dir=workspace, suffix=".jpg", delete=False) as handle:
                 target = Path(handle.name)
                 shutil.copyfileobj(response, handle)
@@ -119,7 +146,7 @@ def download_poster(resource, workspace):
 
 
 def embedded_tmdb_id(source):
-    match = re.search(r"tmdb[-_]?([0-9]+)", str(source))
+    match = re.search(source_name() + r"[-_]?([0-9]+)", str(source))
     if match:
         digits = match[1].lstrip("0") or "0"
         if len(digits) <= 10 and int(digits) <= 2147483647:
@@ -232,11 +259,11 @@ def record_metadata(variables,kind,mid,details,item,info,items):
                     Genres=info["Genres"],Creators=creators,Cast=cast,
                     Tags=[entry["name"] for entry in ((details.get("keywords") or {}).get("keywords") or [])
                           if entry.get("name")] if movie else None,
-                    Poster=POSTER_BASE+"/"+poster.lstrip("/") if poster else None,
+                    Poster=art_address(poster,"w500") if poster else None,
                     BackgroundImage="https://image.tmdb.org/t/p/w1280/"+backdrop.lstrip("/") if backdrop else None,
                     LogoImage=ART+"/"+logo.lstrip("/") if logo else None)
-    key = f"tmdb-{mid if movie else item.get('id') or mid}"
-    additional = f"tmdb-{item['season_id']}" if not movie and item.get("season_id") else None
+    key = f"{source_name()}-{mid if movie else item.get('id') or mid}"
+    additional = f"{source_name()}-{item['season_id']}" if not movie and item.get("season_id") else None
     store("set-meta-reference",None,dict(metaId=key,metaIdAdditional=additional,metadata=metadata))
 
 
@@ -358,6 +385,8 @@ def lookup(kind,model,source,variables,workspace=None,*,log=lambda message: None
         art = download_poster(details.get("poster_path"), workspace)
         if art:
             info["ArtJpeg"] = art
+    if source_name() != "tmdb":
+        details["service"] = source_name()
     variables.setdefault(LOOKUP_DETAILS, {})[media] = details
     if media == "tv":
         language = fix_language(language)
@@ -431,7 +460,7 @@ def nfo(data, *, indent="    "):
                       "runtime":item.get("runtime") if (item.get("runtime") or 0) > 0 else None,
                       "premiered":item.get("release_date")}
         for k,v in fields.items():element(xml,k,v)
-        element(xml,"uniqueid",item.get("id"),type="tmdb",default="true")
+        element(xml,"uniqueid",item.get("id"),type=details.get("service","tmdb"),default="true")
         genres = ",".join(g["name"] for g in details.get("genres") or [])
         if tv:
             element(xml,"overview",details.get("overview"))

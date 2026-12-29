@@ -253,6 +253,29 @@ The **Duplicates** page (administrators) searches the libraries you choose when 
 
 Nothing is removed until you pick it, and at least one file of each group always stays. A removed file goes to the recycle bin when its library has one, otherwise it is deleted for good. Files that share their space on the disk through hard links count as one.
 
+### Remove what was watched
+
+The **Watched** page (administrators) lists the films and episodes of a library that somebody has seen. For each library choose who tells: Plex, Jellyfin, Emby or Trakt. Then choose how many days a file stays after it was watched. With Jellyfin and Emby you can also name the people who must have watched it and keep what somebody marked as a favorite. Plex answers for the account of its token.
+
+Noctiflux looks twice a day and when you press **Look now**. It lists the files and removes nothing until you do. **Remove without asking** is possible only in a library with a recycle bin. Before a file is removed, Noctiflux checks that it has not changed since it was listed. Subtitles and other files beside it stay. A program that manages the library, such as Sonarr or Radarr, may download a removed file again unless you stop following it there.
+
+When a media server sees the files under other folders than Noctiflux does, enter the path mapping under **Media connections**.
+
+For Trakt, enter the Client ID of a Trakt API app and a user name, or set `NOCTIFLUX_TRAKT_CLIENT_ID` and `NOCTIFLUX_TRAKT_USER`. The profile must be public. Trakt allows new API apps only for paying members. It knows titles and not files, so Noctiflux compares the title and year, or the show, season and episode, in the file name.
+
+**Watched Check** asks the same question inside a blueprint, for example to make a smaller copy of an episode only after it was watched.
+
+### Trailers, posters and TheTVDB
+
+**Look Up Series on TheTVDB** recognizes a show or an episode from its name and fills the same variables as the lookup on TMDB. It can count episodes as aired, as on DVD or straight through. A name that holds `tvdb-12345` is taken as the show with that number. Enter the API key under **Integrations**, or set `NOCTIFLUX_TVDB_API_KEY` and, for a subscriber key, `NOCTIFLUX_TVDB_PIN`.
+
+After **Look Up Movie**, two elements save files beside the film in the library:
+
+- **Save Trailer** fetches the official trailer from YouTube with yt-dlp, as `Name of the film-trailer.mp4`.
+- **Save Poster** saves the poster, as `Name of the film-poster.jpg` or `poster.jpg`. It can write the resolution, HDR and the kind of sound of the file on it.
+
+A file that is there already stays as it is, unless you let **Save Poster** replace it. A trailer that cannot be fetched does not stop the blueprint: the job continues at **Not saved**. For a show, enter the folder to save to.
+
 ### Tell other programs about changes
 
 These elements start a scan after a blueprint has changed a file. Enter each server once under **Media connections** or **Integrations**, or in the element itself. When the server has the file under another path, add a path mapping.
@@ -860,7 +883,7 @@ Image formulas use .NET 10 with Magick.NET Q16. With the .NET 10 SDK, run `dotne
 
 Failure handlers can send directly to the provider using the settings shown on the Failures page. Locally authored actions also accept an Apprise destination override through the Python apprise package. To use an override, set its Apprise destination URL in NOCTIFLUX_NOTIFY_DISCORD, NOCTIFLUX_NOTIFY_GOTIFY, NOCTIFLUX_NOTIFY_PUSHOVER, NOCTIFLUX_NOTIFY_TELEGRAM or NOCTIFLUX_NOTIFY_APPRISE. Add the matching action to a failure handler. The Failures page shows delivery outcomes. Uncertain deliveries require operator review.
 
-Movie and episode metadata blueprints use the TMDB v3 API. Set NOCTIFLUX_TMDB_TOKEN or NOCTIFLUX_TMDB_API_KEY on each processing node. For NFO sidecar workflows, submit files from a watched library so Noctiflux can verify the source file and destination before writing.
+Movie and episode metadata blueprints use the TMDB v3 API. Enter the access token for TMDB under Integrations, or set NOCTIFLUX_TMDB_TOKEN or NOCTIFLUX_TMDB_API_KEY on each processing node. For NFO sidecar workflows, submit files from a watched library so Noctiflux can verify the source file and destination before writing.
 
 The seeded YouTube Download blueprint takes a video URL in the desk. It uses an operator-installed yt-dlp and FFmpeg, selectable with NOCTIFLUX_YTDLP and NOCTIFLUX_FFMPEG. Set NOCTIFLUX_NATIVE_PATH_MAP to map /media/music-videos to an existing output directory. The managed local instance maps that path into its private data/delivered/music-videos folder.
 

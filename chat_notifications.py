@@ -30,8 +30,14 @@ HINTS = {
     "Pushover": "Your user key is on the first page of pushover.net. For the API token choose Create an Application there.",
     "Slack": "On api.slack.com/apps create an app, turn on Incoming Webhooks, add one to a channel and copy its URL.",
     "Teams": "In the channel's menu choose Workflows, then the template that posts to a channel when a webhook request is received, and copy the address it shows at the end.",
+    "TheTVDB": "Create an API key on thetvdb.com under Dashboard, Account, API Keys. A key of the subscriber kind also needs the PIN from your account page.",
+    "TMDB": "On themoviedb.org open Settings, API and copy the API Read Access Token, the long one.",
+    "Trakt": "Create an API app on trakt.tv under Settings, Your API Apps, and copy its client ID. Since July 2026 Trakt lets only VIP members create one. The profile of the user must be public.",
     "Telegram": "Write to @BotFather, send /newbot and copy the token. Then write to your new bot, and enter the ID of your chat with it.",
 }
+
+
+TESTABLE = frozenset(HINTS) - {"Trakt", "TheTVDB", "TMDB"}
 
 
 def supports(kind, model):

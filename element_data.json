@@ -7724,6 +7724,76 @@
    }
   },
   {
+   "id": "watched.check",
+   "label": "Watched Check",
+   "group": "Media Managers",
+   "icon": "fas fa-eye",
+   "type": "logic",
+   "inputs": 1,
+   "outputs": 2,
+   "outcomes": [
+    "Watched",
+    "Not watched"
+   ],
+   "settings": [
+    {
+     "name": "service",
+     "kind": "text",
+     "input": 3,
+     "help": "Who knows what was watched. Its connection goes under Media connections, for Trakt under Integrations.",
+     "options": [
+      {
+       "label": "Plex",
+       "value": "Plex"
+      },
+      {
+       "label": "Jellyfin",
+       "value": "Jellyfin"
+      },
+      {
+       "label": "Emby",
+       "value": "Emby"
+      },
+      {
+       "label": "Trakt",
+       "value": "Trakt"
+      }
+     ]
+    },
+    {
+     "name": "people",
+     "kind": "text",
+     "input": 1,
+     "help": "Accounts that must all have watched it, separated by commas. Leave empty for anybody.",
+     "show_when": [
+      {
+       "setting": "service",
+       "value": "/Jellyfin|Emby/"
+      }
+     ]
+    },
+    {
+     "name": "days",
+     "kind": "integer",
+     "input": 6,
+     "help": "Count it as watched only when that was at least this many days ago.",
+     "checks": [
+      {
+       "type": "range",
+       "min": 0,
+       "max": 3650
+      }
+     ]
+    }
+   ],
+   "tabs": [],
+   "defaults": {
+    "service": "Plex",
+    "people": null,
+    "days": 0
+   }
+  },
+  {
    "id": "kodi.refresh",
    "label": "Kodi: Rescan",
    "group": "Media Servers",
@@ -7990,6 +8060,129 @@
    "defaults": {
     "destination_path": null,
     "destination_file": null
+   }
+  },
+  {
+   "id": "meta.save_trailer",
+   "label": "Save Trailer",
+   "group": "Metadata",
+   "icon": "fas fa-film",
+   "type": "process",
+   "inputs": 1,
+   "outputs": 2,
+   "outcomes": [
+    "Saved",
+    "Not saved"
+   ],
+   "settings": [
+    {
+     "name": "language",
+     "kind": "text",
+     "input": 1,
+     "help": "Language code, such as en or de. English is taken when there is none."
+    },
+    {
+     "name": "height",
+     "kind": "integer",
+     "input": 3,
+     "help": "Largest picture height.",
+     "options": [
+      {
+       "label": "720p",
+       "value": 720
+      },
+      {
+       "label": "1080p",
+       "value": 1080
+      },
+      {
+       "label": "2160p",
+       "value": 2160
+      }
+     ]
+    },
+    {
+     "name": "destination_path",
+     "kind": "text",
+     "input": 10,
+     "help": "Folder to write to. Leave empty to save beside the film."
+    }
+   ],
+   "tabs": [],
+   "defaults": {
+    "language": null,
+    "height": 1080,
+    "destination_path": null
+   }
+  },
+  {
+   "id": "meta.save_poster",
+   "label": "Save Poster",
+   "group": "Metadata",
+   "icon": "fas fa-image",
+   "type": "process",
+   "inputs": 1,
+   "outputs": 2,
+   "outcomes": [
+    "Saved",
+    "Not saved"
+   ],
+   "settings": [
+    {
+     "name": "name",
+     "kind": "text",
+     "input": 3,
+     "help": "poster.jpg fits when each film has its own folder.",
+     "options": [
+      {
+       "label": "Name of the film, then -poster.jpg",
+       "value": "file"
+      },
+      {
+       "label": "poster.jpg",
+       "value": "folder"
+      }
+     ]
+    },
+    {
+     "name": "resolution",
+     "kind": "flag",
+     "input": 2,
+     "help": "Write the resolution on the poster, such as 4K."
+    },
+    {
+     "name": "hdr",
+     "kind": "flag",
+     "input": 2,
+     "help": "Write HDR, HLG or Dolby Vision on the poster."
+    },
+    {
+     "name": "sound",
+     "kind": "flag",
+     "input": 2,
+     "help": "Write Atmos, DTS:X or the number of channels on the poster."
+    },
+    {
+     "name": "replace_existing",
+     "kind": "flag",
+     "input": 2,
+     "help": "Replace a poster that is there already."
+    },
+    {
+     "name": "destination_path",
+     "kind": "text",
+     "input": 10,
+     "help": "Folder to write to. Leave empty to save beside the film."
+    }
+   ],
+   "tabs": [],
+   "defaults": {
+    "name": "file",
+    "resolution": false,
+    "hdr": false,
+    "sound": false,
+    "replace_existing": false,
+    "destination_path": null
    }
   },
   {
@@ -8286,6 +8479,69 @@
    "variables": {
     "show.title": "Night Ferry",
     "show.year": 2004
+   }
+  },
+  {
+   "id": "meta.tvdb_lookup",
+   "label": "Look Up Series on TheTVDB",
+   "group": "Metadata",
+   "icon": "fas fa-tv",
+   "type": "logic",
+   "inputs": 1,
+   "outputs": 2,
+   "outcomes": [
+    "Found",
+    "Not found"
+   ],
+   "settings": [
+    {
+     "name": "use_folder_name",
+     "kind": "flag",
+     "input": 2,
+     "help": "Search by the folder name rather than the file name."
+    },
+    {
+     "name": "language",
+     "kind": "text",
+     "input": 1,
+     "help": "Language code of three letters, such as eng or deu."
+    },
+    {
+     "name": "order",
+     "kind": "text",
+     "input": 3,
+     "help": "How the episodes of your files are numbered.",
+     "options": [
+      {
+       "label": "As aired",
+       "value": "aired"
+      },
+      {
+       "label": "As on DVD",
+       "value": "dvd"
+      },
+      {
+       "label": "Counted through",
+       "value": "absolute"
+      }
+     ]
+    }
+   ],
+   "tabs": [],
+   "defaults": {
+    "use_folder_name": false,
+    "language": null,
+    "order": "aired"
+   },
+   "variables": {
+    "episode.title": "Night Ferry",
+    "episode.subtitle": "Crossing",
+    "episode.year": 2004,
+    "episode.air_date": "2015-03-02T00:00:00",
+    "episode.season": 2,
+    "episode.episode": 4,
+    "episode.last_episode": 7,
+    "episode.overview": "A sample episode summary."
    }
   },
   {
@@ -20219,6 +20475,7 @@
   "readarr.refresh": "Readarr: Rescan",
   "download.check": "Download Check",
   "download.finish": "Finish Download",
+  "watched.check": "Watched Check",
   "kodi.refresh": "Kodi: Rescan",
   "lyrics.download": "Download Lyrics",
   "navidrome.refresh": "Navidrome: Rescan",
@@ -20247,7 +20504,10 @@
   "meta.movie_lookup": "Look Up Movie",
   "meta.music": "Look Up Music",
   "meta.show_lookup": "Look Up Series",
+  "meta.tvdb_lookup": "Look Up Series on TheTVDB",
   "meta.write_nfo": "Write NFO",
+  "meta.save_trailer": "Save Trailer",
+  "meta.save_poster": "Save Poster",
   "nextcloud.upload": "Nextcloud: Upload",
   "storage.upload": "Upload to Storage",
   "notify.apprise": "Notify: Apprise",

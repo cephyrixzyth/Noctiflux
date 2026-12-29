@@ -2744,7 +2744,7 @@ def _run_native(node, name, path, original, original_name, source_name, variable
                 caller_continues=False, *, native_document=False):
     import native_files
     import native_variables
-    from interchange import DROP_MOVE, FOLDER_DATE, FILE_DATE, TOUCH, RENAMER, PATTERN_REPLACE, PATTERN_MATCH, SET_WORKING_FILE, WRITE_TEXT, MOVE_FOLDER, CREATE_FOLDER, FOLDER_EXISTS, HARD_LINKS, AGENT, LIBRARY, CHECKSUMS, BUILDER_TYPES, CONVERT_TYPES, EXTENSION, FILE_TYPES, FAIL_MATCH, MATCH, LOG, LOG_CONTAINS, LOG_IMAGE, NOTIFICATION, APPRISE, DISCORD, GOTIFY, PUSHBULLET, PUSHOVER, TELEGRAM, HTML_LINKS, HTML_IMAGES, PDF_CONTAINS, PDF_MATCHES, PDF_TO_TEXT, OUTPUT_PATH, SET_THUMBNAIL, LOG_VARIABLES, RANDOM, SLEEP, NEXTCLOUD_TYPES, STORAGE_TYPES, PDF_OCR_TYPES, PHOTO_TYPES, MUSIC_TYPES, FIT_TYPES, VIDEO_OUTPUT_TYPES, INTRO_TYPES, SUBTITLE_TOOL_TYPES, PROTECTION_TYPES, PDF_TOOL_TYPES, SCENE_TYPES, LIBRARY_REFRESH_TYPES, DOWNLOAD_PROGRAM_TYPES, CHAT_TYPES, SUBTITLE_DOWNLOAD_TYPES, TMDB_TYPES, URL_TYPES, VARIABLE_TYPES, PROPERTY_TYPES
+    from interchange import DROP_MOVE, FOLDER_DATE, FILE_DATE, TOUCH, RENAMER, PATTERN_REPLACE, PATTERN_MATCH, SET_WORKING_FILE, WRITE_TEXT, MOVE_FOLDER, CREATE_FOLDER, FOLDER_EXISTS, HARD_LINKS, AGENT, LIBRARY, CHECKSUMS, BUILDER_TYPES, CONVERT_TYPES, EXTENSION, FILE_TYPES, FAIL_MATCH, MATCH, LOG, LOG_CONTAINS, LOG_IMAGE, NOTIFICATION, APPRISE, DISCORD, GOTIFY, PUSHBULLET, PUSHOVER, TELEGRAM, HTML_LINKS, HTML_IMAGES, PDF_CONTAINS, PDF_MATCHES, PDF_TO_TEXT, OUTPUT_PATH, SET_THUMBNAIL, LOG_VARIABLES, RANDOM, SLEEP, NEXTCLOUD_TYPES, STORAGE_TYPES, PDF_OCR_TYPES, PHOTO_TYPES, MUSIC_TYPES, FIT_TYPES, VIDEO_OUTPUT_TYPES, INTRO_TYPES, SUBTITLE_TOOL_TYPES, PROTECTION_TYPES, PDF_TOOL_TYPES, SCENE_TYPES, LIBRARY_REFRESH_TYPES, DOWNLOAD_PROGRAM_TYPES, CHAT_TYPES, WATCHED_TYPES, MOVIE_EXTRA_TYPES, SUBTITLE_DOWNLOAD_TYPES, TMDB_TYPES, URL_TYPES, VARIABLE_TYPES, PROPERTY_TYPES
     import native_javascript
     import native_shell
     from interchange import INPUT_FOLDER
@@ -3874,6 +3874,13 @@ def _run_native(node, name, path, original, original_name, source_name, variable
         if node["model"].get("set_working_file"):
             yield from set_working_reference(destination, variables, node["id"])
         port = 1
+    elif kind in MOVIE_EXTRA_TYPES:
+        import movie_extras
+        port = movie_extras.run(kind, node["model"], path, name, variables, source_name, provenance,
+                                lambda message: variables[_LOG] and variables[_LOG](node["id"], message))
+    elif kind in WATCHED_TYPES:
+        import watched
+        port = watched.run(node["model"], variables["file.original.path"], lambda message: variables[_LOG] and variables[_LOG](node["id"], message))
     elif kind in DOWNLOAD_PROGRAM_TYPES:
         import download_programs
         port = download_programs.run(kind, node["model"], variables["file.original.path"], lambda message: variables[_LOG] and variables[_LOG](node["id"], message))
