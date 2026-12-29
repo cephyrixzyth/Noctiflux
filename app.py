@@ -66,6 +66,7 @@ import library_health
 import safeguards
 import storage
 import feeds
+import torrents
 import duplicates
 import monitoring
 import server_database
@@ -206,6 +207,7 @@ def setup():
         library_health.setup(con)
         storage.setup(con)
         feeds.setup(con)
+        torrents.setup(con)
         event_hooks.setup(con)
         duplicates.setup(con)
         watched.setup(con)
@@ -1205,6 +1207,13 @@ class Handler(BaseHTTPRequestHandler):
                 if self.actor[1] != "admin":
                     return self.send_error(403)
                 return self.reply(feeds.details(con), headers=server_backups.NO_STORE)
+            if self.path == "/torrents" or self.path.startswith("/torrents/"):
+                if self.actor[1] != "admin":
+                    return self.send_error(403)
+                key = self.path.removeprefix("/torrents").strip("/")
+                if key and not key.isdecimal():
+                    return self.send_error(404)
+                return self.reply(torrents.engine.look(int(key)) if key else torrents.details(con), headers=server_backups.NO_STORE)
             if self.path == "/monitoring":
                 if self.actor[1] != "admin":
                     return self.send_error(403)
@@ -1395,7 +1404,7 @@ class Handler(BaseHTTPRequestHandler):
                 return self.reply((ROOT / self.path[1:]).read_bytes(), "font/woff2", headers={"Cache-Control": "private, max-age=604800"})
             if self.path in ("/shell.js", "/panels.js", "/look.js", "/dashboard.js", "/library_setup.js", "/language.js"):
                 return self.reply((ROOT / self.path[1:]).read_bytes(), "text/javascript")
-            if self.path in ("/graph.js", "/audit.js", "/libraries.js", "/desk.js", "/formula_editor.js", "/reporting.js", "/drop.js","/tasks.js","/interchange.js","/repository.js","/drop_forms.js","/failure_flows.js","/webhooks.js","/safeguards.js","/storage.js","/feeds.js","/duplicates.js","/watched.js","/explore.js","/discs.js","/monitoring.js","/docker_mods.js","/draftboard.js","/maintenance.js","/workshop.js","/agent_resources.js","/walkthrough.js", "/sign_in.js"):
+            if self.path in ("/graph.js", "/audit.js", "/libraries.js", "/desk.js", "/formula_editor.js", "/reporting.js", "/drop.js","/tasks.js","/interchange.js","/repository.js","/drop_forms.js","/failure_flows.js","/webhooks.js","/safeguards.js","/storage.js","/feeds.js","/torrents.js","/duplicates.js","/watched.js","/explore.js","/discs.js","/monitoring.js","/docker_mods.js","/draftboard.js","/maintenance.js","/workshop.js","/agent_resources.js","/walkthrough.js", "/sign_in.js"):
                 return self.reply((ROOT / self.path[1:]).read_bytes(), "text/javascript")
             if path.startswith("/events/"):
                 key = unquote(path.removeprefix("/events/"))
@@ -2040,6 +2049,12 @@ class Handler(BaseHTTPRequestHandler):
                 with closing(db()) as con:
                     feeds.act(con, DATA, obj, self.actor, self.client_address[0])
                     return self.reply(feeds.details(con), headers=server_backups.NO_STORE)
+            if self.path == "/torrents":
+                if self.actor[1] != "admin":
+                    return self.send_error(403)
+                with closing(db()) as con:
+                    torrents.act(con, DATA, obj, self.actor, self.client_address[0])
+                    return self.reply(torrents.details(con), headers=server_backups.NO_STORE)
             if self.path == "/monitoring":
                 if self.actor[1] != "admin":
                     return self.send_error(403)
@@ -2738,6 +2753,7 @@ if __name__ == "__main__":
     rehearsal.start(db, DATA, wake)
     storage.start(db)
     feeds.start(db)
+    torrents.start(db, DATA)
     event_hooks.start(db)
     watched.start(db)
     explore.start(db, DATA)
@@ -2762,6 +2778,7 @@ if __name__ == "__main__":
     finally:
         resource_stop.set()
         sampler.join(timeout=4)
+        torrents.stop()
         server.server_close()
         portal.shutdown()
         portal.server_close()
