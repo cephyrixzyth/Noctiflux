@@ -232,6 +232,7 @@ The image has everything this needs. A native worker needs Tesseract with its `p
 - **Remove Photo Details** takes the location out of a photo before you share it, or also names and serial numbers, or everything. The picture, its rotation and its colors stay the same. Afterwards the file is checked again, and the element fails if something could not be removed. The short video inside a motion photo is not checked.
 - **Read Photo Details** finds the camera and the nearest town, so that a later element can sort by place. It sets `{image.camera}`, `{image.lens}`, `{image.latitude}`, `{image.longitude}`, `{image.city}`, `{image.region}`, `{image.country}` and `{image.country_code}`. For example, a move to `/photos/{image.country}/{image.city}`. The lookup uses a list that comes with ExifTool, so no location leaves your server. Photos without a known place follow the second output.
 - **Convert to JPEG XL** packs a JPEG file without any loss, usually about a fifth smaller. **Convert From JPEG XL** turns it back into the very same JPEG file. Other pictures come back as PNG.
+- **Develop RAW Photo** makes a JPEG, PNG or TIFF from the RAW file of a camera. It develops the picture from the sensor, or takes the finished one that the camera stored inside. Date, camera and place are carried over. The RAW file stays unless a later element replaces it.
 
 A native worker needs ExifTool 12.78 or later, the `libjxl` command-line tools, ImageMagick and `python3 -m pip install -r requirements-photos.txt`.
 
@@ -243,6 +244,16 @@ A native worker needs ExifTool 12.78 or later, the `libjxl` command-line tools, 
 - **Split Into Tracks** cuts an album that is one long file into songs, with names, tags and cover. It looks for a cue sheet beside the file, then inside it, then for chapters. Lossless files become FLAC without losing a sample. MP3, AAC, Ogg Vorbis and Opus files are cut without encoding them again. The long file stays where it is.
 
 A native worker needs FFmpeg with Chromaprint for the first and `rsgain` for the second.
+
+### Search the libraries and see what is in them
+
+The **Explore** page (administrators) works with an index. Choose the libraries under **Index** first. Noctiflux goes through them four times a day, one file at a time and at the lowest priority, and pauses while somebody is watching if you turned that on under **Safeguards**. It never changes a file. The first round of a large library can take hours; sizes and names are there after the first minutes.
+
+- **Search** finds words in the names of all files and in the texts of PDF, Word, Excel, PowerPoint, OpenDocument, EPUB, HTML and text files and subtitles. Scans are found after **Make PDF Searchable** has read them. Conditions narrow it down, for example to videos of at least 2160 pixels, without an English subtitle, or not changed for a year. A saved search always shows what fits at the moment. The files that were found can be sent through a blueprint or downloaded as a playlist.
+- **What is there** shows sizes and counts by kind, codec, resolution, camera and folder, the largest files, free space, and how a library grew since you turned the index on.
+- **Looks alike** puts pictures and videos together that show the same, even in another size, format or quality. Compare them before you remove one. One file of each group stays, and removed files go to the recycle bin of their library if it has one.
+
+The index is the file `explore.db` in the data directory. It holds the texts that were read. It is in no backup, and is built again when you delete it while the server is stopped.
 
 ### Find duplicates
 

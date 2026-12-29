@@ -1,6 +1,8 @@
 """Photo elements with the real ExifTool, JPEG XL tools and ImageMagick."""
+from importlib.util import find_spec
 from pathlib import Path
 import shutil
+import struct
 import subprocess
 import tempfile
 import unittest
@@ -134,6 +136,78 @@ class ModelTests(unittest.TestCase):
         self.assertIsNone(interchange.native_outputs(photos.PACK, {"quality": 0}))
         self.assertEqual(interchange.native_outputs(photos.READ, {}), 2)
         self.assertTrue(all(rehearsal.is_private(kind) for kind in photos.TYPES))
+
+
+def raw_photo(path, turned=1):
+    """A small DNG, as a camera without its own format writes it: one red, two green and one blue point in each square."""
+    width, height = 96, 64
+    bright = {(0, 0): 40000, (0, 1): 9000, (1, 0): 9000, (1, 1): 4000}
+    data = b"".join(struct.pack("<H", bright[row % 2, column % 2] if column < width // 2 else 6000) for row in range(height) for column in range(width))
+    entries = [(254, 4, 1, 0), (256, 4, 1, width), (257, 4, 1, height), (258, 3, 1, 16), (259, 3, 1, 1), (262, 3, 1, 32803), (271, 2, b"Lumen\0"), (272, 2, b"Lumen One\0"), (273, 4, 1, "data"), (274, 3, 1, turned),
+               (277, 3, 1, 1), (278, 4, 1, height), (279, 4, 1, len(data)), (33421, 3, 2, 2 | 2 << 16), (33422, 1, bytes((0, 1, 1, 2))), (50706, 1, bytes((1, 4, 0, 0))), (50708, 2, b"Lumen One\0"),
+               (50717, 4, 1, 65535), (50721, 10, b"".join(struct.pack("<ii", value, 10000) for value in (10000, 0, 0, 0, 10000, 0, 0, 0, 10000))), (50728, 5, struct.pack("<6I", *(1, 1) * 3)), (50778, 3, 1, 21)]
+    extra, place, rows = b"", 8 + 2 + 12 * len(entries) + 4, []
+    sizes = {1: 1, 2: 1, 5: 8, 10: 8}
+    for tag, kind, *rest in entries:
+        if isinstance(rest[0], bytes):
+            raw = rest[0]
+            count = len(raw) // sizes[kind]
+            if len(raw) <= 4:
+                value = raw.ljust(4, b"\0")
+            else:
+                value = struct.pack("<I", place + len(extra))
+                extra += raw + b"\0" * (len(raw) % 2)
+        else:
+            count, value = rest[0], rest[1]
+        rows.append((tag, kind, count, value))
+    start = place + len(extra)
+    path.write_bytes(b"II*\0" + struct.pack("<IH", 8, len(rows)) + b"".join(struct.pack("<HHI", tag, kind, count) + (value if isinstance(value, bytes) else struct.pack("<I", start if value == "data" else value))
+                                                                             for tag, kind, count, value in rows) + b"\0" * 4 + extra + data)
+    return path
+
+
+@unittest.skipUnless(shutil.which("exiftool") and find_spec("rawpy"), "ExifTool and rawpy are required")
+class RawTests(unittest.TestCase):
+    """A Nikon D3S photo was tried as well. It is too large to keep here."""
+
+    def setUp(self):
+        self.root = Path(self.enterContext(tempfile.TemporaryDirectory()))
+        self.said = []
+
+    def develop(self, path, **model):
+        self.assertTrue(photos.supports(photos.DEVELOP, model))
+        operation = photos.prepare(photos.DEVELOP, model, path, {}, self.said.append, path.name)
+        if isinstance(operation, int):
+            return operation, None
+        name = operations.apply(operation, path, self.root / "working", path.name)
+        return name, self.root / "working"
+
+    def test_the_sensor_is_developed(self):
+        from PIL import Image
+
+        path = raw_photo(self.root / "a.dng", turned=6)
+        for form, kind in (("jpg", "JPEG"), ("png", "PNG"), ("tif", "TIFF")):
+            with self.subTest(form):
+                name, made = self.develop(path, format=form)
+                self.assertEqual(name, "a." + form)
+                with Image.open(made) as picture:
+                    self.assertEqual((picture.format, picture.size), (kind, (64, 96)))
+                    red, green, blue = picture.convert("RGB").getpixel((32, 20))
+                    self.assertGreater(red, max(green, blue) + 60)
+                found = {key.rpartition(":")[2]: value for key, value in photos.tags(made).items()}
+                self.assertEqual((found["Model"], found.get("Orientation", 1)), ("Lumen One", 1))
+
+    def test_what_cannot_be_developed(self):
+        path = raw_photo(self.root / "a.dng")
+        with self.assertRaisesRegex(ValueError, "no finished picture"):
+            self.develop(path, source="camera")
+        path.write_bytes(path.read_bytes()[:300])
+        with self.assertRaisesRegex(ValueError, "cannot be developed"):
+            self.develop(path)
+        other = self.root / "a.jpg"
+        other.write_bytes(b"x")
+        self.assertEqual(self.develop(other)[0], 2)
+        self.assertFalse(photos.supports(photos.DEVELOP, {"format": "gif"}))
 
 
 if __name__ == "__main__":

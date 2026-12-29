@@ -471,6 +471,7 @@ def migrate_runtime_storage(con, manifest, create, *, drop_default_index):
     import job_retries
     import event_hooks
     import watched
+    import explore
     import library_order
     import rehearsal
     import server_upgrade_backup
@@ -524,7 +525,7 @@ def migrate_runtime_storage(con, manifest, create, *, drop_default_index):
                (FENRUS_TABLE, FENRUS_SCHEMA),
                (console_preferences.TABLE, console_preferences.SCHEMA),
                (backup_copies.TABLE, backup_copies.SCHEMA),
-               *processing_guards.STORAGE_SCHEMAS, *library_health.STORAGE_SCHEMAS, *rehearsal.STORAGE_SCHEMAS, *job_retries.STORAGE_SCHEMAS, *library_order.STORAGE_SCHEMAS, *event_hooks.STORAGE_SCHEMAS, *watched.STORAGE_SCHEMAS,
+               *processing_guards.STORAGE_SCHEMAS, *library_health.STORAGE_SCHEMAS, *rehearsal.STORAGE_SCHEMAS, *job_retries.STORAGE_SCHEMAS, *library_order.STORAGE_SCHEMAS, *event_hooks.STORAGE_SCHEMAS, *watched.STORAGE_SCHEMAS, *explore.STORAGE_SCHEMAS,
                *remote_storage.STORAGE_SCHEMAS, *feeds.STORAGE_SCHEMAS, *duplicates.STORAGE_SCHEMAS, *monitoring.STORAGE_SCHEMAS, *two_step.STORAGE_SCHEMAS,
                (server_upgrade_backup.TABLE, server_upgrade_backup.SCHEMA))
     missing = [(table, schema) for table, schema in storage if table not in existing]

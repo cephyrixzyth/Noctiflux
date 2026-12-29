@@ -7384,6 +7384,82 @@
    "defaults": {}
   },
   {
+   "id": "image.develop_raw",
+   "label": "Develop RAW Photo",
+   "group": "Images",
+   "icon": "fas fa-camera-retro",
+   "type": "process",
+   "inputs": 1,
+   "outputs": 2,
+   "outcomes": [
+    "Developed",
+    "Not a RAW photo"
+   ],
+   "settings": [
+    {
+     "name": "source",
+     "kind": "text",
+     "input": 3,
+     "help": "The picture from the camera looks as it did on its screen. Some cameras store only a small one.",
+     "options": [
+      {
+       "label": "Develop it from the sensor",
+       "value": "sensor"
+      },
+      {
+       "label": "Take the finished picture that the camera stored",
+       "value": "camera"
+      }
+     ]
+    },
+    {
+     "name": "format",
+     "kind": "text",
+     "input": 3,
+     "help": "Kind of file to make.",
+     "options": [
+      {
+       "label": "JPEG",
+       "value": "jpg"
+      },
+      {
+       "label": "PNG",
+       "value": "png"
+      },
+      {
+       "label": "TIFF",
+       "value": "tif"
+      }
+     ]
+    },
+    {
+     "name": "quality",
+     "kind": "integer",
+     "input": 6,
+     "help": "JPEG quality, 1 to 100.",
+     "checks": [
+      {
+       "type": "range",
+       "min": 1,
+       "max": 100
+      }
+     ],
+     "show_when": [
+      {
+       "setting": "format",
+       "value": "jpg"
+      }
+     ]
+    }
+   ],
+   "tabs": [],
+   "defaults": {
+    "source": "sensor",
+    "format": "jpg",
+    "quality": 92
+   }
+  },
+  {
    "id": "image.set_photo_date",
    "label": "Date From Photo",
    "group": "Images",
@@ -20457,6 +20533,7 @@
   "image.convert": "Convert Image",
   "image.flip": "Flip Image",
   "image.from_jpeg_xl": "Convert From JPEG XL",
+  "image.develop_raw": "Develop RAW Photo",
   "image.input": "Image Source",
   "image.is_image": "Is an Image",
   "image.is_landscape": "Is Landscape",

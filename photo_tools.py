@@ -1,5 +1,6 @@
 """Blueprint elements for photos: remove private details, read camera and place, and pack them as JPEG XL."""
 from contextlib import contextmanager
+import io
 import json
 import os
 from pathlib import Path
@@ -13,11 +14,13 @@ from native_files import FileOperation
 
 REMOVE, READ = "image.remove_details", "image.read_details"
 PACK, UNPACK = "image.to_jpeg_xl", "image.from_jpeg_xl"
+DEVELOP = "image.develop_raw"
 TYPES = {
     REMOVE: ("Remove Photo Details", 1, 2, 2, "fas fa-user-secret"),
     READ: ("Read Photo Details", 1, 2, 2, "fas fa-map-marker-alt"),
     PACK: ("Convert to JPEG XL", 1, 2, 2, "fas fa-compress-alt"),
     UNPACK: ("Convert From JPEG XL", 1, 2, 2, "fas fa-expand-alt"),
+    DEVELOP: ("Develop RAW Photo", 1, 2, 2, "fas fa-camera-retro"),
 }
 LOCATION, PEOPLE, EVERYTHING = "location", "location_and_people", "everything"
 TIMEOUT = 600
@@ -46,6 +49,10 @@ def supports(kind, model):
     if kind == PACK:
         quality = model.get("quality", 100)
         return set(model) <= {"quality"} and type(quality) is int and 1 <= quality <= 100
+    if kind == DEVELOP:
+        quality = model.get("quality", 92)
+        return (set(model) <= {"source", "format", "quality"} and model.get("source", "sensor") in ("sensor", "camera") and model.get("format", "jpg") in PICTURES
+                and type(quality) is int and 1 <= quality <= 100)
     return kind in (READ, UNPACK) and not model
 
 
@@ -230,13 +237,72 @@ class UnpackJpegXl(FileOperation):
         return Path(name).stem + suffix
 
 
-def prepare(kind, model, path, variables, log):
+PICTURES = {"jpg": "JPEG", "png": "PNG", "tif": "TIFF"}
+RAW = frozenset(".cr2 .cr3 .crw .nef .nrw .arw .srf .sr2 .dng .raf .orf .rw2 .pef .srw .3fr .fff .erf .kdc .dcr .mrw .x3f .iiq .mos .rwl .raw".split())
+
+
+def camera_picture(path):
+    """The largest finished picture that the camera stored inside a RAW photo."""
+    found = []
+    for name in ("JpgFromRaw", "PreviewImage", "OtherImage", "ThumbnailImage"):
+        raw, _ = run([tool("exiftool", "Reading RAW photos"), "-config", "", "-b", f"-{name}", Path(path).resolve()], accepted=(0, 1))
+        if raw.startswith(b"\xff\xd8"):
+            found.append(raw)
+    if not found:
+        raise ValueError("The camera stored no finished picture in this photo")
+    return max(found, key=len)
+
+
+class DevelopRaw(FileOperation):
+    def __init__(self, source, form, quality):
+        self.source, self.form, self.quality = source, form, quality
+
+    def run(self, src, dst, name):
+        from PIL import Image
+
+        source = Path(src).resolve()
+        if self.source == "camera":
+            with Image.open(io.BytesIO(camera_picture(source))) as opened:
+                from PIL import ImageOps
+
+                # The picture inside often lacks the turn that the photo itself notes down.
+                turned = opened.getexif().get(0x0112)
+                picture = ImageOps.exif_transpose(opened).convert("RGB")
+            if turned is None:
+                turn = str(json.loads(run([tool("exiftool", "Reading RAW photos"), "-config", "", "-j", "-n", "-Orientation", source])[0])[0].get("Orientation", 1))
+                if turn in ("3", "6", "8"):
+                    picture = picture.transpose({"3": Image.Transpose.ROTATE_180, "6": Image.Transpose.ROTATE_270, "8": Image.Transpose.ROTATE_90}[turn])
+        else:
+            try:
+                import rawpy
+            except ImportError as error:
+                raise ValueError("rawpy is not installed on this worker, so RAW photos cannot be developed") from error
+            try:
+                with rawpy.imread(str(source)) as photo:
+                    picture = Image.fromarray(photo.postprocess(use_camera_wb=True, output_bps=8))
+            except rawpy.LibRawError as error:
+                raise ValueError(f"This photo cannot be developed: {error}") from error
+        with tempfile.TemporaryDirectory(prefix=".raw-", dir=Path(dst).parent) as work:
+            made = Path(work) / ("photo." + self.form)
+            picture.save(made, PICTURES[self.form], **({"quality": self.quality} if self.form == "jpg" else {"compression": "tiff_lzw"} if self.form == "tif" else {}))
+            run([tool("exiftool", "Developing RAW photos"), "-config", "", "-q", "-m", "-overwrite_original", "-tagsfromfile", source, "-EXIF:all", "-XMP:all", "-IPTC:all", "--Orientation",
+                 "--ImageWidth", "--ImageHeight", "--ExifImageWidth", "--ExifImageHeight", "--ColorSpace", "--ThumbnailImage", "--PreviewImage", "--JpgFromRaw", made], accepted=(0, 1))
+            os.replace(made, dst)
+        return Path(name).stem + "." + self.form
+
+
+def prepare(kind, model, path, variables, log, name=None):
     """The operation that changes the picture, or the number of the output to follow."""
     if kind == READ:
         with readable(path) as picture:
             return read_details(picture, variables, log)
     if kind == REMOVE:
         return remove_details(model, path, log) or 2
+    if kind == DEVELOP:
+        if Path(name or path).suffix.lower() not in RAW:
+            log("Info: This is not a RAW photo")
+            return 2
+        return DevelopRaw(model.get("source", "sensor"), model.get("format", "jpg"), model.get("quality", 92))
     packed = head(path).startswith(JXL)
     if packed == (kind == PACK):
         log("Info: This picture is JPEG XL already" if packed else "Info: This picture is not JPEG XL")
