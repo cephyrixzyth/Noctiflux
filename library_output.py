@@ -1,9 +1,9 @@
 """Finalization of explicitly configured Library Output policies."""
+import file_clone
 import hashlib
 import json
 import logging
 import os
-import shutil
 import stat
 from contextlib import ExitStack
 from datetime import datetime
@@ -78,7 +78,7 @@ def replace_same_name(fd,filename,output,expected,record,persist,*,logical,linke
         flags=os.O_CREAT|os.O_EXCL|os.O_WRONLY|os.O_NOFOLLOW
         with os.fdopen(os.open(staged,flags,0o600,dir_fd=fd),"wb") as writer, output.open("rb") as reader:
             try:
-                shutil.copyfileobj(reader,writer,1024*1024)
+                file_clone.copy(reader, writer)
                 writer.flush()
                 os.fchmod(writer.fileno(),permissions)
                 agent_workspace.apply(writer.fileno())

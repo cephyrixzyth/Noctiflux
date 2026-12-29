@@ -39,7 +39,7 @@ PRIVATE = re.compile(r"""
   | subtitle\.(?:clean|combine_languages|label_speakers)
   | text\.(?:pattern_match|matches|contains)
   | file\.(?:input|select|source|exists|date_check|extension_is|name_matches|size_check|size_changed|size_within
-            |has_hard_links|set_thumbnail|tag)
+            |has_hard_links|set_thumbnail|tag|encrypt|decrypt|repair|virus_scan)
   | folder\.(?:input|exists|date_check)
   | flow\.(?:failure_input|complete|fail|fail_reason_matches|goto)
   | library\.is_source | worker\.is | path\.template

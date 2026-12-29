@@ -1,5 +1,6 @@
 """Periodic discovery of stable files in user-selected local directories."""
 
+import file_clone
 import json
 import math
 import logging
@@ -1131,7 +1132,7 @@ def enqueue(con, data, wake, library, revision, relative, fd, filename, st, *,
                     if is_folder:
                         folder_input.write_snapshot(source_fd,entries,target)
                     else:
-                        shutil.copyfileobj(source, target, length=1024 * 1024)
+                        file_clone.copy(source, target)
             if signature(current_stat()) != signature(st):
                 return
             if root_stamp is not None and not folder_input.checked_root(
@@ -1644,7 +1645,7 @@ def stage_delivery_from_reader(folder, source, name, checkpoint):
         st = os.fstat(target.fileno())
         record = dict(stage=stage, device=st.st_dev, inode=st.st_ino, candidate=name, index=0)
         with target:
-            shutil.copyfileobj(source, target, 1024 * 1024)
+            file_clone.copy(source, target)
             target.flush()
             agent_workspace.apply(target.fileno())
             os.fsync(target.fileno())
@@ -2155,7 +2156,7 @@ def ensure_input(con, data, key):
         with library_inputs.parent_directory(root, parts[:-1]) as parent:
             with library_inputs.open_file(parent, parts[-1], expected) as reader:
                 with partial.open("xb") as writer:
-                    shutil.copyfileobj(reader, writer, length=1024 * 1024)
+                    file_clone.copy(reader, writer)
                 if signature(os.fstat(reader.fileno())) != expected:
                     return False
         os.replace(partial, target)

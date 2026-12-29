@@ -198,6 +198,7 @@ from fit_size import TYPES as FIT_TYPES
 from video_outputs import TYPES as VIDEO_OUTPUT_TYPES
 from episode_intros import TYPES as INTRO_TYPES
 from subtitle_tools import TYPES as SUBTITLE_TOOL_TYPES
+from file_protection import TYPES as PROTECTION_TYPES
 from library_refresh import TYPES as LIBRARY_REFRESH_TYPES
 from subtitle_download import TYPES as SUBTITLE_DOWNLOAD_TYPES
 from native_tmdb import TYPES as TMDB_TYPES
@@ -219,6 +220,7 @@ NATIVE_TYPES.update(FIT_TYPES)
 NATIVE_TYPES.update(VIDEO_OUTPUT_TYPES)
 NATIVE_TYPES.update(INTRO_TYPES)
 NATIVE_TYPES.update(SUBTITLE_TOOL_TYPES)
+NATIVE_TYPES.update(PROTECTION_TYPES)
 NATIVE_TYPES.update(LIBRARY_REFRESH_TYPES)
 NATIVE_TYPES.update(SUBTITLE_DOWNLOAD_TYPES)
 NATIVE_TYPES.update(TMDB_TYPES)
@@ -480,6 +482,8 @@ def native_outputs(kind, model, declared=None):
         from fit_size import supports
     elif kind in VIDEO_OUTPUT_TYPES:
         from video_outputs import supports
+    elif kind in PROTECTION_TYPES:
+        from file_protection import supports
     elif kind in SUBTITLE_TOOL_TYPES:
         from subtitle_tools import supports
     elif kind in INTRO_TYPES:

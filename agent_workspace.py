@@ -1,4 +1,5 @@
 """Agent scratch storage and metadata for files published by a flow."""
+import file_clone
 import contextvars
 import errno
 import os
@@ -133,7 +134,7 @@ def promote(source, destination):
             staged = Path(stage.name)
             try:
                 with source.open("rb") as reader:
-                    shutil.copyfileobj(reader,stage,1024*1024)
+                    file_clone.copy(reader, stage)
                 stage.flush()
                 os.fsync(stage.fileno())
                 stage.close()

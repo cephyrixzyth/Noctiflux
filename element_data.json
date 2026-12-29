@@ -3855,6 +3855,144 @@
    }
   },
   {
+   "id": "file.encrypt",
+   "label": "Encrypt File",
+   "group": "Files",
+   "icon": "fas fa-lock",
+   "type": "process",
+   "inputs": 1,
+   "outputs": 1,
+   "outcomes": [
+    "Encrypted"
+   ],
+   "settings": [
+    {
+     "name": "use",
+     "kind": "text",
+     "input": 3,
+     "help": "Both are entered under Integrations. With public keys, only the owner of a private key can open the file.",
+     "options": [
+      {
+       "label": "Passphrase",
+       "value": "passphrase"
+      },
+      {
+       "label": "Public keys",
+       "value": "public_keys"
+      }
+     ]
+    }
+   ],
+   "tabs": [],
+   "defaults": {
+    "use": "passphrase"
+   }
+  },
+  {
+   "id": "file.decrypt",
+   "label": "Decrypt File",
+   "group": "Files",
+   "icon": "fas fa-lock-open",
+   "type": "process",
+   "inputs": 1,
+   "outputs": 2,
+   "outcomes": [
+    "Decrypted",
+    "Not encrypted"
+   ],
+   "settings": [],
+   "tabs": [],
+   "defaults": {}
+  },
+  {
+   "id": "file.save_repair_data",
+   "label": "Save Repair Data",
+   "group": "Files",
+   "icon": "fas fa-life-ring",
+   "type": "process",
+   "inputs": 1,
+   "outputs": 2,
+   "outcomes": [
+    "Saved",
+    "Already there"
+   ],
+   "settings": [
+    {
+     "name": "percent",
+     "kind": "integer",
+     "input": 6,
+     "help": "How much of the file may be damaged and still be repaired, in percent. The repair data is as large as this share.",
+     "checks": [
+      {
+       "type": "range",
+       "min": 1,
+       "max": 100
+      }
+     ]
+    },
+    {
+     "name": "replace_existing",
+     "kind": "flag",
+     "input": 2,
+     "help": "Make it again when it is already there."
+    },
+    {
+     "name": "destination_path",
+     "kind": "text",
+     "input": 10,
+     "help": "Folder to write to. Leave empty to save beside the original file."
+    }
+   ],
+   "tabs": [],
+   "defaults": {
+    "percent": 10,
+    "replace_existing": false,
+    "destination_path": null
+   }
+  },
+  {
+   "id": "file.repair",
+   "label": "Check and Repair",
+   "group": "Files",
+   "icon": "fas fa-first-aid",
+   "type": "process",
+   "inputs": 1,
+   "outputs": 3,
+   "outcomes": [
+    "Undamaged",
+    "Repaired",
+    "Beyond repair"
+   ],
+   "settings": [
+    {
+     "name": "repair_folder",
+     "kind": "text",
+     "input": 10,
+     "help": "Folder with the repair data. Leave empty to look beside the original file."
+    }
+   ],
+   "tabs": [],
+   "defaults": {
+    "repair_folder": null
+   }
+  },
+  {
+   "id": "file.virus_scan",
+   "label": "Virus Scan",
+   "group": "Files",
+   "icon": "fas fa-shield-virus",
+   "type": "logic",
+   "inputs": 1,
+   "outputs": 2,
+   "outcomes": [
+    "Clean",
+    "Virus found"
+   ],
+   "settings": [],
+   "tabs": [],
+   "defaults": {}
+  },
+  {
    "id": "archive.zip",
    "label": "Pack Zip Archive",
    "group": "Archives",
@@ -19345,6 +19483,11 @@
   "file.tag": "Tag File",
   "file.touch": "Update Timestamp",
   "file.write_text": "Write Text File",
+  "file.encrypt": "Encrypt File",
+  "file.decrypt": "Decrypt File",
+  "file.save_repair_data": "Save Repair Data",
+  "file.repair": "Check and Repair",
+  "file.virus_scan": "Virus Scan",
   "flow.complete": "Finish",
   "flow.fail": "Stop With Failure",
   "flow.fail_reason_matches": "Failure Reason Check",
