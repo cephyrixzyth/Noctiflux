@@ -317,12 +317,18 @@ def apply(op, src, dst, name):
     return Path(name).stem + "." + extension
 
 def planned_video_filters(track, options):
-    filters=[track[key] for key in ("deinterlace","denoise") if track.get(key)]
+    import video_looks
+
+    filters=[track["deinterlace"]] if track.get("deinterlace") else []
+    filters.extend(video_looks.early(track))
+    if track.get("denoise"):
+        filters.append(track["denoise"])
     if track.get("tone_map"):
         output_format=options.get("pix_fmt",track["pix"])
         mapped_format="yuv420p10le" if "10" in output_format else "yuv420p"
         filters.append(track["tone_map"]+",format="+mapped_format)
     filters.extend(track[key] for key in ("crop","scaling","fps_filter") if track.get(key))
+    filters.extend(video_looks.late(track))
     return filters
 
 

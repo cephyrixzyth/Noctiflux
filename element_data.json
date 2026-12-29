@@ -11977,6 +11977,228 @@
    }
   },
   {
+   "id": "build.color_look",
+   "label": "Encode: Color Look",
+   "group": "Encode",
+   "icon": "fas fa-palette",
+   "type": "build_step",
+   "inputs": 1,
+   "outputs": 1,
+   "outcomes": [
+    "Done"
+   ],
+   "settings": [
+    {
+     "name": "look",
+     "kind": "text",
+     "input": 3,
+     "help": "The look that the picture gets.",
+     "options": [
+      {
+       "label": "Black and white",
+       "value": "black_and_white"
+      },
+      {
+       "label": "Sepia",
+       "value": "sepia"
+      },
+      {
+       "label": "Warm",
+       "value": "warm"
+      },
+      {
+       "label": "Cool",
+       "value": "cool"
+      },
+      {
+       "label": "Vintage",
+       "value": "vintage"
+      },
+      {
+       "label": "Vivid",
+       "value": "vivid"
+      },
+      {
+       "label": "Faded",
+       "value": "faded"
+      },
+      {
+       "label": "From a file",
+       "value": "file"
+      }
+     ]
+    },
+    {
+     "name": "file",
+     "kind": "text",
+     "input": 9,
+     "help": "A LUT file from a color program: .cube, .3dl, .dat, .m3d or .csp.",
+     "extensions": [],
+     "show_when": [
+      {
+       "setting": "look",
+       "value": "file"
+      }
+     ]
+    },
+    {
+     "name": "strength",
+     "kind": "integer",
+     "input": 6,
+     "help": "How much of the look is used, in percent.",
+     "checks": [
+      {
+       "type": "range",
+       "min": 1,
+       "max": 100
+      }
+     ]
+    }
+   ],
+   "tabs": [],
+   "defaults": {
+    "look": "black_and_white",
+    "file": null,
+    "strength": 100
+   }
+  },
+  {
+   "id": "build.smooth_motion",
+   "label": "Encode: Smooth Motion",
+   "group": "Encode",
+   "icon": "fas fa-running",
+   "type": "build_step",
+   "inputs": 1,
+   "outputs": 2,
+   "outcomes": [
+    "Changed",
+    "No change"
+   ],
+   "settings": [
+    {
+     "name": "fps",
+     "kind": "decimal",
+     "input": 7,
+     "help": "Frames per second after this step. Only a higher number than the video has changes something.",
+     "checks": [
+      {
+       "type": "range",
+       "min": 1,
+       "max": 240
+      }
+     ]
+    },
+    {
+     "name": "method",
+     "kind": "text",
+     "input": 3,
+     "help": "Following motion looks best and is very slow. Blending is fast and looks softer.",
+     "options": [
+      {
+       "label": "Follow motion",
+       "value": "motion"
+      },
+      {
+       "label": "Blend pictures",
+       "value": "blend"
+      }
+     ]
+    }
+   ],
+   "tabs": [],
+   "defaults": {
+    "fps": 60,
+    "method": "motion"
+   }
+  },
+  {
+   "id": "build.stabilize",
+   "label": "Encode: Stabilize",
+   "group": "Encode",
+   "icon": "fas fa-hand-paper",
+   "type": "build_step",
+   "inputs": 1,
+   "outputs": 2,
+   "outcomes": [
+    "Changed",
+    "No change"
+   ],
+   "settings": [
+    {
+     "name": "strength",
+     "kind": "integer",
+     "input": 6,
+     "help": "How calm the camera becomes. The number is how many pictures before and after are looked at.",
+     "checks": [
+      {
+       "type": "range",
+       "min": 1,
+       "max": 100
+      }
+     ]
+    },
+    {
+     "name": "edges",
+     "kind": "text",
+     "input": 3,
+     "help": "What happens at the edges, where the picture has to move.",
+     "options": [
+      {
+       "label": "Zoom in a little",
+       "value": "zoom"
+      },
+      {
+       "label": "Leave them black",
+       "value": "black"
+      }
+     ]
+    }
+   ],
+   "tabs": [],
+   "defaults": {
+    "strength": 30,
+    "edges": "zoom"
+   }
+  },
+  {
+   "id": "build.film_grain",
+   "label": "Encode: Film Grain",
+   "group": "Encode",
+   "icon": "fas fa-braille",
+   "type": "build_step",
+   "inputs": 1,
+   "outputs": 1,
+   "outcomes": [
+    "Done"
+   ],
+   "settings": [
+    {
+     "name": "strength",
+     "kind": "integer",
+     "input": 6,
+     "help": "How strong the grain is.",
+     "checks": [
+      {
+       "type": "range",
+       "min": 1,
+       "max": 100
+      }
+     ]
+    },
+    {
+     "name": "colored",
+     "kind": "flag",
+     "input": 2,
+     "help": "Grain in color instead of light and dark only."
+    }
+   ],
+   "tabs": [],
+   "defaults": {
+    "strength": 20,
+    "colored": false
+   }
+  },
+  {
    "id": "build.omit_tool_metadata",
    "label": "Encode: No Processing Stamp",
    "group": "Encode",
@@ -16976,6 +17198,603 @@
    }
   },
   {
+   "id": "video.save_clip",
+   "label": "Save Clip or GIF",
+   "group": "Video",
+   "icon": "fas fa-film",
+   "type": "process",
+   "inputs": 1,
+   "outputs": 2,
+   "outcomes": [
+    "Saved",
+    "Not saved"
+   ],
+   "settings": [
+    {
+     "name": "start",
+     "kind": "text",
+     "input": 1,
+     "help": "Where the clip starts: seconds, a time such as 1:30, or a share such as 25%. Variables are allowed.",
+     "variables": true
+    },
+    {
+     "name": "seconds",
+     "kind": "integer",
+     "input": 6,
+     "help": "Length of the clip in seconds.",
+     "checks": [
+      {
+       "type": "range",
+       "min": 1,
+       "max": 3600
+      }
+     ]
+    },
+    {
+     "name": "format",
+     "kind": "text",
+     "input": 3,
+     "help": "GIF and WebP have no sound and repeat.",
+     "options": [
+      {
+       "label": "MP4",
+       "value": "mp4"
+      },
+      {
+       "label": "WebM",
+       "value": "webm"
+      },
+      {
+       "label": "GIF",
+       "value": "gif"
+      },
+      {
+       "label": "WebP",
+       "value": "webp"
+      }
+     ]
+    },
+    {
+     "name": "width",
+     "kind": "integer",
+     "input": 6,
+     "help": "Width in pixels. 0 keeps the width of a video, and uses 480 for a GIF or WebP.",
+     "checks": [
+      {
+       "type": "range",
+       "min": 0,
+       "max": 7680
+      }
+     ]
+    },
+    {
+     "name": "frame_rate",
+     "kind": "integer",
+     "input": 6,
+     "help": "Frames per second. 0 keeps those of a video, and uses 12 for a GIF or WebP.",
+     "checks": [
+      {
+       "type": "range",
+       "min": 0,
+       "max": 60
+      }
+     ]
+    },
+    {
+     "name": "sound",
+     "kind": "flag",
+     "input": 2,
+     "help": "Keep the sound."
+    },
+    {
+     "name": "replace_existing",
+     "kind": "flag",
+     "input": 2,
+     "help": "Write it again when it is already there."
+    },
+    {
+     "name": "destination_path",
+     "kind": "text",
+     "input": 10,
+     "help": "Folder to write to. Leave empty to save beside the original file."
+    }
+   ],
+   "tabs": [],
+   "defaults": {
+    "start": "25%",
+    "seconds": 10,
+    "format": "mp4",
+    "width": 0,
+    "frame_rate": 0,
+    "sound": true,
+    "replace_existing": false,
+    "destination_path": null
+   }
+  },
+  {
+   "id": "video.save_contact_sheet",
+   "label": "Save Contact Sheet",
+   "group": "Video",
+   "icon": "fas fa-th",
+   "type": "process",
+   "inputs": 1,
+   "outputs": 2,
+   "outcomes": [
+    "Saved",
+    "Not saved"
+   ],
+   "settings": [
+    {
+     "name": "columns",
+     "kind": "integer",
+     "input": 6,
+     "help": "Pictures beside each other.",
+     "checks": [
+      {
+       "type": "range",
+       "min": 1,
+       "max": 20
+      }
+     ]
+    },
+    {
+     "name": "rows",
+     "kind": "integer",
+     "input": 6,
+     "help": "Pictures below each other.",
+     "checks": [
+      {
+       "type": "range",
+       "min": 1,
+       "max": 50
+      }
+     ]
+    },
+    {
+     "name": "width",
+     "kind": "integer",
+     "input": 6,
+     "help": "Width of each picture in pixels.",
+     "checks": [
+      {
+       "type": "range",
+       "min": 0,
+       "max": 7680
+      }
+     ]
+    },
+    {
+     "name": "times",
+     "kind": "flag",
+     "input": 2,
+     "help": "Write the time on each picture."
+    },
+    {
+     "name": "heading",
+     "kind": "flag",
+     "input": 2,
+     "help": "Write the name and the details of the video above the pictures."
+    },
+    {
+     "name": "format",
+     "kind": "text",
+     "input": 3,
+     "help": "Kind of picture.",
+     "options": [
+      {
+       "label": "JPEG",
+       "value": "jpg"
+      },
+      {
+       "label": "PNG",
+       "value": "png"
+      },
+      {
+       "label": "WebP",
+       "value": "webp"
+      }
+     ]
+    },
+    {
+     "name": "replace_existing",
+     "kind": "flag",
+     "input": 2,
+     "help": "Write it again when it is already there."
+    },
+    {
+     "name": "destination_path",
+     "kind": "text",
+     "input": 10,
+     "help": "Folder to write to. Leave empty to save beside the original file."
+    }
+   ],
+   "tabs": [],
+   "defaults": {
+    "columns": 4,
+    "rows": 5,
+    "width": 320,
+    "times": true,
+    "heading": true,
+    "format": "jpg",
+    "replace_existing": false,
+    "destination_path": null
+   }
+  },
+  {
+   "id": "video.save_web_stream",
+   "label": "Save for Web Streaming",
+   "group": "Video",
+   "icon": "fas fa-globe",
+   "type": "process",
+   "inputs": 1,
+   "outputs": 2,
+   "outcomes": [
+    "Saved",
+    "Not saved"
+   ],
+   "settings": [
+    {
+     "name": "heights",
+     "kind": "text",
+     "input": 1,
+     "help": "Picture sizes that a player can choose from, with commas between them. Heights that the video does not reach are left out."
+    },
+    {
+     "name": "segment_seconds",
+     "kind": "integer",
+     "input": 6,
+     "help": "Length of each part in seconds.",
+     "checks": [
+      {
+       "type": "range",
+       "min": 1,
+       "max": 30
+      }
+     ]
+    },
+    {
+     "name": "replace_existing",
+     "kind": "flag",
+     "input": 2,
+     "help": "Write it again when it is already there."
+    },
+    {
+     "name": "destination_path",
+     "kind": "text",
+     "input": 10,
+     "help": "Folder to write to. Leave empty to save beside the original file."
+    }
+   ],
+   "tabs": [],
+   "defaults": {
+    "heights": "1080, 720, 480",
+    "segment_seconds": 4,
+    "replace_existing": false,
+    "destination_path": null
+   }
+  },
+  {
+   "id": "video.save_versions",
+   "label": "Save Smaller Versions",
+   "group": "Video",
+   "icon": "fas fa-clone",
+   "type": "process",
+   "inputs": 1,
+   "outputs": 2,
+   "outcomes": [
+    "Saved",
+    "Nothing to save"
+   ],
+   "settings": [
+    {
+     "name": "heights",
+     "kind": "text",
+     "input": 1,
+     "help": "Heights to make, with commas between them. Heights that the video does not reach are left out."
+    },
+    {
+     "name": "codec",
+     "kind": "text",
+     "input": 3,
+     "help": "H.264 plays everywhere. HEVC and AV1 make smaller files and take longer.",
+     "options": [
+      {
+       "label": "H.264",
+       "value": "h264"
+      },
+      {
+       "label": "HEVC",
+       "value": "hevc"
+      },
+      {
+       "label": "AV1",
+       "value": "av1"
+      }
+     ]
+    },
+    {
+     "name": "quality",
+     "kind": "integer",
+     "input": 6,
+     "help": "Lower looks better and makes larger files. 0 uses a good value for the codec.",
+     "checks": [
+      {
+       "type": "range",
+       "min": 0,
+       "max": 63
+      }
+     ]
+    },
+    {
+     "name": "replace_existing",
+     "kind": "flag",
+     "input": 2,
+     "help": "Write it again when it is already there."
+    },
+    {
+     "name": "destination_path",
+     "kind": "text",
+     "input": 10,
+     "help": "Folder to write to. Leave empty to save beside the original file."
+    }
+   ],
+   "tabs": [],
+   "defaults": {
+    "heights": "720, 480",
+    "codec": "h264",
+    "quality": 0,
+    "replace_existing": false,
+    "destination_path": null
+   }
+  },
+  {
+   "id": "video.save_comparison",
+   "label": "Save Picture Comparison",
+   "group": "Video",
+   "icon": "fas fa-columns",
+   "type": "process",
+   "inputs": 1,
+   "outputs": 2,
+   "outcomes": [
+    "Saved",
+    "Not saved"
+   ],
+   "settings": [
+    {
+     "name": "rows",
+     "kind": "integer",
+     "input": 6,
+     "help": "How many moments of the video are compared.",
+     "checks": [
+      {
+       "type": "range",
+       "min": 1,
+       "max": 50
+      }
+     ]
+    },
+    {
+     "name": "width",
+     "kind": "integer",
+     "input": 6,
+     "help": "Width of each picture in pixels. 0 uses the width of the video, up to 960.",
+     "checks": [
+      {
+       "type": "range",
+       "min": 0,
+       "max": 7680
+      }
+     ]
+    },
+    {
+     "name": "format",
+     "kind": "text",
+     "input": 3,
+     "help": "Kind of picture.",
+     "options": [
+      {
+       "label": "JPEG",
+       "value": "jpg"
+      },
+      {
+       "label": "PNG",
+       "value": "png"
+      },
+      {
+       "label": "WebP",
+       "value": "webp"
+      }
+     ]
+    },
+    {
+     "name": "replace_existing",
+     "kind": "flag",
+     "input": 2,
+     "help": "Write it again when it is already there."
+    },
+    {
+     "name": "destination_path",
+     "kind": "text",
+     "input": 10,
+     "help": "Folder to write to. Leave empty to save beside the original file."
+    }
+   ],
+   "tabs": [],
+   "defaults": {
+    "rows": 4,
+    "width": 0,
+    "format": "png",
+    "replace_existing": false,
+    "destination_path": null
+   }
+  },
+  {
+   "id": "video.quality_check",
+   "label": "Broadcast Check",
+   "group": "Video",
+   "icon": "fas fa-clipboard-check",
+   "type": "logic",
+   "inputs": 1,
+   "outputs": 2,
+   "outcomes": [
+    "Passed",
+    "Problems"
+   ],
+   "settings": [
+    {
+     "name": "loudness",
+     "kind": "decimal",
+     "input": 7,
+     "help": "Loudness that is asked for, in LUFS. European television uses -23, American -24, and many streaming services -14.",
+     "checks": [
+      {
+       "type": "range",
+       "min": -70,
+       "max": 0
+      }
+     ]
+    },
+    {
+     "name": "loudness_range",
+     "kind": "decimal",
+     "input": 7,
+     "help": "How far the loudness may be off, in LU.",
+     "checks": [
+      {
+       "type": "range",
+       "min": 0,
+       "max": 20
+      }
+     ]
+    },
+    {
+     "name": "true_peak",
+     "kind": "decimal",
+     "input": 7,
+     "help": "Highest peak that is allowed, in dBTP.",
+     "checks": [
+      {
+       "type": "range",
+       "min": -20,
+       "max": 6
+      }
+     ]
+    },
+    {
+     "name": "black_seconds",
+     "kind": "decimal",
+     "input": 7,
+     "help": "A black picture for this many seconds is a problem. 0 does not check it.",
+     "checks": [
+      {
+       "type": "range",
+       "min": 0,
+       "max": 3600
+      }
+     ]
+    },
+    {
+     "name": "frozen_seconds",
+     "kind": "decimal",
+     "input": 7,
+     "help": "A picture that stands still for this many seconds is a problem. 0 does not check it.",
+     "checks": [
+      {
+       "type": "range",
+       "min": 0,
+       "max": 3600
+      }
+     ]
+    },
+    {
+     "name": "silent_seconds",
+     "kind": "decimal",
+     "input": 7,
+     "help": "Silence for this many seconds is a problem. 0 does not check it.",
+     "checks": [
+      {
+       "type": "range",
+       "min": 0,
+       "max": 3600
+      }
+     ]
+    }
+   ],
+   "tabs": [],
+   "defaults": {
+    "loudness": -23,
+    "loudness_range": 1,
+    "true_peak": -1,
+    "black_seconds": 2,
+    "frozen_seconds": 5,
+    "silent_seconds": 5
+   }
+  },
+  {
+   "id": "video.find_intro",
+   "label": "Find Intro and Credits",
+   "group": "Video",
+   "icon": "fas fa-forward",
+   "type": "process",
+   "inputs": 1,
+   "outputs": 2,
+   "outcomes": [
+    "Found",
+    "Not found"
+   ],
+   "settings": [
+    {
+     "name": "save_as",
+     "kind": "text",
+     "input": 3,
+     "help": "Players skip chapters named Intro, and Kodi skips what an EDL file lists.",
+     "options": [
+      {
+       "label": "Chapters in the video",
+       "value": "chapters"
+      },
+      {
+       "label": "EDL file beside the original",
+       "value": "edl"
+      },
+      {
+       "label": "Both",
+       "value": "both"
+      },
+      {
+       "label": "Only variables",
+       "value": "nothing"
+      }
+     ]
+    },
+    {
+     "name": "credits",
+     "kind": "flag",
+     "input": 2,
+     "help": "Look for closing credits as well."
+    },
+    {
+     "name": "shortest_seconds",
+     "kind": "integer",
+     "input": 6,
+     "help": "Shorter parts that are alike do not count as an intro.",
+     "checks": [
+      {
+       "type": "range",
+       "min": 5,
+       "max": 120
+      }
+     ]
+    }
+   ],
+   "tabs": [],
+   "defaults": {
+    "save_as": "chapters",
+    "credits": true,
+    "shortest_seconds": 15
+   }
+  },
+  {
    "id": "video.size_per_hour",
    "label": "Size per Hour Guard",
    "group": "Video",
@@ -18139,6 +18958,10 @@
   "build.default_original_language": "Encode: Default to Original Language",
   "build.deinterlace": "Encode: Deinterlace",
   "build.denoise": "Encode: Denoise",
+  "build.color_look": "Encode: Color Look",
+  "build.smooth_motion": "Encode: Smooth Motion",
+  "build.stabilize": "Encode: Stabilize",
+  "build.film_grain": "Encode: Film Grain",
   "build.disable_amd": "Encode: No AMD Hardware",
   "build.disable_intel_qsv": "Encode: No Intel Quick Sync",
   "build.disable_nvidia": "Encode: No NVIDIA Hardware",
@@ -18353,6 +19176,13 @@
   "video.duration_changed": "Video Length Guard",
   "video.extract_audio": "Extract Audio",
   "video.fit_to_size": "Fit Video to Size",
+  "video.save_clip": "Save Clip or GIF",
+  "video.save_contact_sheet": "Save Contact Sheet",
+  "video.save_web_stream": "Save for Web Streaming",
+  "video.save_versions": "Save Smaller Versions",
+  "video.save_comparison": "Save Picture Comparison",
+  "video.quality_check": "Broadcast Check",
+  "video.find_intro": "Find Intro and Credits",
   "video.has_audio": "Has Audio",
   "video.has_codec": "Has Codec",
   "video.has_errors": "Has Errors",

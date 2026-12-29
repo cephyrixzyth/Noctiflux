@@ -1,6 +1,7 @@
 """Measure CPU video encode candidates with FFmpeg and libvmaf."""
 import agent_workspace
 import child_process
+import video_looks
 import compute
 import json
 import shlex
@@ -369,7 +370,8 @@ def measure_candidate(source, track, seek, length, candidate, options, model, *,
     if subtitle:
         overlay=burn_subtitle_filter(subtitle,seek)
         filters=",".join(filter(None,(filters,overlay)))
-    if track.get("tone_map") or subtitle:
+    looks=video_looks.late(track)
+    if track.get("tone_map") or subtitle or looks:  # Compare with the picture that is wanted, not with the one that was filmed.
         source=candidate.with_name("filtered-reference.mkv")
         exe=encode_ffmpeg
         available=execute([exe,"-hide_banner","-filters"]).stdout
@@ -384,7 +386,7 @@ def measure_candidate(source, track, seek, length, candidate, options, model, *,
         filters=""
         clip=[*INPUT_OPTIONS,"-i",str(source)]
         cmd=[encode_ffmpeg,"-v","error","-y",*clip,"-map","0:0"]
-    hardware_decoding = not (model.get("disable_hardware_decoding") or track.get("tone_map") or subtitle)
+    hardware_decoding = not (model.get("disable_hardware_decoding") or track.get("tone_map") or subtitle or looks)
     device_args, encode_filters, omit_pixel_format = sample_device_options(track, options, filters, hardware_decoding)
     cmd[1:1]=device_args
     filter_args = ["-vf", encode_filters] if encode_filters else []

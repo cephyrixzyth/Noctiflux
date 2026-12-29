@@ -160,6 +160,30 @@ It first asks for subtitles made for exactly this file, then searches by title, 
 
 The **Fit Video to Size** element encodes a video so that the file has at most the given number of megabytes, for example for a mail or chat that takes no more than 25 MB. It works out how much room the picture gets, encodes in two passes, and tries again with less when the result is still too large. With too little room it makes the picture smaller, unless you turn that off. Files that fit already are left alone. One megabyte is 1,000,000 bytes here. It uses the processor, not the graphics card, and needs HEVC for HDR videos.
 
+### Clips, contact sheets, versions and streaming files
+
+These elements make something from a video and leave the video alone. Without a folder they save beside the original. If your library watches that folder, choose another one, or leave names such as `* - 720p.mp4` out of the library, because the new files would be processed as well.
+
+- **Save Clip or GIF** saves a part as MP4, WebM, GIF or WebP. The start is a time such as `1:30` or a share such as `25%`.
+- **Save Contact Sheet** puts pictures from the whole video on one sheet, with their times.
+- **Save Smaller Versions** makes copies such as `Film - 720p.mp4`, which media servers show as versions of one film.
+- **Save for Web Streaming** makes a folder with the video in several sizes. Players open `master.m3u8` (HLS) or `manifest.mpd` (DASH), and both use the same parts. Only the main audio track is included.
+- **Save Picture Comparison** puts the same moments of the original and the new video beside each other. Use it after encoding.
+- **Broadcast Check** measures loudness and peaks, and looks for black or frozen pictures and silence. What it finds is in `{check.problems}`.
+
+**Find Intro and Credits** compares the sound of an episode with up to four others in its folder, and marks the part that they share. It adds chapters named Intro and Credits, or saves an EDL file for Kodi. It finds nothing when an episode is alone in its folder, or when each episode has different music.
+
+HDR becomes SDR in all of these.
+
+### Change how a video looks
+
+Four **Encode** steps go between **Encode: Begin** and **Encode: Run**:
+
+- **Encode: Color Look** has built-in looks, or uses a LUT file from a color program. For HDR, put **Encode: HDR to SDR** first.
+- **Encode: Smooth Motion** raises the frame rate. Following motion can take many times the length of the video.
+- **Encode: Film Grain** adds grain. The file becomes larger, because grain is hard to compress.
+- **Encode: Stabilize** calms a shaking camera. It reads the video twice, and needs an FFmpeg build with vid.stab, which the image has. It leaves HDR alone.
+
 ### Make scans searchable
 
 The **Make PDF Searchable** element reads scanned pages and puts the words invisibly on top of them, so that you can search in the file and copy from it. Pages that already have text are skipped, and the pages themselves stay as they are. A picture (PNG, JPEG, TIFF, BMP, WebP) becomes a PDF file. Choose one or more languages, or leave the list empty for `NOCTIFLUX_OCR_LANGUAGE` (English by default). A file with a digital signature is left alone, because any change breaks the signature.
