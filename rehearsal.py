@@ -36,6 +36,7 @@ PRIVATE = re.compile(r"""
     (?:logic|loop|checksum|system|property|log|audio|image|book|comic|pdf|build|legacy)\..+
   | video\.(?!thumbnail$|extract_audio$).+
   | variable\.(?:set|exists|matches)
+  | subtitle\.(?:clean|combine_languages|label_speakers)
   | text\.(?:pattern_match|matches|contains)
   | file\.(?:input|select|source|exists|date_check|extension_is|name_matches|size_check|size_changed|size_within
             |has_hard_links|set_thumbnail|tag)
@@ -89,7 +90,8 @@ def is_private(kind, model=None, variables=None):
 
     model, variables = model or {}, variables or {}
     if kind in OUTSIDE or not PRIVATE.fullmatch(kind) or kind == "audio.embed_album_art" and model.get("save_mode") \
-            or kind == "video.find_intro" and model.get("save_as") in ("edl", "both"):
+            or kind == "video.find_intro" and model.get("save_as") in ("edl", "both") \
+            or kind.startswith("subtitle.") and model.get("save_as") == "file":
         return False
     destination = expand(model.get("destination_path") or "", variables)
     if not destination:

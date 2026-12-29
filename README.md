@@ -160,6 +160,16 @@ It first asks for subtitles made for exactly this file, then searches by title, 
 
 The **Fit Video to Size** element encodes a video so that the file has at most the given number of megabytes, for example for a mail or chat that takes no more than 25 MB. It works out how much room the picture gets, encodes in two passes, and tries again with less when the result is still too large. With too little room it makes the picture smaller, unless you turn that off. Files that fit already are left alone. One megabyte is 1,000,000 bytes here. It uses the processor, not the graphics card, and needs HEVC for HDR videos.
 
+### Tidy up and combine subtitles
+
+These elements work with text subtitles: SRT, WebVTT and ASS. Convert picture subtitles to text first.
+
+- **Clean Up Subtitles** removes advertising, and if you like also sound descriptions, music and formatting. It fixes spaces, the usual reading mistakes in English, and captions that are too short or overlap. It cleans every text track of an MKV, MP4 or MOV video, or a subtitle file.
+- **Combine Two Languages** shows two languages at once, for example for learning one. It takes them from the video or from files beside it such as `Film.en.srt`, and writes a new track or a file such as `Film.en-es.srt`.
+- **Label Speakers** listens to the voices and marks who says what, with names, dashes or colors. It needs subtitles that match the sound, so transcribe the speech first if there are none. Voices that are very alike, or that talk at the same time, can be mixed up. Enter the number of speakers when you know it.
+
+**Label Speakers** downloads two models of 35 MB together when it first runs, and keeps them in the `models` folder of the data folder. The sound stays on your computer. Set `NOCTIFLUX_MODELS` for another folder. A native worker needs `python3 -m pip install -r requirements-voice.txt`.
+
 ### Clips, contact sheets, versions and streaming files
 
 These elements make something from a video and leave the video alone. Without a folder they save beside the original. If your library watches that folder, choose another one, or leave names such as `* - 720p.mp4` out of the library, because the new files would be processed as well.
