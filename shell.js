@@ -140,6 +140,7 @@ const consoleShell = (() => {
         watched: 'M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12zM12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6z',
         explore: 'M10.5 4a6.5 6.5 0 1 0 0 13 6.5 6.5 0 0 0 0-13zM15.5 15.5L21 21M8 12v-2M10.5 12V7.500M13 12v-3',
         discs: 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM12 9.5a2.5 2.5 0 1 0 0 5 2.500 2.500 0 0 0 0-5zM6 12a6 6 0 0 1 6-6',
+        requests: 'M4 5h16v11h-9l-4 4v-4H4zM12 7.500v6M9 10.500h6',
         feeds: 'M5 19h.01M5 12a7 7 0 0 1 7 7M5 5a14 14 0 0 1 14 14',
         torrents: 'M6 4v7a6 6 0 0 0 12 0V4M6 8h4M14 8h4M10 4v7a2 2 0 0 0 4 0V4M6 4h4M14 4h4M12 17v4',
         storage: 'M7 18a4 4 0 0 1-.6-7.95A6 6 0 0 1 18 9.5a4.3 4.3 0 0 1-.5 8.5zM12 17v-6M9.5 13.5L12 11l2.5 2.5',
@@ -191,7 +192,7 @@ const consoleShell = (() => {
 
     // ----- the rail. Settings start folded; pages start open.
     const groups = [
-        ['Workspace', ['dashboard', 'libraries', 'queue', 'safeguards', 'explore', 'duplicates', 'watched', 'agentResources', 'reports']],
+        ['Workspace', ['dashboard', 'libraries', 'queue', 'requests', 'safeguards', 'explore', 'duplicates', 'watched', 'agentResources', 'reports']],
         ['Blueprints', ['blueprints', 'editor', 'repository', 'failures']],
         ['Automation', ['tasks', 'feeds', 'torrents', 'discs', 'storage', 'webhooks', 'dropAdmin']],
     ]
@@ -209,6 +210,7 @@ const consoleShell = (() => {
         duplicates: 'Files that are in your libraries more than once.',
         watched: 'Films and episodes that somebody has seen, and how long to keep them.',
         explore: 'Search your libraries, see what is in them, and find pictures and videos that look alike.',
+        requests: 'Ask for a film or a series, and follow what became of it.',
         feeds: 'Podcasts, video channels and playlists whose new items are downloaded by themselves.',
         torrents: 'Torrents that are downloaded to this server, and shared afterwards.',
         discs: 'Films and music from the discs you put into a drive.',
@@ -421,7 +423,7 @@ const consoleShell = (() => {
     // state is [words, tone] with the tones good, busy, bad and off.
     function line(row, state) {
         const isAction = child => child.matches('button,a,details.item-more')
-        const kids = [...row.children].filter(child => !child.matches('.item-choice,img'))
+        const kids = [...row.children].filter(child => !child.matches('.item-choice,img,.request-poster'))
         const text = node('div', {className: 'item-text'}, ...kids.filter(child => !isAction(child)))
         const actions = node('div', {className: 'item-actions'}, ...kids.filter(isAction))
         if (state) text.querySelector('strong')?.after(node('span', {className: 'dash-state ' + state[1], textContent: state[0]}))

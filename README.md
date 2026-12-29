@@ -316,6 +316,22 @@ The **Duplicates** page (administrators) searches the libraries you choose when 
 
 Nothing is removed until you pick it, and at least one file of each group always stays. A removed file goes to the recycle bin when its library has one, otherwise it is deleted for good. Files that share their space on the disk through hard links count as one.
 
+### Let people ask for films and series
+
+On the **Requests** page everybody with an account can search for a film or a series and ask for it, with the seasons they want. An administrator approves or declines, with a reason. Whoever asks for the same thing joins the first request. People see only their own requests.
+
+**Titles** come from TMDB: enter the access token under **Integrations** (it is free), or set `NOCTIFLUX_TMDB_TOKEN`. That also adds lists such as Trending and In cinemas. Without a token, the search of Radarr and Sonarr is used. Pictures pass through this server, so browsers do not contact TMDB. This product uses the TMDB API but is not endorsed or certified by TMDB.
+
+**Fetching**: connect Radarr and Sonarr under **Media connections**. An approved film or season is added there and searched for, and the page shows how far it is. Choose the usual quality profile and folder under **Settings**, or another one when you approve. When a title was removed from Radarr or Sonarr, it is added again only after you press **Try again**. Without them, an approved request stays on the list until its files are in a library.
+
+When the [Torrents page](#download-torrents) is turned on, an administrator can also paste a magnet link or the address of a torrent file, while approving or later with **Add torrent**. The request then follows that torrent. A film is available once its torrent is complete, a season once all its episodes are in the torrents or a library.
+
+**What is there already** is recognized by file names such as `Film (2019)` or `Show S01E02`, in all libraries and in the folders you add under **Settings**. Noctiflux looks every half hour while there are open requests. A season counts as available once all its episodes are there. Specials cannot be asked for.
+
+**Settings** also has the limit of films and seasons per person, the accounts whose requests need no approval, and messages: one service, such as Discord or ntfy, tells administrators about new requests, and e-mail goes to the recovery address of each account.
+
+For family and friends, create an account with **Custom permissions** and only **Requests**. Viewers and operators can ask as well.
+
 ### Remove what was watched
 
 The **Watched** page (administrators) lists the films and episodes of a library that somebody has seen. For each library choose who tells: Plex, Jellyfin, Emby or Trakt. Then choose how many days a file stays after it was watched. With Jellyfin and Emby you can also name the people who must have watched it and keep what somebody marked as a favorite. Plex answers for the account of its token.
@@ -901,7 +917,7 @@ Nothing else has to change at once. Settings that begin with `FORGE_` or `NOCTIF
 
 The desk defaults to local access. Use **Sign-in settings → Local accounts** to create the first administrator and enable local sign-in. Administrators can add, rename and delete accounts, choose a role, set a recovery email and replace a password. A blank password on creation generates a 20-character password, displayed once. A blank password on an edit keeps the current credential. Username, role and password changes retire existing sessions for the affected account. The desk keeps at least one local administrator after setup.
 
-Choose **Custom permissions** to grant individual areas. The desk displays the assigned areas and the server enforces them on direct requests. Files and Log are independent permissions. Pause processing controls queue pause and resume. Select all sixteen permissions to assign Administrator. Permission changes retire existing browser sessions, including linked OpenID Connect sessions.
+Choose **Custom permissions** to grant individual areas. The desk displays the assigned areas and the server enforces them on direct requests. Files and Log are independent permissions. An account with **Requests** alone sees only the Requests page. Pause processing controls queue pause and resume. Select all seventeen permissions to assign Administrator. Permission changes retire existing browser sessions, including linked OpenID Connect sessions.
 
 To create an administrator during startup, set NOCTIFLUX_ADMIN_PASSWORD to a password of at least 12 characters before the first secured launch. Set NOCTIFLUX_ADMIN_USER as well to choose the username, which is otherwise admin. Both only apply while the desk has no accounts. To rename an administrator later, sign in and use **Sign-in settings → Local accounts → Edit**, then sign in again with the new username. The password stays the same. To add or update an account from the terminal, run `python3 auth.py USERNAME viewer|operator|admin` with the same NOCTIFLUX_DATA. The command prompts for the password. Account changes appear under **Audit** in the desk header.
 

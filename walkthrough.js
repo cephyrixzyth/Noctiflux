@@ -66,6 +66,9 @@
                 text: 'Put a DVD, a Blu-ray or a music CD into the drive of the server, and its films or songs are saved as files. Copy-protected discs are left alone.'},
             {page: 'explore', needs: me.admin, title: 'Explore', target: () => [byId('explore')],
                 text: 'Search in names and texts, see what fills your disks, and find pictures and videos that look alike. Choose the libraries to go through first.'},
+            {page: 'requests', title: 'Requests', target: () => [byId('requests')],
+                text: me.admin ? 'Everybody with an account can ask for films and series here. You approve or decline, and Radarr or Sonarr fetches what you approve. Settings has limits and messages.'
+                    : 'Search for a film or a series and ask for it. An administrator decides, and you see here when it is available.'},
             {page: 'feeds', needs: me.admin, title: 'Feeds', target: () => [byId('feeds')],
                 text: 'Follow a podcast, a channel or a playlist. New items are downloaded to a folder, where a library can pick them up.'},
             {page: 'torrents', needs: me.admin, title: 'Torrents', target: () => [byId('torrents')],
