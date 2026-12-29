@@ -156,6 +156,10 @@ The **Download Subtitles** element looks on OpenSubtitles.com and saves one `.sr
 
 It first asks for subtitles made for exactly this file, then searches by title, year or episode unless you turn that off. Machine translations are left out. A language that already has its file is not asked for again. Run it before a step that replaces the original, because the service recognizes the released file and not your re-encoded one.
 
+### Fit a video into a size
+
+The **Fit Video to Size** element encodes a video so that the file has at most the given number of megabytes, for example for a mail or chat that takes no more than 25 MB. It works out how much room the picture gets, encodes in two passes, and tries again with less when the result is still too large. With too little room it makes the picture smaller, unless you turn that off. Files that fit already are left alone. One megabyte is 1,000,000 bytes here. It uses the processor, not the graphics card, and needs HEVC for HDR videos.
+
 ### Make scans searchable
 
 The **Make PDF Searchable** element reads scanned pages and puts the words invisibly on top of them, so that you can search in the file and copy from it. Pages that already have text are skipped, and the pages themselves stay as they are. A picture (PNG, JPEG, TIFF, BMP, WebP) becomes a PDF file. Choose one or more languages, or leave the list empty for `NOCTIFLUX_OCR_LANGUAGE` (English by default). A file with a digital signature is left alone, because any change breaks the signature.
