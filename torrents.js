@@ -99,10 +99,12 @@
         built.list.count.textContent = state.torrents.length || ''
         // Newest first. Only a change of state draws a row again; the numbers below change in place.
         const shown = [...state.torrents].reverse()
-        redraw(built.list.list, shown.map(entry => [entry.id, entry.name, entry.status, entry.paused, entry.error, entry.note, entry.target]),
+        const reading = built.list.list.querySelector('.item-more[open]')  // An open menu stays until it is closed.
+        if (!reading) redraw(built.list.list, shown.map(entry => [entry.id, entry.name, entry.status, entry.paused, entry.error, entry.note, entry.target]),
             () => shown.length ? shown.map(row) : [node('small', '', 'No torrents yet.')])
         for (const entry of shown) {
             const drawn = built.list.list.querySelector('[data-row="' + entry.id + '"]')
+            if (!drawn) continue
             const text = figures(entry), facts = drawn.querySelector('.torrent-facts'), bar = drawn.querySelector('progress')
             if (facts.textContent !== text) facts.textContent = text
             if (bar) bar.value = entry.wanted ? entry.progress || 0 : 0
