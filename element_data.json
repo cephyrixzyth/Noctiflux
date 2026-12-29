@@ -16895,6 +16895,87 @@
    }
   },
   {
+   "id": "video.fit_to_size",
+   "label": "Fit Video to Size",
+   "group": "Video",
+   "icon": "fas fa-compress-arrows-alt",
+   "type": "process",
+   "inputs": 1,
+   "outputs": 2,
+   "outcomes": [
+    "Encoded",
+    "Fits already"
+   ],
+   "settings": [
+    {
+     "name": "megabytes",
+     "kind": "integer",
+     "input": 6,
+     "help": "Largest size of the finished file, in megabytes. Smaller files are left alone.",
+     "checks": [
+      {
+       "type": "range",
+       "min": 1,
+       "max": 10000000
+      }
+     ]
+    },
+    {
+     "name": "codec",
+     "kind": "text",
+     "input": 3,
+     "help": "H.264 plays everywhere. HEVC and VP9 look better at the same size and take longer.",
+     "options": [
+      {
+       "label": "H.264",
+       "value": "h264"
+      },
+      {
+       "label": "HEVC",
+       "value": "hevc"
+      },
+      {
+       "label": "VP9",
+       "value": "vp9"
+      }
+     ]
+    },
+    {
+     "name": "audio_kilobits",
+     "kind": "integer",
+     "input": 6,
+     "help": "Kilobits per second for each audio track. Sound becomes stereo.",
+     "checks": [
+      {
+       "type": "range",
+       "min": 32,
+       "max": 640
+      }
+     ]
+    },
+    {
+     "name": "all_audio",
+     "kind": "flag",
+     "input": 2,
+     "help": "Keep every audio track instead of only the main one."
+    },
+    {
+     "name": "lower_resolution",
+     "kind": "flag",
+     "input": 2,
+     "help": "Make the picture smaller when there is too little room for all of its detail."
+    }
+   ],
+   "tabs": [],
+   "defaults": {
+    "megabytes": 0,
+    "codec": "h264",
+    "audio_kilobits": 128,
+    "all_audio": false,
+    "lower_resolution": true
+   }
+  },
+  {
    "id": "video.size_per_hour",
    "label": "Size per Hour Guard",
    "group": "Video",
@@ -18271,6 +18352,7 @@
   "video.duration": "Video Length Check",
   "video.duration_changed": "Video Length Guard",
   "video.extract_audio": "Extract Audio",
+  "video.fit_to_size": "Fit Video to Size",
   "video.has_audio": "Has Audio",
   "video.has_codec": "Has Codec",
   "video.has_errors": "Has Errors",
