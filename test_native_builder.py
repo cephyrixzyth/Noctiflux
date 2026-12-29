@@ -1214,7 +1214,7 @@ class BuilderTests(unittest.TestCase):
         for track in plan["subtitle_order"]:
             track["subtitle_text"] = f"1\n00:00:00,000 --> 00:00:01,000\n{track['lang']}\n"
         processed = []
-        def align(wav,original,synced,options):
+        def align(wav,original,options):
             with wave.open(str(wav)) as audio:
                 samples = array.array("h",audio.readframes(16000))
             self.assertAlmostEqual(sum(a <= 0 < b for a,b in zip(samples,samples[1:])),880,delta=2)

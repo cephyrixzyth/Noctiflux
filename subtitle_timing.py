@@ -90,6 +90,10 @@ def compare(sound, spans, reach):
     import numpy as np
 
     mask = np.zeros(max(len(sound), round(max(end for _, end in spans) * FRAMES) + 1))
+    if len(spans) <= FEW:
+        # A line comes with the first word, so it is quiet just before.
+        for start, _ in spans:
+            mask[max(0, round(start * FRAMES) - FRAMES // 2):round(start * FRAMES)] = -1
     for start, end in spans:
         mask[round(start * FRAMES):max(round(end * FRAMES), round(start * FRAMES) + 1)] = 1
     size = 1 << (len(sound) + len(mask) + reach).bit_length()

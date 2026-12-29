@@ -64,10 +64,10 @@ FROM mwader/static-ffmpeg:7.1@sha256:a8090df5f5608daef387e1b2e93b98aaacb4d92153a
 FROM python:3.13-slim-bookworm
 
 RUN apt-get update && apt-get install -y --no-install-recommends \
-    bash bzip2 calibre ca-certificates curl cd-paranoia ffmpeg file imagemagick libarchive13 libarchive-tools libcurl4 libespeak-ng1 libgif7 \
+    bash bzip2 ca-certificates curl cd-paranoia ffmpeg file fonts-liberation2 imagemagick libarchive13 libarchive-tools libcurl4 libespeak-ng1 libgif7 \
     libicu72 libjpeg-turbo-progs libjpeg62-turbo libmagic1 libopenjp2-7 libpng16-16 libpq5 libssl3 libtiff6 libudfread0 libwebp7 \
     libwebpdemux2 libwebpmux3 \
-    libjxl-tools libstdc++6 mkvtoolnix nodejs par2 poppler-utils unzip xz-utils zip \
+    libjxl-tools libjxr-tools libstdc++6 media-types mkvtoolnix nodejs par2 perl poppler-utils unzip xz-utils zip \
     && rm -rf /var/lib/apt/lists/*
 # Debian's ExifTool cannot look up places. This one needs only Perl itself.
 RUN curl -fsSL https://codeload.github.com/exiftool/exiftool/tar.gz/refs/tags/13.66 -o /tmp/exiftool.tar.gz \
