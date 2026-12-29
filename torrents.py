@@ -374,13 +374,15 @@ class Engine:
 
     # The session
 
-    def open(self, chosen):
-        wanted, rules = session_settings(chosen), outbound_guard.settings()
+    def open(self, chosen, choosing=False):
+        # Who has everything is kept while somebody chooses files, or nobody would be left to ask for them.
+        wanted, rules = {**session_settings(chosen), "close_redundant_connections": not choosing}, outbound_guard.settings()
         if self.session is None:
             self.session = lt.session(wanted)
             self.problem = None
         elif wanted != self.used:
-            self.problem = None
+            if wanted["listen_interfaces"] != self.used["listen_interfaces"]:
+                self.problem = None
             self.session.apply_settings(wanted)
         if rules != self.rules:
             self.session.set_ip_filter(ip_rules())
@@ -462,7 +464,8 @@ class Engine:
             chosen, rows = config(con), entries(con)
             con.commit()
             if chosen["enabled"] and lt is not None:
-                self.open(chosen)
+                self.open(chosen, any(entry["settings"]["choose"] for entry in rows)
+                          or any(now["status"] == "Choose files" for now in self.live.values()))
                 self.read_alerts()
             else:
                 self.close()
@@ -525,6 +528,7 @@ class Engine:
             self.store(con, entry, name=about.name(), size=sum(size for *_, size in files_of(about)))
             if self.applied.get(key) != (levels := priorities(about, choices)):
                 handle.prioritize_files(levels)
+                handle.force_reannounce()
                 self.applied[key] = levels
                 self.flushed.pop(key, None)
         self.obey(handle, key, asked)

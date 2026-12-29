@@ -189,6 +189,15 @@ class TorrentTests(unittest.TestCase):
         self.until("Sharing", seconds=90)
         self.assertEqual(self.here(), ["Show/one.mkv"])  # The other one was delivered before, and is not brought back.
 
+    def test_choosing_keeps_the_only_peer(self):
+        link = lt.make_magnet_uri(lt.load_torrent_buffer(self.offer())).split("&tr=")[0]
+        self.act("add", source=f"{link}&x.pe=127.0.0.1:{self.seeder.listen_port()}", choose=True)
+        self.until("Choose files")
+        time.sleep(1)
+        self.until("Choose files")
+        self.act("files", id=1, skip=[2])
+        self.until("Sharing", seconds=10)
+
     def test_a_restart_goes_on(self):
         self.settings(download=.2)
         raw = self.offer("big.bin", 3_000_000)
