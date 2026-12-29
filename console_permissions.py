@@ -5,10 +5,10 @@ import re
 
 FLAGS = {name: 1 << bit for bit, name in enumerate((
     "Files", "Flows", "Libraries", "Agents", "Log", "Plugins", "Scripts", "Variables",
-    "Revisions", "Tasks", "Webhooks", "PauseProcessing", "DockerMods", "Reports", "Tags", "Resources",
+    "Revisions", "Tasks", "Webhooks", "PauseProcessing", "DockerMods", "Reports", "Tags", "Resources", "Requests",
 ))}
 ALL = sum(FLAGS.values())
-PATTERN = re.compile(r"custom:([0-9]{1,5})\Z")
+PATTERN = re.compile(r"custom:([0-9]{1,6})\Z")
 
 READ = {
     "/agent-settings": "Agents", "/agent-resources": "Agents", "/blueprints": "Flows", "/blueprints/": "Flows", "/system-scripts/": "Scripts",
@@ -25,6 +25,7 @@ READ = {
     "/server-logs": "Log", "/server-logs/": "Log",
     "/tasks/history/": "Tasks",
     "/console-catalog/variable": "Variables", "/console-catalog/tag": "Tags",
+    "/requests": "Requests", "/request-picture/": "Requests",
 }
 WRITE = {
     "/job-action": "Files", "/jobs": "Files", "/upload": "Files", "/flows": "Flows",
@@ -37,12 +38,15 @@ WRITE = {
     "/console-plugins": "Plugins",
     "/console-plugin-settings/": "Plugins",
     "/console-catalog/variable": "Variables", "/console-catalog/tag": "Tags",
+    "/requests": "Requests",
 }
 
 
 # Every signed-in account manages its own password, two-step sign-in, devices, walkthroughs and console preferences.
 # The Player page has rules of its own: who may play from which library.
 OWN_ACCOUNT = ("/change-password", "/my-devices", "/two-step", "/walkthrough", "/console-preferences", "/player")
+# Asking for a film changes nothing until an administrator approves it, so viewers may do it as well.
+EVERYBODY = ("/requests",)
 
 
 def mask(role):
