@@ -90,6 +90,44 @@ class LibraryHealthTests(unittest.TestCase):
         self.assertFalse(health.scan(app.db, stop=lambda: True))
         self.assertEqual(health.details(self.db)["libraries"][0]["checked"], 0)
 
+    def test_silent_changes_are_found_by_their_checksum(self):
+        (self.media / "notes.txt").write_bytes(b"a" * 5000)
+        (self.media / "edited.txt").write_bytes(b"b" * 5000)
+        past = time.time() - 3600
+        for path in self.media.iterdir():
+            os.utime(path, (past, past))
+        self.assertEqual(self.scan(sums=True), {})
+        self.assertEqual(self.db.execute("SELECT COUNT(*) FROM library_health_sums").fetchone()[0], 2)
+        (self.media / "edited.txt").write_bytes(b"c" * 5000)
+        os.utime(self.media / "edited.txt", (past + 60,) * 2)
+        stamp = (self.media / "notes.txt").stat().st_mtime_ns
+        with (self.media / "notes.txt").open("r+b") as writer:
+            writer.write(b"X")
+        os.utime(self.media / "notes.txt", ns=(stamp, stamp))
+        with self.db:
+            self.db.execute("UPDATE library_health SET checked=0")
+        found = self.scan()
+        self.assertEqual(list(found), ["notes.txt"])
+        self.assertIn("contents have changed", found["notes.txt"])
+        with self.db:
+            self.db.execute("UPDATE library_health SET checked=0")
+        self.assertEqual(list(self.scan()), ["notes.txt"])
+        with self.db:
+            health.recheck(self.db, self.library, "notes.txt")
+        self.assertEqual(self.scan(), {})
+        (self.media / "notes.txt").unlink()
+        self.scan()
+        self.assertEqual(self.db.execute("SELECT path FROM library_health_sums").fetchall(), [("edited.txt",)])
+
+    def test_turning_checksums_on_reads_the_known_files_again(self):
+        self.video("one.mkv", 1)
+        self.scan()
+        self.scan(sums=True)
+        self.assertEqual(self.db.execute("SELECT path FROM library_health_sums").fetchall(), [("one.mkv",)])
+        with patch.object(health, "inspect") as inspect:
+            self.scan(sums=False)
+        inspect.assert_not_called()
+
 
 if __name__ == "__main__":
     unittest.main()

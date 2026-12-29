@@ -81,7 +81,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     bash bzip2 calibre ca-certificates curl ffmpeg file imagemagick libarchive13 libarchive-tools libcurl4 libebur128-1 libfmt9 libgif7 \
     libicu72 libimage-exiftool-perl libinih1 libjpeg-turbo-progs libjpeg62-turbo libmagic1 libopenjp2-7 libpng16-16 libpq5 libssl3 libtiff6 libwebp7 \
     libwebpdemux2 libwebpmux3 \
-    libjxl-tools libstdc++6 libtag1v5 mkvtoolnix nodejs poppler-utils unzip xz-utils zip \
+    libjxl-tools libstdc++6 libtag1v5 mkvtoolnix nodejs par2 poppler-utils unzip xz-utils zip \
     && rm -rf /var/lib/apt/lists/*
 COPY --from=scanner-build /tmp/rsgain-build/rsgain /usr/local/bin/rsgain
 COPY --from=scanner-build /tmp/rsgain-3.6/LICENSE /usr/local/share/doc/rsgain/LICENSE

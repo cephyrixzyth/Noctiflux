@@ -60,6 +60,12 @@ def act(con, data, obj, actor, ip):
             note(record["id"], "Restored", record["path"])
         answer["message"] = "Restored " + record["path"] + (
             ". The file that had its place is in the recycle bin now." if exchanged else ".")
+    elif action == "undo":
+        restored, removed, left = recycle_bin.undo(con, data, obj.get("job"))
+        with con:
+            note(obj["job"], "Undone", ", ".join(restored)[:500])
+        answer["message"] = f"Restored {restored[0] if len(restored) == 1 else f'{len(restored)} files'}." + (
+            f" The result {removed} is in the recycle bin now." if removed else f" The result stays at {left}." if left else "")
     elif action == "erase":
         record = recycle_bin.erase(con, obj.get("library"), obj.get("id"))
         with con:

@@ -1,4 +1,5 @@
 """Confined native file operations using operator path mappings and scanner provenance."""
+import file_clone
 import ctypes
 import errno
 import fnmatch
@@ -481,8 +482,8 @@ def needs_script_source(steps):
 # Elements that save a file beside the original unless they are given a folder, and those that look at the files around it.
 # Without a line here a library does not tell the job where its original is, and these elements then fail.
 BESIDE_ORIGINAL = ("subtitle.download", "lyrics.download", "audio.split_tracks", "video.save_clip", "video.save_contact_sheet", "video.save_web_stream",
-                   "video.save_versions", "video.save_comparison", "subtitle.combine_languages", "subtitle.label_speakers")
-WITH_NEIGHBOURS = frozenset(("audio.add_replay_gain", "audio.split_tracks", "video.save_comparison", "video.find_intro", "subtitle.combine_languages", "subtitle.label_speakers"))
+                   "video.save_versions", "video.save_comparison", "subtitle.combine_languages", "subtitle.label_speakers", "file.save_repair_data")
+WITH_NEIGHBOURS = frozenset(("audio.add_replay_gain", "audio.split_tracks", "video.save_comparison", "video.find_intro", "subtitle.combine_languages", "subtitle.label_speakers", "file.repair"))
 
 
 def needs_provenance(steps,include_optional=False):
@@ -899,7 +900,7 @@ def staged_copy(source, dest, dates=None, on_warning=None, *, keep_descriptor=Fa
     try:
         with os.fdopen(handle,"wb") as out:
             before = signature(os.fstat(source.fileno()))
-            shutil.copyfileobj(source,out,1024*1024)
+            file_clone.copy(source, out)
             out.flush()
             if dates:
                 preserve_dates(out.fileno(),dates,on_warning)
@@ -1312,7 +1313,7 @@ class SelectWorkingFile:
             with library_inputs.open_file(parent, parts[-1]) as reader, Path(dst).open("xb") as out:
                 selected = os.fstat(reader.fileno())
                 before = signature(selected)
-                shutil.copyfileobj(reader,out)
+                file_clone.copy(reader, out)
                 if signature(os.fstat(reader.fileno())) != before:
                     raise ValueError("Selected file changed during copy")
                 if self.capture_source:
@@ -1335,7 +1336,7 @@ class EditedScriptInput:
             raise ValueError("The script working source changed before output capture")
         self.reader.seek(0)
         with Path(dst).open("xb") as output:
-            shutil.copyfileobj(self.reader, output, 1024 * 1024)
+            file_clone.copy(self.reader, output)
             if output.tell() != observed.st_size or signature(os.fstat(self.reader.fileno())) != self.expected:
                 raise ValueError("The script working source changed during output capture")
         self.output_path = Path(dst)

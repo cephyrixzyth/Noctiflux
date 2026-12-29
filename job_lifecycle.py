@@ -1,4 +1,5 @@
 """Persist server-side submissions and retire library jobs."""
+import file_clone
 import json
 import logging
 import os
@@ -314,7 +315,7 @@ def new_manual_file(data, path, staged, directory, include_neighbors):
             source = scope.enter_context(library_inputs.open_file(directory, path.name, facts["signature"]))
             handle = source.fileno()
             with (folder / "input").open("xb") as target:
-                shutil.copyfileobj(source, target, length=1024 * 1024)
+                file_clone.copy(source, target)
             after_copy = os.fstat(handle)
             current = library_inputs.current_file_stat(directory, path.name)
         if (native_files.signature(current) != facts["signature"] or
@@ -601,7 +602,7 @@ def prepare_library_reprocess(con, data, candidate, *, first_attempt=False, clea
                 size = observed.st_size
 
                 def snapshot(output):
-                    shutil.copyfileobj(source, output, 1024 * 1024)
+                    file_clone.copy(source, output)
                     if (output.tell() != size or native_files.signature(os.fstat(handle)) != stamp
                             or native_files.identity(library_inputs.stat_child(parent, parts[-1])) != native_files.identity(observed)):
                         raise ValueError("Source changed while refreshing the library snapshot")

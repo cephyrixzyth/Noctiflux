@@ -88,6 +88,41 @@ class RecycleBinTests(unittest.TestCase):
         self.assertEqual(self.binned(), [])
         self.assertEqual(self.scan(), [])
 
+    def test_undo_takes_the_result_away_and_brings_the_original_back(self):
+        self.library(output_mode="replace")
+        for original, result in (("film.avi", "film.mkv"), ("show.mkv", "show.mkv")):
+            with self.subTest(result):
+                path = self.media / original
+                path.write_bytes(b"original")
+                (key,), = self.scan()
+                self.deliver(key, b"small", result)
+                self.assertEqual(recycle_bin.undo(self.db, self.data, key), ([str(path)], str(self.media / result) if result != original else None, None))
+                self.assertEqual({entry.name: entry.read_bytes() for entry in self.media.glob("*.*") if entry.is_file()}, {original: b"original"})
+                self.assertIn(5, [entry["bytes"] for entry in self.binned()])
+                self.assertEqual(self.scan(), [])
+                path.unlink()
+        with self.assertRaisesRegex(ValueError, "Nothing"):
+            recycle_bin.undo(self.db, self.data, "0" * 32)
+        with self.assertRaises(ValueError):
+            recycle_bin.undo(self.db, self.data, "../x")
+
+    def test_undo_leaves_other_files_alone(self):
+        id_, _ = self.library(output_mode="replace")
+        path = self.media / "film.avi"
+        path.write_bytes(b"original")
+        (key,), = self.scan()
+        self.deliver(key, b"small", "film.mkv")
+        (self.media / "film.mkv").write_bytes(b"something the user put there")
+        with self.db:
+            self.db.execute("UPDATE jobs SET status='Running' WHERE id=?", (key,))
+        with self.assertRaisesRegex(ValueError, "not finished"):
+            recycle_bin.undo(self.db, self.data, key)
+        with self.db:
+            self.db.execute("UPDATE jobs SET status='Complete' WHERE id=?", (key,))
+        recycle_bin.undo(self.db, self.data, key)
+        self.assertEqual(path.read_bytes(), b"original")
+        self.assertIn(28, [entry["bytes"] for entry in self.binned()])
+
     def test_bin_that_cannot_be_written_leaves_the_original(self):
         self.library(output_mode="replace")
         film = self.media / "film.mkv"

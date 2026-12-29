@@ -34,8 +34,10 @@ INTEGRATIONS = {
     "AcoustID": (_field("api_key", "password"),),
     "Apprise": (_field("server_url"), _field("endpoint", required=False)),
     "Audiobookshelf": (*_SERVER, _MAPPING),
+    "ClamAV": (_field("address"),),
     "Discord": (_field("webhook_id"), _field("webhook_token", "password")),
     "Emby": _SERVER,
+    "Encryption": (_field("passphrase", "password", required=False), _field("public_keys", required=False), _field("private_key", "password", required=False)),
     "Gotify": _SERVER,
     "Jellyfin": _SERVER,
     "Kodi": (_field("server_url"), _field("user", required=False), _field("access_token", "password", required=False), _MAPPING),
@@ -173,10 +175,11 @@ def save(con, filename, obj):
 def for_plan(con, plan):
     from native_nextcloud import UPLOAD
     from native_notifications import PROVIDERS
+    from file_protection import PROVIDERS as PROTECTION
     from music_tools import PROVIDER as ACOUSTID, RECOGNIZE
     from subtitle_download import DOWNLOAD, PROVIDER as OPENSUBTITLES
 
-    providers = {**PROVIDERS, UPLOAD: "Nextcloud", DOWNLOAD: OPENSUBTITLES, RECOGNIZE: ACOUSTID}
+    providers = {**PROVIDERS, **PROTECTION, UPLOAD: "Nextcloud", DOWNLOAD: OPENSUBTITLES, RECOGNIZE: ACOUSTID}
     plans = plan["definitions"].values() if isinstance(plan, dict) and "definitions" in plan else (plan,)
     needed = {providers[node["native"]] for definition in plans if isinstance(definition, dict)
               for node in definition.get("nodes", []) if node.get("native") in providers

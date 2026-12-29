@@ -4,6 +4,7 @@ One file at a time is read by FFmpeg at the lowest priority. A result is kept wi
 file is read again only when it has changed or its last check is older than the chosen number of days.
 """
 from contextlib import closing
+import hashlib
 import json
 import logging
 import os
@@ -30,7 +31,7 @@ AUDIO = frozenset("mp3 wav aac flac ogg m4a m4b wma opus aax".split())
 IMAGE = frozenset("jpg jpeg png bmp gif tif tiff webp".split())
 ARCHIVE = frozenset("cbz epub zip".split())
 CHECKED = VIDEO | AUDIO | IMAGE | ARCHIVE
-DEFAULTS = {"libraries": [], "mode": "quick", "days": 90}
+DEFAULTS = {"libraries": [], "mode": "quick", "days": 90, "sums": False}
 # A quick check reads this much at the start, in the middle and at the end.
 SAMPLE_SECONDS = 20
 LONGEST_CHECK = 12 * 3600
@@ -52,6 +53,9 @@ STORAGE_SCHEMAS = (
     ("library_health", """CREATE TABLE library_health(
         library_id INTEGER NOT NULL, path TEXT NOT NULL, signature TEXT NOT NULL, mode TEXT NOT NULL,
         damaged INTEGER NOT NULL, message TEXT NOT NULL, checked REAL NOT NULL, PRIMARY KEY(library_id,path))"""),
+    ("library_health_sums", """CREATE TABLE library_health_sums(
+        library_id INTEGER NOT NULL, path TEXT NOT NULL, bytes TEXT NOT NULL, modified TEXT NOT NULL,
+        digest TEXT NOT NULL, made REAL NOT NULL, PRIMARY KEY(library_id,path))"""),
 )
 
 
@@ -78,6 +82,9 @@ def configure(con, obj):
     saved["days"] = obj.get("days", saved["days"])
     if type(saved["days"]) is not int or not 1 <= saved["days"] <= 3650:
         raise ValueError("Check each file again after 1–3650 days")
+    saved["sums"] = obj.get("sums", saved["sums"])
+    if type(saved["sums"]) is not bool:
+        raise ValueError("Choose whether to compare checksums")
     con.execute("""INSERT INTO library_health_settings(id,settings) VALUES(1,?)
         ON CONFLICT(id) DO UPDATE SET settings=excluded.settings""", (json.dumps(saved),))
 
@@ -86,8 +93,9 @@ def recheck(con, library, path=None):
     """Forget results, so that the files are read again. Without a path, all of a library's."""
     if type(library) is not int or path is not None and not isinstance(path, str):
         raise ValueError("Choose what to check again")
-    con.execute("DELETE FROM library_health WHERE library_id=?" + (" AND path=?" if path is not None else ""),
-                (library, path) if path is not None else (library,))
+    for table in ("library_health", "library_health_sums"):
+        con.execute(f"DELETE FROM {table} WHERE library_id=?" + (" AND path=?" if path is not None else ""),
+                    (library, path) if path is not None else (library,))
 
 
 def details(con):
@@ -174,15 +182,47 @@ def inspect(path, mode):
     return list(dict.fromkeys(found))
 
 
+def checksum(path, stop):
+    digest = hashlib.blake2b(digest_size=32)
+    with path.open("rb") as reader:
+        while chunk := reader.read(4 * 1024 * 1024):
+            if stop():
+                return None
+            digest.update(chunk)
+        try:  # What was read here should not push other files out of the memory.
+            os.posix_fadvise(reader.fileno(), 0, 0, os.POSIX_FADV_DONTNEED)
+        except (AttributeError, OSError):
+            pass
+    return digest.hexdigest()
+
+
+def compare(database, library, relative, path, info, stop):
+    """Complain when a file differs from what it was, although nobody has written to it since."""
+    found = checksum(path, stop)
+    if found is None:
+        return []
+    size, modified = str(info.st_size), str(info.st_mtime_ns)
+    with closing(database()) as con, con:
+        known = con.execute("SELECT bytes,modified,digest,made FROM library_health_sums WHERE library_id=? AND path=?", (library, relative)).fetchone()
+        if known and tuple(known[:2]) == (size, modified):
+            if known[2] != found:
+                return [f"The contents have changed since {time.strftime('%Y-%m-%d', time.localtime(known[3]))}, but the file was not saved since then. The disk may be failing. Restore this file from a backup"]
+            return []
+        con.execute("""INSERT INTO library_health_sums(library_id,path,bytes,modified,digest,made) VALUES(?,?,?,?,?,?)
+            ON CONFLICT(library_id,path) DO UPDATE SET bytes=excluded.bytes,modified=excluded.modified,digest=excluded.digest,made=excluded.made""",
+                    (library, relative, size, modified, found, time.time()))
+    return []
+
+
 # Going through the libraries
 
-def candidates(root, options):
+def candidates(root, options, everything=False):
     """Every readable media file of a library, whatever its filters say about processing."""
     for base, dirs, files, folder in library_inputs.walk(root, on_error=lambda error: None):
         dirs[:] = sorted(name for name in dirs if not path_filters.move_directory(name)
                          and not name.startswith(".noctiflux"))
         for name in sorted(files):
-            if name.rpartition(".")[2].lower() not in CHECKED or name.startswith(".noctiflux"):
+            if not everything and name.rpartition(".")[2].lower() not in CHECKED or name.startswith(".noctiflux"):
                 continue
             try:
                 info = library_inputs.stat_child(folder, name)
@@ -213,13 +253,14 @@ def scan_library(database, library, chosen, stop):
         known = {path: (stamp, mode, checked) for path, stamp, mode, checked in con.execute(
             "SELECT path,signature,mode,checked FROM library_health WHERE library_id=?", (library["id"],)).fetchall()}
     seen = set()
-    for path, info in candidates(root, library["options"]):
+    for path, info in candidates(root, library["options"], chosen["sums"]):
         relative = path.relative_to(root).as_posix()
         seen.add(relative)
         now, stamp = time.time(), signature(info)
         previous = known.get(relative)
+        mode = chosen["mode"] + ("+sums" if chosen["sums"] else "")
         if previous and previous[0] == stamp and now - previous[2] < chosen["days"] * 86400 and (
-                previous[1] == "full" or chosen["mode"] == "quick"):
+                previous[1].startswith("full") or chosen["mode"] == "quick") and (not chosen["sums"] or previous[1].endswith("+sums")):
             continue
         if being_written(info, now):
             continue
@@ -232,7 +273,11 @@ def scan_library(database, library, chosen, stop):
             return False
         _current["file"] = str(path)
         try:
-            found = inspect(path, chosen["mode"])
+            found = inspect(path, chosen["mode"]) if path.suffix.lower().lstrip(".") in CHECKED else []
+            if chosen["sums"]:
+                found = compare(database, library["id"], relative, path, info, stop) + found
+                if stop():
+                    return False
             if signature(path.stat()) != stamp:
                 continue  # It changed while it was read. The next round looks at the new file.
         except FileNotFoundError:
@@ -247,14 +292,14 @@ def scan_library(database, library, chosen, stop):
             con.execute("""INSERT INTO library_health(library_id,path,signature,mode,damaged,message,checked)
                 VALUES(?,?,?,?,?,?,?) ON CONFLICT(library_id,path) DO UPDATE SET signature=excluded.signature,
                 mode=excluded.mode,damaged=excluded.damaged,message=excluded.message,checked=excluded.checked""",
-                        (library["id"], relative, stamp, chosen["mode"], int(bool(found)),
+                        (library["id"], relative, stamp, mode, int(bool(found)),
                          "\n".join(found[:5])[:1000], time.time()))
         if found:
             log.warning("%s may be damaged: %s", path, found[0])
     if gone := known.keys() - seen:
         with closing(database()) as con, con:
-            con.executemany("DELETE FROM library_health WHERE library_id=? AND path=?",
-                            [(library["id"], path) for path in gone])
+            for table in ("library_health", "library_health_sums"):
+                con.executemany(f"DELETE FROM {table} WHERE library_id=? AND path=?", [(library["id"], path) for path in gone])
     return True
 
 
@@ -264,7 +309,8 @@ def scan(database, stop=lambda: False):
         libraries = [dict(id=id_, path=path, options=json.loads(raw)) for id_, path, raw in
                      con.execute("SELECT id,path,options FROM libraries ORDER BY id").fetchall()
                      if id_ in chosen["libraries"]]
-        con.execute("DELETE FROM library_health WHERE library_id NOT IN (SELECT id FROM libraries)")
+        for table in ("library_health", "library_health_sums"):
+            con.execute(f"DELETE FROM {table} WHERE library_id NOT IN (SELECT id FROM libraries)")
         con.commit()
     return all([scan_library(database, library, chosen, stop) for library in libraries])
 

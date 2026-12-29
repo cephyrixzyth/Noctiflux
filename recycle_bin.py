@@ -5,6 +5,7 @@ Every kept entry has its own folder below ``.noctiflux-recycle`` in the library 
 server finds what they kept without a database row, and a restored database backup loses nothing.
 """
 from contextlib import ExitStack, closing, contextmanager
+import file_clone
 import contextvars
 import errno
 import functools
@@ -206,7 +207,7 @@ def copy_across(parent, name, item, info):
     try:
         with checked_file(parent, name) as source, os.fdopen(os.open(
                 CONTENT, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW, 0o600, dir_fd=item), "wb") as kept:
-            shutil.copyfileobj(source, kept, 1024 * 1024)
+            file_clone.copy(source, kept)
             kept.flush()
             after = os.fstat(source.fileno())
             if (kept.tell(), after.st_size, after.st_mtime_ns) != (info.st_size, info.st_size, info.st_mtime_ns):
@@ -407,6 +408,60 @@ def restore(con, library_id, key):
             remember_restored(con, library, target, library_inputs.stat_child(parent, target.name))
     remove_item(folder, key)
     return record, current is not None
+
+
+def undo(con, data, job):
+    """Put back everything that one job replaced or deleted, and take its result away.
+
+    Answers the restored paths, the result that is in the bin now, and a result that was left where it is.
+    """
+    from libraries import delivered_location
+
+    if not isinstance(job, str) or not KEY.fullmatch(job):
+        raise ValueError("Choose the job to undo")
+    state = con.execute("SELECT status FROM jobs WHERE id=?", (job,)).fetchone()
+    if state and state[0] in ("Queued", "Running", "Stopping"):
+        raise ValueError("This job is not finished. Cancel it first")
+    entries = [(row, library) for library in libraries_with_bins(con) if bin_folder(library) is not None for row in items(library) if row["job"] == job]
+    if not entries:
+        raise ValueError("Nothing of this job is in the recycle bin any more")
+    entries.sort(key=lambda entry: entry[0]["removed"], reverse=True)  # The first original of a path comes last and stays.
+    originals = {row["path"] for row, _ in entries}
+    known = con.execute("SELECT path FROM library_output_paths WHERE job=?", (job,)).fetchone()
+    generation = con.execute("SELECT generation FROM library_delivery WHERE job_id=?", (job,)).fetchone()
+    output = known[0] if known else delivered_location(data, job, generation[0]) if generation else None
+    removed = left = None
+    if output and output not in originals and os.path.lexists(output):
+        if any(discard_result(library, Path(output)) for library in {library["id"]: library for _, library in entries}.values()):
+            removed = output
+        else:
+            left = output
+    for row, library in entries:
+        restore(con, library["id"], row["id"])
+    return sorted(originals), removed, left
+
+
+def discard_result(library, target):
+    """Move the result of a job to the bin. A result outside the library folder is left where it is."""
+    root = Path(library["path"])
+    if ".." in target.parts or not target.is_relative_to(root) or target == root:
+        return False
+    relative = target.relative_to(root)
+    try:
+        with ExitStack() as stack, using(dict(root=library["path"], days=library["options"].get(OPTION, 0) or 30, job=None)):
+            parent = stack.enter_context(library_inputs.parent_directory(root))
+            for part in relative.parts[:-1]:
+                parent = library_inputs.open_child(parent, part, stack)
+            if not stat.S_ISREG(library_inputs.stat_child(parent, target.name).st_mode):
+                return False
+            if isinstance(parent, Path):
+                with library_inputs.open_file(parent, target.name, delete=True) as opened:
+                    discard_open(opened, target, "Result of an undone job")
+            else:
+                discard(parent, target.name, target, "Result of an undone job")
+    except FileNotFoundError:
+        return False
+    return True
 
 
 def remember_restored(con, library, target, info):

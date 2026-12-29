@@ -109,11 +109,13 @@
         const chosen = node('fieldset', 'guard-libraries', node('legend', '', 'Libraries to check'))
         const mode = node('select')
         mode.append(new Option('Quick: the start, middle and end of each file', 'quick'), new Option('Full: every second of each file', 'full'))
+        const sums = checkbox('Compare every file with its checksum, to find silent changes on the disk')
         const days = numberInput(1, 3650), saveHealth = node('button', '', 'Save health checks')
-        const healthForm = node('form', 'guard-form', chosen, field('How thorough', mode), field('Check each file again after how many days', days), saveHealth)
+        const healthForm = node('form', 'guard-form', chosen, field('How thorough', mode), field('Check each file again after how many days', days),
+            sums.label, saveHealth)
         healthForm.onsubmit = event => {
             event.preventDefault()
-            void act(saveHealth, {action: 'health', mode: mode.value, days: Number(days.value),
+            void act(saveHealth, {action: 'health', mode: mode.value, days: Number(days.value), sums: sums.input.checked,
                 libraries: [...chosen.querySelectorAll('input:checked')].map(input => Number(input.value))}).then(saved => { if (saved) healthForm.dataset.touched = '' })
         }
         const health = part('File health',
@@ -134,7 +136,7 @@
         // What somebody is typing is not replaced by the next reload.
         for (const edited of [healthForm, rulesForm]) edited.oninput = () => { edited.dataset.touched = 'yes' }
         host.append(status, error, waiting.section, trials.section, bin.section, health.section, rules.section)
-        return {status, error, waiting, trials, bin, health, rules, flow, length, empty, chosen, mode, days, healthForm,
+        return {status, error, waiting, trials, bin, health, rules, flow, length, empty, chosen, mode, days, sums: sums.input, healthForm,
             space: space.input, minimum, watching: watching.input, resume, rulesForm}
     }
 
@@ -174,10 +176,12 @@
 
     function binRow(entry) {
         const restore = button('Restore', () => void act(restore, {action: 'restore', library: entry.library, id: entry.id}))
+        const undo = entry.job && button('Undo', () => void act(undo, {action: 'undo', job: entry.job},
+            'Undo everything that this job replaced or deleted? Its result goes to the recycle bin when it is in the same library.'))
         const erase = button('Delete for good', () => void act(erase, {action: 'erase', library: entry.library, id: entry.id},
             'Delete ' + entry.path + ' for good?'))
         return consoleShell.line(row(entry.id, entry.path.split(/[\\/]/).at(-1), [entry.path,
-            [entry.reason, when(entry.removed), size(entry.bytes), 'kept until ' + day(entry.expires)].filter(Boolean).join(' · ')], restore, erase),
+            [entry.reason, when(entry.removed), size(entry.bytes), 'kept until ' + day(entry.expires)].filter(Boolean).join(' · ')], restore, undo, erase),
         [entry.libraryName, ''])
     }
 
@@ -224,6 +228,7 @@
             }), ...(health.libraries.length ? [] : [node('small', '', 'No libraries yet.')]))
             built.mode.value = settings.mode
             built.days.value = settings.days
+            built.sums.checked = settings.sums
         }
         built.health.count.textContent = health.damaged.length || ''
         const checked = health.libraries.filter(library => library.checked)
