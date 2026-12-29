@@ -1,0 +1,2 @@
+ncnn==1.0.20261020
+opencv-python-headless==5.1.0.95

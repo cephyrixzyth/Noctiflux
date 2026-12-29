@@ -43,6 +43,7 @@ INTEGRATIONS = {
     "Gotify": _SERVER,
     "Jellyfin": _SERVER,
     "Kodi": (_field("server_url"), _field("user", required=False), _field("access_token", "password", required=False), _MAPPING),
+    "Language model": (_field("server_url"), _field("model"), _field("api_key", "password", required=False)),
     "Lidarr": _ARR,
     "Navidrome": _ACCOUNT,
     "Nextcloud": (_field("url"), _field("username"), _field("password", "password")),
@@ -188,6 +189,7 @@ def save(con, filename, obj):
 def for_plan(con, plan):
     import download_programs
     import watched
+    from ai_text import PROVIDERS as MODELS
     from native_nextcloud import UPLOAD
     from native_notifications import PROVIDERS
     from file_protection import PROVIDERS as PROTECTION
@@ -196,7 +198,7 @@ def for_plan(con, plan):
     from music_tools import PROVIDER as ACOUSTID, RECOGNIZE
     from subtitle_download import DOWNLOAD, PROVIDER as OPENSUBTITLES
 
-    providers = {**PROVIDERS, **PROTECTION, **DOCUMENTS, **FILMS, UPLOAD: "Nextcloud", DOWNLOAD: OPENSUBTITLES, RECOGNIZE: ACOUSTID}
+    providers = {**PROVIDERS, **PROTECTION, **DOCUMENTS, **FILMS, **MODELS, UPLOAD: "Nextcloud", DOWNLOAD: OPENSUBTITLES, RECOGNIZE: ACOUSTID}
     plans = plan["definitions"].values() if isinstance(plan, dict) and "definitions" in plan else (plan,)
     needed = {providers[node["native"]] for definition in plans if isinstance(definition, dict)
               for node in definition.get("nodes", []) if node.get("native") in providers

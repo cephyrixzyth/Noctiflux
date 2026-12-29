@@ -24,23 +24,27 @@ import child_process
 import duplicates
 import library_health
 from native_files import signature
+import picture_contents
 import processing_guards
 
 STORAGE_SCHEMAS = (
     ("explore_settings", "CREATE TABLE explore_settings(id INTEGER PRIMARY KEY CHECK(id=1), settings TEXT NOT NULL)"),
     ("explore_searches", "CREATE TABLE explore_searches(name TEXT PRIMARY KEY, search TEXT NOT NULL)"),
+    ("explore_people", "CREATE TABLE explore_people(name TEXT PRIMARY KEY, marks TEXT NOT NULL)"),
 )
-VERSION = 1
+VERSION = 2
 SCHEMA = f"""
     PRAGMA journal_mode=WAL;
     CREATE TABLE files(id INTEGER PRIMARY KEY, library INTEGER NOT NULL, path TEXT NOT NULL, stamp TEXT NOT NULL, bytes INTEGER NOT NULL,
         modified REAL NOT NULL, found REAL NOT NULL, kind TEXT NOT NULL, facts TEXT, texted INTEGER NOT NULL DEFAULT 0, pictured INTEGER NOT NULL DEFAULT 0,
+        thinged INTEGER NOT NULL DEFAULT 0, faced INTEGER NOT NULL DEFAULT 0,
         UNIQUE(library,path));
     CREATE VIRTUAL TABLE words USING fts5(name, body, tokenize="unicode61 remove_diacritics 2");
     CREATE TABLE looks(file INTEGER NOT NULL, spot INTEGER NOT NULL, look BLOB NOT NULL, PRIMARY KEY(file,spot)) WITHOUT ROWID;
     CREATE TABLE alike(place INTEGER NOT NULL, file INTEGER NOT NULL, near INTEGER NOT NULL, PRIMARY KEY(place,file)) WITHOUT ROWID;
     CREATE TABLE pictures(file INTEGER PRIMARY KEY, raw BLOB);
     CREATE TABLE days(day TEXT NOT NULL, library INTEGER NOT NULL, files INTEGER NOT NULL, bytes INTEGER NOT NULL, PRIMARY KEY(day,library)) WITHOUT ROWID;
+    {picture_contents.SCHEMA}
     PRAGMA user_version={VERSION};
 """
 RAW = frozenset("cr2 cr3 nef nrw arw srf sr2 dng raf orf rw2 pef srw 3fr erf kdc mrw x3f iiq".split())
@@ -52,7 +56,8 @@ KIND = {suffix: kind for kind, suffixes in KINDS.items() for suffix in suffixes}
 PLAIN = frozenset("txt md csv srt vtt ass ssa htm html".split())
 PACKED = {"docx": r"word/(document|header\d*|footer\d*|footnotes|comments)\.xml", "pptx": r"ppt/(slides|notesSlides)/[^/]+\.xml", "xlsx": r"xl/sharedStrings\.xml",
           "odt": r"content\.xml", "ods": r"content\.xml", "odp": r"content\.xml", "epub": r".*\.x?html?"}
-DEFAULTS = {"libraries": [], "texts": True, "alike": True}
+# Finding things and faces is the choice of the administrator.
+DEFAULTS = {"libraries": [], "texts": True, "alike": True, "things": False, "faces": False}
 AGAIN = 6 * 3600
 LONGEST_TEXT = 2_000_000
 LISTED, GROUPS, PER_ACTION = 200, 200, 1000
@@ -60,7 +65,7 @@ FRAMES = 10
 # How many of the 128 marks of a picture may differ, and how many pictures of a video have to be alike.
 NEAR, ENOUGH = 10, .7
 TEXTS = {"name": None, "folder": None, "extension": None, "kind": None, "codec": "codec", "sound": "sound", "languages": "languages", "subtitles": "subtitles", "hdr": "hdr",
-         "camera": "camera", "artist": "artist", "album": "album", "genre": "genre", "title": "title"}
+         "camera": "camera", "artist": "artist", "album": "album", "genre": "genre", "title": "title", "shows": None, "person": None}
 NUMBERS = {"size": "f.bytes/1000000.0", "height": "json_extract(f.facts,'$.height')", "width": "json_extract(f.facts,'$.width')", "minutes": "json_extract(f.facts,'$.seconds')/60.0",
            "bitrate": "f.bytes*8/1000000.0/json_extract(f.facts,'$.seconds')", "channels": "json_extract(f.facts,'$.channels')", "year": "CAST(json_extract(f.facts,'$.year') AS INTEGER)",
            "changed": "(:now-f.modified)/86400.0", "found": "(:now-f.found)/86400.0"}
@@ -345,7 +350,7 @@ def find_alike(con):
 # Going through the libraries
 
 def forget(con, ids):
-    for table, field in (("files", "id"), ("words", "rowid"), ("looks", "file"), ("alike", "file"), ("pictures", "file")):
+    for table, field in (("files", "id"), ("words", "rowid"), ("looks", "file"), ("alike", "file"), ("pictures", "file"), ("things", "file"), ("faces", "file")):
         con.executemany(f"DELETE FROM {table} WHERE {field}=?", ids)
 
 
@@ -369,9 +374,9 @@ def take_stock(con, library, root, now):
     with con:
         for row in new:
             id_ = con.execute("""INSERT INTO files(library,path,stamp,bytes,modified,found,kind) VALUES(?,?,?,?,?,?,?)
-                ON CONFLICT(library,path) DO UPDATE SET stamp=excluded.stamp,bytes=excluded.bytes,modified=excluded.modified,kind=excluded.kind,facts=NULL,texted=0,pictured=0
+                ON CONFLICT(library,path) DO UPDATE SET stamp=excluded.stamp,bytes=excluded.bytes,modified=excluded.modified,kind=excluded.kind,facts=NULL,texted=0,pictured=0,thinged=0,faced=0
                 RETURNING id""", row).fetchone()[0]
-            for table, field in (("words", "rowid"), ("looks", "file"), ("pictures", "file")):
+            for table, field in (("words", "rowid"), ("looks", "file"), ("pictures", "file"), ("things", "file"), ("faces", "file")):
                 con.execute(f"DELETE FROM {table} WHERE {field}=?", (id_,))
             con.execute("INSERT INTO words(rowid,name,body) VALUES(?,?,'')", (id_, row[1]))
         forget(con, [(known[path][0],) for path in known.keys() - seen])
@@ -402,12 +407,7 @@ def scan(database, data, stop=lambda: False):
         for step, due, wanted in work:
             ids = [row[0] for row in con.execute(f"SELECT id FROM files WHERE {due} ORDER BY id")] if wanted else []
             for number, id_ in enumerate(ids):
-                while not stop():
-                    with closing(database()) as server:
-                        if not library_health.busy(server):
-                            break
-                    _progress["now"] = "Waiting, because somebody is watching"
-                    time.sleep(processing_guards.SECONDS)
+                waiting_for_viewers(database, stop)
                 if stop():
                     return
                 row = con.execute("SELECT library,path,stamp,kind,facts FROM files WHERE id=?", (id_,)).fetchone()
@@ -439,7 +439,61 @@ def scan(database, data, stop=lambda: False):
         elif not chosen["alike"]:
             with con:
                 con.execute("DELETE FROM alike")
+        recognize(database, con, roots, chosen, stop, bool(gone))
+        if stop():
+            return
         _progress["finished"] = time.time()
+
+
+def waiting_for_viewers(database, stop):
+    while not stop():
+        with closing(database()) as server:
+            if not library_health.busy(server):
+                return
+        _progress["now"] = "Waiting, because somebody is watching"
+        time.sleep(processing_guards.SECONDS)
+
+
+def recognize(database, con, roots, chosen, stop, gone):
+    """Look for things and faces, as far as that was turned on. What was turned off is forgotten."""
+    wanted = [name for name in ("things", "faces") if chosen[name]]
+    with con:
+        for name, done in (("things", "thinged"), ("faces", "faced")):
+            if name not in wanted:
+                con.execute(f"DELETE FROM {name}")
+                con.execute(f"UPDATE files SET {done}=0 WHERE {done}=1")
+        if "faces" not in wanted:
+            con.execute("DELETE FROM people")
+    if not wanted:
+        return
+    due = " OR ".join({"things": "thinged=0", "faces": "faced=0"}[name] for name in wanted)
+    ids = [row[0] for row in con.execute(f"SELECT id FROM files WHERE ({due}) AND kind IN ('image','video') AND facts IS NOT NULL ORDER BY id")]
+    if ids:
+        _progress["now"] = "Getting ready to recognize what is in the pictures"
+        with picture_contents.viewer("things" in wanted, "faces" in wanted, lambda message: _progress.update(now=message.removeprefix("Info: "))) as viewer:
+            for number, id_ in enumerate(ids, 1):
+                waiting_for_viewers(database, stop)
+                if stop():
+                    return
+                library, relative, stamp, kind, facts = con.execute("SELECT library,path,stamp,kind,facts FROM files WHERE id=?", (id_,)).fetchone()
+                path = roots[library] / relative
+                _progress["now"] = f"Recognizing what is in the pictures, {number:,} of {len(ids):,}: {relative}"
+                things, faces = {}, []
+                try:
+                    if signature(path.stat()) != stamp:
+                        continue
+                    things, faces = picture_contents.recognize(viewer, path, kind, json.loads(facts))
+                except FileNotFoundError:
+                    continue
+                except (OSError, ValueError, TypeError, subprocess.TimeoutExpired) as error:
+                    log.info("%s could not be looked at: %s", path, error)
+                with con:
+                    picture_contents.write(con, id_, things, faces)
+                    con.execute("UPDATE files SET thinged=?,faced=? WHERE id=?", ("things" in wanted, "faces" in wanted, id_))
+    if "faces" in wanted and (gone or ids or con.execute("SELECT 1 FROM faces WHERE person IS NULL LIMIT 1").fetchone()):
+        _progress["now"] = "Putting faces together"
+        with closing(database()) as server:
+            picture_contents.group_faces(con, server)
 
 
 def start(database, data):
@@ -515,6 +569,12 @@ def where(search, now):
             parts.append(f"{NUMBERS[field]} {'>=' if how == 'more' else '<='} :{name}")
             continue
         values[name] = fold(condition["value"])
+        if field in ("shows", "person"):
+            table = "things t" if field == "shows" else "faces t JOIN people p ON p.id=t.person"
+            column = "fold(t.name)" if field == "shows" else "fold(p.name)"
+            test = f"EXISTS(SELECT 1 FROM {table} WHERE t.file=f.id AND " + (f"{column}=:{name})" if how in ("is", "not") else f"instr({column},:{name})>0)")
+            parts.append(f"NOT {test}" if how in ("not", "without") else test)
+            continue
         if field == "folder":
             values[name] = values[name].strip("/")
             test = f"(instr(fold(f.path),:{name}||'/')=1)" if how in ("is", "not") else f"instr(fold(folder(f.path)),:{name})>0"
@@ -552,6 +612,7 @@ def find(con, data, obj, *, limit=LISTED):
     with closing(ready(index(data))) as found:
         count, size = found.execute(f"SELECT COUNT(*),COALESCE(SUM(f.bytes),0) FROM files f WHERE {test}", values).fetchone()
         files = [shown(row, names) for row in found.execute(f"SELECT {COLUMNS} FROM files f WHERE {test} ORDER BY {ORDERS[search['order']]} LIMIT {int(limit)}", values)]
+        picture_contents.beside(found, files)
         if "words" in values and files:
             ids = ",".join(str(file["id"]) for file in files)
             texts = dict(found.execute(f"SELECT rowid,snippet(words,1,'\u0002','\u0003',' … ',18) FROM words WHERE words MATCH :words AND rowid IN ({ids})", values))
@@ -651,6 +712,11 @@ def picture(con, data, id_):
         return raw or None
 
 
+def face(data, id_):
+    with closing(index(data)) as found:
+        return picture_contents.face(found, id_)
+
+
 def remove(con, data, ids):
     """Remove pictures of a group. Another one that is alike has to be there still."""
     removed, problems = [], []
@@ -705,11 +771,13 @@ def act(con, data, wake, obj, actor, ip):
         return groups(con, data)
     if action == "configure":
         chosen = obj.get("libraries")
-        if not isinstance(chosen, list) or not all(type(id_) is int for id_ in chosen) or type(obj.get("texts")) is not bool or type(obj.get("alike")) is not bool:
+        if not isinstance(chosen, list) or not all(type(id_) is int for id_ in chosen) or not all(type(obj.get(name, False)) is bool for name in ("texts", "alike", "things", "faces")):
             raise ValueError("Choose the libraries to go through")
         with con:
             con.execute("INSERT INTO explore_settings(id,settings) VALUES(1,?) ON CONFLICT(id) DO UPDATE SET settings=excluded.settings",
-                        (json.dumps({"libraries": sorted(known & set(chosen)), "texts": obj["texts"], "alike": obj["alike"]}),))
+                        (json.dumps({"libraries": sorted(known & set(chosen)), "texts": obj.get("texts", False), "alike": obj.get("alike", False), "things": obj.get("things", False), "faces": obj.get("faces", False)}),))
+            if not obj.get("faces"):
+                con.execute("DELETE FROM explore_people")
             note("Saved", "Settings of the index")
         changed.set()
         return details(con, data)
@@ -729,6 +797,15 @@ def act(con, data, wake, obj, actor, ip):
             if not con.execute("DELETE FROM explore_searches WHERE name=?", (str(obj.get("name")),)).rowcount:
                 raise ValueError("This search is no longer in the list")
         return details(con, data)
+    if action in ("people", "name-person", "forget-person"):
+        with closing(index(data)) as found:
+            if action == "name-person":
+                note("Named a person", picture_contents.name_person(found, con, obj.get("id"), obj.get("name")))
+            elif action == "forget-person":
+                picture_contents.forget_name(found, con, obj.get("name"))
+                note("Removed the name of a person", str(obj.get("name")))
+            con.commit()
+            return {"people": picture_contents.people(found)}
     if action == "remove":
         ids = obj.get("files")
         if not isinstance(ids, list) or not 0 < len(ids) <= PER_ACTION or not all(type(id_) is int for id_ in ids):

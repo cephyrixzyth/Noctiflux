@@ -9029,6 +9029,461 @@
    }
   },
   {
+   "id": "ai.summarize",
+   "label": "Summarize",
+   "group": "AI",
+   "icon": "fas fa-align-left",
+   "type": "process",
+   "inputs": 1,
+   "outputs": 2,
+   "outcomes": [
+    "Summary saved",
+    "Nothing to summarize, or already there"
+   ],
+   "settings": [
+    {
+     "name": "length",
+     "kind": "text",
+     "input": 3,
+     "help": "How long the summary is.",
+     "options": [
+      {
+       "label": "Short, two or three sentences",
+       "value": "short"
+      },
+      {
+       "label": "Medium, a paragraph and key points",
+       "value": "medium"
+      },
+      {
+       "label": "Long, about a page",
+       "value": "long"
+      }
+     ]
+    },
+    {
+     "name": "language",
+     "kind": "text",
+     "input": 1,
+     "help": "For example English or Deutsch. Leave empty for the language of the file."
+    },
+    {
+     "name": "instructions",
+     "kind": "text",
+     "input": 1,
+     "help": "Anything else to keep to, for example: list all amounts and dates."
+    },
+    {
+     "name": "subtitle_language",
+     "kind": "text",
+     "input": 1,
+     "help": "For films and recordings: which subtitles to read, for example en. Leave empty for the first ones."
+    },
+    {
+     "name": "replace_existing",
+     "kind": "flag",
+     "input": 2,
+     "help": "Write the summary again when there already is one."
+    },
+    {
+     "name": "destination_path",
+     "kind": "text",
+     "input": 10,
+     "help": "Folder to write to. Leave empty to save beside the original file."
+    }
+   ],
+   "tabs": [],
+   "defaults": {
+    "length": "medium",
+    "replace_existing": false
+   }
+  },
+  {
+   "id": "ai.add_chapters",
+   "label": "Add Chapters",
+   "group": "AI",
+   "icon": "fas fa-list-ol",
+   "type": "process",
+   "inputs": 1,
+   "outputs": 2,
+   "outcomes": [
+    "Chapters added",
+    "No text, too short, or has chapters"
+   ],
+   "settings": [
+    {
+     "name": "language",
+     "kind": "text",
+     "input": 1,
+     "help": "For example English or Deutsch. Leave empty for the language of the file."
+    },
+    {
+     "name": "subtitle_language",
+     "kind": "text",
+     "input": 1,
+     "help": "For films and recordings: which subtitles to read, for example en. Leave empty for the first ones."
+    },
+    {
+     "name": "replace_existing",
+     "kind": "flag",
+     "input": 2,
+     "help": "Replace chapters that the file already has."
+    }
+   ],
+   "tabs": [],
+   "defaults": {
+    "replace_existing": false
+   }
+  },
+  {
+   "id": "ai.suggest_name",
+   "label": "Suggest a Name",
+   "group": "AI",
+   "icon": "fas fa-i-cursor",
+   "type": "process",
+   "inputs": 1,
+   "outputs": 2,
+   "outcomes": [
+    "Name found",
+    "No name found"
+   ],
+   "settings": [
+    {
+     "name": "instructions",
+     "kind": "text",
+     "input": 1,
+     "help": "What the name should say, for example: date, sender and subject. Leave empty for the subject, with the date first."
+    },
+    {
+     "name": "language",
+     "kind": "text",
+     "input": 1,
+     "help": "For example English or Deutsch. Leave empty for the language of the file."
+    }
+   ],
+   "tabs": [],
+   "defaults": {}
+  },
+  {
+   "id": "ai.decide",
+   "label": "Ask a Question",
+   "group": "AI",
+   "icon": "fas fa-question-circle",
+   "type": "logic",
+   "inputs": 1,
+   "outputs": 2,
+   "outcomes": [
+    "Yes",
+    "No"
+   ],
+   "settings": [
+    {
+     "name": "question",
+     "kind": "text",
+     "input": 1,
+     "help": "A question about the file that can be answered with yes or no, for example: Is this an invoice?",
+     "checks": [
+      {
+       "type": "required"
+      }
+     ]
+    }
+   ],
+   "tabs": [],
+   "defaults": {}
+  },
+  {
+   "id": "ai.read_aloud",
+   "label": "Read Aloud",
+   "group": "AI",
+   "icon": "fas fa-headphones",
+   "type": "process",
+   "inputs": 1,
+   "outputs": 2,
+   "outcomes": [
+    "Recording saved",
+    "No text, or already there"
+   ],
+   "settings": [
+    {
+     "name": "voice",
+     "kind": "text",
+     "input": 3,
+     "help": "Recognizing the language works for the languages listed here.",
+     "options": [
+      {
+       "label": "By the language of the text",
+       "value": "auto"
+      },
+      {
+       "label": "English (US)",
+       "value": "en-US"
+      },
+      {
+       "label": "English (UK)",
+       "value": "en-GB"
+      },
+      {
+       "label": "German",
+       "value": "de"
+      },
+      {
+       "label": "Spanish",
+       "value": "es"
+      },
+      {
+       "label": "French",
+       "value": "fr"
+      },
+      {
+       "label": "Italian",
+       "value": "it"
+      },
+      {
+       "label": "Dutch",
+       "value": "nl"
+      },
+      {
+       "label": "Polish",
+       "value": "pl"
+      },
+      {
+       "label": "Portuguese (Brazil)",
+       "value": "pt-BR"
+      }
+     ]
+    },
+    {
+     "name": "speed",
+     "kind": "decimal",
+     "input": 7,
+     "help": "1 is the normal speed.",
+     "checks": [
+      {
+       "type": "range",
+       "min": 0.5,
+       "max": 2
+      }
+     ]
+    },
+    {
+     "name": "format",
+     "kind": "text",
+     "input": 3,
+     "help": "M4B audiobooks keep the chapters of a book.",
+     "options": [
+      {
+       "label": "M4B audiobook",
+       "value": "m4b"
+      },
+      {
+       "label": "MP3",
+       "value": "mp3"
+      },
+      {
+       "label": "Opus, the smallest",
+       "value": "opus"
+      }
+     ]
+    },
+    {
+     "name": "replace_existing",
+     "kind": "flag",
+     "input": 2,
+     "help": "Record again when there already is a recording."
+    },
+    {
+     "name": "destination_path",
+     "kind": "text",
+     "input": 10,
+     "help": "Folder to write to. Leave empty to save beside the original file."
+    }
+   ],
+   "tabs": [],
+   "defaults": {
+    "voice": "auto",
+    "speed": 1,
+    "format": "m4b",
+    "replace_existing": false
+   }
+  },
+  {
+   "id": "ai.separate_voices",
+   "label": "Separate Voices and Music",
+   "group": "AI",
+   "icon": "fas fa-microphone-alt",
+   "type": "process",
+   "inputs": 1,
+   "outputs": 2,
+   "outcomes": [
+    "Saved",
+    "No sound, or already there"
+   ],
+   "settings": [
+    {
+     "name": "keep",
+     "kind": "text",
+     "input": 3,
+     "help": "What to save.",
+     "options": [
+      {
+       "label": "Voices and music, as two files",
+       "value": "both"
+      },
+      {
+       "label": "Only the voices",
+       "value": "voices"
+      },
+      {
+       "label": "Only the music, for karaoke",
+       "value": "music"
+      }
+     ]
+    },
+    {
+     "name": "format",
+     "kind": "text",
+     "input": 3,
+     "help": "The kind of file to save.",
+     "options": [
+      {
+       "label": "FLAC",
+       "value": "flac"
+      },
+      {
+       "label": "MP3",
+       "value": "mp3"
+      },
+      {
+       "label": "WAV",
+       "value": "wav"
+      }
+     ]
+    },
+    {
+     "name": "replace_existing",
+     "kind": "flag",
+     "input": 2,
+     "help": "Save again when the files are already there."
+    },
+    {
+     "name": "destination_path",
+     "kind": "text",
+     "input": 10,
+     "help": "Folder to write to. Leave empty to save beside the original file."
+    }
+   ],
+   "tabs": [],
+   "defaults": {
+    "keep": "both",
+    "format": "flac",
+    "replace_existing": false
+   }
+  },
+  {
+   "id": "ai.enlarge",
+   "label": "Enlarge with AI",
+   "group": "AI",
+   "icon": "fas fa-expand-arrows-alt",
+   "type": "process",
+   "inputs": 1,
+   "outputs": 2,
+   "outcomes": [
+    "Enlarged",
+    "Already large enough"
+   ],
+   "settings": [
+    {
+     "name": "size",
+     "kind": "text",
+     "input": 3,
+     "help": "How large the picture gets. A height such as 1080p leaves larger pictures alone.",
+     "options": [
+      {
+       "label": "Twice as large",
+       "value": "2x"
+      },
+      {
+       "label": "Four times as large",
+       "value": "4x"
+      },
+      {
+       "label": "1080p",
+       "value": "1080p"
+      },
+      {
+       "label": "1440p",
+       "value": "1440p"
+      },
+      {
+       "label": "2160p (4K)",
+       "value": "2160p"
+      }
+     ]
+    },
+    {
+     "name": "style",
+     "kind": "text",
+     "input": 3,
+     "help": "The photo and drawing styles are far slower: use them for single pictures.",
+     "options": [
+      {
+       "label": "Automatic",
+       "value": "auto"
+      },
+      {
+       "label": "Fast, for films",
+       "value": "fast"
+      },
+      {
+       "label": "Photos",
+       "value": "photo"
+      },
+      {
+       "label": "Drawings and anime",
+       "value": "drawing"
+      }
+     ]
+    },
+    {
+     "name": "video_codec",
+     "kind": "text",
+     "input": 3,
+     "help": "For films only.",
+     "options": [
+      {
+       "label": "HEVC (H.265)",
+       "value": "hevc"
+      },
+      {
+       "label": "H.264, plays everywhere",
+       "value": "h264"
+      }
+     ]
+    },
+    {
+     "name": "quality",
+     "kind": "integer",
+     "input": 6,
+     "help": "For films only. Lower is better and larger. 20 is a good start.",
+     "checks": [
+      {
+       "type": "range",
+       "min": 0,
+       "max": 40
+      }
+     ]
+    }
+   ],
+   "tabs": [],
+   "defaults": {
+    "size": "2x",
+    "style": "auto",
+    "video_codec": "hevc",
+    "quality": 20
+   }
+  },
+  {
    "id": "plex.analyze",
    "label": "Plex: Analyze",
    "group": "Media Servers",
@@ -20602,6 +21057,13 @@
   "path.template": "Build Path",
   "pdf.contains_text": "PDF Contains Text",
   "pdf.matches_text": "PDF Text Pattern",
+  "ai.summarize": "Summarize",
+  "ai.add_chapters": "Add Chapters",
+  "ai.suggest_name": "Suggest a Name",
+  "ai.decide": "Ask a Question",
+  "ai.read_aloud": "Read Aloud",
+  "ai.separate_voices": "Separate Voices and Music",
+  "ai.enlarge": "Enlarge with AI",
   "pdf.make_searchable": "Make PDF Searchable",
   "pdf.merge": "Merge Into PDF",
   "pdf.split": "Split PDF",

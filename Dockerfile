@@ -78,7 +78,7 @@ FROM mwader/static-ffmpeg:7.1@sha256:a8090df5f5608daef387e1b2e93b98aaacb4d92153a
 FROM python:3.13-slim-bookworm
 
 RUN apt-get update && apt-get install -y --no-install-recommends \
-    bash bzip2 calibre ca-certificates curl ffmpeg file imagemagick libarchive13 libarchive-tools libcurl4 libebur128-1 libfmt9 libgif7 \
+    bash bzip2 calibre ca-certificates curl ffmpeg file imagemagick libarchive13 libarchive-tools libcurl4 libebur128-1 libespeak-ng1 libfmt9 libgif7 \
     libicu72 libimage-exiftool-perl libinih1 libjpeg-turbo-progs libjpeg62-turbo libmagic1 libopenjp2-7 libpng16-16 libpq5 libssl3 libtiff6 libwebp7 \
     libwebpdemux2 libwebpmux3 \
     libjxl-tools libstdc++6 libtag1v5 mkvtoolnix nodejs par2 poppler-utils unzip xz-utils zip \
@@ -113,9 +113,9 @@ RUN ln -s /usr/share/dotnet/dotnet /usr/local/bin/dotnet \
     && dotnet --list-runtimes
 
 WORKDIR /app
-COPY requirements-oidc.txt requirements-docker-mods.txt requirements-draftboard.txt requirements-library-events.txt requirements-pdf.txt requirements-photos.txt requirements-sign-in.txt requirements-storage.txt requirements-voice.txt requirements-workshop-postgres.txt requirements-archive-compat.txt requirements-ldap.txt ./
+COPY requirements-oidc.txt requirements-docker-mods.txt requirements-draftboard.txt requirements-library-events.txt requirements-pdf.txt requirements-photos.txt requirements-pictures.txt requirements-sign-in.txt requirements-storage.txt requirements-voice.txt requirements-workshop-postgres.txt requirements-archive-compat.txt requirements-ldap.txt ./
 RUN pip install --no-cache-dir -r requirements-oidc.txt -r requirements-docker-mods.txt -r requirements-draftboard.txt \
-    -r requirements-library-events.txt -r requirements-pdf.txt -r requirements-photos.txt -r requirements-sign-in.txt -r requirements-storage.txt -r requirements-voice.txt -r requirements-workshop-postgres.txt -r requirements-archive-compat.txt -r requirements-ldap.txt ffsubsync==0.5.1 \
+    -r requirements-library-events.txt -r requirements-pdf.txt -r requirements-photos.txt -r requirements-pictures.txt -r requirements-sign-in.txt -r requirements-storage.txt -r requirements-voice.txt -r requirements-workshop-postgres.txt -r requirements-archive-compat.txt -r requirements-ldap.txt ffsubsync==0.5.1 \
     && mkdir -p /app/common
 
 COPY *.py *.html *.css *.js *.mjs *.json ./
