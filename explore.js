@@ -2,10 +2,10 @@
 (() => {
     const {node, button, many, when, size, field, checkbox, part} = window.pageKit
     const texts = {name: 'Name', folder: 'Folder', extension: 'File extension', kind: 'Kind of file', codec: 'Codec', sound: 'Sound of a video', languages: 'Spoken language',
-        subtitles: 'Subtitle language', hdr: 'HDR', camera: 'Camera', artist: 'Artist', album: 'Album', genre: 'Genre', title: 'Title'}
+        subtitles: 'Subtitle language', hdr: 'HDR', camera: 'Camera', artist: 'Artist', album: 'Album', genre: 'Genre', title: 'Title', shows: 'Shows (dog, car, cake)', person: 'Person'}
     const numbers = {size: 'Size in MB', height: 'Height in pixels', width: 'Width in pixels', minutes: 'Length in minutes', bitrate: 'Bit rate in Mbit/s', channels: 'Sound channels',
         year: 'Year', changed: 'Days since it changed', found: 'Days since it was found'}
-    const examples = {extension: 'mkv', kind: 'video, audio, image, document', codec: 'h264', sound: 'truehd', languages: 'eng', subtitles: 'ger', hdr: 'HDR, Dolby Vision, no'}
+    const examples = {extension: 'mkv', kind: 'video, audio, image, document', codec: 'h264', sound: 'truehd', languages: 'eng', subtitles: 'ger', hdr: 'HDR, Dolby Vision, no', shows: 'dog', person: 'A name you gave'}
     const orders = {name: 'By name', largest: 'Largest first', smallest: 'Smallest first', newest: 'Changed last first', oldest: 'Changed first first', found: 'Found last first'}
     let state = null, built = null, loading = false, readAt = 0, flows = [], shown = null, viewed = {library: null, folder: ''}
     const picked = new Set()
@@ -72,7 +72,7 @@
     const facts = file => {
         const about = file.facts
         return [file.libraryName, size(file.bytes), about.width && about.width + ' × ' + about.height, about.codec, about.hdr && about.hdr !== 'no' && about.hdr,
-            about.seconds && (about.seconds >= 90 ? many(Math.round(about.seconds / 60), 'minute') : many(Math.round(about.seconds), 'second')), about.artist, about.camera, about.taken, when(file.modified)].filter(Boolean).join(' · ')
+            about.seconds && (about.seconds >= 90 ? many(Math.round(about.seconds / 60), 'minute') : many(Math.round(about.seconds), 'second')), about.artist, about.camera, about.taken, file.people?.length && 'with ' + file.people.join(', '), file.shows?.length && 'shows ' + file.shows.join(', '), when(file.modified)].filter(Boolean).join(' · ')
     }
     function excerpt(text) {
         const line = node('small', 'explore-excerpt')
@@ -193,6 +193,27 @@
         count()
     }
 
+    // ----- who is on the pictures
+    function drawPeople(answer) {
+        built.people.section.hidden = !state.settings.faces
+        built.people.count.textContent = answer.people.length ? answer.people.length.toLocaleString() : ''
+        built.people.list.replaceChildren(...(answer.people.length ? answer.people.map(person => {
+            const faces = node('div', 'explore-faces', ...person.faces.map(face => Object.assign(node('img'), {loading: 'lazy', alt: '', src: '/explore/face/' + face})))
+            const show = button('Show the files', () => {
+                fill({text: '', libraries: [], order: 'name', conditions: [{field: 'person', how: 'is', value: person.name}]})
+                void run(show, async () => { await find(); built.text.scrollIntoView({block: 'center'}) })
+            })
+            const forget = button('Remove the name', () => { if (confirm('Remove the name ' + person.name + '? The pictures stay.')) void run(forget, async () => drawPeople(await ask({action: 'forget-person', name: person.name}))) })
+            return node('div', 'item', faces, node('strong', '', person.name || 'Without a name'), node('small', '', many(person.files, 'file')),
+                node('div', 'explore-actions', button(person.name ? 'Change the name' : 'Give a name', () => {
+                    const name = node('input')
+                    Object.assign(name, {required: true, maxLength: 80, value: person.name || ''})
+                    window.pageKit.edit(person.name ? 'Change the name' : 'Who is this?', async () => drawPeople(await ask({action: 'name-person', id: person.id, name: name.value})), faces.cloneNode(true), field('Name', name),
+                        node('small', '', 'With a name that is in the list already, these faces are added to that person.'))
+                }), ...(person.name ? [show, forget] : [])))
+        }) : [node('small', '', state.finished ? 'Nobody was found on more than one file.' : 'The index is not finished yet.')]))
+    }
+
     function build() {
         const status = node('p', 'guard-status'), error = node('p', 'guard-error')
         status.setAttribute('role', 'status')
@@ -227,21 +248,27 @@
         }) })
         const similar = part('Looks alike', 'Pictures and videos that show the same, even in another size, format or quality. Compare them yourself before you remove one. One file of each group stays.', remove)
 
+        const people = part('People', 'Faces that look like the same person. Give them a name to search for it. People who look alike can be mixed up.')
+        people.section.hidden = true
+
         const now = button('Look now', () => void run(now, () => refresh({action: 'look'}))), save = node('button', 'hot', 'Save')
         const chosen = node('fieldset', '', node('legend', '', 'Libraries to go through')), words = checkbox('Read what is written in documents, books and subtitles'), looks = checkbox('Compare what pictures and videos look like')
-        const options = node('form', '', chosen, words.label, looks.label, save)
+        const things = checkbox('Recognize things in pictures and videos, such as dogs, cars and cakes'), faces = checkbox('Recognize people by their faces')
+        const about = node('small', '', 'Both work on this computer, with models of 35 and 38 MB that are downloaded once. Turning faces off deletes the faces and the names you gave.')
+        const options = node('form', '', chosen, words.label, looks.label, things.label, faces.label, about, save)
         options.oninput = () => { options.dataset.touched = 'yes' }
         options.onsubmit = event => {
             event.preventDefault()
+            if (state.settings.faces && !faces.input.checked && !confirm('Delete all faces and the names you gave?')) return
             void run(save, async () => {
                 delete options.dataset.touched
-                await refresh({action: 'configure', libraries: [...chosen.querySelectorAll('input:checked')].map(box => Number(box.value)), texts: words.input.checked, alike: looks.input.checked})
+                await refresh({action: 'configure', libraries: [...chosen.querySelectorAll('input:checked')].map(box => Number(box.value)), texts: words.input.checked, alike: looks.input.checked, things: things.input.checked, faces: faces.input.checked})
             })
         }
         const settings = part('Index', 'Noctiflux goes through these libraries four times a day, at the lowest priority, and never changes a file.', now)
         settings.list.before(options)
-        document.getElementById('explore').append(status, error, finding.section, links.section, there.section, similar.section, settings.section)
-        return {status, error, text, where, order, conditions, results, after, saved, links, of, numbers, alike: similar, remove, chosen, words: words.input, looks: looks.input, options, settings, now}
+        document.getElementById('explore').append(status, error, finding.section, links.section, there.section, people.section, similar.section, settings.section)
+        return {status, error, text, where, order, conditions, results, after, saved, links, of, numbers, alike: similar, people, things: things.input, faces: faces.input, remove, chosen, words: words.input, looks: looks.input, options, settings, now}
     }
 
     function draw() {
@@ -255,6 +282,8 @@
             }), ...(state.libraries.length ? [] : [node('small', '', 'No libraries yet.')]))
             built.words.checked = settings.texts
             built.looks.checked = settings.alike
+            built.things.checked = settings.things
+            built.faces.checked = settings.faces
         }
         redraw(built.settings.list, [state.now, state.problem, state.finished, state.files, state.waiting], () => [
             ...(state.now ? [node('p', 'guard-now', state.now)] : []), ...(state.problem ? [node('p', 'guard-error', state.problem)] : []),
@@ -288,6 +317,7 @@
                 await look()
                 alike = await ask({action: 'alike'})
                 drawAlike()
+                drawPeople(state.settings.faces ? await ask({action: 'people'}) : {people: []})
             }
             if (built.failed) built.error.textContent = built.failed = ''
         } catch (failure) { if (built) built.error.textContent = built.failed = failure.message; drawn = null }

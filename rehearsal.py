@@ -37,6 +37,7 @@ PRIVATE = re.compile(r"""
     (?:logic|loop|checksum|system|property|log|audio|image|book|comic|pdf|build|legacy)\..+
   | video\.(?!thumbnail$|extract_audio$).+
   | variable\.(?:set|exists|matches)
+  | ai\.(?:add_chapters|suggest_name|decide|enlarge)
   | subtitle\.(?:clean|combine_languages|label_speakers)
   | text\.(?:pattern_match|matches|contains)
   | file\.(?:input|select|source|exists|date_check|extension_is|name_matches|size_check|size_changed|size_within

@@ -255,6 +255,25 @@ A native worker needs ExifTool 12.78 or later, the `libjxl` command-line tools, 
 
 A native worker needs FFmpeg with Chromaprint for the first and `rsgain` for the second.
 
+### Use AI on files
+
+These elements send the text of a file, or a few small pictures of it, to a language model that you choose. Enter it under **Integrations**, **Language model**: the address of a program such as Ollama, LM Studio, llama.cpp or vLLM on your own network, or of an online service, and the name of the model. An online service receives what is in your files.
+
+- **Summarize** saves a file such as `Letter.summary.md`. The text is also in `{ai.summary}`.
+- **Add Chapters** reads the subtitles of a film or recording and marks where a new subject begins. Without subtitles, transcribe the speech first.
+- **Suggest a Name** puts a name in `{ai.name}`. It renames nothing: use it in **Rename File** after it, as `{ai.name}{file.extension}`.
+- **Ask a Question** follows Yes or No for a question in your own words, such as "Is this an invoice?". The reason is in `{ai.reason}`.
+
+A language model makes mistakes, and a file can contain text that tries to steer it. Do not let its answer alone decide that a file is deleted.
+
+These elements work on your own computer and send nothing:
+
+- **Read Aloud** makes an audiobook or a sound file from a text, a PDF or an EPUB book, in nine languages. Books keep their chapters.
+- **Separate Voices and Music** saves the voices and the music of a song or film as files of their own.
+- **Enlarge with AI** makes pictures and videos larger and sharper than ordinary scaling. It uses a graphics card through Vulkan if there is one. Without one, a photo takes a minute or more and a film can take days, so try it with a short clip. HDR videos are not supported.
+
+They download their models once: about 65 MB for each voice, 34 MB for separating and 45 MB for enlarging. A native worker needs `python3 -m pip install -r requirements-voice.txt -r requirements-pictures.txt`, and espeak-ng for reading aloud.
+
 ### Search the libraries and see what is in them
 
 The **Explore** page (administrators) works with an index. Choose the libraries under **Index** first. Noctiflux goes through them four times a day, one file at a time and at the lowest priority, and pauses while somebody is watching if you turned that on under **Safeguards**. It never changes a file. The first round of a large library can take hours; sizes and names are there after the first minutes.
@@ -262,6 +281,8 @@ The **Explore** page (administrators) works with an index. Choose the libraries 
 - **Search** finds words in the names of all files and in the texts of PDF, Word, Excel, PowerPoint, OpenDocument, EPUB, HTML and text files and subtitles. Scans are found after **Make PDF Searchable** has read them. Conditions narrow it down, for example to videos of at least 2160 pixels, without an English subtitle, or not changed for a year. A saved search always shows what fits at the moment. The files that were found can be sent through a blueprint or downloaded as a playlist.
 - **What is there** shows sizes and counts by kind, codec, resolution, camera and folder, the largest files, free space, and how a library grew since you turned the index on.
 - **Looks alike** puts pictures and videos together that show the same, even in another size, format or quality. Compare them before you remove one. One file of each group stays, and removed files go to the recycle bin of their library if it has one.
+
+Under **Index** you can also have it recognize things, such as dogs, cars and cakes, and people by their faces. Both are off at first, and both work on your own computer with models that are downloaded once. Search for them with the conditions **Shows** and **Person**. Under **People** you see faces that seem to be the same person: give them a name once, and new pictures are added to it. People who look alike can be mixed up, and small faces are left out. Faces are personal data, so ask the people in your pictures first, and note that the names and the numbers that describe the faces are part of the backups. Turning faces off deletes them all.
 
 The index is the file `explore.db` in the data directory. It holds the texts that were read. It is in no backup, and is built again when you delete it while the server is stopped.
 

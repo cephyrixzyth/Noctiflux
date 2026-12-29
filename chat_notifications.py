@@ -24,6 +24,7 @@ HINTS = {
     "Apprise": "Enter the address of your Apprise API server and the path of its notify endpoint, for example notify/home.",
     "Discord": "In the channel's settings choose Integrations, Webhooks, New Webhook and copy its URL. It ends with /webhooks/ID/TOKEN: enter both parts here.",
     "Gotify": "In Gotify choose Apps, Create Application, and copy its token. Enter the address of your Gotify server beside it.",
+    "Language model": "Works with every program and service that offers the OpenAI chat protocol, such as Ollama (http://ADDRESS:11434), LM Studio, llama.cpp, vLLM, OpenRouter or OpenAI. Enter its address, the name of the model as it is listed there, and a key if it wants one. The text of the files, or small pictures of them, is sent to that address: choose a program on your own network to keep them at home. Pictures need a model that can look at pictures.",
     "Matrix": "Create an account for Noctiflux and invite it to the room. The room ID is in the room's settings under Advanced and starts with an exclamation mark. The access token is in that account's settings under Help and About. Messages are not encrypted, so choose a room without encryption.",
     "ntfy": "Choose a topic name that nobody can guess, and subscribe to it in the ntfy app. Leave the server empty for ntfy.sh. A token is only needed for protected topics.",
     "Pushbullet": "On pushbullet.com open Settings, Account and choose Create Access Token.",
@@ -37,7 +38,7 @@ HINTS = {
 }
 
 
-TESTABLE = frozenset(HINTS) - {"Trakt", "TheTVDB", "TMDB"}
+TESTABLE = frozenset(HINTS) - {"Trakt", "TheTVDB", "TMDB", "Language model"}
 
 
 def supports(kind, model):

@@ -482,8 +482,9 @@ def needs_script_source(steps):
 # Elements that save a file beside the original unless they are given a folder, and those that look at the files around it.
 # Without a line here a library does not tell the job where its original is, and these elements then fail.
 BESIDE_ORIGINAL = ("subtitle.download", "lyrics.download", "audio.split_tracks", "video.save_clip", "video.save_contact_sheet", "video.save_web_stream",
-                   "video.save_versions", "video.save_comparison", "subtitle.combine_languages", "subtitle.label_speakers", "file.save_repair_data", "pdf.split", "meta.save_trailer", "meta.save_poster")
-WITH_NEIGHBOURS = frozenset(("audio.add_replay_gain", "audio.split_tracks", "video.save_comparison", "video.find_intro", "subtitle.combine_languages", "subtitle.label_speakers", "file.repair"))
+                   "video.save_versions", "video.save_comparison", "subtitle.combine_languages", "subtitle.label_speakers", "file.save_repair_data", "pdf.split", "meta.save_trailer", "meta.save_poster", "ai.summarize", "ai.read_aloud", "ai.separate_voices")
+WITH_NEIGHBOURS = frozenset(("audio.add_replay_gain", "audio.split_tracks", "video.save_comparison", "video.find_intro", "subtitle.combine_languages", "subtitle.label_speakers", "file.repair",
+                             "ai.summarize", "ai.add_chapters", "ai.suggest_name", "ai.decide"))
 
 
 def needs_provenance(steps,include_optional=False):

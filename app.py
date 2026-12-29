@@ -1231,8 +1231,9 @@ class Handler(BaseHTTPRequestHandler):
                     except ValueError as error:
                         return self.reply({"error": str(error)}, code=400)
                     return self.reply(text.encode(), "audio/x-mpegurl; charset=utf-8", headers={**server_backups.NO_STORE, "Content-Disposition": 'attachment; filename="playlist.m3u8"'})
-                number = path.removeprefix("/explore/picture/")
-                raw = explore.picture(con, DATA, int(number)) if number.isascii() and number.isdigit() and len(number) < 16 else None
+                kind, _, number = path.removeprefix("/explore/").partition("/")
+                number = int(number) if kind in ("picture", "face") and number.isascii() and number.isdigit() and len(number) < 16 else None
+                raw = None if number is None else explore.face(DATA, number) if kind == "face" else explore.picture(con, DATA, number)
                 return self.reply(raw, "image/jpeg", headers={"Cache-Control": "private, max-age=3600"}) if raw else self.send_error(404)
             if self.path.startswith("/rehearsal/"):
                 if self.actor[1] != "admin":
