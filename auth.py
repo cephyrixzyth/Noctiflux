@@ -209,7 +209,7 @@ def authorize(handler, con, write=False):
     if not console_permissions.route_allowed(actor[1], handler.path, write):
         handler.send_error(403)
         return False
-    if console_permissions.mask(actor[1]) is None and write and handler.path not in console_permissions.OWN_ACCOUNT and (actor[1]=="viewer" or actor[1]!="admin" and handler.path in ("/report-schedules","/smtp-settings","/api-settings","/docker-mods","/draftboard-settings","/system-maintenance","/backups","/safeguards","/storage","/feeds","/duplicates","/watched","/explore","/discs","/monitoring","/backups/import","/workshop-settings","/media-connections","/settings","/libraries","/drop-settings","/tasks","/repository","/failures","/webhooks","/access-rules","/sign-in-settings","/recovery-emails","/oidc-settings","/directory-settings","/settings-file","/shared-links","/shared-collections")):
+    if console_permissions.mask(actor[1]) is None and write and handler.path not in console_permissions.OWN_ACCOUNT and (actor[1]=="viewer" or actor[1]!="admin" and handler.path in ("/report-schedules","/smtp-settings","/api-settings","/docker-mods","/draftboard-settings","/system-maintenance","/backups","/safeguards","/storage","/feeds","/torrents","/duplicates","/watched","/explore","/discs","/monitoring","/backups/import","/workshop-settings","/media-connections","/settings","/libraries","/drop-settings","/tasks","/repository","/failures","/webhooks","/access-rules","/sign-in-settings","/recovery-emails","/oidc-settings","/directory-settings","/settings-file","/shared-links","/shared-collections")):
         handler.send_error(403)
         return False
     handler.actor = actor

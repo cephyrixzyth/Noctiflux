@@ -58,7 +58,7 @@ def figures(con, data):
     return dict(files=files, saved=view["saved"]["before"] - view["saved"]["after"], processed=view["saved"]["before"],
                 workers=[(worker["name"], STATUS.get(worker["status"], "offline")) for worker in view["agents"]],
                 paused=is_paused(con, now), free=libraries, approvals=guards["waiting"], damaged=guards["damaged"],
-                problems=len(view["backups"]) + len(view["storage"]) + len(view["feeds"]))
+                problems=len(view["backups"]) + len(view["storage"]) + len(view["feeds"]) + len(view["torrents"]))
 
 
 def is_paused(con, now=None):
@@ -99,7 +99,7 @@ def exposition(numbers):
     metric("worker_up", "gauge", "1 while a worker is available.", *(({"worker": name}, value) for name, value in states.items()))
     metric("approvals_waiting", "gauge", "Results that wait for approval.", ({}, numbers["approvals"]))
     metric("damaged_files", "gauge", "Files that the health check could not read.", ({}, numbers["damaged"]))
-    metric("problems", "gauge", "Backups, storage and feeds that need attention.", ({}, numbers["problems"]))
+    metric("problems", "gauge", "Backups, storage, feeds and torrents that need attention.", ({}, numbers["problems"]))
     return "\n".join(lines) + "\n"
 
 

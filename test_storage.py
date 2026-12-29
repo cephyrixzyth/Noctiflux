@@ -16,6 +16,7 @@ import app
 import arrivals
 import duplicates
 import feeds
+import torrents
 import monitoring
 import native_storage
 import plugin_settings
@@ -262,7 +263,7 @@ class StorageTests(unittest.TestCase):
 
     def test_an_older_external_database_gets_the_tables(self):
         with self.db as con:
-            for table, _ in storage.STORAGE_SCHEMAS + feeds.STORAGE_SCHEMAS + duplicates.STORAGE_SCHEMAS + monitoring.STORAGE_SCHEMAS:
+            for table, _ in storage.STORAGE_SCHEMAS + feeds.STORAGE_SCHEMAS + torrents.STORAGE_SCHEMAS + duplicates.STORAGE_SCHEMAS + monitoring.STORAGE_SCHEMAS:
                 con.execute(f"DROP TABLE {table}")
             manifest = {"schema": [list(row) for row in con.execute(
                 "SELECT type,name,tbl_name,sql FROM sqlite_schema WHERE sql IS NOT NULL AND name NOT LIKE 'sqlite_%'")]}
@@ -271,7 +272,7 @@ class StorageTests(unittest.TestCase):
             created = []
             server_database.migrate_runtime_storage(con, manifest, lambda _, table, schema, definition: (
                 created.append(table), con.execute(schema)), drop_default_index=lambda: None)
-            self.assertEqual(created, [table for table, _ in storage.STORAGE_SCHEMAS + feeds.STORAGE_SCHEMAS + duplicates.STORAGE_SCHEMAS + monitoring.STORAGE_SCHEMAS])
+            self.assertEqual(created, [table for table, _ in storage.STORAGE_SCHEMAS + feeds.STORAGE_SCHEMAS + torrents.STORAGE_SCHEMAS + duplicates.STORAGE_SCHEMAS + monitoring.STORAGE_SCHEMAS])
 
 
 if __name__ == "__main__":

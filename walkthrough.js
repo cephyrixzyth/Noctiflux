@@ -68,6 +68,8 @@
                 text: 'Search in names and texts, see what fills your disks, and find pictures and videos that look alike. Choose the libraries to go through first.'},
             {page: 'feeds', needs: me.admin, title: 'Feeds', target: () => [byId('feeds')],
                 text: 'Follow a podcast, a channel or a playlist. New items are downloaded to a folder, where a library can pick them up.'},
+            {page: 'torrents', needs: me.admin, title: 'Torrents', target: () => [byId('torrents')],
+                text: 'Download torrents to a folder, where a library can pick them up. It is off until you turn it on under Torrent settings.'},
             {page: 'storage', needs: me.admin, title: 'Storage', target: () => [byId('storage')],
                 text: 'Connect S3, SFTP, FTP, WebDAV, Dropbox, Google Drive or a mailbox. Files can be fetched from there for a library, and a blueprint can send results back.'},
             {page: 'webhooks', needs: me.may('Webhooks', me.admin), title: 'Webhooks', target: () => [byId('webhooks')],
