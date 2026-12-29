@@ -57,6 +57,7 @@ import report_schedules
 import backup
 import backup_copies
 import server_backups
+import job_retries
 import recycle_bin
 import rehearsal
 import processing_guards
@@ -192,6 +193,7 @@ def setup():
         feeds.setup(con)
         duplicates.setup(con)
         monitoring.setup(con)
+        job_retries.setup(con)
         backup_copies.setup(con)
         server_upgrade_backup.setup(con)
         workshop_settings.setup(con)
@@ -354,8 +356,11 @@ def record_abandoned_job(slot, key, error):
         with closing(db()) as con, con:
             con.execute("BEGIN IMMEDIATE")
             reason = f"The runner stopped unexpectedly: {error}"[:1000]
-            if con.execute("UPDATE jobs SET status='Failed',stage=? WHERE id=? AND status='Running'",
-                           (reason, key)).rowcount:
+            running = con.execute("SELECT 1 FROM jobs WHERE id=? AND status='Running'", (key,)).fetchone()
+            if running:
+                again = job_retries.postpone(con, key, reason)
+                status, reason = ("Queued", again) if again else ("Failed", reason)
+                con.execute("UPDATE jobs SET status=?,stage=? WHERE id=?", (status, reason, key))
                 event(con, key, reason)
             elif con.execute("UPDATE jobs SET status='Cancelled',stage='' WHERE id=? AND status='Stopping'",
                              (key,)).rowcount:
@@ -740,6 +745,8 @@ def process_jobs(slot, runs):
                             missing_result = restored_original_report(con, DATA, key, *outcome.missing_original)
                 except (OSError,ValueError) as exc:
                     status,stage="Failed",str(exc)
+            if status == "Failed" and not expired and (again := job_retries.postpone(con, key, stage)):
+                status, stage, name = "Queued", again, ""
             if status == "Failed" and native_failure:
                 con.execute("UPDATE jobs SET stage=? WHERE id=?", (native_failure.element,key))
             con.execute("UPDATE jobs SET status=?, stage=?, result=? WHERE id=?", (status, stage, name, key))

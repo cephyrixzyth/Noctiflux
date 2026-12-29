@@ -152,6 +152,8 @@
             fields[name].checked = library[name] ?? false;
         }
         fields.recycle_days.value = library.recycle_days ?? 0;
+        fields.retries.value = library.retries ?? 0;
+        fields.retry_minutes.value = library.retry_minutes ?? 5;
         fields.ask_first.checked = library.ask_first ?? false;
         fields.file_access_interval.value = library.file_access_interval ?? (library.id ? '' : 0);
         fields.file_type.value = library.file_type ?? (library.extensions?.length ? 'custom' : 'any');
@@ -315,6 +317,8 @@
             </details><details><summary>Scan settings</summary>
             <label>Queue priority (higher runs first)<input name="priority" type="number" min="-2147483648" max="2147483647" value="0" required></label>
             <label>Hold minutes<input name="hold_minutes" type="number" min="0" max="2147483647" value="0" required></label>
+            <label>New attempts after a failure (0 to leave the file as failed)<input name="retries" type="number" min="0" max="10" value="0" required></label>
+            <label>Minutes before the first new attempt. Every next one waits twice as long, up to a day<input name="retry_minutes" type="number" min="1" max="1440" value="5" required></label>
             <label>Max runners (0 for unlimited)<input name="max_runners" type="number" min="0" max="2147483647" value="0" required></label>
             <label><span id="lib-processing-order-label">Processing order</span><select name="processing_order" aria-labelledby="lib-processing-order-label">
                 <option value="0">As found</option><option value="1">Random</option>
@@ -372,7 +376,7 @@
             const payload = Object.fromEntries(new FormData(form));
             if (form.dataset.id) payload.id = Number(form.dataset.id);
             if (payload.flow && !payload.flow.startsWith('failure:')) payload.flow = Number(payload.flow);
-            for (const name of ['interval','settle','min_size','max_size','priority','hold_minutes','max_runners','processing_order','recycle_days']) { if(name in payload) payload[name] = Number(payload[name]); }
+            for (const name of ['interval','settle','min_size','max_size','priority','hold_minutes','max_runners','processing_order','recycle_days','retries','retry_minutes']) { if(name in payload) payload[name] = Number(payload[name]); }
             if (payload.file_access_interval === '') delete payload.file_access_interval;
             else payload.file_access_interval = Number(payload.file_access_interval);
             for (const name of ['enabled','recursive','exclude_hidden','preserve_path','disable_filesystem_events','ignore_file_size_changes','downloads_directory','skip_file_access_tests','ask_first']) payload[name] = form.elements[name].checked;

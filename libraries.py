@@ -31,6 +31,7 @@ import library_inputs
 import library_events
 import draftboard_extras
 import path_filters
+import job_retries
 import recycle_bin
 import rehearsal
 import server_formulas
@@ -776,6 +777,7 @@ def create(con, obj, *, activate_dispatch=None, retain_disabling_scan=False):
     options.update(policy)
     options[recycle_bin.OPTION] = recycle_bin.days(obj.get(recycle_bin.OPTION, stored.get(recycle_bin.OPTION, 0)))
     options[rehearsal.OPTION] = rehearsal.check_option(obj, stored, options)
+    options.update(job_retries.options(obj, stored))
     options["preserve_path"] = bool(obj.get("preserve_path", True))
     options["collision"] = obj.get("collision", "skip")
     if options["collision"] not in ("skip", "unique"):

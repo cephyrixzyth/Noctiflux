@@ -27,6 +27,7 @@ import native_email
 import file_properties
 import audio_source
 import job_events
+import job_retries
 import drop_retention
 import failure_flows
 import source_recovery
@@ -997,6 +998,9 @@ def handle(handler, con, data, claim_query):
                 status,stage = "Failed",str(exc)
                 if isinstance(exc, library_output.LibraryCleanupFailure):
                     cleanup_failure_size = exc.final_size
+        if (status == "Failed" and not expired and not queue_controls.stopped(con, key)
+                and (again := job_retries.postpone(con, key, stage))):
+            name, status, stage = "", "Queued", again
         explicit_failure = None
         denied_copy = None
         command_failure = None
