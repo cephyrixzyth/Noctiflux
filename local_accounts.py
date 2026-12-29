@@ -25,6 +25,8 @@ def list_accounts(con):
             entry["permissionMask"] = selected
         if issuer:
             entry["oidc"] = {"issuer": issuer, "subject": subject}
+        if con.execute("SELECT 1 FROM directory_accounts WHERE name=?", (name,)).fetchone():
+            entry["directory"] = True
         if two_step.active(con, name):
             entry["twoStep"] = True
         if held := passkeys.listing(con, name):
@@ -77,6 +79,7 @@ def remove_account(con, name, actor, ip):
     con.execute("DELETE FROM oidc_links WHERE user=?", (name,))
     con.execute("DELETE FROM forms_recovery_emails WHERE user=?", (name,))
     con.execute("DELETE FROM users WHERE name=?", (name,))
+    con.execute("DELETE FROM directory_accounts WHERE name=?", (name,))
     walkthrough.forget(con, name)
     console_preferences.forget(con, name)
     two_step.forget(con, name)
@@ -144,6 +147,8 @@ def save_account(con, data, actor, ip):
             con.execute("UPDATE users SET name=? WHERE name=?", (name, original))
             con.execute("UPDATE forms_recovery_emails SET user=? WHERE user=?", (name, original))
             con.execute("UPDATE oidc_links SET user=? WHERE user=?", (name, original))
+            if con.execute("SELECT 1 FROM directory_accounts WHERE name=?", (original,)).fetchone():
+                raise ValueError("This account comes from the LDAP directory and keeps the name it has there")
             walkthrough.rename(con, original, name)
             console_preferences.rename(con, original, name)
             two_step.rename(con, original, name)

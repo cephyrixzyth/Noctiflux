@@ -11,6 +11,7 @@ import console_preferences
 import desk_claim
 import desk_gate
 import desk_visits
+import directory_sign_in
 import walkthrough
 import forms_security
 import oidc_login
@@ -148,6 +149,7 @@ def setup(con):
     """)
     oidc_login.setup(con)
     two_step.setup(con)
+    directory_sign_in.setup(con)
     console_sessions.retire_with(con, "sessions")
     desk_visits.setup(con)
     walkthrough.setup(con)
@@ -207,7 +209,7 @@ def authorize(handler, con, write=False):
     if not console_permissions.route_allowed(actor[1], handler.path, write):
         handler.send_error(403)
         return False
-    if console_permissions.mask(actor[1]) is None and write and handler.path not in console_permissions.OWN_ACCOUNT and (actor[1]=="viewer" or actor[1]!="admin" and handler.path in ("/report-schedules","/smtp-settings","/api-settings","/docker-mods","/draftboard-settings","/system-maintenance","/backups","/safeguards","/storage","/feeds","/duplicates","/watched","/explore","/monitoring","/backups/import","/workshop-settings","/media-connections","/settings","/libraries","/drop-settings","/tasks","/repository","/failures","/webhooks","/access-rules","/sign-in-settings","/recovery-emails","/oidc-settings")):
+    if console_permissions.mask(actor[1]) is None and write and handler.path not in console_permissions.OWN_ACCOUNT and (actor[1]=="viewer" or actor[1]!="admin" and handler.path in ("/report-schedules","/smtp-settings","/api-settings","/docker-mods","/draftboard-settings","/system-maintenance","/backups","/safeguards","/storage","/feeds","/duplicates","/watched","/explore","/monitoring","/backups/import","/workshop-settings","/media-connections","/settings","/libraries","/drop-settings","/tasks","/repository","/failures","/webhooks","/access-rules","/sign-in-settings","/recovery-emails","/oidc-settings","/directory-settings","/settings-file","/shared-links")):
         handler.send_error(403)
         return False
     handler.actor = actor
@@ -386,8 +388,24 @@ def login(handler, con, *, location="/", observe=None):
 
     if wait := max(forms_security.retry_after(key), forms_security.retry_after(origin)):
         return reject(wait)
-    verified = password_matches(password, row)
-    if row is not None:
+    if directory_sign_in.asks(con, name):
+        found = directory_sign_in.verify(con, name, password)
+        if found:
+            if not con.in_transaction:
+                con.execute("BEGIN IMMEDIATE")
+            found = directory_sign_in.admit(con, found)
+        verified = bool(found)
+        if verified:
+            name = found
+            row = credentials(con, name)
+        else:
+            con.rollback()
+            row = None if directory_sign_in.belongs(con, name) is None else row
+    elif row is not None and directory_sign_in.belongs(con, name):
+        verified = False  # The directory is off, and there is no other password for this account.
+    else:
+        verified = password_matches(password, row)
+    if row is not None and not directory_sign_in.belongs(con, name):
         if not con.in_transaction:
             con.execute("BEGIN IMMEDIATE")
         current = credentials(con, name)

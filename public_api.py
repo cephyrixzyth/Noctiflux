@@ -390,7 +390,7 @@ def help_page(handler):
     from docker_mod_api import ROUTES as DOCKER_MOD_ROUTES
     from public_workflows import BLUEPRINT_ROUTES
     from library_api import ROUTES as LIBRARY_ROUTES
-    endpoints = ["GET /api/status", "GET /api/draftboard", *BLUEPRINT_ROUTES, *LIBRARY_ROUTES, *FILE_ROUTES, *AGENT_ROUTES, *RESOURCE_ROUTES, *TASK_ROUTES, *SCRIPT_ROUTES, *STATISTIC_ROUTES, *METADATA_ROUTES, *DROP_USER_ROUTES, *SYSTEM_ROUTES, *DOCKER_MOD_ROUTES]
+    endpoints = ["GET /api/status", "GET /api/draftboard", "POST /api/explore", *BLUEPRINT_ROUTES, *LIBRARY_ROUTES, *FILE_ROUTES, *AGENT_ROUTES, *RESOURCE_ROUTES, *TASK_ROUTES, *SCRIPT_ROUTES, *STATISTIC_ROUTES, *METADATA_ROUTES, *DROP_USER_ROUTES, *SYSTEM_ROUTES, *DOCKER_MOD_ROUTES]
     endpoints.extend(collection_routes())
     if "application/json" in handler.headers.get("Accept", ""):
         return handler.reply({"endpoints": endpoints, "authentication": "HMAC-SHA256"})
@@ -486,12 +486,25 @@ def serve(handler, con, *, data=None, wake=None, refresh_runners=None, sync_mods
         return handler.reply({"error": "API settings changed"}, code=401)
     if handler.command == "HEAD":
         return handler.reply(b"", kind=None, code=404)
+    return dispatch(handler, con, path, body, data=data, wake=wake, refresh_runners=refresh_runners, sync_mods=sync_mods, db=db)
+
+
+def dispatch(handler, con, path, body, *, data=None, wake=None, refresh_runners=None, sync_mods=None, db=None):
+    """Answer a request that is already known to be allowed."""
     if handler.command == "GET" and path == "/api/status":
         return handler.reply(status(con, data))
     if handler.command == "GET" and path == "/api/draftboard":
         import draftboard
         return handler.reply(draftboard.settings(con),headers=draftboard.NO_STORE)
     kind, _, suffix = path.removeprefix("/api/").partition("/")
+    if kind == "explore":
+        import explore
+        if handler.command != "POST" or suffix:
+            return handler.reply({"error": "Unknown endpoint"}, code=404)
+        try:
+            return handler.reply(explore.find(con, data, json.loads(body) if body else {}))
+        except ValueError as error:
+            return handler.reply({"error": str(error)}, code=400)
     if kind == "drop-users":
         import drop_user_api
         return drop_user_api.serve(handler, con, suffix, body)

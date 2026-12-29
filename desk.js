@@ -1375,6 +1375,7 @@ function identityControls(data) {
             ['shield','Sign-in settings',admin,editSignInSettings],
             ['globe','Network access',admin,editAccessRules],
             ['key','API settings',admin,editApiSettings],
+            ['box','Settings file',admin,showSettingsFile],
             ['lines','Audit log',admin,()=>window.openAudit()],
         ],
         'Server':[
@@ -1916,6 +1917,37 @@ async function editMediaConnections() {
     dialog.showModal()
 }
 
+async function showSettingsFile() {
+    const response = await fetch('/settings-file', {cache:'no-store'})
+    if (!response.ok) throw await refusal(response,'Could not load the settings file.')
+    const dialog = document.createElement('dialog'), body = make('div',''), notice = make('p','')
+    dialog.setAttribute('aria-label','Settings file')
+    notice.setAttribute('role','status')
+    function draw(state) {
+        body.replaceChildren(make('p',state.path ? 'The file ' + state.path + ' is applied each time the server starts. An entry is applied when it is new or has changed there.'
+            : 'Set NOCTIFLUX_SETTINGS_FILE to the path of a YAML file to set up variables, integrations, blueprints and libraries from it.'))
+        const wrong = state.entries.filter(entry => entry.problem), list = make('ul','')
+        for (const entry of wrong) list.append(make('li',entry.name + ': ' + entry.problem))
+        if (state.path) body.append(make('p',`${state.entries.length - wrong.length} entries are applied` + (wrong.length ? `, ${wrong.length} have a problem:` : '.')), list)
+        again.hidden = !state.path
+    }
+    const again = actionButton('Apply the file now', async () => {
+        again.disabled = true
+        try { const state = await (await post('/settings-file',{})).json(); draw(state); notice.textContent = state.done ? `${state.done} entries were new or changed.` : 'Nothing has changed.' }
+        catch (error) { notice.textContent = error.message }
+        finally { again.disabled = false }
+    })
+    const save = make('a','Download the settings of now')
+    save.className = 'button'
+    save.href = '/settings-file/export'
+    save.download = 'noctiflux.yaml'
+    draw(await response.json())
+    dialog.append(make('h2','Settings file'),body,make('p','The download leaves out accounts. In place of each password of an integration it has the name of an environment variable. The values of variables are in it.'),notice,save,again,actionButton('Close',()=>dialog.close()))
+    dialog.onclose = () => dialog.remove()
+    document.body.append(dialog)
+    dialog.showModal()
+}
+
 async function editApiSettings() {
     const response = await fetch('/api-settings', {cache:'no-store'})
     if (!response.ok) throw Error('Could not load API settings')
@@ -1938,6 +1970,11 @@ async function editApiSettings() {
     documentation.target = '_blank'
     documentation.rel = 'noopener'
     documentation.hidden = !settings.enabled
+    const terminal = make('a','Download the command line program')
+    terminal.href = '/command-line'
+    terminal.download = 'noctiflux_cli.py'
+    const places = make('p','')
+    places.append(documentation,' ',terminal)
     const feedback = make('p','')
     feedback.setAttribute('role','status')
     const generated = document.createElement('input')
@@ -1968,13 +2005,30 @@ async function editApiSettings() {
         }
     }
 
+    const assistants = make('div','')
+    async function showAssistants() {
+        const known = (await (await post('/api-settings',{assistants:true})).json()).assistants
+        assistants.replaceChildren()
+        if (!known) { feedback.textContent = 'Turn on the API first.'; return }
+        for (const [title,value] of [['Address for AI assistants (MCP)',location.origin + '/mcp'],['Token that may only look',known.look],['Token that may also process, cancel and pause',known.work]]) {
+            const input = document.createElement('input'), label = make('label',title)
+            input.readOnly = true
+            input.value = value
+            input.onfocus = () => input.select()
+            label.append(input)
+            assistants.append(label)
+        }
+        assistants.append(make('p','Both change when you rotate the API token. Use them only over HTTPS or in your own network.'))
+    }
+
     const buttons = [
         actionButton('Save', () => save({enabled:enabled.checked, token:token.value})),
         actionButton('Rotate token', () => save({enabled:enabled.checked, rotate:true})),
         actionButton('Use environment settings', () => save({reset:true})),
+        actionButton('AI assistants', () => showAssistants().catch(error => { feedback.textContent = error.message })),
     ]
-    dialog.append(make('h2','API settings'), enabledLabel, tokenLabel, documentation,
-                  feedback, generated, ...buttons, actionButton('Close', () => dialog.close()))
+    dialog.append(make('h2','API settings'), enabledLabel, tokenLabel, places,
+                  feedback, generated, assistants, ...buttons, actionButton('Close', () => dialog.close()))
     dialog.onclose = () => dialog.remove()
     document.body.append(dialog)
     dialog.showModal()
@@ -2024,7 +2078,8 @@ async function editSignInSettings() {
     dialog.append(make('h2','Sign-in settings'),form,
         actionButton('Local accounts',editLocalAccounts),
         actionButton('Recovery email addresses',editRecoveryAddresses),
-        actionButton('OpenID Connect',editOpenIdSettings))
+        actionButton('OpenID Connect',editOpenIdSettings),
+        actionButton('LDAP directory',editDirectorySettings))
     document.body.append(dialog)
     dialog.onclose=()=>dialog.remove()
     dialog.showModal()
@@ -2050,6 +2105,7 @@ async function editLocalAccounts() {
         for (const account of state.accounts) {
             const entry = item(account.name, accountRoleNames[account.role] || account.role)
             if (account.email) entry.append(make('small',account.email))
+            if (account.directory) entry.append(make('small','From the LDAP directory'))
             if (account.oidc) entry.append(make('small','OpenID Connect linked'))
             if (account.twoStep) entry.append(make('small','Two-step sign-in'))
             if (account.passkeys) entry.append(make('small',account.passkeys+(account.passkeys===1?' passkey':' passkeys')))
@@ -2188,6 +2244,55 @@ function editLocalAccount(account, state, update, first = false) {
         if (signInRequired) location.reload()
     }
     dialog.append(make('h2',title),form)
+    document.body.append(dialog)
+    dialog.showModal()
+}
+
+async function editDirectorySettings() {
+    const response = await fetch('/directory-settings', {cache:'no-store'})
+    if (!response.ok) throw await refusal(response,'Could not load these settings.')
+    const settings = await response.json(), dialog = document.createElement('dialog'), form = document.createElement('form'), inputs = {}
+    dialog.setAttribute('aria-label','LDAP directory')
+    const fields = {
+        enabled:['Sign in with the names and passwords of the directory'], address:['Address','ldaps://directory.example.org'], starttls:['Encrypt an ldap:// address with STARTTLS'],
+        certificate:['Certificate of its authority, if it is your own (PEM)','-----BEGIN CERTIFICATE-----'], bind_name:['Account that searches (its full name)','cn=reader,dc=example,dc=org'], bind_password:['Password of that account'],
+        base:['Where the people are','ou=people,dc=example,dc=org'], filter:['How a name is looked up'], admins:['Group of the administrators','cn=admins,ou=groups,dc=example,dc=org'],
+        operators:['Group of the operators'], viewers:['Group of those who may only look'], everybody:['Everybody else in the directory may look'],
+        try_user:['Try a name (optional)'], try_password:['And its password'],
+    }
+    for (const [key,[title,example]] of Object.entries(fields)) {
+        const input = document.createElement(key === 'certificate' ? 'textarea' : 'input'), label = make('label',title)
+        if (typeof settings[key] === 'boolean') { input.type = 'checkbox'; input.checked = settings[key] }
+        else {
+            if (key.endsWith('password')) { input.type = 'password'; input.autocomplete = 'new-password' }
+            else input.autocomplete = 'off'
+            input.value = settings[key] ?? ''
+            input.placeholder = key === 'bind_password' && settings.has_password ? 'Saved password' : example || ''
+            input.spellcheck = false
+        }
+        inputs[key] = input
+        label.append(input)
+        form.append(label)
+    }
+    const notice = make('p',''), save = make('button','Save'), attempt = actionButton('Try it',()=>void send(true)), cancel = actionButton('Cancel',()=>dialog.close())
+    notice.setAttribute('role','alert')
+    save.type = 'submit'
+    attempt.type = cancel.type = 'button'
+    async function send(only) {
+        save.disabled = attempt.disabled = true
+        notice.textContent = ''
+        try {
+            const values = Object.fromEntries(Object.entries(inputs).map(([key,input])=>[key,input.type === 'checkbox' ? input.checked : input.value]))
+            const answer = await (await post('/directory-settings',{...values, only_try:only})).json()
+            notice.textContent = (only ? '' : 'Saved. ') + (answer.tried || '')
+            if (!only) inputs.bind_password.value = ''
+        } catch (error) { notice.textContent = error.message }
+        finally { save.disabled = attempt.disabled = false }
+    }
+    form.onsubmit = event => { event.preventDefault(); void send(false) }
+    form.append(notice,save,attempt,cancel)
+    dialog.append(make('h2','LDAP directory'),make('p','People get an account here when they first sign in. Their role follows their group each time. A local account with the same name keeps its own password, so keep one administrator who does not depend on the directory.'),form)
+    dialog.onclose = () => dialog.remove()
     document.body.append(dialog)
     dialog.showModal()
 }

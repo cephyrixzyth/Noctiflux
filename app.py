@@ -112,6 +112,12 @@ import event_hooks
 import failure_flows
 import watched
 import explore
+import mcp_server
+import settings_file
+import installed_app
+import shared_links
+import languages
+import directory_sign_in
 import webhooks
 import access_rules
 import repository
@@ -201,6 +207,8 @@ def setup():
         event_hooks.setup(con)
         duplicates.setup(con)
         watched.setup(con)
+        settings_file.setup(con)
+        shared_links.setup(con)
         explore.setup(con)
         monitoring.setup(con)
         job_retries.setup(con)
@@ -912,6 +920,7 @@ class Handler(BaseHTTPRequestHandler):
         path=self.path.partition("?")[0]
         if path.startswith(forms_recovery.LINK):
             path = forms_recovery.LINK + "[redacted]"
+        path = shared_links.redacted(path)
         self.log_message("%s %s %s %s",self.command,path,code,size)
         if service_logs.enabled("logEveryRequest"):
             logging.getLogger("http").log(logging.WARNING if str(code).startswith(("4", "5")) else logging.INFO,
@@ -1019,6 +1028,8 @@ class Handler(BaseHTTPRequestHandler):
                 if not auth.authorize(self,con):
                     return
                 return self.reply(reporting.export(con))
+            if self.path == mcp_server.PATH:
+                return mcp_server.serve(self, con, data=DATA, wake=wake, db=db)
             if self.path.startswith("/api/"):
                 return public_api.serve(self,con,data=DATA,wake=wake,refresh_runners=refresh_runners,sync_mods=sync_startup_mods)
             if path == "/login/passkey":
@@ -1028,6 +1039,10 @@ class Handler(BaseHTTPRequestHandler):
                     return self.reply({"error": str(error)}, code=409, headers={"Cache-Control": "no-store"})
             if path == monitoring.PATH:
                 return monitoring.serve(self, con, DATA)
+            if shared_links.handles(path):
+                return shared_links.serve(self, con, DATA)
+            if path in installed_app.FILES:
+                return installed_app.serve(self, path)
             if not auth.authorize(self,con):
                 return
             if path == "/manual-job-sources":
@@ -1198,6 +1213,13 @@ class Handler(BaseHTTPRequestHandler):
                 if self.actor[1] != "admin":
                     return self.send_error(403)
                 return self.reply(watched.details(con), headers=server_backups.NO_STORE)
+            if path == "/languages" or path.startswith("/languages/"):
+                answer = languages.read(DATA, path.removeprefix("/languages").strip("/"))
+                return self.reply(answer, headers={"Cache-Control": "no-cache"}) if answer is not None else self.send_error(404)
+            if self.path == "/shared-links":
+                if self.actor[1] != "admin":
+                    return self.send_error(403)
+                return self.reply(shared_links.details(con), headers=server_backups.NO_STORE)
             if path == "/explore" or path.startswith("/explore/"):
                 if self.actor[1] != "admin":
                     return self.send_error(403)
@@ -1258,6 +1280,18 @@ class Handler(BaseHTTPRequestHandler):
             if self.path == "/sign-in-settings":
                 if self.actor[1]!="admin": return self.send_error(403)
                 return self.reply(forms_security.settings(con), headers={"Cache-Control":"no-store"})
+            if self.path in ("/settings-file", "/settings-file/export"):
+                if self.actor[1] != "admin":
+                    return self.send_error(403)
+                if self.path == "/settings-file":
+                    return self.reply(settings_file.details(con), headers={"Cache-Control":"no-store"})
+                return self.reply(settings_file.export(con, db, DATA).encode(), "application/yaml", headers={"Cache-Control":"no-store", "Content-Disposition":'attachment; filename="noctiflux.yaml"'})
+            if self.path == "/command-line":
+                return self.reply((ROOT / "noctiflux_cli.py").read_bytes(), "text/x-python; charset=utf-8", headers={"Content-Disposition":'attachment; filename="noctiflux_cli.py"'})
+            if self.path == "/directory-settings":
+                if self.actor[1] != "admin":
+                    return self.send_error(403)
+                return self.reply(directory_sign_in.details(con), headers={"Cache-Control":"no-store"})
             if self.path == "/oidc-settings":
                 if self.actor[1] != "admin":
                     return self.send_error(403)
@@ -1346,7 +1380,7 @@ class Handler(BaseHTTPRequestHandler):
                 return self.reply((ROOT / self.path[1:]).read_bytes(), "text/css; charset=utf-8")
             if self.path.startswith("/fonts/") and self.path.removeprefix("/fonts/") in FONTS:
                 return self.reply((ROOT / self.path[1:]).read_bytes(), "font/woff2", headers={"Cache-Control": "private, max-age=604800"})
-            if self.path in ("/shell.js", "/panels.js", "/look.js", "/dashboard.js", "/library_setup.js"):
+            if self.path in ("/shell.js", "/panels.js", "/look.js", "/dashboard.js", "/library_setup.js", "/language.js"):
                 return self.reply((ROOT / self.path[1:]).read_bytes(), "text/javascript")
             if self.path in ("/graph.js", "/audit.js", "/libraries.js", "/desk.js", "/formula_editor.js", "/reporting.js", "/drop.js","/tasks.js","/interchange.js","/repository.js","/drop_forms.js","/failure_flows.js","/webhooks.js","/safeguards.js","/storage.js","/feeds.js","/duplicates.js","/watched.js","/explore.js","/monitoring.js","/docker_mods.js","/draftboard.js","/maintenance.js","/workshop.js","/agent_resources.js","/walkthrough.js", "/sign_in.js"):
                 return self.reply((ROOT / self.path[1:]).read_bytes(), "text/javascript")
@@ -1734,6 +1768,12 @@ class Handler(BaseHTTPRequestHandler):
                     and not any(header in self.headers for header in ("X-Signature", "X-Timestamp", "X-Nonce"))):
                 with closing(db()) as con, con:
                     return drop_accounts.token_api(self,con)
+            if shared_links.handles(self.path):
+                with closing(db()) as con:
+                    return shared_links.serve(self, con, DATA)
+            if self.path == mcp_server.PATH:
+                with closing(db()) as con:
+                    return mcp_server.serve(self, con, data=DATA, wake=wake, db=db)
             if self.path.startswith("/api/"):
                 with closing(db()) as con:
                     return public_api.serve(self,con,data=DATA,wake=wake,refresh_runners=refresh_runners,
@@ -1907,6 +1947,24 @@ class Handler(BaseHTTPRequestHandler):
                     if not result["signInRequired"]:
                         result["accounts"] = local_accounts.list_accounts(con)
                 return self.reply(result, headers={"Cache-Control":"no-store"})
+            if self.path == "/settings-file":
+                if self.actor[1] != "admin":
+                    return self.send_error(403)
+                if settings_file.location() is None:
+                    raise ValueError("Set NOCTIFLUX_SETTINGS_FILE to the path of the file first")
+                done = settings_file.apply(db, DATA, wake)
+                with closing(db()) as con, con:
+                    audit_log.observed(con, "System", "settings-file", "Saved", "Settings file", *self.actor, self.client_address[0])
+                    return self.reply({**settings_file.details(con), "done": len(done)}, headers={"Cache-Control":"no-store"})
+            if self.path == "/directory-settings":
+                if self.actor[1] != "admin":
+                    return self.send_error(403)
+                with closing(db()) as con:
+                    answer = directory_sign_in.save(con, obj)
+                    if not obj.get("only_try"):
+                        with con:
+                            audit_log.observed(con, "Authentication", "directory-settings", "Saved", "LDAP directory", *self.actor, self.client_address[0])
+                    return self.reply({**directory_sign_in.details(con), **answer}, headers={"Cache-Control":"no-store"})
             if self.path == "/oidc-settings":
                 if self.actor[1] != "admin":
                     return self.send_error(403)
@@ -1987,6 +2045,11 @@ class Handler(BaseHTTPRequestHandler):
                 with closing(db()) as con:
                     answer = watched.act(con, db, obj, self.actor, self.client_address[0])
                     return self.reply({**watched.details(con), **answer}, headers=server_backups.NO_STORE)
+            if self.path == "/shared-links":
+                if self.actor[1] != "admin":
+                    return self.send_error(403)
+                with closing(db()) as con:
+                    return self.reply(shared_links.act(con, obj, self.actor, self.client_address[0]), headers=server_backups.NO_STORE)
             if self.path == "/explore":
                 if self.actor[1] != "admin":
                     return self.send_error(403)
@@ -2224,6 +2287,10 @@ class Handler(BaseHTTPRequestHandler):
                 with closing(db()) as con:
                     operation = "rotate" if obj.get("rotate") is True else "save"
                     audit_log.watch(con,self.path,self.actor,self.client_address[0],operation)
+                    if obj == {"assistants": True}:
+                        with con:
+                            audit_log.observed(con, "System", "api-settings", "Viewed", "Tokens for AI assistants", *self.actor, self.client_address[0])
+                        return self.reply({"assistants": mcp_server.tokens(con)}, headers={"Cache-Control": "no-store"})
                     result=public_api.configure(con,obj)
                 return self.reply(result)
             if self.path == "/fenrus-settings":
@@ -2632,6 +2699,7 @@ if __name__ == "__main__":
         threading.Thread(target=watch_mods, name="docker-mods", daemon=True).start()
     Handler.filedrop_server = portal
     server_updates.confirm_start(Path(__file__).resolve())
+    settings_file.start(db, DATA, wake)
     draftboard.start(db, DATA)
     tasks.start(db,wake,data=DATA)
     failure_flows.start(db, DATA)
@@ -2649,6 +2717,7 @@ if __name__ == "__main__":
     event_hooks.start(db)
     watched.start(db)
     explore.start(db, DATA)
+    directory_sign_in.start(db)
     monitoring.start(db, DATA, wake.set)
     job_events.start_retention(db)
     public_statistics.start_storage_sync(db)
