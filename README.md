@@ -161,6 +161,34 @@ The **Duplicates** page (administrators) searches the libraries you choose when 
 
 Nothing is removed until you pick it, and at least one file of each group always stays. A removed file goes to the recycle bin when its library has one, otherwise it is deleted for good. Files that share their space on the disk through hard links count as one.
 
+### Tell other programs about changes
+
+These elements start a scan after a blueprint has changed a file. Enter each server once under **Media connections** or **Integrations**, or in the element itself. When the server has the file under another path, add a path mapping.
+
+- **Lidarr: Rescan** looks for the artist whose folder holds the file. It needs the API key.
+- **Kodi: Rescan** scans the folder of the file, in the music library for sound files and in the video library for the rest. Turn on **Allow remote control via HTTP** in Kodi and enter its user name and password.
+- **Navidrome: Rescan** scans the music library. It needs an administrator's user name and password.
+- **Audiobookshelf: Rescan** scans the library that holds the file. It needs an administrator's API key.
+
+### Prometheus and Home Assistant
+
+**Server → Monitoring** (administrators) has both.
+
+**Prometheus**: create a token, then add the server to `prometheus.yml`:
+
+```yaml
+scrape_configs:
+  - job_name: noctiflux
+    authorization:
+      credentials: the-token
+    static_configs:
+      - targets: ["your-server:8080"]
+```
+
+The numbers cover files by state, free space per library, workers, space saved, damaged files, approvals and problems. Each name starts with `noctiflux_`.
+
+**Home Assistant**: enter the MQTT broker that Home Assistant uses. The server appears there as a device with sensors for the same numbers. **Let Home Assistant pause and resume processing** adds a switch. Everybody who may write to the broker can use that switch, so it is off by default.
+
 ### Follow podcasts, channels and playlists
 
 The **Feeds** page (administrators) downloads new items by itself to a folder on this server, for example one that a library watches.

@@ -1380,6 +1380,7 @@ function identityControls(data) {
         'Server':[
             ['tools','Server maintenance',admin,editMaintenance],
             ['archive','Backups',admin,editBackups],
+            ['machine','Monitoring',admin,()=>window.editMonitoring()],
             ['mail','Email settings',admin,editEmailSettings],
             ['libraries','File Server',admin,editFileServer],
             ['lines','Server and node logs',consoleArea(data,'Log',admin),showServiceLogs],
@@ -1847,7 +1848,7 @@ async function editMediaConnections() {
     ignoreCertificate.type = 'checkbox'
     const certificateLabel = field('Ignore certificate errors',ignoreCertificate)
     const embyUser = document.createElement('input')
-    const embyUserLabel = field('Emby username',embyUser)
+    const embyUserLabel = field('User name',embyUser)
     server.type = 'url'
     token.type = 'password'
     token.autocomplete = 'new-password'
@@ -1861,14 +1862,14 @@ async function editMediaConnections() {
     function selectService() {
         const config = configs[service.value]
         certificateLabel.hidden = service.value !== 'Plex'
-        embyUserLabel.hidden = service.value !== 'Emby'
+        embyUserLabel.hidden = !['Emby','Kodi','Navidrome'].includes(service.value)
         embyUser.value = config.user || ''
         ignoreCertificate.checked = Boolean(config.ignore_certificate_errors)
         server.value = config.server_url
         token.value = ''
-        const apiKey = ['Radarr','Sonarr'].includes(service.value)
-        credentialLabel.firstChild.textContent = apiKey ? 'API key' : 'Access token'
-        token.placeholder = config.has_token ? (apiKey ? 'Saved API key' : 'Saved token') : ''
+        const secret = {Radarr:'API key',Sonarr:'API key',Lidarr:'API key',Kodi:'Password',Navidrome:'Password',Audiobookshelf:'API key'}[service.value] || 'Access token'
+        credentialLabel.firstChild.textContent = secret
+        token.placeholder = config.has_token ? 'Saved ' + (secret === 'API key' ? secret : secret.toLowerCase()) : ''
         mappings.replaceChildren()
         for (const pair of config.mapping) addMapping(pair)
         error.textContent = ''
@@ -1877,7 +1878,7 @@ async function editMediaConnections() {
         const body = {service:service.value, reset}
         if (!reset) {
             if (service.value === 'Plex') body.ignore_certificate_errors = ignoreCertificate.checked
-            if (service.value === 'Emby') body.user = embyUser.value
+            if (!embyUserLabel.hidden) body.user = embyUser.value
             body.server_url = server.value
             if (token.value) body.access_token = token.value
             body.mapping = Array.from(mappings.children, row => {

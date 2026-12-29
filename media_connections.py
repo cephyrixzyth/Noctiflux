@@ -7,7 +7,8 @@ from urllib.parse import urlsplit
 
 import credential_store
 
-SERVICES = ("Jellyfin", "Emby", "Plex", "Radarr", "Sonarr")
+SERVICES = ("Jellyfin", "Emby", "Plex", "Radarr", "Sonarr", "Lidarr", "Kodi", "Navidrome", "Audiobookshelf")
+NAMED = ("Kodi", "Navidrome")  # These sign in with a user name and a password.
 server_db = None
 _job_settings = ContextVar("media_connection_settings", default=None)
 
@@ -26,10 +27,10 @@ def settings(service, con=None):
         if saved is not None:
             return saved
     prefix = "NOCTIFLUX_" + service.upper() + "_"
-    credential = "API_KEY" if service in ("Radarr", "Sonarr") else "TOKEN"
+    credential = "API_KEY" if service in ("Radarr", "Sonarr", "Lidarr") else "PASSWORD" if service in NAMED else "TOKEN"
     config = {"server_url": os.getenv(prefix+"SERVER", ""), "access_token": os.getenv(prefix+credential, ""),
               "mapping": json.loads(os.getenv(prefix+"MAPPING", "[]"))}
-    if service == "Emby" and (user := os.getenv(prefix+"USER")):
+    if (service == "Emby" or service in NAMED) and (user := os.getenv(prefix+"USER")):
         config["user"] = user
     return config
 
@@ -43,7 +44,8 @@ def for_plan(con, plan):
     from native_arr import KINDS
     from native_jellyfin import KIND, EMBY
     from native_plex import UPDATER, ANALYZE
-    services = {KIND: "Jellyfin", EMBY: "Emby", UPDATER: "Plex", ANALYZE: "Plex"}
+    from library_refresh import SERVICES as REFRESHED
+    services = {**REFRESHED, KIND: "Jellyfin", EMBY: "Emby", UPDATER: "Plex", ANALYZE: "Plex"}
     services.update({kind: kind.split(".")[1] for kind in KINDS})
     plans = plan["definitions"].values() if isinstance(plan, dict) and "definitions" in plan else (plan,)
     needed = set()
@@ -103,6 +105,12 @@ def resolve(service, model):
     return server, token, mapping
 
 
+def user(service, model, server):
+    """The user name that goes with ``server``: the saved one belongs to the saved address only."""
+    config = current(service)
+    return model.get("user") or (config.get("user") or "" if origin(server) == origin(config["server_url"]) else "")
+
+
 def save(con, data):
     service = data.get("service")
     if service not in SERVICES:
@@ -120,13 +128,13 @@ def save(con, data):
         raise ValueError("Enter path mappings with Key and Value fields")
     previous = settings(service, con)
     token = data.get("access_token", previous["access_token"] if origin(server) == origin(previous["server_url"]) else "")
-    if not isinstance(token, str) or not token.strip() or any(ord(c)<32 for c in token):
+    if not isinstance(token, str) or not token.strip() and service != "Kodi" or any(ord(c)<32 for c in token):
         raise ValueError("Enter an access token")
     config = {"server_url": server, "access_token": token, "mapping": mapping}
-    if service == "Emby" and ("user" in data or "user" in previous):
+    if (service == "Emby" or service in NAMED) and ("user" in data or "user" in previous):
         user = data.get("user", previous.get("user", ""))
         if not isinstance(user,str) or any(ord(char)<32 for char in user):
-            raise ValueError("Enter an Emby username")
+            raise ValueError("Enter a user name")
         config["user"] = user.strip()
     if service == "Plex":
         ignore = data.get("ignore_certificate_errors", previous.get("ignore_certificate_errors", False))
