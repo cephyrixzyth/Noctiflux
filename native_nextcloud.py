@@ -8,6 +8,7 @@ from urllib.parse import quote, urlsplit
 
 import native_files
 import outbound_guard
+import transfer_limits
 import plugin_settings
 from native_variables import expand
 
@@ -31,6 +32,7 @@ def _file_blocks(reader, length):
             raise ValueError("Nextcloud upload source ended before its recorded length")
         length -= len(block)
         yield block
+        transfer_limits.passed(transfer_limits.UP, len(block))
 
 
 def _connect(server):

@@ -58,6 +58,7 @@ import backup
 import backup_copies
 import server_backups
 import job_retries
+import library_order
 import recycle_bin
 import rehearsal
 import processing_guards
@@ -301,6 +302,7 @@ CLAIM = f"""SELECT j.id,j.name,j.steps,l.options AS library_options,l.id AS libr
     AND c.status_override IS NULL
     AND (COALESCE(c.forced,0)=1 OR l.id IS NULL OR l.enabled<>0)
     AND NOT {processing_guards.HELD}
+    AND (COALESCE(c.forced,0)=1 OR NOT {library_order.WAITS})
     ORDER BY queue_rank,dispatch_priority DESC,queue_age"""
 
 

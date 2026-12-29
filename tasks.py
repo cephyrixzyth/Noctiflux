@@ -1,6 +1,6 @@
 """Durable local automation for processing events and weekly quarter-hour slots."""
 from contextlib import closing
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from functools import partial
 import json
 import logging
@@ -11,6 +11,7 @@ import time
 from uuid import UUID, uuid4, uuid5
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
+import cron_text
 import queue_controls
 from maintenance import UPDATE_TRIGGER, UPDATING_TRIGGER, VERSION
 from public_api import DuplicateGlobalVariable, unique_global_variables
@@ -142,6 +143,8 @@ def schedule(value, *, wire=False):
         ZoneInfo(tz)
     except (ZoneInfoNotFoundError, TypeError, ValueError):
         raise ValueError("Choose a valid IANA time zone") from None
+    if "cron" in value:
+        return dict(timezone=tz, cron=cron_text.check(value["cron"]))
     days, slots = value.get("days"), value.get("times")
     if not isinstance(days, list) or not days or any(type(d) != int or not 0 <= d <= 6 for d in days):
         raise ValueError("Select at least one weekday")
@@ -218,7 +221,21 @@ def save(con, obj, *, uid=None, wire_schedule=False):
     return key
 
 
-def active_slot(config,now):
+def cron_slot(config, now, since):
+    """The last fitting minute after ``since``, so that none is missed while a script keeps the scheduler busy."""
+    times, zone, moment = cron_text.parse(config["cron"]), ZoneInfo(config["timezone"]), now.replace(second=0, microsecond=0)
+    for _ in range(60):
+        local = moment.astimezone(zone)
+        if cron_text.fits(times, local):
+            return local.strftime("%Y-%m-%d %H:%M")+" "+config["timezone"]
+        moment -= timedelta(minutes=1)
+        if since is None or moment <= since:
+            break
+
+
+def active_slot(config,now,since=None):
+    if "cron" in config:
+        return cron_slot(config, now, since)
     server_time = "quarters" in config
     local = now.astimezone() if server_time else now.astimezone(ZoneInfo(config["timezone"]))
     slot = local.replace(minute=local.minute//15*15,second=0,microsecond=0)
@@ -430,18 +447,23 @@ def run_now(con,key,*,data=None,db=None,include_script_logs=True):
 
 
 _unusable_schedules = set()
+_last_tick = None
 
 
 def tick(con, now=None, *, data=None, db=None):
+    global _last_tick
     now = now or datetime.now(timezone.utc)
+    since, _last_tick = _last_tick, now
     with con:
         con.execute("BEGIN IMMEDIATE")
-        for key,name,action,library,raw,script in con.execute("""
-                SELECT id,name,action,library,schedule,script FROM system_tasks WHERE enabled<>0 AND trigger='Schedule'
+        for key,name,action,library,raw,script,modified in con.execute("""
+                SELECT id,name,action,library,schedule,script,modified FROM system_tasks WHERE enabled<>0 AND trigger='Schedule'
         """):
             config = json.loads(raw)
             try:
-                slot = active_slot(config,now)
+                # A schedule that was saved just now does not make up for earlier times.
+                saved = datetime.fromisoformat(modified) if modified and "cron" in config else None
+                slot = active_slot(config, now, max(since, saved) if since and saved else None)
             except (KeyError, TypeError, ValueError, OSError) as error:
                 # One unusable schedule must not hold up the others.
                 if (key,raw) not in _unusable_schedules:

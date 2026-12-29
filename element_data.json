@@ -17827,6 +17827,125 @@
    }
   },
   {
+   "id": "video.encode_scenes",
+   "label": "Encode in Scenes",
+   "group": "Video",
+   "icon": "fas fa-th-list",
+   "type": "process",
+   "inputs": 1,
+   "outputs": 2,
+   "outcomes": [
+    "Encoded",
+    "Left as it is"
+   ],
+   "settings": [
+    {
+     "name": "codec",
+     "kind": "text",
+     "input": 3,
+     "help": "AV1 makes the smallest files. More players know HEVC and H.264.",
+     "options": [
+      {
+       "label": "AV1",
+       "value": "av1"
+      },
+      {
+       "label": "HEVC (H.265)",
+       "value": "hevc"
+      },
+      {
+       "label": "H.264",
+       "value": "h264"
+      }
+     ]
+    },
+    {
+     "name": "quality",
+     "kind": "text",
+     "input": 3,
+     "help": "The first three choose a number for each scene, so that easy scenes take less space.",
+     "options": [
+      {
+       "label": "Hard to tell from the original",
+       "value": "high"
+      },
+      {
+       "label": "Good",
+       "value": "good"
+      },
+      {
+       "label": "Small file",
+       "value": "small"
+      },
+      {
+       "label": "The same number for all scenes",
+       "value": "number"
+      }
+     ]
+    },
+    {
+     "name": "number",
+     "kind": "integer",
+     "input": 6,
+     "help": "Lower is better and larger. Usual are 30 for AV1, 22 for HEVC and 20 for H.264.",
+     "checks": [
+      {
+       "type": "range",
+       "min": 1,
+       "max": 63
+      }
+     ],
+     "show_when": [
+      {
+       "setting": "quality",
+       "value": "number"
+      }
+     ]
+    },
+    {
+     "name": "speed",
+     "kind": "text",
+     "input": 3,
+     "help": "Slow makes smaller files.",
+     "options": [
+      {
+       "label": "Fast",
+       "value": "fast"
+      },
+      {
+       "label": "Medium",
+       "value": "medium"
+      },
+      {
+       "label": "Slow",
+       "value": "slow"
+      }
+     ]
+    },
+    {
+     "name": "at_once",
+     "kind": "integer",
+     "input": 6,
+     "help": "Scenes to encode at the same time. 0 chooses by the number of processor cores.",
+     "checks": [
+      {
+       "type": "range",
+       "min": 0,
+       "max": 64
+      }
+     ]
+    }
+   ],
+   "tabs": [],
+   "defaults": {
+    "codec": "av1",
+    "quality": "good",
+    "number": 30,
+    "speed": "medium",
+    "at_once": 0
+   }
+  },
+  {
    "id": "video.save_clip",
    "label": "Save Clip or GIF",
    "group": "Video",
@@ -19817,6 +19936,7 @@
   "video.duration_changed": "Video Length Guard",
   "video.extract_audio": "Extract Audio",
   "video.fit_to_size": "Fit Video to Size",
+  "video.encode_scenes": "Encode in Scenes",
   "video.save_clip": "Save Clip or GIF",
   "video.save_contact_sheet": "Save Contact Sheet",
   "video.save_web_stream": "Save for Web Streaming",
