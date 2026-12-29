@@ -16,10 +16,17 @@ TABLE = "storage_connections"
 SECRETS = credential_store.SEALED[TABLE]
 FIELDS = {"s3": ("address", "bucket", "region", "folder", "user", "secret"),
           "webdav": ("address", "folder", "user", "secret"),
-          "sftp": ("address", "folder", "user", "secret", "private_key", "passphrase")}
+          "sftp": ("address", "folder", "user", "secret", "private_key", "passphrase"),
+          "dropbox": ("user", "secret", "folder"),
+          "gdrive": ("user", "secret", "folder"),
+          "mail": ("address", "user", "secret", "folder", "sender")}
+BROWSER = ("dropbox", "gdrive")  # Access is allowed there, which gives a code.
 REQUIRED = {"s3": {"address": "the address", "bucket": "the bucket", "user": "the access key", "secret": "the secret key"},
             "webdav": {"address": "the address"},
-            "sftp": {"address": "the server", "user": "the user name"}}
+            "sftp": {"address": "the server", "user": "the user name"},
+            "dropbox": {"user": "the app key", "secret": "the app secret"},
+            "gdrive": {"user": "the client ID", "secret": "the client secret"},
+            "mail": {"address": "the mail server", "user": "the user name", "secret": "the password"}}
 STORAGE_SCHEMAS = (
     (TABLE, f"CREATE TABLE {TABLE}(name TEXT PRIMARY KEY, document TEXT NOT NULL)"),
     ("storage_pulls", """CREATE TABLE storage_pulls(
@@ -73,12 +80,14 @@ def read_connection(con, obj):
     if not name or "{" in name:
         raise ValueError("Enter a name for the connection")
     if kind not in FIELDS:
-        raise ValueError("Choose S3, SFTP or WebDAV")
+        raise ValueError("Choose the kind of storage")
     config = {"kind": kind, **{field: text(obj, field, 20_000 if field == "private_key" else 1024, field == "private_key")
                                for field in FIELDS[kind]}}
     if obj.get("existing"):
         previous = connection(con, name)
-        if all(previous.get(field) == config[field] for field in ("kind", "address", "user")):
+        if all(previous.get(field, "") == config.get(field, "") for field in ("kind", "address", "user")):
+            if previous.get("token"):
+                config["token"] = previous["token"]
             for field in SECRETS:
                 if field in config and not config[field]:
                     config[field] = previous.get(field, "")
@@ -91,8 +100,11 @@ def read_connection(con, obj):
             raise ValueError(f"Enter {called}")
     if kind == "sftp" and not config["secret"] and not config["private_key"]:
         raise ValueError("Enter the password or a private key")
+    if kind in BROWSER and not config.get("token") and not text(obj, "code", 4096):
+        raise ValueError("Open the link, allow access and enter the code")
     rooted = kind == "sftp" and config["folder"].startswith("/")
-    config["folder"] = ("/" if rooted else "") + storage_clients.join(config["folder"])
+    if kind != "mail":  # Mail folders have their own separators.
+        config["folder"] = ("/" if rooted else "") + storage_clients.join(config["folder"])
     return name, {field: value for field, value in config.items() if value}
 
 
@@ -101,6 +113,8 @@ def save_connection(con, obj):
     con.commit()  # Hold nothing while the server answers.
     try:
         with storage_clients.connect(config) as client:
+            if config["kind"] in BROWSER and (code := text(obj, "code", 4096)):
+                config["token"] = client.allow(code)
             client.check()
             if config["kind"] == "sftp":
                 config["host_key"] = client.host_key
@@ -200,7 +214,7 @@ def run(con, pull, *, now=None):
     count, waiting, skipped = 0, 0, []
     arrivals.available(folder)
     with storage_clients.connect(connection(con, pull["connection"])) as client:
-        settled = client.config["kind"] == "s3"  # An object appears there only once it is complete.
+        settled = client.config["kind"] in storage_clients.COMPLETE
         found = {}
         for item in client.files(pull["remote"]):
             inside = item.path.removeprefix(pull["remote"]).lstrip("/")

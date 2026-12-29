@@ -8600,7 +8600,7 @@
      "name": "connection",
      "kind": "text",
      "input": 1,
-     "help": "Name of a connection from the Storage page: S3, SFTP or WebDAV.",
+     "help": "Name of a connection from the Storage page. Files cannot be sent to a mailbox.",
      "checks": [
       {
        "type": "required"

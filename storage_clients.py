@@ -19,7 +19,9 @@ import child_process
 import transfer_limits
 import outbound_guard
 
-KINDS = {"s3": "S3", "sftp": "SFTP", "webdav": "WebDAV"}
+KINDS = {"s3": "S3", "sftp": "SFTP", "webdav": "WebDAV", "dropbox": "Dropbox", "gdrive": "Google Drive", "mail": "mailbox"}
+# Here a file appears only once it is complete.
+COMPLETE = frozenset(KINDS) - {"sftp", "webdav"}
 BLOCK = 1024 * 1024
 LARGEST_REPLY = 32 * 1024 * 1024
 MOST_FILES = 200_000
@@ -460,7 +462,9 @@ def sftp_address(address):
 @contextmanager
 def connect(config):
     """Open a connection. Whatever goes wrong inside is reported without addresses or credentials."""
-    kind = {"s3": S3, "sftp": Sftp, "webdav": WebDav}[config["kind"]]
+    import cloud_storage
+
+    kind = {"s3": S3, "sftp": Sftp, "webdav": WebDav, **cloud_storage.KINDS}[config["kind"]]
     try:
         with closing(kind(config)) as client:
             yield client

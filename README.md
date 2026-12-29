@@ -333,13 +333,16 @@ The **Feeds** page (administrators) downloads new items by itself to a folder on
 
 Choose how many of the existing items to fetch at the start; after that everything new comes, up to 20 files per round. **Only titles with these words** takes a list separated by commas. Files are named after their date and title, and nothing is ever replaced. What you delete later is not fetched again. An item that fails is tried five times. Live streams are fetched once they are over.
 
-### Use S3, SFTP and WebDAV storage
+### Use S3, SFTP, WebDAV, Dropbox, Google Drive and mailboxes
 
 The **Storage** page (administrators) holds the connections. Each one is tried before it is saved, and passwords and keys are stored encrypted.
 
 - **S3** works with any service that speaks the S3 protocol with signature version 4 and has the bucket in the path. Enter the address of the service, not of the bucket.
 - **SFTP** signs in with a password or a private key. The server's identity key is remembered when you save. If it changes later, Noctiflux refuses to connect until you save the connection again. Native installs need `python3 -m pip install -r requirements-storage.txt`. Docker includes it.
 - **WebDAV** signs in with a user name and password (Basic). Use an HTTPS address, because the password is sent with each request.
+- **Dropbox** needs an app of your own from the Dropbox App Console, with the permissions to read and write files and their details. Enter its key and secret, open **Allow access** and paste the code that Dropbox shows.
+- **Google Drive** needs an OAuth client of the kind Desktop app from the Google Cloud Console, in a project with the Google Drive API turned on. Publish the app there, because Google ends the access of an app in testing after a week. After you allow access, the browser goes to a page that cannot be shown: paste its whole address. Google's own documents, sheets and slides are passed over. Deleted files go to the bin of the Drive.
+- **Mailbox** reads the attachments of the messages in one mail folder over IMAP, always encrypted. Each message with files becomes a folder named after its date and subject. Pictures inside the text are passed over. Gmail and many others need an app password. Microsoft accounts are not supported, because they no longer accept passwords here. Anybody can write to an address, so enter the senders you trust under **Only mail from**. The name of a sender can be forged, so this does not replace a private address. With **Delete each file from the storage**, a message is deleted once all its files were fetched. Files cannot be sent to a mailbox.
 
 **Send files**: the **Upload to Storage** element takes the name of a connection and a path. Without **Replace existing**, a file that is already there is left alone and the second outcome is taken.
 
