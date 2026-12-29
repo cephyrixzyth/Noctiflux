@@ -36,8 +36,9 @@ def apply(op, src, dst, name):
     from server_video_formula import RemuxOriginalVideo
     from native_pdf import SaveExtractedText
     from native_files import EditedScriptInput, SelectWorkingFile
+    from pdf_ocr import MakeSearchable
     if isinstance(op, (BuilderOperation, ConvertOperation, RemuxOriginalVideo, Download, InputUrlDownload,
-                       SelectWorkingFile, EditedScriptInput, SaveExtractedText)):
+                       SelectWorkingFile, EditedScriptInput, SaveExtractedText, MakeSearchable)):
         return op.run(src,dst,name)
     if op in subtitle_ops.OPS:
         return subtitle_ops.apply(op,src,dst,name)

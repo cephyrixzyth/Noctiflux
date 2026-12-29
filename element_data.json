@@ -7603,6 +7603,31 @@
    "color": "#3b8ea5"
   },
   {
+   "id": "pdf.make_searchable",
+   "label": "Make PDF Searchable",
+   "group": "PDF",
+   "icon": "fas fa-file-pdf",
+   "type": "process",
+   "inputs": 1,
+   "outputs": 2,
+   "outcomes": [
+    "Text added",
+    "Nothing to add"
+   ],
+   "settings": [
+    {
+     "name": "languages",
+     "kind": "list",
+     "input": 8,
+     "help": "Two-letter codes of the languages in the document, such as en or de. Leave empty for English. Pages that already have text are not read again."
+    }
+   ],
+   "tabs": [],
+   "defaults": {
+    "languages": null
+   }
+  },
+  {
    "id": "pdf.to_text",
    "label": "PDF to Text",
    "group": "PDF",
@@ -17929,6 +17954,7 @@
   "path.template": "Build Path",
   "pdf.contains_text": "PDF Contains Text",
   "pdf.matches_text": "PDF Text Pattern",
+  "pdf.make_searchable": "Make PDF Searchable",
   "pdf.to_text": "PDF to Text",
   "plex.analyze": "Plex: Analyze",
   "plex.refresh": "Plex: Rescan",

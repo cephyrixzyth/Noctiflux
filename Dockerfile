@@ -94,6 +94,8 @@ COPY --from=ocr-native-build /opt/noctiflux/workshop-ocr/bin/tesseract /usr/loca
 COPY --from=ocr-native-build /opt/noctiflux/workshop-ocr/lib/libleptonica.so* /opt/noctiflux/workshop-ocr/lib/
 COPY --from=ocr-native-build /opt/noctiflux/workshop-ocr/share/tessdata/configs /opt/noctiflux/workshop-ocr/data/tessdata/configs
 COPY --from=ocr-native-build /opt/noctiflux/workshop-ocr/share/tessdata/tessconfigs /opt/noctiflux/workshop-ocr/data/tessdata/tessconfigs
+# Tesseract writes invisible text with this font.
+COPY --from=ocr-native-build /src/tesseract-5.5.0/tessdata/pdf.ttf /opt/noctiflux/workshop-ocr/data/tessdata/pdf.ttf
 COPY --from=ocr-native-build /src/leptonica-1.86.0/leptonica-license.txt /usr/local/share/doc/leptonica/LICENSE
 COPY --from=ocr-native-build /src/tesseract-5.5.0/LICENSE /usr/local/share/doc/tesseract/LICENSE
 COPY --from=ocr-data-build /ocr-data /opt/noctiflux/workshop-ocr/data
@@ -103,9 +105,9 @@ RUN ln -s /usr/share/dotnet/dotnet /usr/local/bin/dotnet \
     && dotnet --list-runtimes
 
 WORKDIR /app
-COPY requirements-oidc.txt requirements-docker-mods.txt requirements-draftboard.txt requirements-library-events.txt requirements-storage.txt requirements-workshop-postgres.txt requirements-archive-compat.txt ./
+COPY requirements-oidc.txt requirements-docker-mods.txt requirements-draftboard.txt requirements-library-events.txt requirements-pdf.txt requirements-storage.txt requirements-workshop-postgres.txt requirements-archive-compat.txt ./
 RUN pip install --no-cache-dir -r requirements-oidc.txt -r requirements-docker-mods.txt -r requirements-draftboard.txt \
-    -r requirements-library-events.txt -r requirements-storage.txt -r requirements-workshop-postgres.txt -r requirements-archive-compat.txt ffsubsync==0.5.1 \
+    -r requirements-library-events.txt -r requirements-pdf.txt -r requirements-storage.txt -r requirements-workshop-postgres.txt -r requirements-archive-compat.txt ffsubsync==0.5.1 \
     && mkdir -p /app/common
 
 COPY *.py *.html *.css *.js *.mjs *.json ./
