@@ -130,20 +130,20 @@
     function editorSteps(me) {
         return [
             {title: 'Elements', target: () => [byId('palette')],
-                text: 'Every kind of step is listed here, by group or by search. Start with a source, such as File Source. Click an element to add it.'},
+                text: 'Every kind of step is listed here, by group or by search. Click one to add it after the selected step, or drag it onto the canvas or onto a line.'},
             {title: 'The canvas', target: () => [byId('stage')],
-                text: 'Your steps appear here. Each one ends in a named outcome, such as Yes or No. Drag from an outcome dot to another step to connect them. Click a line to remove it.'},
+                text: 'An empty blueprint asks what it should work on. After that, each step ends in an outcome, such as Yes or No: press the dot beside it to choose what happens next, or drag the dot to another step. Point at a line to add a step in between or to remove it.'},
             {title: 'Three ways to look', target: () => [...document.querySelectorAll('#tabs [role=tab]')],
                 text: 'Canvas shows the drawing, Outline shows a tree, and Rules shows sentences you can change with lists. They are the same blueprint.'},
             {title: 'Settings', target: () => [byId('inspector')],
-                text: 'Select a step to see its settings here, each with a short explanation. With nothing selected you see the summary, tags and inputs of the blueprint.'},
+                text: 'Select a step to see its settings here, each with a short explanation. A setting that is still needed is marked, and File detail puts in things such as the name or size of the file. With nothing selected you see the summary, tags and inputs of the blueprint.'},
             {title: 'Name and kind', target: () => [byId('name'), byId('kind'), byId('enabled')?.closest('label')],
                 text: 'Process handles files. Failure handler runs when a job fails. Module is a part other blueprints can reuse. Drop form is for the submission portal.'},
             {title: 'Check, save and try', target: () => [byId('run'), byId('check'), byId('save')],
                 text: me.viewer ? 'Check lists anything missing. Your account can look at blueprints but not save them.'
-                    : 'Check lists anything missing. Save keeps a new version. Run on a file tries the saved blueprint on one file.'},
+                    : 'The number beside Check says how many things are missing. Save keeps a new version. Run on a file tries the saved blueprint on one file.'},
             {title: 'Your other blueprints', target: () => [byId('open')],
-                text: 'Open any saved blueprint from this menu. The Noctiflux name on the left goes back to the console. Layout moves, folds or hides the panels on the sides.'},
+                text: 'Open any saved blueprint from this menu. More has copies, import, export and the keyboard shortcuts. The Noctiflux name on the left goes back to the console. Layout moves, folds or hides the panels on the sides.'},
         ]
     }
 

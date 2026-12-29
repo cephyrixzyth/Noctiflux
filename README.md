@@ -33,11 +33,17 @@ Layouts and the look are kept with the account and follow it to other devices. T
 
 Open **Blueprint editor** in the console (`/blueprints/editor`). The editor shows one blueprint three ways:
 
-- **Canvas**: steps as cards on a grid. Drag from an outcome dot to another step to connect them. Click a line to remove it. **Tidy** lays the steps out left to right.
+- **Canvas**: steps as cards, joined by lines. Press the dot beside an outcome to choose the next step from a list that starts with likely ones, or drag the dot to another step. Point at a line to add a step in between or to remove the line. Drag the canvas to move around, and zoom with Ctrl and the wheel or the buttons in the corner. **Fit** shows everything, and **Tidy** lays the steps out left to right.
 - **Outline**: the same steps as an indented tree, one branch per outcome.
 - **Rules**: the same steps as sentences, such as "When Is HEVC gives No, go to Encode: Begin". Change a route by choosing a step from the list.
 
-Pick elements from the list on the left, by group or by search. Select a step to change its title, its settings (each with a short explanation) and where its outcomes lead. Every step also has an **On error** route. **Check** lists problems such as a missing source step or a step that is never reached. **Save** stores a new revision. **Export** and **Import** move a blueprint as a file.
+A new blueprint asks what it should work on, or starts from a copy of one you have. Click an element in the list on the left to add it after the selected step, or drag it onto the canvas or onto a line. The search also looks at what the settings of an element say.
+
+Select a step to change its name, its settings (each with a short explanation) and where its outcomes lead. **File detail** beside a text puts in something about the file, such as its name or size. A setting that is still needed is marked, and the step shows a **!** on the canvas. Every step also has an **On error** route.
+
+Shift with a click or a drag selects several steps, to move, copy, duplicate or remove together. Copied steps can be pasted into another blueprint. Right-click a step for everything you can do with it. **More → Keyboard shortcuts** lists the keys.
+
+**Check** lists problems such as a missing source step or a step that nothing leads to; the number beside it is there before you press it. **Save** stores a new revision. **More** duplicates, imports, exports and deletes a blueprint.
 
 A blueprint has one of four kinds: **Process** (handles files), **Failure handler** (runs when a job fails), **Module** (a reusable part called from other blueprints) and **Drop form** (published to the submission portal). Every blueprint needs exactly one source step.
 

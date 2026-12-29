@@ -1136,9 +1136,10 @@ class Handler(BaseHTTPRequestHandler):
                                    "agents": [{**{key: worker[key] for key in fields},
                                                "samples": samples.get(worker["uid"], [])} for worker in workers]},
                                   headers={"Cache-Control": "no-store"})
-            if path in ("/blueprints/editor", "/blueprints/editor.js"):
+            if path in ("/blueprints/editor", "/blueprints/editor.js", "/blueprints/fields.js"):
                 page = path.endswith("r")
-                return self.reply((ROOT / ("blueprints.html" if page else "blueprints.js")).read_bytes(),
+                name = "blueprints.html" if page else "blueprint_fields.js" if "fields" in path else "blueprints.js"
+                return self.reply((ROOT / name).read_bytes(),
                                   "text/html; charset=utf-8" if page else "text/javascript",
                                   headers={"Cache-Control": "no-store"})
             if path == "/blueprints" or path.startswith("/blueprints/"):

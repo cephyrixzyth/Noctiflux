@@ -30,6 +30,10 @@ def contrast(one, two):
     return (high + .05) / (low + .05)
 
 
+def element_from_plugin(row):
+    return bool(row.get("plugin"))
+
+
 class ConsoleLookTests(DeskCase):
     def test_text_is_readable_in_every_theme(self):
         themes = blocks()
@@ -63,10 +67,6 @@ class ConsoleLookTests(DeskCase):
                 self.assertEqual(self.call("GET", path, cookie=cookie)[0], 404)
         self.assertEqual(len(app.FONTS), 4)
 
-
-if __name__ == "__main__":
-    unittest.main()
-
     def test_buttons_go_through_the_shared_places(self):
         """Dialog ends come from consoleShell.foot and section heads from consoleShell.head, so buttons stand in the same place everywhere."""
         own = {"shell.js", "panels.js", "blueprints.js", "library_setup.js", "player.js", "drop.js", "drop_forms.js", "workshop_console.js", "walkthrough.js", "graph.js"}
@@ -78,6 +78,19 @@ if __name__ == "__main__":
                 self.assertNotRegex(code, r"""\(\s*['"]footer['"].*(Cancel|Close)""")
                 self.assertNotRegex(code, r"MiB|GiB|User name|e-mail'|Any (library|agent|blueprint|status)\b|Every (library|agent|blueprint|status)'")
 
+    def test_the_editor_knows_the_elements_it_suggests(self):
+        """The first steps, the suggestions and the pictures of the Blueprint editor name elements and groups that exist."""
+        import elements
+        code = (ROOT / "blueprints.js").read_text()
+        table = elements.table()
+        first = code[code.index("const FIRST = "):code.index("// ----- a list to choose from")]
+        named = {name for name in re.findall(r'"([a-z]+\.[a-z0-9_]+)"', first) if name != "build."}
+        self.assertGreater(len(named), 40)
+        self.assertEqual({name for name in named if name not in table or table[name].get("retired")}, set())
+        glyphs = code[code.index("const GLYPHS = "):code.index("function sort(")]
+        for group in {row["group"] for row in table.values() if not element_from_plugin(row)}:
+            self.assertRegex(glyphs, rf'"?{re.escape(group)}"?:', group)
+
     def test_translations_keep_up_with_the_console(self):
         """A text that a translation file knows has to be in the console still, for the words that were changed together."""
         import json
@@ -87,3 +100,7 @@ if __name__ == "__main__":
                 self.assertNotIn(old, texts, path.name)
             for new in ("All statuses", "Apply filters", "More filters", "File server", "Saved blueprints"):
                 self.assertIn(new, texts, path.name)
+
+
+if __name__ == "__main__":
+    unittest.main()
