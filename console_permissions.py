@@ -43,7 +43,8 @@ WRITE = {
 
 
 # Every signed-in account manages its own password, two-step sign-in, devices, walkthroughs and console preferences.
-OWN_ACCOUNT = ("/change-password", "/my-devices", "/two-step", "/walkthrough", "/console-preferences")
+# The Player page has rules of its own: who may play from which library.
+OWN_ACCOUNT = ("/change-password", "/my-devices", "/two-step", "/walkthrough", "/console-preferences", "/player")
 # Asking for a film changes nothing until an administrator approves it, so viewers may do it as well.
 EVERYBODY = ("/requests",)
 
@@ -76,9 +77,9 @@ def route_allowed(role, path, write):
     if selected is None:
         return True
     path = path.partition("?")[0]
-    if path in ("/my-devices", "/two-step", "/walkthrough", "/console-preferences") or write and path in OWN_ACCOUNT:
+    if path in ("/my-devices", "/two-step", "/walkthrough", "/console-preferences", "/player") or write and path in OWN_ACCOUNT:
         return True
-    if not write and (path in ("/", "/api", "/oidc-identity") or (path.count("/") == 1 and path.endswith((".js", ".css"))) or path.startswith(("/fonts/", "/languages"))):
+    if not write and (path in ("/", "/api", "/oidc-identity") or (path.count("/") == 1 and path.endswith((".js", ".css"))) or path.startswith(("/fonts/", "/languages", "/player/", "/player_vendor/"))):
         return True
     if write and path == "/repository" or not write and path.startswith("/repository-file/"):
         return bool(selected & (FLAGS["Resources"] | FLAGS["Flows"]))

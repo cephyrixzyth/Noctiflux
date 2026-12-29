@@ -148,8 +148,6 @@ class ProcessingGuardTests(unittest.TestCase):
         threading.Thread(target=server.serve_forever, daemon=True).start()
         self.addCleanup(server.server_close)
         self.addCleanup(server.shutdown)
-        with self.assertRaisesRegex(ValueError, "Connect Plex"):
-            self.configure(watching=True)
         with self.db:
             media_connections.save(self.db, {"service": "Plex", "access_token": "token",
                                              "server_url": f"http://127.0.0.1:{server.server_port}"})

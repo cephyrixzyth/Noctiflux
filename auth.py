@@ -18,6 +18,7 @@ import media_requests
 import oidc_login
 import page_style
 import passkeys
+import player
 import two_step
 import getpass
 import hashlib
@@ -155,6 +156,7 @@ def setup(con):
     desk_visits.setup(con)
     walkthrough.setup(con)
     console_preferences.setup(con)
+    player.setup(con)
     media_requests.setup(con)
     initial_account(con)
 

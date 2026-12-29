@@ -10,6 +10,7 @@ import forms_recovery
 import media_requests
 import oidc_login
 import passkeys
+import player
 import two_step
 import walkthrough
 
@@ -83,6 +84,7 @@ def remove_account(con, name, actor, ip):
     con.execute("DELETE FROM directory_accounts WHERE name=?", (name,))
     walkthrough.forget(con, name)
     console_preferences.forget(con, name)
+    player.forget(con, name)
     two_step.forget(con, name)
     media_requests.forget(con, name)
     audit_log.observed(con, "Local account", name, "Removed", "Account", *actor, ip)
@@ -153,6 +155,7 @@ def save_account(con, data, actor, ip):
                 raise ValueError("This account comes from the LDAP directory and keeps the name it has there")
             walkthrough.rename(con, original, name)
             console_preferences.rename(con, original, name)
+            player.rename(con, original, name)
             two_step.rename(con, original, name)
             media_requests.rename(con, original, name)
             con.execute("UPDATE audit_objects SET object_key=? WHERE kind='Local account' AND object_key=?",

@@ -474,6 +474,7 @@ def migrate_runtime_storage(con, manifest, create, *, drop_default_index):
     import event_hooks
     import watched
     import explore
+    import player
     import disc_drives
     import directory_sign_in
     import settings_file
@@ -532,7 +533,7 @@ def migrate_runtime_storage(con, manifest, create, *, drop_default_index):
                (FENRUS_TABLE, FENRUS_SCHEMA),
                (console_preferences.TABLE, console_preferences.SCHEMA),
                (backup_copies.TABLE, backup_copies.SCHEMA),
-               *processing_guards.STORAGE_SCHEMAS, *library_health.STORAGE_SCHEMAS, *rehearsal.STORAGE_SCHEMAS, *job_retries.STORAGE_SCHEMAS, *library_order.STORAGE_SCHEMAS, *event_hooks.STORAGE_SCHEMAS, *watched.STORAGE_SCHEMAS, *explore.STORAGE_SCHEMAS, *disc_drives.STORAGE_SCHEMAS, *directory_sign_in.STORAGE_SCHEMAS, *settings_file.STORAGE_SCHEMAS, *shared_links.STORAGE_SCHEMAS, *shared_collections.STORAGE_SCHEMAS,
+               *processing_guards.STORAGE_SCHEMAS, *library_health.STORAGE_SCHEMAS, *rehearsal.STORAGE_SCHEMAS, *job_retries.STORAGE_SCHEMAS, *library_order.STORAGE_SCHEMAS, *event_hooks.STORAGE_SCHEMAS, *watched.STORAGE_SCHEMAS, *explore.STORAGE_SCHEMAS, *player.STORAGE_SCHEMAS, *disc_drives.STORAGE_SCHEMAS, *directory_sign_in.STORAGE_SCHEMAS, *settings_file.STORAGE_SCHEMAS, *shared_links.STORAGE_SCHEMAS, *shared_collections.STORAGE_SCHEMAS,
                *remote_storage.STORAGE_SCHEMAS, *feeds.STORAGE_SCHEMAS, *torrents.STORAGE_SCHEMAS, *media_requests.STORAGE_SCHEMAS, *duplicates.STORAGE_SCHEMAS, *monitoring.STORAGE_SCHEMAS, *two_step.STORAGE_SCHEMAS,
                (server_upgrade_backup.TABLE, server_upgrade_backup.SCHEMA))
     missing = [(table, schema) for table, schema in storage if table not in existing]

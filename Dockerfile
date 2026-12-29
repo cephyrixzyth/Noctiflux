@@ -123,6 +123,7 @@ COPY fonts ./fonts
 COPY icons ./icons
 COPY languages ./languages
 COPY webhook_vendor ./webhook_vendor
+COPY player_vendor ./player_vendor
 COPY task_parser/published ./task_parser/published
 COPY subtitle_language_data ./subtitle_language_data
 COPY workshop_language_helper/published ./workshop_language_helper/published

@@ -64,6 +64,8 @@
                 text: 'Let Plex, Jellyfin, Emby or Trakt tell what was watched, and clear it away after some time. Nothing is removed unless you allow it.'},
             {page: 'discs', needs: me.admin, title: 'Discs', target: () => [byId('discs')],
                 text: 'Put a DVD, a Blu-ray or a music CD into the drive of the server, and its films or songs are saved as files. Copy-protected discs are left alone.'},
+            {page: 'player', title: 'Player', target: () => [byId('player')],
+                text: me.admin ? 'Watch films and series and listen to music from your libraries, on any device with a browser. Choose under Setup which libraries can be played, and by whom.' : 'Watch films and series and listen to music. The player remembers where you stopped.'},
             {page: 'explore', needs: me.admin, title: 'Explore', target: () => [byId('explore')],
                 text: 'Search in names and texts, see what fills your disks, and find pictures and videos that look alike. Choose the libraries to go through first.'},
             {page: 'requests', title: 'Requests', target: () => [byId('requests')],

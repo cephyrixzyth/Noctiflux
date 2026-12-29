@@ -31,7 +31,7 @@ LARGE = 1920
 # What a browser may show by itself. Everything else is only offered as a download.
 SHOWN = {".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".png": "image/png", ".gif": "image/gif", ".webp": "image/webp", ".avif": "image/avif", ".mp4": "video/mp4", ".m4v": "video/mp4",
          ".webm": "video/webm", ".mkv": "video/x-matroska", ".mov": "video/quicktime", ".mp3": "audio/mpeg", ".m4a": "audio/mp4", ".m4b": "audio/mp4", ".flac": "audio/flac",
-         ".ogg": "audio/ogg", ".opus": "audio/ogg", ".wav": "audio/wav", ".pdf": "application/pdf"}
+         ".ogg": "audio/ogg", ".opus": "audio/ogg", ".oga": "audio/ogg", ".aac": "audio/aac", ".ogv": "video/ogg", ".wav": "audio/wav", ".pdf": "application/pdf"}
 PLAIN = {"Cache-Control": "no-store", "X-Robots-Tag": "noindex, nofollow"}
 _large = threading.BoundedSemaphore(2)
 STYLE = page_style.ROLES + """
@@ -197,7 +197,7 @@ def _view(handler, link, base, file):
     return _page(handler, name, f'<nav><a href="{base}">All files</a>{download}</nav><h1>{escape(name)}</h1>{body}')
 
 
-def _send(handler, path, download):
+def send_file(handler, path, download):
     name, kind = path.name, SHOWN.get(path.suffix.lower())
     with path.open("rb") as stream:
         size = os.fstat(stream.fileno()).st_size
@@ -257,7 +257,7 @@ def serve(handler, con, data):
         source = _path(con, file)
         con.rollback()
         if action == "file":
-            return _send(handler, source, "download" in query)
+            return send_file(handler, source, "download" in query)
         if action == "small":
             raw = explore.picture(con, data, file["id"])
         else:

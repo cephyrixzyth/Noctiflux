@@ -11,7 +11,7 @@ MANIFEST = {
     "display": "standalone", "background_color": "#0B111C", "theme_color": "#0B111C",
     "icons": [{"src": "/icons/icon-192.png", "sizes": "192x192", "type": "image/png"}, {"src": "/icons/icon-512.png", "sizes": "512x512", "type": "image/png"},
               {"src": "/icons/maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable"}],
-    "shortcuts": [{"name": name, "url": "/#" + page} for name, page in (("Queue", "queue"), ("Explore", "explore"), ("Libraries", "libraries"))],
+    "shortcuts": [{"name": name, "url": "/#" + page} for name, page in (("Queue", "queue"), ("Player", "player"), ("Explore", "explore"), ("Libraries", "libraries"))],
 }
 # Nothing of the console is kept: only a page that says that the server is away.
 WORKER = """"use strict"
