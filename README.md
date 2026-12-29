@@ -158,6 +158,14 @@ The **Make PDF Searchable** element reads scanned pages and puts the words invis
 
 The image has everything this needs. A native worker needs Tesseract with its `pdf.ttf` file, Poppler, and `python3 -m pip install -r requirements-pdf.txt`.
 
+### Photos
+
+- **Remove Photo Details** takes the location out of a photo before you share it, or also names and serial numbers, or everything. The picture, its rotation and its colors stay the same. Afterwards the file is checked again, and the element fails if something could not be removed. The short video inside a motion photo is not checked.
+- **Read Photo Details** finds the camera and the nearest town, so that a later element can sort by place. It sets `{image.camera}`, `{image.lens}`, `{image.latitude}`, `{image.longitude}`, `{image.city}`, `{image.region}`, `{image.country}` and `{image.country_code}`. For example, a move to `/photos/{image.country}/{image.city}`. The lookup uses a list that comes with ExifTool, so no location leaves your server. Photos without a known place follow the second output.
+- **Convert to JPEG XL** packs a JPEG file without any loss, usually about a fifth smaller. **Convert From JPEG XL** turns it back into the very same JPEG file. Other pictures come back as PNG.
+
+A native worker needs ExifTool 12.78 or later, the `libjxl` command-line tools, ImageMagick and `python3 -m pip install -r requirements-photos.txt`.
+
 ### Find duplicates
 
 The **Duplicates** page (administrators) searches the libraries you choose when you press **Look for duplicates**. It lists two kinds:

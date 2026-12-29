@@ -81,10 +81,18 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     bash bzip2 calibre ca-certificates curl ffmpeg file imagemagick libarchive13 libarchive-tools libcurl4 libebur128-1 libfmt9 libgif7 \
     libicu72 libimage-exiftool-perl libinih1 libjpeg-turbo-progs libjpeg62-turbo libmagic1 libopenjp2-7 libpng16-16 libpq5 libssl3 libtiff6 libwebp7 \
     libwebpdemux2 libwebpmux3 \
-    libstdc++6 libtag1v5 mkvtoolnix nodejs poppler-utils unzip xz-utils zip \
+    libjxl-tools libstdc++6 libtag1v5 mkvtoolnix nodejs poppler-utils unzip xz-utils zip \
     && rm -rf /var/lib/apt/lists/*
 COPY --from=scanner-build /tmp/rsgain-build/rsgain /usr/local/bin/rsgain
 COPY --from=scanner-build /tmp/rsgain-3.6/LICENSE /usr/local/share/doc/rsgain/LICENSE
+# Debian's ExifTool cannot look up places.
+RUN curl -fsSL https://codeload.github.com/exiftool/exiftool/tar.gz/refs/tags/13.66 -o /tmp/exiftool.tar.gz \
+    && echo '6441c87a9b169e67fbad46b27b37899da8f0aee9484bdf53d70fcd5fd756aeb8  /tmp/exiftool.tar.gz' | sha256sum -c - \
+    && mkdir /opt/exiftool \
+    && tar -xzf /tmp/exiftool.tar.gz -C /opt/exiftool --strip-components=1 --wildcards '*/exiftool' '*/lib/*' '*/README' \
+    && ln -s /opt/exiftool/exiftool /usr/local/bin/exiftool \
+    && rm /tmp/exiftool.tar.gz \
+    && exiftool -ver
 COPY --from=ocr-dotnet-runtime /usr/share/dotnet /usr/share/dotnet
 # Debian's FFmpeg has no libvmaf filter. This one is used only to score video quality.
 COPY --from=vmaf-ffmpeg /ffmpeg /opt/ffmpeg-static/bin/ffmpeg
@@ -105,9 +113,9 @@ RUN ln -s /usr/share/dotnet/dotnet /usr/local/bin/dotnet \
     && dotnet --list-runtimes
 
 WORKDIR /app
-COPY requirements-oidc.txt requirements-docker-mods.txt requirements-draftboard.txt requirements-library-events.txt requirements-pdf.txt requirements-storage.txt requirements-workshop-postgres.txt requirements-archive-compat.txt ./
+COPY requirements-oidc.txt requirements-docker-mods.txt requirements-draftboard.txt requirements-library-events.txt requirements-pdf.txt requirements-photos.txt requirements-storage.txt requirements-workshop-postgres.txt requirements-archive-compat.txt ./
 RUN pip install --no-cache-dir -r requirements-oidc.txt -r requirements-docker-mods.txt -r requirements-draftboard.txt \
-    -r requirements-library-events.txt -r requirements-pdf.txt -r requirements-storage.txt -r requirements-workshop-postgres.txt -r requirements-archive-compat.txt ffsubsync==0.5.1 \
+    -r requirements-library-events.txt -r requirements-pdf.txt -r requirements-photos.txt -r requirements-storage.txt -r requirements-workshop-postgres.txt -r requirements-archive-compat.txt ffsubsync==0.5.1 \
     && mkdir -p /app/common
 
 COPY *.py *.html *.css *.js *.mjs *.json ./

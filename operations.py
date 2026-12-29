@@ -35,10 +35,9 @@ OPS.extend(subtitle_ops.OPS)
 def apply(op, src, dst, name):
     from server_video_formula import RemuxOriginalVideo
     from native_pdf import SaveExtractedText
-    from native_files import EditedScriptInput, SelectWorkingFile
-    from pdf_ocr import MakeSearchable
+    from native_files import EditedScriptInput, FileOperation, SelectWorkingFile
     if isinstance(op, (BuilderOperation, ConvertOperation, RemuxOriginalVideo, Download, InputUrlDownload,
-                       SelectWorkingFile, EditedScriptInput, SaveExtractedText, MakeSearchable)):
+                       SelectWorkingFile, EditedScriptInput, SaveExtractedText, FileOperation)):
         return op.run(src,dst,name)
     if op in subtitle_ops.OPS:
         return subtitle_ops.apply(op,src,dst,name)
