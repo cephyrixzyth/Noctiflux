@@ -50,6 +50,6 @@ window.editMonitoring = async () => {
             user: user.value, password: password.value, prefix: prefix.value, name: name.value, control: control.input.checked})
     }, node('h3', '', 'Prometheus'), node('p', 'guard-about', 'Reads the numbers from ' + location.origin + '/metrics with a token.'), token, problem, create, remove,
     node('h3', '', 'Home Assistant'), node('p', 'guard-about', 'Sends the numbers to an MQTT broker. Home Assistant adds the device by itself when its MQTT integration uses the same broker.'),
-    status, enabled.label, field('Address of the broker', host), field('Port', port), tls.label, field('User name', user), field('Password', password), control.label,
+    status, enabled.label, field('Address of the broker', host), field('Port', port), tls.label, field('Username', user), field('Password', password), control.label,
     field('Name in Home Assistant', name), field('Discovery prefix', prefix))
 }

@@ -13,6 +13,7 @@
   const formatBytes = (n, precision=2) => {
     if (n === null) return 'Unknown'
     const units = ['B','KB','MB','GB','TB']
+    if (n < 0) return '−'+formatBytes(-n, precision)
     let value = n, unit = 0
     while (value >= 1000 && unit < units.length - 1) {
       value /= 1000
@@ -20,6 +21,9 @@
     }
     return value.toFixed(precision)+' '+units[unit]
   }
+  const span=seconds=>seconds<60?seconds.toLocaleString(undefined,{maximumFractionDigits:1})+' s'
+    :seconds<3600?Math.floor(seconds/60)+' min '+Math.round(seconds%60)+' s'
+    :Math.floor(seconds/3600).toLocaleString()+' h '+Math.floor(seconds%3600/60)+' min'
   const parseUTC = s => s ? Date.parse(s.replace(' ', 'T') + 'Z') : NaN
   let records = [], watchedStorage = [], matching = [], prev = '', views
   function mount(host) {
@@ -30,37 +34,34 @@
       label.append(field); controls.append(label); field.addEventListener('input', ()=>update())
       return field
     }
-    const search = filter('Filename', 'input'), state = filter('Status', 'select')
-    const flow = filter('Blueprint', 'select'), days = filter('Queued within', 'select')
-    const agent = filter('Agent','select')
+    const search = filter('Filename', 'input'), flow = filter('Blueprint', 'select')
+    const agent = filter('Agent','select'), state = filter('Status', 'select'), days = filter('Queued within', 'select')
     search.type = 'search'
-    days.append(new Option('All dates', ''),new Option('Past 24 hours', '1'),new Option('Past 7 days','7'),new Option('Past 30 days','30'))
+    days.append(new Option('Any time', ''),new Option('Past 24 hours', '1'),new Option('Past 7 days','7'),new Option('Past 30 days','30'))
     const side = filter('Media breakdown', 'select')
     side.append(new Option('Input media','input_media'),new Option('Output media','output_media'))
     const finishedFrom=filter('Finished from (UTC)','input'),finishedThrough=filter('Finished through (UTC)','input')
     finishedFrom.type='date';finishedThrough.type='date'
     const metrics = tag('div'), breakdown = tag('ul'), history = tag('div'), navigation = tag('div')
     const previous = tag('button','Previous'), next = tag('button','Next'), range = tag('span')
-    navigation.style.cssText='display:flex;gap:12px;align-items:center'
+    navigation.className='row'
     previous.onclick=()=>{views.page--; drawPage()}
     next.onclick=()=>{views.page++; drawPage()}
     navigation.append(previous,range,next)
     const download = tag('button','Export CSV')
     download.onclick = exportCSV
-    const jsonLink=tag('a','Export all jobs as JSON')
+    const jsonLink=tag('a','Export JSON')
     jsonLink.href='/api/reports/export';jsonLink.download='noctiflux-reports.json'
-    const exports=tag('div')
-    metrics.className='report-totals';exports.className='row'
+    metrics.className='report-totals'
     const selectReport=tag('button','Run a report');selectReport.onclick=onDemandEditor
-    exports.append(selectReport,download,jsonLink)
+    jsonLink.className='button';selectReport.className='hot'
     const fileView=tag('select'),fileLabel=tag('label','File list')
     fileView.add(new Option('Job history','history'))
     fileView.add(new Option('Processed files (alphabetical)','files'))
     fileView.onchange=()=>{views.page=0;drawPage()}
     fileLabel.append(fileView)
     const trends=tag('div')
-    const head=tag('div');head.className='row'
-    head.append(tag('h2','Processing reports'),exports)
+    const head=consoleShell.head('Processed files',download,jsonLink,selectReport)
     host.append(head, controls, metrics, trends, breakdown, fileLabel, history, navigation,
       periodReport("Element runs","Executed","elements",drawElementReport),
       periodReport("Detected file types","Detected","detected-file-types",drawFileTypes,true))
@@ -76,7 +77,7 @@
     const from=dateField(dateLabel+' from (UTC)'),through=dateField(dateLabel+' through (UTC)')
     const email=tag('input'),address=tag('label','Email')
     email.type='email';address.append(email);form.append(address)
-    const run=tag('button','Run report');form.append(run)
+    const run=tag('button','Run report');run.className='hot';form.append(run);form.className='report-filters'
     form.onsubmit=async event=>{
       event.preventDefault()
       const params=new URLSearchParams()
@@ -217,7 +218,7 @@
       const row=daily.get(day)
       points.push({day,...row})
       const tr=tag('tr')
-      for(const value of [date(day),row.count,formatBytes(row.bytes),row.seconds===null?'Unknown':row.seconds+' s'])tr.append(tag('td',String(value)))
+      for(const value of [date(day),row.count,formatBytes(row.bytes),row.seconds===null?'Unknown':span(row.seconds)])tr.append(tag('td',String(value)))
       table.append(tr)
     }
     const charts=tag('div')
@@ -225,7 +226,7 @@
     // One day is a single dot, which says less than the table does.
     if(first===last)host.append(tag('p','The charts start once jobs have finished on two different days.'))
     else host.append(charts)
-    for(const [key,label,format] of first===last?[]:[['count','Files processed',String],['bytes','Measured input size',n=>formatBytes(n,0)],['seconds','Measured processing time',n=>n+' s']]){
+    for(const [key,label,format] of first===last?[]:[['count','Files processed',String],['bytes','Measured input size',n=>formatBytes(n,0)],['seconds','Measured processing time',span]]){
       let max=0
       for(const point of points)max=Math.max(max,point[key]||0)
       const figure=tag('figure'),canvas=tag('canvas')
@@ -362,9 +363,6 @@
       return tile
     }
     const files=n=>n+(n===1?' file':' files')
-    const span=seconds=>seconds<60?seconds.toLocaleString(undefined,{maximumFractionDigits:1})+' s'
-      :seconds<3600?Math.floor(seconds/60)+' min '+Math.round(seconds%60)+' s'
-      :Math.floor(seconds/3600).toLocaleString()+' h '+Math.floor(seconds%3600/60)+' min'
     metrics.replaceChildren(total('Jobs',matching.length.toLocaleString(),[...counts].map(([s,n])=>n+' '+s.toLowerCase()).join(' · ')||'None match these filters'),
       total(output>input?'Space added':'Space saved',count?formatBytes(Math.abs(input-output)):'–',
         count?formatBytes(input)+' in, '+formatBytes(output)+' out, '+files(count)+' measured':'No completed jobs with measured file sizes'))
@@ -453,7 +451,7 @@
     }
     ranking('Largest processed files',sized.map(job=>job.name+' · '+formatBytes(job.input_bytes)))
     ranking('Top storage savings',savings.map(row=>row.job.name+' · '+formatBytes(row.bytes)))
-    ranking('Longest processing times',timed.map(row=>row.job.name+' · '+row.seconds+' s'))
+    ranking('Longest processing times',timed.map(row=>row.job.name+' · '+span(row.seconds)))
     if(flows.size){
       const item=tag('li'),table=tag('table'),header=table.createTHead().insertRow(),body=table.createTBody()
       table.append(tag('caption','Jobs by blueprint'))
@@ -476,7 +474,7 @@
       }
       const direction=views.side.value==='input_media'?'Input':'Output'
       breakdown.append(tag('li',direction+' media measured in '+measured.length+' jobs'))
-      if(timed) breakdown.append(tag('li','Total media duration '+seconds.toLocaleString(undefined,{maximumFractionDigits:2})+' seconds across '+timed+' jobs'))
+      if(timed) breakdown.append(tag('li','Total media duration '+span(seconds)+' across '+timed+' jobs'))
       for(const field of ['codec','language']){
         for(const kind of ['video','audio','subtitle'])streamDistribution(breakdown,measured,field,kind)
       }
@@ -522,7 +520,7 @@
         for(const stream of media.streams){
           const resolution=stream.width && stream.height ? stream.width+'×'+stream.height : null
           streams.append(tag('li',[stream.kind,stream.codec,stream.language,resolution,
-            stream.duration_seconds!=null ? stream.duration_seconds+' s' : null].filter(Boolean).join(' · ')))
+            stream.duration_seconds!=null ? span(stream.duration_seconds) : null].filter(Boolean).join(' · ')))
         }
         detail.append(streams); box.append(detail)
       }
@@ -542,6 +540,7 @@
     const link=tag('a');link.download='noctiflux-jobs.csv';link.href=URL.createObjectURL(new Blob([lines.map(r=>r.map(csvCell).join(',')).join('\r\n')],{type:'text/csv;charset=utf-8'}))
     link.click();setTimeout(()=>URL.revokeObjectURL(link.href),1000)
   }
+  const directions={input:'Inbound',output:'Outbound',both:'Both'}
   const weekdays=['Monday','Tuesday','Wednesday','Thursday','Friday','Saturday','Sunday']
   function scheduleDescription(schedule){
     const clock=[schedule.hour,schedule.minute].map(v=>String(v).padStart(2,'0')).join(':')
@@ -921,8 +920,7 @@
     }
     const kind=field('Report',tag('select')),direction=field('Media direction',tag('select'))
     for(const [value,label] of Object.entries(reportLabels))kind.add(new Option(label,value))
-    direction.add(new Option('Inbound','input'))
-    direction.add(new Option('Outbound','output'))
+    for(const value of ['input','output'])direction.add(new Option(directions[value],value))
     const selection=reportFilterFields(form,{...catalog,types:catalog.onDemandTypes},{})
     function refresh(){
       selection.show(kind.value)
@@ -937,8 +935,8 @@
     start.type=end.type='datetime-local';email.type='email'
     function periodVisibility(){start.parentElement.hidden=end.parentElement.hidden=period.value!=='custom'}
     period.onchange=periodVisibility;periodVisibility()
-    const footer=tag('footer'),close=tag('button','Close'),run=tag('button','Run report')
-    close.type='button';close.onclick=()=>dialog.close();footer.append(close,run);form.append(footer)
+    const close=tag('button','Close'),run=tag('button','Run report')
+    close.onclick=()=>dialog.close();form.append(consoleShell.foot(close,run))
     result.setAttribute('aria-live','polite')
     form.onsubmit=async event=>{
       event.preventDefault();hideNotice();run.disabled=true
@@ -981,7 +979,7 @@
   function reportFilterFields(form,catalog,current){
     const fields=tag('div');fields.className='report-schedule-filters';form.append(fields)
     const controls={}
-    for(const [key,title] of [['agents','Processing agents'],['libraries','Libraries'],['flows','Flows'],['tags','Tags'],['resolutions','Resolutions']]){
+    for(const [key,title] of [['agents','Agents'],['libraries','Libraries'],['flows','Blueprints'],['tags','Tags'],['resolutions','Resolutions']]){
       const label=tag('label',title),select=tag('select'),chosen=new Set(current[key]||[])
       label.append(select);fields.append(label);select.multiple=true;select.size=4
       const available=new Set()
@@ -1032,7 +1030,7 @@
     const reportType=field('Report',tag('select'))
     for(const [value,label] of Object.entries(reportLabels))reportType.add(new Option(label,value))
     const direction=field('Media direction',tag('select'))
-    for(const value of ['input','output','both'])direction.add(new Option(value,value))
+    for(const [value,label] of Object.entries(directions))direction.add(new Option(label,value))
     const savedFilters={...schedule?.filters}
     if(schedule?.agent&&!savedFilters.agents){
       const original=catalog.options.agents.find(item=>item.name===schedule.agent)
@@ -1047,7 +1045,7 @@
     const recipients=field('Email recipients',tag('textarea'))
     recipients.rows=3;recipients.required=true;recipients.placeholder='One address per line'
     const frequency=field('Frequency',tag('select'))
-    for(const value of ['daily','weekly','monthly'])frequency.add(new Option(value,value))
+    for(const [value,label] of [['daily','Daily'],['weekly','Weekly'],['monthly','Monthly']])frequency.add(new Option(label,value))
     frequency.value=schedule?.frequency||'weekly'
     const day=field('Day',tag('select'))
     const timing=field('Delivery time',tag('select'))
@@ -1070,7 +1068,7 @@
     }
     frequency.onchange=days;days()
     const enabled=field('Enabled',tag('input'))
-    enabled.type='checkbox';enabled.style.width='auto';enabled.checked=schedule?.enabled??true
+    enabled.type='checkbox';enabled.checked=schedule?.enabled??true
     if(schedule){
       reportType.value=schedule.report_type;showOptions()
       name.value=schedule.name||reportLabels[schedule.report_type]||''
@@ -1080,9 +1078,8 @@
       clock.value=[schedule.hour,schedule.minute].map(v=>String(v).padStart(2,'0')).join(':')
     }
     const save=tag('button',schedule?'Save':'Schedule'),cancel=tag('button','Cancel')
-    cancel.type='button';cancel.onclick=()=>dialog.close()
-    const footer=tag('footer');footer.append(cancel,save)
-    form.append(error,footer)
+    cancel.onclick=()=>dialog.close()
+    form.append(error,consoleShell.foot(cancel,save))
     form.onsubmit=async event=>{
       event.preventDefault();save.disabled=true
       try{
@@ -1106,7 +1103,8 @@
     if(!area){area=tag('div');area.className='report-schedules';host.append(area)}
     area.dataset.signature=signature
     const add=tag('button','Schedule report');add.onclick=()=>scheduleEditor(null)
-    area.replaceChildren(tag('h2','Scheduled reports'),add)
+    area.replaceChildren(consoleShell.head('Scheduled reports',add))
+    if(!data.reportSchedules?.length)area.append(tag('small','No scheduled reports yet.'))
     for(const s of data.reportSchedules||[]){
       const row=tag('div'),edit=tag('button','Edit'),remove=tag('button','Delete')
       const toggle=tag('button',s.enabled?'Disable':'Enable')
@@ -1114,7 +1112,7 @@
       row.className='item'
       const report=reportLabels[s.report_type]||s.report_type
       const details=[report,s.name?s.recipients.join(', '):'',
-        ['codecs','languages'].includes(s.report_type)?s.direction:'',s.agent,scheduleDescription(s),
+        ['codecs','languages'].includes(s.report_type)?directions[s.direction]||s.direction:'',s.agent,scheduleDescription(s),
         s.enabled?(s.timing==='server'?'Next check ':'Next ')+new Date(s.due*1000).toISOString().slice(0,16).replace('T',' ')+' UTC':'Disabled',s.status]
       row.append(tag('strong',s.name||s.recipient),tag('small',details.filter(Boolean).join(' · ')),edit,toggle,remove)
       toggle.onclick=async()=>{
@@ -1123,8 +1121,8 @@
         catch(e){row.append(tag('small',e.message))}
         finally{toggle.disabled=false}
       }
-      remove.onclick=async()=>{if(confirm('Delete this report schedule?')){try{await post('/report-schedules',{action:'delete',id:s.id})}catch(e){row.append(tag('small',e.message))}}}
-      area.append(row)
+      remove.onclick=async()=>{if(confirm('Delete the scheduled report '+(s.name||s.recipient)+'?')){try{await post('/report-schedules',{action:'delete',id:s.id})}catch(e){row.append(tag('small',e.message))}}}
+      area.append(consoleShell.line(row))
     }
   }
   window.renderReports = data => {
@@ -1140,9 +1138,9 @@
     const signature=JSON.stringify([data.reports,data.watchedStorage])
     if(signature===prev) return
     prev=signature;records=data.reports;watchedStorage=data.watchedStorage||[]
-    options(views.state,[...new Set(records.map(r=>r.status))].sort(),'Every status')
+    options(views.state,[...new Set(records.map(r=>r.status))].sort(),'All statuses')
     options(views.agent,[...new Set(records.map(r=>r.agent).filter(Boolean))].sort(),'All agents')
-    options(views.flow,[...new Set(records.map(r=>r.flow))].sort(),'Every blueprint')
+    options(views.flow,[...new Set(records.map(r=>r.flow))].sort(),'All blueprints')
     update(true)
   }
 })()

@@ -72,7 +72,9 @@
         const list = node('div')
         const count = node('span', 'guard-count')
         const heading = node('h2', '', title, count)
-        const section = node('section', '', heading, node('p', 'guard-about', text), ...kids, list)
+        // A button given here belongs to the whole section, so it stands in its head.
+        const buttons = kids.filter(kid => kid?.tagName === 'BUTTON'), rest = kids.filter(kid => kid?.tagName !== 'BUTTON')
+        const section = node('section', '', consoleShell.head(heading, ...buttons), node('p', 'guard-about', text), ...rest, list)
         return {section, list, count}
     }
 
@@ -97,7 +99,7 @@
             event.preventDefault()
             void act(go, {action: 'trial', path: path.value.trim(), flow: Number(flow.value), seconds: Number(length.value)})
         }
-        const estimateLibrary = node('select'), estimateFlow = node('select'), estimateCount = numberInput(3, 20), estimateGo = node('button', '', 'Estimate savings')
+        const estimateLibrary = node('select'), estimateFlow = node('select'), estimateCount = numberInput(3, 20), estimateGo = node('button', 'hot', 'Estimate')
         estimateLibrary.required = estimateFlow.required = true
         estimateCount.value = 6
         const estimateForm = node('form', 'guard-form', field('Library', estimateLibrary), field('Blueprint', estimateFlow), field('Files to try', estimateCount), estimateGo)
@@ -111,16 +113,15 @@
             'Run a blueprint on a copy of one file. Your file stays as it is, and steps that would change, send or start something elsewhere are skipped. A trial is removed after 7 days.', form)
 
         const empty = button('Empty the recycle bin', () => void act(empty, {action: 'empty', library: null},
-            'Delete everything in the recycle bin for good?'), 'guard-end')
+            'Delete everything in the recycle bin for good?'), 'danger')
         const bin = part('Recycle bin',
-            'Originals that were replaced or deleted, for as many days as their library keeps them. Set the days per library, under Output destination.')
-        bin.section.append(empty)
+            'Originals that were replaced or deleted, for as many days as their library keeps them. Set the days per library, under Output destination.', empty)
 
         const chosen = node('fieldset', 'guard-libraries', node('legend', '', 'Libraries to check'))
         const mode = node('select')
         mode.append(new Option('Quick: the start, middle and end of each file', 'quick'), new Option('Full: every second of each file', 'full'))
         const sums = checkbox('Compare every file with its checksum, to find silent changes on the disk')
-        const days = numberInput(1, 3650), saveHealth = node('button', '', 'Save health checks')
+        const days = numberInput(1, 3650), saveHealth = node('button', 'hot', 'Save')
         const healthForm = node('form', 'guard-form', chosen, field('How thorough', mode), field('Check each file again after how many days', days),
             sums.label, saveHealth)
         healthForm.onsubmit = event => {
@@ -136,7 +137,7 @@
         const load = checkbox('Start no further file while the processor is busy'), maximumLoad = numberInput(10, 100)
         const heat = checkbox('Pause while the processor or graphics card is hot'), maximumHeat = numberInput(40, 120)
         const download = numberInput(0, 100000), upload = numberInput(0, 100000)
-        const saveRules = node('button', '', 'Save pause rules')
+        const saveRules = node('button', 'hot', 'Save')
         const rulesForm = node('form', 'guard-form guard-pairs', space.label, field('Keep at least this many GB free', minimum),
             watching.label, field('Minutes to wait after playback stops', resume),
             load.label, field('Busy means at least this many percent', maximumLoad), heat.label, field('Hot means at least this many °C', maximumHeat),
@@ -304,7 +305,7 @@
     function showLog(entry) {
         const shown = dialog('Log of the trial on ' + entry.name, 'job-viewer')
         shown.append(node('pre', '', entry.log.map(([stamp, text]) => (stamp ? stamp + '  ' : '') + text.trimEnd()).join('\n') || 'The log is empty.'),
-            node('footer', '', button('Close', () => shown.close())))
+            consoleShell.foot(button('Close', () => shown.close())))
         shown.showModal()
     }
 
@@ -343,7 +344,7 @@
             created.href = address(side)
             return created
         }
-        shown.append(node('footer', '', link('Download original', 'input'), link('Download result', 'output'), button('Close', () => shown.close())))
+        shown.append(consoleShell.foot(button('Close', () => shown.close()), null, link('Download original', 'input'), link('Download result', 'output')))
         shown.showModal()
     }
 

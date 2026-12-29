@@ -11,7 +11,7 @@
     ]
 
     function size(value) {
-        const suffix = ['B', 'KiB', 'MiB', 'GiB', 'TiB', 'PiB', 'EiB']
+        const suffix = ['B', 'KB', 'MB', 'GB', 'TB', 'PB', 'EB']
         let unit = 0
         while (value >= 1024 && unit < suffix.length - 1) {
             value /= 1024

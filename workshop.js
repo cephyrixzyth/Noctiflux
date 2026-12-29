@@ -84,29 +84,36 @@ async function editWorkshop() {
     }
 
     const save = make('button','Save')
-    const test = actionButton('Test saved connection',() => update({test:true}))
-    const refresh = actionButton('Refresh Workshop tasks',() => update({tasks:true}))
+    const test = actionButton('Test connection',() => update({test:true}))
+    const refresh = actionButton('Show tasks',() => update({tasks:true}))
     const overview = actionButton('Task overview',() => openPanel(() => workshopDashboard(panel,status)))
     const queue = actionButton('Task queue',() => openPanel(() => workshopQueue(panel,status)))
-    const create = actionButton('Create task',() =>
+    const create = actionButton('New task',() =>
         openPanel(() => workshopTaskEditor(panel,'create',() => update({tasks:true}),status)))
     const preferences = actionButton('Task settings',() =>
         openPanel(() => workshopTaskEditor(panel,'settings',null,status)))
     const service = actionButton('Service settings',() => openPanel(() => workshopServiceOptions(panel,status)))
-    const providers = actionButton('LLM providers',() => openPanel(() => workshopProviders(panel,status)))
+    const providers = actionButton('Language models',() => openPanel(() => workshopProviders(panel,status)))
     const models = actionButton('Speech models',() => openPanel(() => workshopModels(panel,status)))
     const storage = actionButton('Upload storage',() => openPanel(() => workshopUploadStorage(panel,status)))
     const reset = actionButton('Use environment settings',() => update({reset:true}))
     const cancel = actionButton('Close',() => dialog.close())
     for (const button of [test,refresh,reset,cancel]) button.type = 'button'
     test.disabled = refresh.disabled = queue.disabled = overview.disabled = create.disabled = preferences.disabled = service.disabled = providers.disabled = models.disabled = storage.disabled = true
-    form.append(urlLabel,keyLabel,status,save,test,reset,refresh,cancel,tasks)
+    save.className = 'hot'
+    const connection = make('div')
+    connection.className = 'row'
+    connection.append(save,test,reset)
+    form.append(urlLabel,keyLabel,status,connection)
+    const tools = make('div')
+    tools.className = 'row workshop-tools'
+    tools.append(create,overview,queue,refresh,preferences,service,providers,models,storage)
     form.onsubmit = event => {
         event.preventDefault()
         return update({url:url.value,key:key.value})
     }
     dialog.append(make('h2','Workshop'),
-        make('p','The Workshop takes on heavy work for your blueprints, such as quality scoring, speech recognition and subtitle conversion. It can run on another machine.'),form,overview,queue,create,preferences,service,providers,models,storage,panel,tasks)
+        make('p','The Workshop takes on heavy work for your blueprints, such as quality scoring, speech recognition and subtitle conversion. It can run on another machine.'),form,make('h3','Tasks and settings'),tools,panel,tasks,consoleShell.foot(cancel))
     dialog.onclose = () => {
         clearTimeout(refreshTimer)
         dialog.remove()
@@ -187,7 +194,7 @@ function workshopSubtitleFile(field, status) {
         if (!file) return
         field.input.value = ''
         try {
-            if (file.size>16 * 1024 ** 2) throw Error('Subtitle files must be 16 MiB or smaller.')
+            if (file.size>16 * 1024 ** 2) throw Error('Subtitle files must be 16 MB or smaller.')
             const bytes = new Uint8Array(await file.arrayBuffer())
             const signature = bytes[0] * 256 + bytes[1]
             const encoding = signature===0xfffe ? 'utf-16le' : signature===0xfeff ? 'utf-16be' : 'utf-8'
@@ -537,7 +544,7 @@ async function workshopServiceOptions(panel, status) {
     const vmaf = workshopField({label:'Default VMAF threads',kind:'number',min:1,max:20},
         config.vmafThreads ?? '')
     const form = document.createElement('form')
-    const submit = make('button','Save service settings')
+    const submit = make('button','Save')
     vmaf.input.placeholder = String(config.defaultVmafThreads)
     form.append(workers.label,vmaf.label,submit)
     form.onsubmit = async event => {
@@ -570,7 +577,7 @@ async function workshopTaskEditor(panel, mode, saved, status) {
     type.setAttribute('aria-label','Task type')
     const fieldsPanel = document.createElement('section')
     const name = workshopField({label:'Task name',kind:'text',key:'name',maxLength:200},'')
-    const submit = make('button',isSettings ? 'Save task settings' : 'Queue task')
+    const submit = make('button',isSettings ? 'Save' : 'Queue task')
     let fields
     for (const task of config.tasks) type.add(new Option(task.label,task.id))
     typeLabel.append(type)
@@ -617,7 +624,7 @@ async function workshopTaskEditor(panel, mode, saved, status) {
             type.disabled = false
         }
     }
-    const heading = make('h3',isSettings ? 'Workshop task settings' : 'Create a Workshop task')
+    const heading = make('h3',isSettings ? 'Workshop task settings' : 'New Workshop task')
     panel.replaceChildren(heading,form)
     render()
 }
@@ -717,7 +724,7 @@ async function workshopProviders(panel, status) {
     const result = make('p','')
     result.setAttribute('role','status')
     result.hidden = true
-    const save = make('button','Save provider')
+    const save = make('button','Save')
     const remove = actionButton('Remove provider',() => submit('delete'))
     const discover = actionButton('Find models',() => submit('models'))
     const test = actionButton('Send test message',() => submit('test'))
@@ -788,21 +795,26 @@ async function workshopProviders(panel, status) {
         event.preventDefault()
         return submit('save')
     }
+    const actions = make('div')
+    actions.className = 'row'
+    save.className = 'hot'
+    remove.className = 'danger'
+    actions.append(save,remove)
     form.append(selection,kind.label,name.label,url.label,model.label,models,discover,key.label,clear.label,
-        save,remove,prompt.label,test,result)
-    panel.replaceChildren(make('h3','LLM providers'),form)
+        actions,prompt.label,test,result)
+    panel.replaceChildren(make('h3','Language models'),form)
     populate('')
 }
 
 async function workshopUploadStorage(panel, status) {
     const config = await (await workshopDeskRequest({action:'upload-storage'})).json()
-    const cap = workshopField({label:'Upload storage limit (GiB)',kind:'number',min:1,max:50,required:true},
+    const cap = workshopField({label:'Upload storage limit (GB)',kind:'number',min:1,max:50,required:true},
         config.maxUploadStorageGb)
     const used = make('p')
     const uploads = make('ul')
     const empty = make('p','No stored uploads.')
-    const submit = make('button','Save upload storage')
-    const removeAll = actionButton('Remove all stored uploads',() => remove())
+    const submit = make('button','Save')
+    const removeAll = actionButton('Remove all uploads',() => remove())
     const newer = actionButton('Newer uploads',() => navigate(false))
     const older = actionButton('Older uploads',() => navigate(true))
     const navigation = make('div')
@@ -908,8 +920,8 @@ async function workshopUploadStorage(panel, status) {
     function size(bytes) {
         if (bytes < 1024) return format.format(bytes) + ' B'
         if (bytes < 1024 ** 2) return format.format(bytes / 1024) + ' KiB'
-        if (bytes < 1024 ** 3) return format.format(bytes / (1024 ** 2)) + ' MiB'
-        return format.format(bytes / (1024 ** 3)) + ' GiB'
+        if (bytes < 1024 ** 3) return format.format(bytes / (1024 ** 2)) + ' MB'
+        return format.format(bytes / (1024 ** 3)) + ' GB'
     }
     form.append(used,cap.label,submit)
     form.onsubmit = async event => {
@@ -937,7 +949,7 @@ async function workshopUploadStorage(panel, status) {
 async function workshopModels(panel, status) {
     const list = document.createElement('ul')
     const active = model => ['Queued','Running'].includes(model.state)
-    const size = bytes => new Intl.NumberFormat(undefined,{maximumFractionDigits:1}).format(bytes/1048576)+' MiB'
+    const size = bytes => new Intl.NumberFormat(undefined,{maximumFractionDigits:1}).format(bytes/1048576)+' MB'
     let timer
     panel.replaceChildren(make('h3','Speech models'),list)
 

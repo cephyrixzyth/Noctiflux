@@ -117,8 +117,8 @@
             film ? null : seasons,
             open ? field('Note for the administrator (optional)', note) : null,
             open && limit ? node('small', '', limit.used + ' of ' + many(limit.most, entry.kind === 'film' ? 'film' : 'season') + ' used in ' + many(limit.days, 'day')) : null,
-            error, node('footer', '', button(open ? 'Cancel' : 'Close', () => dialog.close()),
-                entry.play && button('Play', () => { dialog.close(); location.hash = entry.play }), open ? go : null))
+            error, consoleShell.foot(button(open ? 'Cancel' : 'Close', () => dialog.close()), open ? go : null,
+                entry.play && button('Play', () => { dialog.close(); location.hash = entry.play })))
         form.onsubmit = async event => {
             event.preventDefault()
             go.disabled = true
@@ -251,7 +251,7 @@
         }
         control.disabled = false
         const chosen = state.settings, films = numberInput(0, 1000), seasons = numberInput(0, 1000), days = numberInput(1, 365)
-        const mail = checkbox('Send e-mail about requests to the recovery address of each account'), service = node('select'), language = node('input'), folders = node('textarea')
+        const mail = checkbox('Send email about requests to the recovery address of each account'), service = node('select'), language = node('input'), folders = node('textarea')
         films.value = chosen.films
         seasons.value = chosen.seasons
         days.value = chosen.days
@@ -308,9 +308,9 @@
         const credit = node('small', 'request-credit', 'Titles and pictures come from TMDB. This product uses the TMDB API but is not endorsed or certified by TMDB.')
         const missing = node('p', 'guard-error')
         const ask = part('Ask for something', 'Search for a film or a series that you miss here. An administrator decides about it.', missing, form, chips, nothing, found, more, credit)
-        const settings = button('Settings', () => void configure(settings))
+        const settings = button('Request settings', () => void configure(settings))
         const waiting = part('Waiting for your answer', 'What people have asked for. Nothing is fetched before you approve it.')
-        const all = part('Requests', '', settings)
+        const all = part('All requests', '', settings)
         document.getElementById('requests').append(status, error, waiting.section, ask.section, all.section)
         return {status, error, form, chips, nothing, found, more, credit, missing, settings, waiting, all}
     }

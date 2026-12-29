@@ -21,7 +21,7 @@ window.editSignIn = async () => {
     // One step at a time: a form with its own button, and a way back to the overview.
     function step(title, action, submit, ...content) {
         const go = node('button', 'hot', action)
-        const form = node('form', '', node('h3', '', title), ...content, node('footer', '', button('Back', overview), go))
+        const form = node('form', '', node('h3', '', title), ...content, consoleShell.foot(button('Back', overview), go))
         form.onsubmit = async event => {
             event.preventDefault()
             go.disabled = true
@@ -72,7 +72,7 @@ window.editSignIn = async () => {
             ...say('Sign in with a fingerprint, a face, a PIN or a security key in place of the password and code.'), ...keys,
             ...(possible ? [node('div', 'sign-in-actions', button('Add a passkey', addKey))]
                 : say('This browser cannot add one here. Passkeys need an https:// address with a host name, or localhost.')),
-            node('footer', '', button('Close', () => shown.close())))
+            consoleShell.foot(button('Close', () => shown.close())))
     }
 
     function begin() {

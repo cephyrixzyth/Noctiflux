@@ -37,11 +37,11 @@
         if (result.error || result.failure) lines.push(result.error || result.failure)
         const now = button('Check now', () => void act(now, {action: 'check', id: entry.id}))
         now.disabled = !entry.enabled || entry.running
-        const remove = button('Remove', () => void act(remove, {action: 'remove', id: entry.id}, 'Stop following this? Files that are already here stay.'))
+        const remove = button('Remove', () => void act(remove, {action: 'remove', id: entry.id}, 'Remove ' + (result.name || entry.url) + '? Files that are already here stay.'))
         const created = node('div', 'item', node('strong', '', result.name || entry.url), ...lines.filter(Boolean).map(text => node('small', '', text)),
             now, button('Edit', () => editFeed(entry)), remove)
         created.dataset.row = entry.id
-        return consoleShell.line(created, !entry.enabled ? ['Off', ''] : result.error || result.failure ? ['Needs attention', 'bad'] : entry.running ? ['Fetching', 'busy'] : ['On', 'good'])
+        return consoleShell.line(created, !entry.enabled ? ['Disabled', ''] : result.error || result.failure ? ['Needs attention', 'bad'] : entry.running ? ['Fetching', 'busy'] : ['Enabled', 'good'])
     }
 
     function draw() {

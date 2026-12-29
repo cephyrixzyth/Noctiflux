@@ -3,7 +3,7 @@
 <a class="skip-link" href="#content">Skip to the page</a>
 <div id="rail"><a class="rail-brand" href="#dashboard" aria-label="Noctiflux dashboard"><span>Noctiflux</span></a>
 <div class="rail-scroll"><nav aria-label="Workspace"></nav><div id="identity" role="group" aria-label="Settings"></div></div><div class="rail-foot"></div></div>
-<header></header><main id="content" tabindex="-1"><div class="page-head"><div><h1 id="viewTitle">Dashboard</h1><p id="viewAbout"></p></div></div><div id="dashboard"></div><div class="grid" id="blueprints"><section><h2>Try a blueprint on one file</h2><form id="run"><label id="fileLabel">Input file<input id="file" type="file" required></label><label id="urlLabel" hidden>Input URL<input id="sourceUrl" type="url" placeholder="https://example.org/file"></label><label>Blueprint<select id="pick"></select></label><button class="hot">Queue file</button></form></section><section><div class="row"><h2>Blueprints</h2><a class="button hot" href="/blueprints/editor#new:process">New blueprint</a><button id="restoreDefaults">Add starter blueprints</button></div><details><summary>Other ways to create one</summary><a class="button" href="/blueprints/editor#new:module">New module</a> <button id="create">Linear blueprint</button> <button id="graphCreate">Branching blueprint</button></details><label>Show<select id="flowGroup"></select></label><label hidden>Filter by tag<select id="flowTag"></select></label><div id="library"></div><label>Import a blueprint<input type="file" id="importFlow" accept=".json"></label></section></div><div id="libraries"></div><div id="queue"><section data-panel="controls"><div class="panel-head"><h2>Processing</h2><button type="button" id="queueRescan" hidden>Rescan</button><button type="button" id="manualOpen" class="hot" hidden>Add jobs</button></div><div class="panel-body"><p id="manualQueueStatus" role="status" hidden></p><p id="queueRescanStatus" role="status" hidden></p><div class="row queue-run"><button id="pause"></button><label>Local runners<input id="runners" type="number" min="0" max="100" step="1" required></label><label><input id="scanWhenPaused" type="checkbox"> Scan while paused</label></div></div></section><section data-panel="files"><div class="panel-head"><h2>Files</h2></div><div class="panel-body"><div id="queueViewTabs" class="row queue-tabs" aria-label="File status" role="group">
+<header></header><main id="content" tabindex="-1"><div class="page-head"><div><h1 id="viewTitle">Dashboard</h1><p id="viewAbout"></p></div></div><div id="dashboard"></div><div class="grid" id="blueprints"><section><div class="part-head"><h2>Process one file</h2></div><form id="run"><label id="fileLabel">Input file<input id="file" type="file" required></label><label id="urlLabel" hidden>Input URL<input id="sourceUrl" type="url" placeholder="https://example.org/file"></label><label>Blueprint<select id="pick"></select></label><button class="hot">Queue file</button></form></section><section><div class="part-head"><h2>Saved blueprints</h2><button id="restoreDefaults">Add starter blueprints</button><details class="item-more"><summary>More</summary><div class="item-menu"><button id="importOpen">Import a blueprint</button><a href="/blueprints/editor#new:module">New module</a><button id="create">New linear blueprint</button><button id="graphCreate">New branching blueprint</button></div></details><a class="button hot" href="/blueprints/editor#new:process">New blueprint</a></div><input type="file" id="importFlow" accept=".json" aria-label="Import a blueprint" hidden><div class="filter-bar"><label>Show<select id="flowGroup"></select></label><label hidden>Tag<select id="flowTag"></select></label></div><div id="library"></div></section></div><div id="libraries"></div><div id="queue"><section data-panel="controls"><div class="panel-head"><h2>Processing</h2><button type="button" id="queueRescan" hidden>Rescan</button><button type="button" id="manualOpen" class="hot" hidden>Add jobs</button></div><div class="panel-body"><p id="manualQueueStatus" role="status" hidden></p><p id="queueRescanStatus" role="status" hidden></p><div class="row queue-run"><button id="pause"></button><label>Local runners<input id="runners" type="number" min="0" max="100" step="1" required></label><label><input id="scanWhenPaused" type="checkbox"> Scan while paused</label></div></div></section><section data-panel="files"><div class="panel-head"><h2>Files</h2></div><div class="panel-body"><div id="queueViewTabs" class="row queue-tabs" aria-label="File status" role="group">
   <button type="button" data-status="0" aria-pressed="true">Unprocessed <small aria-hidden="true">0</small></button>
   <button type="button" data-status="2" aria-pressed="false">Processing <small aria-hidden="true">0</small></button>
   <button type="button" data-status="1" aria-pressed="false">Processed <small aria-hidden="true">0</small></button>
@@ -13,20 +13,15 @@
 <form id="queueFilterForm">
   <div class="queue-filter-fields">
     <label><span id="queueSearchLabel">Filename or path</span><input id="queueSearchText" type="search" maxlength="2048"></label>
-    <label>Library<select id="queueSearchLibrary"><option value="">Any library</option></select></label>
-    <label class="queue-completed-filter" hidden>Agent<select id="queueSearchAgent">
-      <option value="">Any agent</option>
-    </select></label>
+    <label>Library<select id="queueSearchLibrary"><option value="">All libraries</option></select></label>
     <label class="queue-completed-filter" hidden>Blueprint<select id="queueSearchFlow">
-      <option value="">Any blueprint</option>
+      <option value="">All blueprints</option>
     </select></label>
-    <label class="queue-completed-filter" hidden>Sort by<select id="queueSearchSort">
-      <option value="0">Default</option><option value="1">Size ascending</option><option value="2">Size descending</option>
-      <option value="3">Savings ascending</option><option value="4">Savings descending</option>
-      <option value="5">Processing time ascending</option><option value="6">Processing time descending</option>
+    <label class="queue-completed-filter" hidden>Agent<select id="queueSearchAgent">
+      <option value="">All agents</option>
     </select></label>
     <label class="queue-advanced" hidden>Status<select id="queueAdvancedStatus">
-      <option value="">Any status</option><option value="0">Unprocessed</option><option value="2">Processing</option>
+      <option value="">All statuses</option><option value="0">Unprocessed</option><option value="2">Processing</option>
       <option value="1">Processed</option><option value="4">Processing failed</option>
       <option value="-2">Disabled</option><option value="-3">On hold</option><option value="-1">Out of schedule</option>
     </select></label>
@@ -36,14 +31,19 @@
     </select></label>
     <label class="queue-custom-period" hidden>From<input id="queueSearchFrom" type="date"></label>
     <label class="queue-custom-period" hidden>Through<input id="queueSearchTo" type="date"></label>
+    <label class="queue-completed-filter" hidden>Sort by<select id="queueSearchSort">
+      <option value="0">Default</option><option value="1">Size ascending</option><option value="2">Size descending</option>
+      <option value="3">Savings ascending</option><option value="4">Savings descending</option>
+      <option value="5">Processing time ascending</option><option value="6">Processing time descending</option>
+    </select></label>
     <label class="queue-advanced" hidden>Limit<input id="queueSearchLimit" type="number" min="1" max="2147483647" value="1000"></label>
   </div>
-  <div class="row queue-filter-actions"><button type="submit" class="hot">Search</button>
-    <button id="queueAdvancedToggle" type="button" aria-pressed="false">Advanced search</button>
-    <button id="queueSearchClear" type="button">Clear filters</button></div>
+  <div class="row queue-filter-actions"><button type="submit" class="hot">Apply filters</button>
+    <button id="queueSearchClear" type="button">Clear filters</button>
+    <button id="queueAdvancedToggle" type="button" aria-pressed="false">More filters</button></div>
   <p id="queueViewError" role="alert"></p>
 </form></details>
-<div id="queueFileActions" class="row queue-file-actions" hidden><strong id="queueFileCount" role="status"></strong><button id="queueMoveTop" type="button" disabled>Move to top</button><button id="queueMark" type="button" disabled>Mark as processed</button><button id="queueToggleForce" type="button" disabled>Toggle force processing</button><button id="queueRemove" type="button" disabled>Remove records</button><button id="queueDelete" type="button" disabled>Delete files</button></div><p id="queueFileStatus" role="status" hidden></p><div id="jobs"></div></div></section><section data-panel="nodes" hidden><div class="panel-head"><h2>Agents and plugins</h2></div><div class="panel-body"><div id="nodeList"></div><div id="pluginAuditList"></div></div></section></div><section id="agentResources" hidden>
+<div id="queueFileActions" class="row queue-file-actions" hidden><strong id="queueFileCount" role="status"></strong><button id="queueMoveTop" type="button" disabled>Move to top</button><button id="queueMark" type="button" disabled>Mark as processed</button><button id="queueToggleForce" type="button" disabled>Toggle force processing</button><button id="queueRemove" type="button" class="danger" disabled>Remove records</button><button id="queueDelete" type="button" class="danger" disabled>Delete files</button></div><p id="queueFileStatus" role="status" hidden></p><div id="jobs"></div></div></section><section data-panel="nodes" hidden><div class="panel-head"><h2>Agents and plugins</h2></div><div class="panel-body"><div id="nodeList"></div><div id="pluginAuditList"></div></div></section></div><section id="agentResources" hidden>
   <div class="agent-resource-controls">
     <div><label for="resourceAgent">Processing agent</label><select id="resourceAgent"></select></div>
     <span id="resourceAgentState"></span>
@@ -52,7 +52,7 @@
   <p id="agentResourcesError" role="alert"></p>
   <div id="agentResourceCharts"></div>
 </section>
-<section id="reports"></section><section id="repository"></section><section id="tasks"></section><section id="failures"></section><section id="webhooks"></section><div id="safeguards"></div><div id="storage"></div><div id="requests"></div><div id="feeds"></div><div id="torrents"></div><div id="duplicates"></div><div id="watched"></div><div id="explore"></div><div id="player"></div><div id="discs"></div><section id="dropAdmin"></section><p role="alert" id="error"></p></main>
+<section id="reports"></section><div id="repository"></div><div id="tasks"></div><div id="failures"></div><div id="webhooks"></div><div id="safeguards"></div><div id="storage"></div><div id="requests"></div><div id="feeds"></div><div id="torrents"></div><div id="duplicates"></div><div id="watched"></div><div id="explore"></div><div id="player"></div><div id="discs"></div><section id="dropAdmin"></section><p role="alert" id="error"></p></main>
 <dialog id="manualDialog" class="manual-dialog" aria-labelledby="manualTitle">
 <form id="manualForm">
   <h2 id="manualTitle">Add jobs</h2>
@@ -184,6 +184,7 @@ async function post(path,body){const res=await fetch(path,{method:'POST',headers
  await refresh().catch(()=>{})
  return res}
 function step(){const n=make('div','');n.className='step';const s=make('select','');s.setAttribute('aria-label','Processing step');ops.forEach(op=>s.add(new Option(op)));const b=make('button','Remove');b.type='button';b.onclick=()=>n.remove();n.append(s,b);el('steps').append(n)}
+el('importOpen').onclick=()=>el('importFlow').click()
 el('add').onclick=step;el('cancel').onclick=()=>el('editor').close()
 el('create').onclick=()=>{el('builder').reset();el('formError').textContent='';el('steps').replaceChildren();step();el('editor').showModal()}
 el('builder').onsubmit=async e=>{e.preventDefault();try{await post('/flows',{name:el('nameField').value,steps:[...el('steps').querySelectorAll('select')].map(s=>s.value)});el('editor').close()}catch(x){el('formError').textContent=x.message}}

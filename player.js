@@ -84,13 +84,13 @@
         const empty = !Object.keys(state.counts).length
         frame('', state.now ? node('p', 'guard-now', state.now) : null,
             empty ? node('section', '', node('h2', '', 'Nothing to play yet'), node('p', '', !admin ? 'An administrator chooses which libraries can be played here.' : state.admin.libraries.some(library => library.who) ? 'No films or music were found in the chosen libraries so far.' : 'Choose under Setup which libraries can be played here, and by whom.')) : null,
-            row('Go on', state.going), row('New films', state.films), row('New episodes', state.series), row('New albums', state.albums), row('New videos', state.videos))
+            row('Continue watching', state.going), row('New films', state.films), row('New episodes', state.series), row('New albums', state.albums), row('New videos', state.videos))
     }
 
     const wanted = {}
     async function list(section, mine) {
         const now = wanted[section] ??= {search: '', order: '', genre: ''}
-        const search = node('input'), order = select(orders, now.order, 'Order'), genre = select([['', 'Every genre']], '', 'Genre'), results = node('div'), more = button('Show more', () => read(true))
+        const search = node('input'), order = select(orders, now.order, 'Order'), genre = select([['', 'All genres']], '', 'Genre'), results = node('div'), more = button('Show more', () => read(true))
         Object.assign(search, {type: 'search', placeholder: 'Search', value: now.search})
         search.setAttribute('aria-label', 'Search')
         const error = frame(section, node('form', 'player-find', search, order, genre), results, more)
@@ -129,7 +129,7 @@
     const marker = item => button(item.seen ? 'Mark as not seen' : 'Mark as seen', () => mark([item.id], !item.seen))
     function film(item) {
         const about = item.about, high = about.width >= 3200 ? '4K' : about.height >= 1000 || about.width >= 1800 ? '1080p' : about.height >= 700 || about.width >= 1200 ? '720p' : about.height + 'p'
-        const actions = item.position ? [button('Go on at ' + clock(item.position), () => screen.open(item.id, item.position), 'hot'), button('From the beginning', () => screen.open(item.id, 0))] : [button('Play', () => screen.open(item.id, 0), 'hot')]
+        const actions = item.position ? [button('Continue at ' + clock(item.position), () => screen.open(item.id, item.position), 'hot'), button('From the beginning', () => screen.open(item.id, 0))] : [button('Play', () => screen.open(item.id, 0), 'hot')]
         const parent = item.kind === 'episode' ? own('a', '', item.series) : null
         if (parent) parent.href = '#player/series/' + item.id
         frame({film: 'films', episode: 'series', video: 'videos'}[item.kind], parent && node('p', '', parent), headline(item, [item.kind === 'episode' && number(item), item.year, lasting(item.seconds), item.genre, item.director], art('film', item.id, item.title), ...actions, marker(item)),
@@ -146,11 +146,11 @@
             list.replaceChildren(...item.episodes.filter(episode => episode.season === season).map(episode => {
                 const link = card(episode)
                 link.querySelector('small').textContent = [number(episode), lasting(episode.seconds)].join(' · ')
-                return node('div', 'player-episode', link, episode.plot ? own('p', '', episode.plot) : null, node('div', 'player-actions', button(episode.position ? 'Go on' : 'Play', () => screen.open(episode.id, episode.position)), marker(episode)))
+                return node('div', 'player-episode', link, episode.plot ? own('p', '', episode.plot) : null, node('div', 'player-actions', button(episode.position ? 'Continue' : 'Play', () => screen.open(episode.id, episode.position)), marker(episode)))
             }))
         }
         draw()
-        frame('series', headline(item, [item.year, many(seasons.length, 'season'), many(item.episodes.length, 'episode'), item.genre], art('series', item.id, item.title), button((next.position ? 'Go on with ' : 'Play ') + number(next), () => screen.open(next.id, next.position), 'hot'),
+        frame('series', headline(item, [item.year, many(seasons.length, 'season'), many(item.episodes.length, 'episode'), item.genre], art('series', item.id, item.title), button((next.position ? 'Continue with ' : 'Play ') + number(next), () => screen.open(next.id, next.position), 'hot'),
             button(all ? 'Mark all as not seen' : 'Mark all as seen', () => mark(item.episodes.map(episode => episode.id), !all))), node('section', '', choose, list))
     }
     function trackList(tracks, withAlbum = false) {

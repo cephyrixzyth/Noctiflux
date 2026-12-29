@@ -28,8 +28,8 @@
         const error = node('p', 'guard-error'), problem = node('p', 'guard-error'), speed = node('p', 'guard-now')
         error.setAttribute('role', 'alert')
         const add = button('Add torrents', () => addTorrents(), 'hot'), settings = button('Torrent settings', () => editSettings())
-        const list = part('Torrents', 'Finished files go to a folder on this server. Point a library at that folder to process them. Download only what you are allowed to.',
-            node('div', 'torrent-actions', add, settings), speed)
+        const list = part('Downloads', 'Finished files go to a folder on this server. Point a library at that folder to process them. Download only what you are allowed to.',
+            settings, add, speed)
         document.getElementById('torrents').append(error, problem, list.section)
         return {error, problem, speed, add, settings, list}
     }
@@ -81,7 +81,7 @@
             extra('Look for more peers', {action: 'announce'})
             extra('Check the files again', {action: 'recheck'})
         }
-        extra('Remove', {action: 'remove'}, unfinished(entry) ? 'Remove this torrent and what it has downloaded so far?' : 'Remove this torrent from the list? Its finished files stay.')
+        extra('Remove', {action: 'remove'}, unfinished(entry) ? 'Remove ' + entry.name + ' and what it has downloaded so far?' : 'Remove ' + entry.name + ' from the list? Its finished files stay.')
         const created = node('div', 'item', node('strong', '', entry.name), bar, facts, node('small', '', entry.target ? entry.folder.replace(/[\\/]$/, '') + '/' + entry.target : entry.folder),
             entry.error && node('small', '', entry.error), entry.note && node('small', '', entry.note), ...actions, more)
         for (const child of [...created.childNodes]) if (child.nodeType === Node.TEXT_NODE) child.remove()
@@ -209,7 +209,7 @@
             field('Only through this network connection', connection), names, field('Port', number('port', 1, 65535)),
             check('discover', 'Find peers without a tracker (DHT)'), check('open_port', 'Ask the router to open the port (UPnP)'), check('encrypted', 'Only encrypted connections')),
         ...group('SOCKS5 proxy', 'Optional. When it is set, nothing goes around it.',
-            field('Address', text('proxy_host')), field('Port', number('proxy_port', 1, 65535)), field('User name', text('proxy_user')), field('Password', password)))
+            field('Address', text('proxy_host')), field('Port', number('proxy_port', 1, 65535)), field('Username', text('proxy_user')), field('Password', password)))
     }
 
     window.renderTorrents = async data => {

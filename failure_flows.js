@@ -28,10 +28,10 @@
    const error=make('p','')
    modal.append(make('h2',flow?'Edit failure handler':'New failure handler'),field('Name',name),field('Default for failed jobs',defaultBox),
     field('Failure actions (JSON)',steps),make('small','Actions include Log, Notify, Apprise, Discord, Gotify, Pushbullet, Pushover, Telegram, ntfy, Slack, Teams and Matrix. Available variables: {FailedElement}, {FlowName}, {FailureReason}, {Filename}, {JobId}'),error,
-    actionButton('Cancel',()=>modal.close()),actionButton('Save',async()=>{try{
+    consoleShell.foot(actionButton('Cancel',()=>modal.close()),actionButton('Save',async()=>{try{
      const obj={name:name.value,default:defaultBox.checked,steps:JSON.parse(steps.value)}
      if(flow)obj.id=flow.id;await post('/failures',obj);modal.close()
-    }catch(e){error.textContent=e.message}}))
+    }catch(e){error.textContent=e.message}})))
    document.body.append(modal);modal.onclose=()=>modal.remove();modal.showModal()
   }
   async function showRevisions(flow){
@@ -40,6 +40,7 @@
    const revisions=await response.json(),stamp=JSON.parse(response.headers.get('ETag'))
    const dialog=document.createElement('dialog')
    dialog.append(make('h2',flow.name+' revisions'))
+   let others=[],restore=null
    if(!revisions.length)dialog.append(make('p','No earlier revisions.'))
    else{
     const select=document.createElement('select'),source=make('pre','')
@@ -71,19 +72,20 @@
       showText('Changes since selected revision',compareDefinitions(previous,current))
      }catch(e){error.textContent=e.message}
     })
-    dialog.append(select,source,compare,actionButton('Restore revision',async()=>{
+    others=[compare]
+    restore=actionButton('Restore',async()=>{
      try{
       await post('/failures',{action:'restore',id:flow.id,index:Number(select.value),stamp})
       dialog.close();feedback.textContent='Failure handler revision restored.'
      }catch(e){error.textContent=e.message}
-    }),error)
+    })
+    dialog.append(select,source,error)
    }
-   dialog.append(actionButton('Close',()=>dialog.close()))
+   dialog.append(consoleShell.foot(actionButton('Close',()=>dialog.close()),restore,...others))
    dialog.onclose=()=>dialog.remove();document.body.append(dialog);dialog.showModal()
   }
-  host.replaceChildren(make('h2','Failure handlers'))
+  const handlers=make('section',''),messages=make('section',''),top=[]
   if(consoleArea(data,'Flows',data.role==='admin')){
-   host.append(actionButton('New handler',()=>editGraph(null)),actionButton('New from actions',()=>editActions(null)))
    const upload=document.createElement('input');upload.type='file';upload.accept='.json,application/json';upload.hidden=true
    upload.onchange=async()=>{try{
     const document=JSON.parse(await upload.files[0].text())
@@ -94,15 +96,19 @@
     feedback.textContent=result.result==='unchanged'?'This version was already imported.':'Failure handler imported.'
     await refresh()
    }catch(e){feedback.textContent=e.message}finally{upload.value=''}}
-   host.append(actionButton('Import failure handler',()=>upload.click()),upload,feedback)
+   top.push(actionButton('Import handler',()=>upload.click()),actionButton('New simple handler',()=>editActions(null)),actionButton('New handler',()=>editGraph(null)))
+   top.at(-1).className='hot'
+   handlers.append(upload)
   }
+  handlers.prepend(consoleShell.head('Failure handlers',...top))
+  handlers.append(feedback)
   const defaultCount=fs.flows.filter(flow=>flow.is_default).length
   for(const f of fs.flows){
    const detail=f.active_default?'Default':f.is_default?(f.enabled?'Marked default':'Marked default · Disabled'):(f.enabled?'Available':'Disabled')
    const row=item(f.name,detail)
    if(consoleArea(data,'Flows',data.role==='admin'))row.append(
-    actionButton('Edit graph',()=>editGraph(f)),actionButton('Edit actions',()=>editActions(f)))
-   if(consoleArea(data,'Flows',data.role==='admin'))row.append(actionButton('Export Noctiflux',async()=>{
+    actionButton('Open in editor',()=>editGraph(f)),actionButton('Edit as text',()=>editActions(f)))
+   if(consoleArea(data,'Flows',data.role==='admin'))row.append(actionButton('Export',async()=>{
     try{await exportDefinition(f,'/failure-export/')}catch(e){row.append(make('small',e.message))}
    }))
    if(consoleArea(data,'Flows',data.role==='admin')){
@@ -110,7 +116,7 @@
      try{await showRevisions(f)}catch(e){row.append(make('small',e.message))}
     }))
     row.append(actionButton('Duplicate',()=>post('/failures',{action:'duplicate',id:f.id})))
-    if(!f.is_default||defaultCount>1)row.append(actionButton('Set default',()=>post('/failures',{action:'default',id:f.id})))
+    if(!f.is_default||defaultCount>1)row.append(actionButton('Make default',()=>post('/failures',{action:'default',id:f.id})))
     const remove=actionButton('Delete',()=>{
      if(window.confirm('Delete the failure handler “'+f.name+'”?'))return post('/failures',{action:'delete',id:f.id})
     })
@@ -119,20 +125,22 @@
    }
    if(f.used_by?.length)row.append(make('small','In use by '+f.used_by.map(caller=>caller.name).join(', ')))
    if(f.configuration?.length)row.append(make('small',f.configuration.join(', ')))
-   host.append(consoleShell.line(row))
+   handlers.append(consoleShell.line(row))
   }
+  if(!fs.flows.length)handlers.append(make('small','No failure handlers yet. Without one, a failed job waits in the queue until you look at it.'))
   if(consoleArea(data,'Flows',data.role==='admin') && fs.deleted?.length){
    const deleted=document.createElement('details')
    deleted.append(make('summary','Deleted failure handlers'))
    for(const handler of fs.deleted){
     const row=item(handler.name,handler.deleted+' UTC')
-    row.append(actionButton('Recover handler',()=>post('/failures',{action:'recover',id:handler.id})))
-    deleted.append(row)
+    row.append(actionButton('Recover',()=>post('/failures',{action:'recover',id:handler.id})))
+    deleted.append(consoleShell.line(row))
    }
-   host.append(deleted)
+   handlers.append(deleted)
   }
-  host.append(make('h2','Notifications'))
-  if(!fs.notifications.length)host.append(make('small','No notifications.'))
+  host.replaceChildren(handlers,messages)
+  messages.append(consoleShell.head('Notifications'))
+  if(!fs.notifications.length)messages.append(make('small','No notifications yet.'))
   for(const n of fs.notifications){
    const row=item(n.title || n.message,[n.severity,n.created+' UTC'].filter(Boolean).join(' · '))
    if(n.title && n.message)row.append(make('p',n.message))

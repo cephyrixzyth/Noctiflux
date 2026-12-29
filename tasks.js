@@ -24,11 +24,12 @@
     dialog.style.maxHeight='90vh'
     dialog.style.boxSizing='border-box'
     dialog.style.overflow='auto'
-    dialog.append(heading,close)
+    const end=consoleShell.foot(close)
+    dialog.append(heading,end)
     dialog.addEventListener('close',()=>dialog.remove(),{once:true})
     document.body.append(dialog)
     dialog.showModal()
-    return [dialog,close]
+    return [dialog,end]
   }
   const outcome=run=>run.success?'Complete':'Failed'
   const runValue=run=>run.returnValue==null?'':String(run.returnValue)
@@ -48,7 +49,7 @@
     const {name,runs}=await response.json()
     const [dialog,close]=runWindow(name+' run history')
     if(!runs.length){
-      dialog.insertBefore(el('p','No runs recorded.'),close)
+      dialog.insertBefore(el('p','No runs yet.'),close)
       return
     }
     const table=el('table'),header=el('thead'),columns=el('tr'),body=el('tbody')
@@ -84,7 +85,7 @@
       language.parentElement.hidden=kind.value==='2'
     }
     kind.onchange=language.onchange=visibility;visibility()
-    const footer=el('footer'),save=el('button','Save script');save.className='hot'
+    const footer=el('footer'),save=el('button','Save');save.className='hot'
     footer.append(button('Cancel',()=>dialog.close()),save);form.append(error,footer);error.setAttribute('role','alert')
     form.onsubmit=async event=>{
       event.preventDefault();save.disabled=true
@@ -208,7 +209,7 @@
       address.parentElement.hidden=!(address.required=action.value==='Send event')
     }
     trigger.onchange=visibility;action.onchange=visibility;visibility()
-    const footer=el('footer'),save=el('button','Save task');save.className='hot'
+    const footer=el('footer'),save=el('button','Save');save.className='hot'
     footer.append(button('Cancel',()=>dialog.close()),save);form.append(error,footer);error.setAttribute('role','alert')
     form.onsubmit=async e=>{
       e.preventDefault();save.disabled=true
@@ -228,11 +229,12 @@
     if(!host || !data.tasks)return
     state=data
     if(!refs){
-      const header=el('div');header.className='row';header.append(el('h2','System tasks'),button('New task',()=>editor()))
-      const list=el('div'),runs=el('details'),history=el('div'),scripts=el('details'),scriptList=el('div')
-      scripts.append(el('summary','Scripts'),button('New script',()=>scriptEditor()),button('Import script',importScript),scriptList)
-      runs.append(el('summary','Task history · latest 100'),history)
-      host.append(header,list,scripts,runs);refs={header,list,history,runs,scripts,scriptList}
+      const add=button('New task',()=>editor());add.className='hot'
+      const list=el('div'),runs=el('section'),history=el('div'),scripts=el('section'),scriptList=el('div'),header=el('section')
+      header.append(consoleShell.head('Scheduled and triggered tasks',add),list)
+      scripts.append(consoleShell.head('Scripts',button('Import script',importScript),button('New script',()=>scriptEditor())),scriptList)
+      const past=el('details');past.append(el('summary','Latest 100 runs'),history);runs.append(consoleShell.head('Run history'),past)
+      host.append(header,scripts,runs);refs={header,list,history,runs,scripts,scriptList}
     }
     const signature=JSON.stringify([data.tasks,data.taskScripts,data.taskAddressChoices,data.role,data.permissions])
     if(signature===last)return
@@ -262,15 +264,14 @@
       row.append(window.auditObjectButton('Task',t.id))
       return consoleShell.line(row,t.enabled?['Enabled','good']:['Disabled','off'])
     }))
-    if(!data.tasks.definitions.length)refs.list.append(el('small','No tasks configured.'))
+    if(!data.tasks.definitions.length)refs.list.append(el('small','No tasks yet.'))
     const showTasks=consoleArea(data,'Tasks')
     refs.header.hidden=refs.list.hidden=refs.runs.hidden=!showTasks
     refs.scripts.hidden=!consoleArea(data,'Scripts',data.role==='admin')
-    if(!showTasks) refs.scripts.open=true
     refs.scriptList.replaceChildren(...(data.taskScripts||[]).map(script=>{
       const row=el('div');row.className='item'
       const language=script.language??0
-      const download=el('a','Download '+languages[language]);download.href='/system-scripts/'+script.uid+extensions[language]
+      const download=el('a','Download');download.href='/system-scripts/'+script.uid+extensions[language]
       row.append(el('strong',script.name),el('small',[['Blueprint','System','Shared'][script.type],languages[language]].join(' · ')),
         button('Edit',()=>scriptEditor(script)),download,window.auditObjectButton('Script',script.uid),button('Delete',async()=>{
         if(!confirm('Delete script '+script.name+'?'))return
@@ -278,11 +279,12 @@
       }))
       return consoleShell.line(row)
     }))
+    if(!data.taskScripts?.length)refs.scriptList.append(el('small','No scripts yet.'))
     refs.history.replaceChildren(...data.tasks.runs.map(r=>{
       const row=el('div');row.className='item'
       row.append(el('strong',r.name+' · '+r.status),el('small',[r.queued+' UTC',r.cause,r.slot,r.job,r.detail||r.action].filter(Boolean).join(' · ')))
       return row
     }))
-    if(!data.tasks.runs.length)refs.history.append(el('small','No task runs recorded.'))
+    if(!data.tasks.runs.length)refs.history.append(el('small','No runs yet.'))
   }
 })()

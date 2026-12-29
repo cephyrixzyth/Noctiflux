@@ -1,8 +1,6 @@
 async function editDockerMods() {
     const dialog = document.createElement('dialog')
     const listing = make('div', '')
-    const ops = make('div', '')
-    ops.style.cssText = 'display:flex;flex-wrap:wrap;gap:8px'
     const feedback = make('p', '')
     feedback.setAttribute('role', 'status')
     const startup = document.createElement('input')
@@ -26,7 +24,7 @@ async function editDockerMods() {
             ? 'Enabled scripts run inside this container before processing.'
             : 'Enabled scripts run on configured Noctiflux containers.'
         listing.replaceChildren()
-        if (!data.mods.length) listing.append(make('p', 'No Docker Mods saved.'))
+        if (!data.mods.length) listing.append(make('p', 'No Docker Mods yet.'))
         data.mods.forEach((mod, index) => {
             const row = item(mod.name, mod.enabled ? 'Enabled' : 'Disabled')
             const edit = actionButton('Edit', () => editMod(mod))
@@ -34,13 +32,13 @@ async function editDockerMods() {
             const down = actionButton('Move down', () => run({action:'move', uids:[mod.uid], up:false}))
             up.disabled = index === 0
             down.disabled = index === data.mods.length - 1
-            const exported = make('a', 'Export .sh')
+            const exported = make('a', 'Export')
             exported.href = '/docker-mod-export/' + encodeURIComponent(mod.uid)
             const remove = actionButton('Delete', () => {
                 if (confirm('Delete Docker Mod ' + mod.name + '?')) run({action:'delete', uids:[mod.uid]})
             })
             row.append(edit, up, down, exported, remove)
-            listing.append(row)
+            listing.append(consoleShell.line(row))
         })
     }
 
@@ -90,7 +88,7 @@ async function editDockerMods() {
         const submit = make('button', 'Save')
         const cancel = actionButton('Cancel', () => editor.close())
         cancel.type = 'button'
-        form.append(enabledLabel, alert, cancel, submit)
+        form.append(enabledLabel, alert, consoleShell.foot(cancel, submit))
         form.onsubmit = event => {
             event.preventDefault()
             const inputs = Object.fromEntries(Object.entries(fields).map(([key,control]) => [key,control.value]))
@@ -118,9 +116,10 @@ async function editDockerMods() {
         await run({action:'settings', enabled:startup.checked})
         startup.disabled = false
     }
-    ops.append(actionButton('New mod', () => editMod()), actionButton('Import .sh', () => importer.click()),
-               actionButton('Close', () => dialog.close()))
-    dialog.append(make('h2', 'Docker Mods'), target, startupLabel, ops, importer, feedback, listing)
+    const add = actionButton('New mod', () => editMod())
+    add.className = 'hot'
+    dialog.append(consoleShell.head('Docker Mods', actionButton('Import mod', () => importer.click()), add), target, startupLabel, importer, feedback, listing,
+        consoleShell.foot(actionButton('Close', () => dialog.close())))
     dialog.onclose = () => dialog.remove()
     document.body.append(dialog)
     dialog.showModal()

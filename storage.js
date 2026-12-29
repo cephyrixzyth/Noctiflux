@@ -6,15 +6,15 @@
     const fields = {
         s3: {address: ['Address', 'https://s3.eu-central-1.amazonaws.com'], bucket: ['Bucket', ''], region: ['Region (empty: us-east-1)', 'eu-central-1'],
             folder: ['Folder in the bucket (optional)', ''], user: ['Access key', ''], secret: ['Secret key', '']},
-        sftp: {address: ['Server, with :port if it is not 22', 'nas.local'], folder: ['Folder (a leading / counts from the top)', ''], user: ['User name', ''],
+        sftp: {address: ['Server, with :port if it is not 22', 'nas.local'], folder: ['Folder (a leading / counts from the top)', ''], user: ['Username', ''],
             secret: ['Password', ''], private_key: ['Private key instead of a password (optional)', ''], passphrase: ['Passphrase of the key (optional)', '']},
-        ftp: {address: ['Server, starting with ftp:// if it cannot encrypt', 'nas.local'], folder: ['Folder (a leading / counts from the top)', ''], user: ['User name (empty: anonymous)', ''],
+        ftp: {address: ['Server, starting with ftp:// if it cannot encrypt', 'nas.local'], folder: ['Folder (a leading / counts from the top)', ''], user: ['Username (empty: anonymous)', ''],
             secret: ['Password', '']},
-        webdav: {address: ['Address', 'https://cloud.example/dav'], folder: ['Folder (optional)', ''], user: ['User name (optional)', ''], secret: ['Password', '']},
+        webdav: {address: ['Address', 'https://cloud.example/dav'], folder: ['Folder (optional)', ''], user: ['Username (optional)', ''], secret: ['Password', '']},
         dropbox: {user: ['App key', ''], secret: ['App secret', ''], code: ['Code from Dropbox', ''], folder: ['Folder (optional)', '']},
         gdrive: {user: ['Client ID', '….apps.googleusercontent.com'], secret: ['Client secret', ''], code: ['Address of the page after you allowed access', 'http://127.0.0.1/?code=…'],
             folder: ['Folder (optional)', '']},
-        mail: {address: ['Mail server (IMAP), with :port if it is not 993', 'imap.example.com'], user: ['User name', 'scans@example.com'], secret: ['Password or app password', ''],
+        mail: {address: ['Mail server (IMAP), with :port if it is not 993', 'imap.example.com'], user: ['Username', 'scans@example.com'], secret: ['Password or app password', ''],
             folder: ['Mail folder (empty: the inbox)', 'Invoices'], sender: ['Only mail from (optional)', 'anna@example.com, example.org']},
     }
     // Where access is allowed in the browser, and what to do there.
@@ -84,7 +84,7 @@
         const remove = button('Remove', () => void act(remove, {action: 'remove-pull', id: entry.id},
             'Stop fetching this folder? Files that are already here stay.'))
         return consoleShell.line(row(entry.id, entry.connection + ': ' + (entry.remote || 'the whole folder'), lines, now, button('Edit', () => editPull(entry)), remove),
-            !entry.enabled ? ['Off', ''] : result.error ? ['Needs attention', 'bad'] : entry.running ? ['Fetching', 'busy'] : ['On', 'good'])
+            !entry.enabled ? ['Disabled', ''] : result.error ? ['Needs attention', 'bad'] : entry.running ? ['Fetching', 'busy'] : ['Enabled', 'good'])
     }
 
     function draw() {
@@ -103,7 +103,7 @@
         shown.setAttribute('aria-labelledby', heading.id)
         error.setAttribute('role', 'alert')
         const save = node('button', 'hot', 'Save')
-        const form = node('form', '', heading, ...content, error, node('footer', '', button('Cancel', () => shown.close()), save))
+        const form = node('form', '', heading, ...content, error, consoleShell.foot(button('Cancel', () => shown.close()), save))
         form.onsubmit = async event => {
             event.preventDefault()
             save.disabled = true
@@ -174,7 +174,7 @@
         const remove = checkbox('Delete each file from the storage after it was downloaded'), enabled = checkbox('Fetch new files')
         remove.input.checked = entry?.remove || false
         enabled.input.checked = entry?.enabled ?? true
-        edit(entry ? 'Edit fetched folder' : 'Add folder', () => request({action: 'save-pull', id: entry?.id ?? null, connection: from.value, remote: remote.value,
+        edit(entry ? 'Edit fetched folder' : 'Add fetched folder', () => request({action: 'save-pull', id: entry?.id ?? null, connection: from.value, remote: remote.value,
             folder: folder.value, minutes: Number(minutes.value), remove: remove.input.checked, enabled: enabled.input.checked}),
         field('Connection', from), field('Folder on the storage (empty: everything in the connection)', remote), field('Folder on this server', folder),
         field('Look for new files every how many minutes', minutes), remove.label, enabled.label)

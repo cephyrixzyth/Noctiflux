@@ -216,7 +216,8 @@
         function configure(action, heading, fields) {
             title.textContent = heading;
             submit.textContent = heading;
-            form.replaceChildren(...fields, error, submit, cancel);
+            form.replaceChildren(...fields, error, consoleShell.foot(cancel, submit));
+            submit.classList.toggle('danger', action === 'delete');
             form.onsubmit = async event => {
                 event.preventDefault();
                 const payload = {action, uid:library.library_uid, ...Object.fromEntries(new FormData(form))};
@@ -238,7 +239,7 @@
             paragraph.textContent = text;
             return paragraph;
         };
-        title.textContent = library.name;
+        title.textContent = 'Manage ' + library.name;
         const actions = document.createElement('div');
         actions.className = 'row';
         actions.append(
@@ -256,22 +257,23 @@
             ])),
             button('Delete', () => configure('delete', 'Delete library', [
                 description('Remove this library and its processing history. Source files stay on disk.')
-            ])),
-            cancel
+            ]))
         );
-        dialog.append(title, form, actions);
+        actions.lastElementChild.classList.add('danger');
+        form.append(consoleShell.foot(cancel));
+        dialog.append(title, actions, form);
         actions.addEventListener('click', event => {
-            if (event.target !== cancel && event.target.tagName === 'BUTTON') actions.hidden = true;
+            if (event.target.tagName === 'BUTTON') actions.hidden = true;
         });
         dialog.addEventListener('close', () => dialog.remove());
         document.body.append(dialog);
         dialog.showModal();
     }
     function mount(host) {
-        host.innerHTML = `<section style="margin-top:18px"><div class="row"><h2>Watched libraries</h2>
-            <button type="button" id="lib-add" class="hot">New library</button>
-            <button type="button" id="lib-add-full">New library with every setting</button>
-            <button type="button" id="lib-rescan-all">Rescan enabled</button></div>
+        host.innerHTML = `<section><div class="part-head"><h2>Watched folders</h2>
+            <button type="button" id="lib-rescan-all">Rescan all</button>
+            <button type="button" id="lib-add-full">New library with all settings</button>
+            <button type="button" id="lib-add" class="hot">New library</button></div>
             <div id="lib-list"></div><p role="alert" id="lib-status"></p></section>
             <dialog id="lib-dialog"><form id="lib-form">
             <h2 id="lib-heading">New library</h2>
@@ -290,7 +292,7 @@
             </select></label>
             <label>Minimum video duration in minutes<input name="video_min_duration" type="number" min="0" data-media-number></label>
             <label>Maximum video duration in minutes<input name="video_max_duration" type="number" min="0" data-media-number></label>
-            <label style="display:block"><input style="width:auto" type="checkbox" name="skip_already_processed"> Skip files marked as processed by Noctiflux</label>
+            <label><input type="checkbox" name="skip_already_processed"> Skip files marked as processed by Noctiflux</label>
             </details>
             <details data-media-type="audio" hidden><summary>Audio filters</summary>
             <label>Audio codecs, comma separated<input name="audio_codecs" placeholder="flac, aac, mp3"></label>
@@ -310,12 +312,12 @@
             </details><details><summary>Output destination</summary>
             <label>Output mode<select name="output_mode"><option value="existing">Configured destination or download only</option><option value="replace">Replace original</option><option value="new_location">New location</option></select></label>
             <label>Output folder (required for New location)<span class="path-field"><input name="destination" placeholder="/path/to/finished"><button type="button" data-browse="destination">Browse</button></span></label>
-            <label style="display:block"><input style="width:auto" type="checkbox" name="preserve_path" checked> Preserve relative folder structure</label>
+            <label><input type="checkbox" name="preserve_path" checked> Preserve relative folder structure</label>
             <label>On completion in new location<select name="completion"><option value="keep">Keep original</option><option value="delete_file">Delete original file</option><option value="delete_folder">Delete original and clean its folder</option></select></label>
             <label>Unprocessed files in new location<select name="unprocessed"><option value="leave">Leave original</option><option value="move">Move to output folder</option></select></label>
             <label>Existing filename<select name="collision"><option value="skip">Skip delivery</option><option value="unique">Save with a numbered filename</option></select></label>
             <label>Keep replaced and deleted originals in the recycle bin for how many days (0 to delete them at once)<input name="recycle_days" type="number" min="0" max="3650" value="0" required></label>
-            <label style="display:block"><input style="width:auto" type="checkbox" name="ask_first"> Ask before changing originals. Results wait on the Safeguards page</label>
+            <label><input type="checkbox" name="ask_first"> Ask before changing originals. Results wait on the Safeguards page</label>
             </details><details><summary>Scan settings</summary>
             <label>Queue priority (higher runs first)<input name="priority" type="number" min="-2147483648" max="2147483647" value="0" required></label>
             <label>Hold minutes<input name="hold_minutes" type="number" min="0" max="2147483647" value="0" required></label>
@@ -330,11 +332,11 @@
                 <option value="6">Alphabetical</option>
             </select></label>
             <label>Scan interval in seconds<input name="interval" type="number" min="1" value="30" required></label>
-            <label style="display:block"><input style="width:auto" type="checkbox" name="disable_filesystem_events"> Disable file system events</label>
-            <label style="display:block"><input style="width:auto" type="checkbox" name="ignore_file_size_changes"> Ignore file size changes</label>
-            <label style="display:block"><input style="width:auto" type="checkbox" name="downloads_directory"> Downloads directory</label>
+            <label><input type="checkbox" name="disable_filesystem_events"> Disable file system events</label>
+            <label><input type="checkbox" name="ignore_file_size_changes"> Ignore file size changes</label>
+            <label><input type="checkbox" name="downloads_directory"> Downloads directory</label>
             <label>File detection interval in seconds<input name="file_access_interval" type="number" min="0" max="2147483647"></label>
-            <label style="display:block"><input style="width:auto" type="checkbox" name="skip_file_access_tests"> Skip file access tests</label>
+            <label><input type="checkbox" name="skip_file_access_tests"> Skip file access tests</label>
             <label>Minimum seconds since last write<input name="settle" type="number" min="0" value="2" required></label>
             <label>Minimum bytes<input name="min_size" type="number" min="0" value="0" required></label>
             <label>Maximum bytes (0 for unlimited)<input name="max_size" type="number" min="0" value="0" required></label>
@@ -342,13 +344,13 @@
             <label><span id="lib-include-syntax">Include syntax</span><select name="include_syntax" aria-labelledby="lib-include-syntax"><option value="simple">Noctiflux expressions</option><option value="glob">Relative path globs</option></select></label>
             <label>Exclude rules, one per line<textarea name="exclude"></textarea></label>
             <label><span id="lib-exclude-syntax">Exclude syntax</span><select name="exclude_syntax" aria-labelledby="lib-exclude-syntax"><option value="simple">Noctiflux expressions</option><option value="glob">Relative path globs</option></select></label>
-            <label style="display:block"><input style="width:auto" type="checkbox" name="recursive" checked> Scan subfolders</label>
-            <label style="display:block"><input style="width:auto" type="checkbox" name="exclude_hidden" checked> Exclude hidden files and folders</label>
+            <label><input type="checkbox" name="recursive" checked> Scan subfolders</label>
+            <label><input type="checkbox" name="exclude_hidden" checked> Exclude hidden files and folders</label>
             </details><details><summary>Weekly schedule</summary>
-            <label style="display:block"><input style="width:auto" type="checkbox" id="lib-use-schedule"> Limit processing to selected times</label>
+            <label><input type="checkbox" id="lib-use-schedule"> Limit processing to selected times</label>
             <small>Enter local server times such as 09:00-17:00. Separate ranges with commas. An empty day is closed.</small>
-            <div id="lib-days"></div></details><details><summary>Detection conditions</summary><div id="lib-detection"></div></details><label style="display:block"><input style="width:auto" type="checkbox" name="enabled" checked> Enabled</label>
-            <footer><button type="button" id="lib-cancel">Cancel</button><button class="hot">Save library</button></footer>
+            <div id="lib-days"></div></details><details><summary>Detection conditions</summary><div id="lib-detection"></div></details><label><input type="checkbox" name="enabled" checked> Enabled</label>
+            <footer><button type="button" id="lib-cancel">Cancel</button><button class="hot">Save</button></footer>
             <p role="alert" id="lib-error"></p></form></dialog>`;
         byId('lib-form').elements.output_mode.onchange = () => showOutputSettings(byId('lib-form'));
         byId('lib-rescan-all').onclick = async event => {
@@ -446,12 +448,13 @@
                 : flowChoices(data).find(f => f.id === lib.flow);
             summary.textContent = [lib.path, flow?.name, 
                 lib.files + ' tracked', 'Priority ' + lib.priority, lib.schedule ? 'Scheduled' : '', lib.issue].filter(Boolean).join(' · ');
-            row.append(title, summary, button('Edit', () => edit(lib)),window.auditObjectButton('Library',lib.id));
-            if (consoleArea(data,'Libraries',data.role === 'admin')) row.append(button('Manage', () => manage(lib)));
+            row.append(title, summary, button('Edit', () => edit(lib)));
             if (lib.enabled) row.append(button('Rescan', async () => {
                 try { await save({id: lib.id, name: lib.name, action: 'rescan'}); }
                 catch (error) { byId('lib-status').textContent = error.message; }
             }));
+            if (consoleArea(data,'Libraries',data.role === 'admin')) row.append(button('Manage', () => manage(lib)));
+            row.append(window.auditObjectButton('Library',lib.id));
             list.append(consoleShell.line(row, lib.issue ? ['Needs attention', 'bad'] : lib.enabled ? ['Watching', 'good'] : ['Paused', 'off']));
         }
         if (!list.children.length) list.append('No libraries yet. A library is a folder Noctiflux watches: files in it go through a blueprint by themselves.');

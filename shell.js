@@ -421,14 +421,42 @@ const consoleShell = (() => {
         })
         drawer(false)
     }
+    // ----- where buttons go. Every page and dialog uses these three, so the same kind of button is always in the same place.
+    // The head of a section: its title on the left and its buttons on the right, the main one last.
+    const head = (title, ...buttons) => node('div', {className: 'part-head'}, typeof title === 'string' ? node('h2', {textContent: title}) : title, ...buttons)
+    // The end of a dialog: whatever else it can do on the left, then the way out, then the main button.
+    function foot(close, main, ...others) {
+        const extra = others.filter(Boolean)
+        for (const button of [close, ...extra]) if (button?.tagName === 'BUTTON') button.type = 'button'
+        main?.classList.add('hot')
+        for (const button of extra) if (destroys.test(button.textContent)) button.classList.add('danger')
+        return node('footer', {}, extra.length ? node('div', {className: 'foot-more'}, ...extra) : null, close, main)
+    }
+    // Buttons that take something away. They come last and are red.
+    const destroys = /^(Delete|Remove|Empty|Clear saved)\b/
+    // A menu for the buttons that are not needed every day.
+    function moreMenu(...buttons) {
+        return node('details', {className: 'item-more'}, node('summary', {textContent: 'More'}), node('div', {className: 'item-menu'}, ...buttons))
+    }
     // Sets a finished list row out as text on the left and what can be done with it on the right.
+    // Up to three buttons stand side by side. With more than that the first two stay and the rest goes into a More menu.
     // state is [words, tone] with the tones good, busy, bad and off.
     function line(row, state) {
         const isAction = child => child.matches('button,a,details.item-more')
         const kids = [...row.children].filter(child => !child.matches('.item-choice,img,.request-poster'))
         const text = node('div', {className: 'item-text'}, ...kids.filter(child => !isAction(child)))
-        const actions = node('div', {className: 'item-actions'}, ...kids.filter(isAction))
+        const old = kids.filter(child => child.matches('details.item-more'))
+        const found = kids.filter(isAction).flatMap(child => old.includes(child) ? [...child.querySelectorAll('.item-menu>*')] : [child])
+        const folded = new Set(old.flatMap(menu => [...menu.querySelectorAll('.item-menu>*')]))
+        for (const button of found) if (destroys.test(button.textContent)) button.classList.add('danger')
+        const sorted = [...found.filter(button => !button.matches('.danger')), ...found.filter(button => button.matches('.danger'))]
+        const fits = sorted.length <= 3 && !folded.size
+        const shown = fits ? sorted : sorted.filter(button => !folded.has(button) && !button.matches('.danger')).slice(0, 2)
+        const rest = sorted.filter(button => !shown.includes(button))
+        for (const link of shown) if (link.tagName === 'A') link.classList.add('button')
+        const actions = node('div', {className: 'item-actions'}, ...shown, rest.length ? moreMenu(...rest) : null)
         if (state) text.querySelector('strong')?.after(node('span', {className: 'dash-state ' + state[1], textContent: state[0]}))
+        old.forEach(menu => menu.remove())
         row.classList.add('item-line')
         row.append(text, ...(actions.children.length ? [actions] : []))
         return row
@@ -439,8 +467,15 @@ const consoleShell = (() => {
     }
     document.addEventListener('click', event => {
         const menu = event.target.closest('.item-more')
-        closeMore(event.target.closest('.item-more button') ? null : menu)
+        closeMore(event.target.closest('.item-menu>*') ? null : menu)
     })
+    // On a narrow screen a menu can start too far left to open that way, so it opens to the right.
+    document.addEventListener('toggle', event => {
+        const list = event.target.matches?.('.item-more[open]') && event.target.querySelector('.item-menu')
+        if (!list) return
+        list.classList.remove('from-left')
+        list.classList.toggle('from-left', list.getBoundingClientRect().left < 4)
+    }, true)
     document.addEventListener('keydown', event => {
         const menu = event.key === 'Escape' && document.querySelector('.item-more[open]')
         if (!menu) return
@@ -448,5 +483,5 @@ const consoleShell = (() => {
         menu.querySelector('summary').focus()
     })
 
-    return {line, start, pages, settings, reveal, icon, mark, dress, color, menu, themeMenu, node, keep, prefs, themes, choices, look, changeLook, contrast, light, more, solo, menuSize, setMenu, openLook}
+    return {line, head, foot, moreMenu, start, pages, settings, reveal, icon, mark, dress, color, menu, themeMenu, node, keep, prefs, themes, choices, look, changeLook, contrast, light, more, solo, menuSize, setMenu, openLook}
 })()

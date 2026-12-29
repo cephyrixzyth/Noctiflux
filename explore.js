@@ -118,8 +118,8 @@
             const open = node('a', '', link.name), remove = button('Remove', () => { if (confirm('Remove the link ' + link.name + '? The files stay.')) void run(remove, async () => drawLinks(await askLinks({action: 'remove', token: link.token}))) })
             Object.assign(open, {href: link.path, target: '_blank', rel: 'noopener'})
             const past = link.ends && link.ends * 1000 < Date.now()
-            return node('div', 'item', node('strong', '', open), node('small', '', [past ? 'ended ' + when(link.ends) : link.ends ? 'until ' + when(link.ends) : 'no end', link.password ? 'with a password' : 'no password', link.originals ? 'with the originals' : 'reduced pictures only'].join(' · ')),
-                node('div', 'explore-actions', button('Copy the link', () => copy(link.path)), remove))
+            return consoleShell.line(node('div', 'item', node('strong', '', open), node('small', '', [past ? 'ended ' + when(link.ends) : link.ends ? 'until ' + when(link.ends) : 'no end', link.password ? 'with a password' : 'no password', link.originals ? 'with the originals' : 'reduced pictures only'].join(' · ')),
+                button('Copy link', () => copy(link.path)), remove))
         }))
     }
     function keep() {
@@ -223,8 +223,8 @@
         const list = button('Download as playlist', () => { location.href = '/explore/playlist?search=' + encodeURIComponent(JSON.stringify(shown.search)) })
         const after = node('div', 'explore-actions', button('Process these files', send), button('Share these files', share), list)
         after.hidden = true
-        const form = node('form', 'explore-search', field('Search for', text), field('In', where), field('Sort', order), conditions,
-            node('div', 'explore-actions', button('Add a condition', () => conditions.append(condition())), button('Save this search', () => { if (form.reportValidity()) keep() }), go))
+        const form = node('form', 'explore-search', field('Search for', text), field('Library', where), field('Sort by', order), conditions,
+            node('div', 'explore-actions', go, button('Add a condition', () => conditions.append(condition())), button('Save this search', () => { if (form.reportValidity()) keep() })))
         form.onsubmit = event => { event.preventDefault(); void run(go, find) }
         const finding = part('Search', 'Searches the names of all files and what is written in documents, books and subtitles.')
         const saved = node('div', 'explore-saved')

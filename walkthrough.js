@@ -55,7 +55,7 @@
             {page: 'repository', title: 'Repository', target: () => [byId('repository')],
                 text: 'Keeps versions of shared files and of blueprint templates, so a good setup can be reused.'},
             {page: 'tasks', title: 'Tasks', target: () => [byId('tasks')],
-                text: 'Tasks are jobs for the server itself, such as a scheduled script. The history below shows how each run went.'},
+                text: 'Tasks are jobs for the server itself, such as a scheduled script. The run history shows how each run went.'},
             {page: 'failures', title: 'When something fails', target: () => [byId('failures')],
                 text: 'A failure handler is a blueprint that runs when a job fails, for example to send a message. Notifications are collected here too.'},
             {page: 'duplicates', needs: me.admin, title: 'Duplicates', target: () => [byId('duplicates')],
@@ -69,7 +69,7 @@
             {page: 'explore', needs: me.admin, title: 'Explore', target: () => [byId('explore')],
                 text: 'Search in names and texts, see what fills your disks, and find pictures and videos that look alike. Choose the libraries to go through first.'},
             {page: 'requests', title: 'Requests', target: () => [byId('requests')],
-                text: me.admin ? 'Everybody with an account can ask for films and series here. You approve or decline, and Radarr or Sonarr fetches what you approve. Settings has limits and messages.'
+                text: me.admin ? 'Everybody with an account can ask for films and series here. You approve or decline, and Radarr or Sonarr fetches what you approve. Request settings has limits and messages.'
                     : 'Search for a film or a series and ask for it. An administrator decides, and you see here when it is available.'},
             {page: 'feeds', needs: me.admin, title: 'Feeds', target: () => [byId('feeds')],
                 text: 'Follow a podcast, a channel or a playlist. New items are downloaded to a folder, where a library can pick them up.'},
@@ -104,8 +104,8 @@
                 'Server maintenance': 'updates, restarts and the database connection',
                 'Backups': 'save and restore the whole setup',
                 'Email settings': 'the mail server for messages and password resets',
-                'File Server': 'let workers deliver finished files to folders on this server',
-                'Server and node logs': 'what the server and agents wrote',
+                'File server': 'let workers deliver finished files to folders on this server',
+                'Server and agent logs': 'what the server and agents wrote',
                 'Logging settings': 'how much is logged'}],
             ['Make it yours', {
                 'Look and density': 'theme, accent color, text size, spacing, hidden names and motion'}],

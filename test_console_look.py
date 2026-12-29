@@ -66,3 +66,24 @@ class ConsoleLookTests(DeskCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+    def test_buttons_go_through_the_shared_places(self):
+        """Dialog ends come from consoleShell.foot and section heads from consoleShell.head, so buttons stand in the same place everywhere."""
+        own = {"shell.js", "panels.js", "blueprints.js", "library_setup.js", "player.js", "drop.js", "drop_forms.js", "workshop_console.js", "walkthrough.js", "graph.js"}
+        for path in sorted(ROOT.glob("*.js")):
+            if path.name in own:
+                continue
+            code = path.read_text()
+            with self.subTest(path.name):
+                self.assertNotRegex(code, r"""\(\s*['"]footer['"].*(Cancel|Close)""")
+                self.assertNotRegex(code, r"MiB|GiB|User name|e-mail'|Any (library|agent|blueprint|status)\b|Every (library|agent|blueprint|status)'")
+
+    def test_translations_keep_up_with_the_console(self):
+        """A text that a translation file knows has to be in the console still, for the words that were changed together."""
+        import json
+        for path in (ROOT / "languages").glob("*.json"):
+            texts = json.loads(path.read_text())["texts"]
+            for old in ("Any library", "Every status", "Advanced search", "File Server", "Server and node logs", "Rescan enabled"):
+                self.assertNotIn(old, texts, path.name)
+            for new in ("All statuses", "Apply filters", "More filters", "File server", "Saved blueprints"):
+                self.assertIn(new, texts, path.name)

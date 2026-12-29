@@ -232,7 +232,7 @@
         return {email,password}
       }
       const {email,password}=credentials(login,'login')
-      login.append(tag('button','Login'))
+      login.append(tag('button','Sign in'))
       host.append(login)
       const sso=tag('form')
       sso.method='post';sso.action='/auth/external'
@@ -248,7 +248,7 @@
       const recovery=tag('form'),address=field(recovery,'Email','','email')
       recovery.hidden=true;address.required=true
       const resetNotice='If the provided email address is associated with an account, a password reset email has been sent.'
-      recovery.append(tag('button','Reset Password'),push('Back to login',()=>{
+      recovery.append(tag('button','Reset password'),push('Back to login',()=>{
         recovery.hidden=true;login.hidden=false;sso.hidden=false;email.focus()
       }))
       login.append(push('Forgot Password?',()=>{

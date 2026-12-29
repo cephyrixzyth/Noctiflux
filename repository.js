@@ -9,13 +9,13 @@
   function publish(kind,item){
     const dialog=element('dialog'),form=element('form'),error=element('p')
     dialog.append(form);document.body.append(dialog)
-    form.append(element('h2',item?'Publish new version':'Publish '+kind))
-    const name=field(form,'Repository name','input');name.required=true;name.maxLength=200;name.value=item?.name||'';name.readOnly=Boolean(item)
-    const input=kind==='resource'?field(form,'File · up to 1 MiB','input'):field(form,'Source blueprint','select')
+    form.append(element('h2',item?'New version':'Add '+kind))
+    const name=field(form,'Name','input');name.required=true;name.maxLength=200;name.value=item?.name||'';name.readOnly=Boolean(item)
+    const input=kind==='resource'?field(form,'File · up to 1 MB','input'):field(form,'Source blueprint','select')
     input.required=true
     if(kind==='resource')input.type='file'
     else input.append(...state.flows.map(f=>new Option(f.name,f.id)))
-    const footer=element('footer'),submit=element('button','Publish')
+    const footer=element('footer'),submit=element('button','Save')
     submit.className='hot';footer.append(button('Cancel',()=>dialog.close()),submit);form.append(error,footer)
     error.setAttribute('role','alert')
     form.onsubmit=async e=>{
@@ -24,7 +24,7 @@
         const data={action:'publish',name:name.value,kind,expected:item?.versions[0].version||0}
         if(kind==='resource'){
           const file=input.files[0]
-          if(file.size>1048576)throw Error('Choose a file up to 1 MiB.')
+          if(file.size>1048576)throw Error('Choose a file up to 1 MB.')
           const bytes=new Uint8Array(await file.arrayBuffer())
           const digest=new Uint8Array(await crypto.subtle.digest('SHA-256',bytes))
           data.filename=file.name;data.digest=Array.from(digest,b=>b.toString(16).padStart(2,'0')).join('')
@@ -49,7 +49,7 @@
       const update=()=>{folder.parentNode.hidden=mode.value!=='Save to Folder';folder.required=!folder.parentNode.hidden;remove.parentNode.hidden=folder.parentNode.hidden;cleanup.parentNode.hidden=!hasPatterns||remove.parentNode.hidden||!remove.checked}
       mode.onchange=update;remove.onchange=update;update()
       const create=element('button','Create blueprint')
-      form.append(button('Cancel',()=>dialog.close()),create)
+      form.append(consoleShell.foot(button('Cancel',()=>dialog.close()),create))
       let choice=null
       form.onsubmit=e=>{e.preventDefault();choice={outputMode:mode.value,outputFolder:folder.value,deleteOriginal:!remove.parentNode.hidden&&remove.checked,deleteDirectoryIfEmpty:!cleanup.parentNode.hidden&&cleanup.checked};dialog.close()}
       dialog.append(form);document.body.append(dialog)
@@ -69,10 +69,9 @@
       digest.textContent=v.bytes.toLocaleString()+' bytes · SHA-256 '+v.digest
     }
     select.onchange=change;change()
-    const actions=element('div');actions.style.cssText='display:flex;gap:8px;align-items:center;flex-wrap:wrap'
-    actions.append(source,button('New version',()=>publish(item.kind,item)))
+    const actions=[]
     if(item.kind==='template'){
-      actions.append(button('Create blueprint',async e=>{
+      actions.push(button('Create blueprint',async e=>{
         const b=e.currentTarget,v=item.versions.find(x=>x.version===Number(select.value))
         b.disabled=true;result.textContent=''
         try{
@@ -90,7 +89,8 @@
         }catch(err){result.textContent=err.message}finally{b.disabled=false}
       }))
     }
-    root.append(digest,actions,result);return root
+    actions.push(button('New version',()=>publish(item.kind,item)),source)
+    root.append(digest,result,...actions);return consoleShell.line(root)
   }
   // Collections: templates and resources that people share as one file on a web server.
   function sharing(){
@@ -105,7 +105,7 @@
       const pressed=event.currentTarget;pressed.disabled=true;error.textContent=''
       try{await action()}catch(failure){error.textContent=failure.message}finally{pressed.disabled=false}
     }
-    const line=(title,details,...actions)=>node('div','item',node('strong','',title),...details.filter(Boolean).map(text=>node('small','',text)),...actions)
+    const line=(title,details,...actions)=>consoleShell.line(node('div','item',node('strong','',title),...details.filter(Boolean).map(text=>node('small','',text)),...actions))
     const act=(text,action,label)=>{const made=control(text,()=>{});made.onclick=run(action);if(label)made.setAttribute('aria-label',label);return made}
     function draw(answer){
       section.list.replaceChildren(...answer.collections.map(entry=>line(entry.name,[entry.address],
@@ -118,7 +118,7 @@
       const opened=answer.opened,dialog=node('dialog','storage-dialog'),heading=node('h2','',opened.name),list=node('div'),problem=node('p','guard-error')
       heading.id='collectionTitle';dialog.setAttribute('aria-labelledby',heading.id);problem.setAttribute('role','alert')
       const fill=items=>list.replaceChildren(...items.map(item=>{
-        const take=control(item.state==='here'?'Already here':item.state==='other'?'Take as new version':'Take over',async()=>{
+        const take=control(item.state==='here'?'Added':item.state==='other'?'Add as new version':'Add',async()=>{
           take.disabled=true;problem.textContent=''
           try{
             const next=await send({action:'take',address:opened.address,kind:item.kind,name:item.name,digest:item.digest})
@@ -130,26 +130,26 @@
           item.scripts&&'Contains scripts. They run with the rights of this server, so take them only from people you trust.'],take)
       }))
       fill(opened.items)
-      dialog.append(heading,node('p','',opened.description),list,problem,node('footer','',control('Close',()=>dialog.close())))
+      dialog.append(heading,node('p','',opened.description),list,problem,consoleShell.foot(control('Close',()=>dialog.close())))
       dialog.onclose=()=>dialog.remove();document.body.append(dialog);dialog.showModal()
     }
     function add(){
       const address=node('input');Object.assign(address,{type:'url',required:true,placeholder:'https://example.org/blueprints.json'})
       edit('Add collection',async()=>{const answer=await send({action:'add',address:address.value});setTimeout(()=>show(answer))},
-        labelled('Address of the collection',address),node('small','','Nothing is taken over until you pick it. The address of a file page on GitHub works, too.'))
+        labelled('Address of the collection',address),node('small','','Nothing is added until you pick it. The address of a file page on GitHub works, too.'))
     }
     function save(){
       const name=node('input'),about=node('textarea');name.required=true;name.maxLength=200;about.maxLength=2000
       const boxes=state.repository.map(item=>{const box=node('input');box.type='checkbox';box.value=item.id;return node('label','guard-check',box,document.createTextNode(item.name))})
-      edit('Save a collection',async()=>{
+      edit('Export collection',async()=>{
         const answer=await send({action:'save-file',name:name.value,description:about.value,items:boxes.map(label=>label.firstChild).filter(box=>box.checked).map(box=>Number(box.value))})
         const link=node('a');link.href=URL.createObjectURL(new Blob([JSON.stringify(answer.file,null,1)],{type:'application/json'}))
         link.download='noctiflux-collection.json';link.click();setTimeout(()=>URL.revokeObjectURL(link.href),60000)
       },labelled('Name',name),labelled('Description (optional)',about),...(boxes.length?boxes:[node('small','','Add a resource or template first.')]),
       node('small','','The newest version of each is saved. Look through them first: blueprints can hold folder names, addresses and passwords that you typed into an element.'))
     }
-    const section=part('Shared collections','Blueprints and resources from other people. To share your own, save a collection and put the file on a website or into a public code repository.',
-      control('Add collection',add),control('Save a collection',save))
+    const section=part('Shared collections','Blueprints and resources from other people. To share your own, export a collection and put the file on a website or into a public code repository.',
+      control('Export collection',save),control('Add collection',add))
     section.section.prepend(error)
     fetch('/shared-collections',{cache:'no-store'}).then(async response=>{if(!response.ok)throw await refusal(response);draw(await response.json())}).catch(failure=>{error.textContent=failure.message})
     return section.section
@@ -159,12 +159,10 @@
     if(!root || !Array.isArray(data.repository))return
     state=data
     if(!views){
-      const header=element('div'),add=element('div'),list=element('div')
-      header.append(element('h2','Repository'))
-      add.style.cssText='display:flex;gap:8px;flex-wrap:wrap'
+      const list=element('div'),own=element('section')
       const resource=button('Add resource',()=>publish('resource')),template=button('Add template',()=>publish('template'))
-      add.append(resource,template)
-      root.append(header,add,list);views={list,resource,template}
+      own.append(consoleShell.head('Resources and templates',resource,template),list)
+      root.append(own);views={list,resource,template}
       if(data.role==='admin')root.append(sharing())
     }
     views.resource.hidden=!consoleArea(data,'Resources')
