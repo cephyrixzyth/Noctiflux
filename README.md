@@ -166,6 +166,15 @@ The image has everything this needs. A native worker needs Tesseract with its `p
 
 A native worker needs ExifTool 12.78 or later, the `libjxl` command-line tools, ImageMagick and `python3 -m pip install -r requirements-photos.txt`.
 
+### Music
+
+- **Recognize Song** finds the title, artist and album by listening to the first two minutes, and writes them into the file. It uses AcoustID, which needs a free API key. Enter it under **Integrations → AcoustID**. Only a fingerprint of the sound is sent, not the music itself.
+- **Add ReplayGain** measures how loud a song is, so that players can level it out. The sound stays the same. **Album** also measures the other songs in the folder.
+- **Download Lyrics** saves words with times as `Song.lrc`, or as `Song.txt` when no times are known. They come from LRCLIB, which needs no account. The song's title, artist, album and length are sent.
+- **Split Into Tracks** cuts an album that is one long file into songs, with names, tags and cover. It looks for a cue sheet beside the file, then inside it, then for chapters. Lossless files become FLAC without losing a sample. MP3, AAC, Ogg Vorbis and Opus files are cut without encoding them again. The long file stays where it is.
+
+A native worker needs FFmpeg with Chromaprint for the first and `rsgain` for the second.
+
 ### Find duplicates
 
 The **Duplicates** page (administrators) searches the libraries you choose when you press **Look for duplicates**. It lists two kinds:

@@ -2580,6 +2580,166 @@
    "retired": true
   },
   {
+   "id": "audio.add_replay_gain",
+   "label": "Add ReplayGain",
+   "group": "Audio",
+   "icon": "fas fa-volume-up",
+   "type": "process",
+   "inputs": 1,
+   "outputs": 2,
+   "outcomes": [
+    "Added",
+    "Already there"
+   ],
+   "settings": [
+    {
+     "name": "loudness",
+     "kind": "integer",
+     "input": 18,
+     "help": "Loudness to aim for in LUFS. Most players expect -18.",
+     "checks": [
+      {
+       "type": "range",
+       "min": -30,
+       "max": -5
+      }
+     ],
+     "inverse": false,
+     "hide_value": false
+    },
+    {
+     "name": "album",
+     "kind": "flag",
+     "input": 2,
+     "help": "Also measure the other songs in the folder, so that an album keeps its quiet and loud songs."
+    },
+    {
+     "name": "replace_existing",
+     "kind": "flag",
+     "input": 2,
+     "help": "Measure again when the file has these values already."
+    }
+   ],
+   "tabs": [],
+   "defaults": {
+    "loudness": -18,
+    "album": false,
+    "replace_existing": false
+   }
+  },
+  {
+   "id": "audio.recognize",
+   "label": "Recognize Song",
+   "group": "Audio",
+   "icon": "fas fa-music",
+   "type": "process",
+   "inputs": 1,
+   "outputs": 2,
+   "outcomes": [
+    "Recognized",
+    "Not known"
+   ],
+   "settings": [
+    {
+     "name": "write_tags",
+     "kind": "flag",
+     "input": 2,
+     "help": "Write the title, artist and album into the file. When off, only the variables are set."
+    },
+    {
+     "name": "certainty",
+     "kind": "integer",
+     "input": 18,
+     "help": "How certain the match must be, in percent.",
+     "checks": [
+      {
+       "type": "range",
+       "min": 1,
+       "max": 100
+      }
+     ],
+     "inverse": false,
+     "hide_value": false
+    }
+   ],
+   "tabs": [],
+   "defaults": {
+    "write_tags": true,
+    "certainty": 80
+   }
+  },
+  {
+   "id": "audio.split_tracks",
+   "label": "Split Into Tracks",
+   "group": "Audio",
+   "icon": "fas fa-cut",
+   "type": "process",
+   "inputs": 1,
+   "outputs": 2,
+   "outcomes": [
+    "Split",
+    "Nothing to split"
+   ],
+   "settings": [
+    {
+     "name": "replace_existing",
+     "kind": "flag",
+     "input": 2,
+     "help": "Write tracks again when they are already there."
+    },
+    {
+     "name": "destination_path",
+     "kind": "text",
+     "input": 10,
+     "help": "Folder to write to. Leave empty to save beside the original file."
+    }
+   ],
+   "tabs": [],
+   "defaults": {
+    "replace_existing": false,
+    "destination_path": null
+   }
+  },
+  {
+   "id": "lyrics.download",
+   "label": "Download Lyrics",
+   "group": "Audio",
+   "icon": "fas fa-align-left",
+   "type": "process",
+   "inputs": 1,
+   "outputs": 2,
+   "outcomes": [
+    "Downloaded",
+    "Nothing new"
+   ],
+   "settings": [
+    {
+     "name": "timed_only",
+     "kind": "flag",
+     "input": 2,
+     "help": "Only save lyrics with times, which players can follow along."
+    },
+    {
+     "name": "replace_existing",
+     "kind": "flag",
+     "input": 2,
+     "help": "Download again when a lyrics file is already there."
+    },
+    {
+     "name": "destination_path",
+     "kind": "text",
+     "input": 10,
+     "help": "Folder to write to. Leave empty to save beside the original file."
+    }
+   ],
+   "tabs": [],
+   "defaults": {
+    "timed_only": false,
+    "replace_existing": false,
+    "destination_path": null
+   }
+  },
+  {
    "id": "audio.normalize_tags",
    "label": "Tidy Audio Tags",
    "group": "Audio",
@@ -17856,6 +18016,7 @@
   "archive.seven_zip": "Pack 7z Archive",
   "archive.unpack": "Unpack Archive",
   "archive.zip": "Pack Zip Archive",
+  "audio.add_replay_gain": "Add ReplayGain",
   "audio.bitrate_matches": "Audio Bitrate Check",
   "audio.codec_is": "Audio Codec Check",
   "audio.convert": "Convert Audio",
@@ -17865,6 +18026,8 @@
   "audio.make_audiobook": "Assemble Audiobook",
   "audio.normalize": "Level Audio Loudness",
   "audio.normalize_tags": "Tidy Audio Tags",
+  "audio.recognize": "Recognize Song",
+  "audio.split_tracks": "Split Into Tracks",
   "audio.tag": "Write Audio Tags",
   "audio.to_aac": "Audio to AAC",
   "audio.to_alac": "Audio to ALAC",
@@ -18023,6 +18186,7 @@
   "jellyfin.refresh": "Jellyfin: Rescan",
   "lidarr.refresh": "Lidarr: Rescan",
   "kodi.refresh": "Kodi: Rescan",
+  "lyrics.download": "Download Lyrics",
   "navidrome.refresh": "Navidrome: Rescan",
   "audiobookshelf.refresh": "Audiobookshelf: Rescan",
   "legacy.audio_embed_artwork": "Embed Artwork (Retired)",
