@@ -6905,6 +6905,188 @@
    }
   },
   {
+   "id": "lidarr.refresh",
+   "label": "Lidarr: Rescan",
+   "group": "Media Managers",
+   "icon": "fas fa-compact-disc",
+   "type": "process",
+   "inputs": 1,
+   "outputs": 2,
+   "outcomes": [
+    "Done",
+    "Not done"
+   ],
+   "settings": [
+    {
+     "name": "server_url",
+     "kind": "text",
+     "input": 1,
+     "help": "Address of the server. Leave empty to use the one saved under Integrations."
+    },
+    {
+     "name": "access_token",
+     "kind": "text",
+     "input": 1,
+     "help": "API key of the server. Leave empty to use the one saved under Integrations."
+    },
+    {
+     "name": "mapping",
+     "kind": "pairs",
+     "input": 14,
+     "help": "Pairs of a local path and the path the server sees for it.",
+     "show_variables": false,
+     "allow_duplicates": false
+    }
+   ],
+   "tabs": [],
+   "defaults": {
+    "server_url": null,
+    "access_token": null,
+    "mapping": null
+   },
+   "skip_editor": true
+  },
+  {
+   "id": "kodi.refresh",
+   "label": "Kodi: Rescan",
+   "group": "Media Servers",
+   "icon": "fas fa-tv",
+   "type": "process",
+   "inputs": 1,
+   "outputs": 2,
+   "outcomes": [
+    "Done",
+    "Not done"
+   ],
+   "settings": [
+    {
+     "name": "server_url",
+     "kind": "text",
+     "input": 1,
+     "help": "Address of the server. Leave empty to use the one saved under Integrations."
+    },
+    {
+     "name": "user",
+     "kind": "text",
+     "input": 1,
+     "help": "User name for remote control over HTTP. Leave empty to use the one saved under Integrations."
+    },
+    {
+     "name": "access_token",
+     "kind": "text",
+     "input": 1,
+     "help": "Password for remote control over HTTP. Leave empty to use the one saved under Integrations."
+    },
+    {
+     "name": "mapping",
+     "kind": "pairs",
+     "input": 14,
+     "help": "Pairs of a local path and the path Kodi has for it, such as smb://server/films.",
+     "show_variables": false,
+     "allow_duplicates": false
+    }
+   ],
+   "tabs": [],
+   "defaults": {
+    "server_url": null,
+    "user": null,
+    "access_token": null,
+    "mapping": null
+   },
+   "skip_editor": true
+  },
+  {
+   "id": "navidrome.refresh",
+   "label": "Navidrome: Rescan",
+   "group": "Media Servers",
+   "icon": "fas fa-music",
+   "type": "process",
+   "inputs": 1,
+   "outputs": 2,
+   "outcomes": [
+    "Done",
+    "Not done"
+   ],
+   "settings": [
+    {
+     "name": "server_url",
+     "kind": "text",
+     "input": 1,
+     "help": "Address of the server. Leave empty to use the one saved under Integrations."
+    },
+    {
+     "name": "user",
+     "kind": "text",
+     "input": 1,
+     "help": "Name of an administrator account. Leave empty to use the one saved under Integrations."
+    },
+    {
+     "name": "access_token",
+     "kind": "text",
+     "input": 1,
+     "help": "Password of the account. Leave empty to use the one saved under Integrations."
+    },
+    {
+     "name": "mapping",
+     "kind": "pairs",
+     "input": 14,
+     "help": "Pairs of a local path and the path the server sees for it.",
+     "show_variables": false,
+     "allow_duplicates": false
+    }
+   ],
+   "tabs": [],
+   "defaults": {
+    "server_url": null,
+    "user": null,
+    "access_token": null,
+    "mapping": null
+   },
+   "skip_editor": true
+  },
+  {
+   "id": "audiobookshelf.refresh",
+   "label": "Audiobookshelf: Rescan",
+   "group": "Media Servers",
+   "icon": "fas fa-headphones",
+   "type": "process",
+   "inputs": 1,
+   "outputs": 2,
+   "outcomes": [
+    "Done",
+    "Not done"
+   ],
+   "settings": [
+    {
+     "name": "server_url",
+     "kind": "text",
+     "input": 1,
+     "help": "Address of the server. Leave empty to use the one saved under Integrations."
+    },
+    {
+     "name": "access_token",
+     "kind": "text",
+     "input": 1,
+     "help": "API key of an administrator. Leave empty to use the one saved under Integrations."
+    },
+    {
+     "name": "mapping",
+     "kind": "pairs",
+     "input": 14,
+     "help": "Pairs of a local path and the path the server sees for it.",
+     "show_variables": false,
+     "allow_duplicates": false
+    }
+   ],
+   "tabs": [],
+   "defaults": {
+    "server_url": null,
+    "access_token": null,
+    "mapping": null
+   },
+   "skip_editor": true
+  },
+  {
    "id": "jellyfin.refresh",
    "label": "Jellyfin: Rescan",
    "group": "Media Servers",
@@ -17705,6 +17887,10 @@
   "image.to_video": "Image to Video",
   "jellyfin.make_trickplay": "Jellyfin: Build Seek Previews",
   "jellyfin.refresh": "Jellyfin: Rescan",
+  "lidarr.refresh": "Lidarr: Rescan",
+  "kodi.refresh": "Kodi: Rescan",
+  "navidrome.refresh": "Navidrome: Rescan",
+  "audiobookshelf.refresh": "Audiobookshelf: Rescan",
   "legacy.audio_embed_artwork": "Embed Artwork (Retired)",
   "legacy.comic_convert": "Convert Comic (Retired)",
   "legacy.comic_extract": "Unpack Comic (Retired)",

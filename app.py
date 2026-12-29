@@ -65,6 +65,7 @@ import safeguards
 import storage
 import feeds
 import duplicates
+import monitoring
 import server_database
 import server_database_switch
 import server_restore
@@ -190,6 +191,7 @@ def setup():
         storage.setup(con)
         feeds.setup(con)
         duplicates.setup(con)
+        monitoring.setup(con)
         backup_copies.setup(con)
         server_upgrade_backup.setup(con)
         workshop_settings.setup(con)
@@ -1001,6 +1003,8 @@ class Handler(BaseHTTPRequestHandler):
                 return self.reply(reporting.export(con))
             if self.path.startswith("/api/"):
                 return public_api.serve(self,con,data=DATA,wake=wake,refresh_runners=refresh_runners,sync_mods=sync_startup_mods)
+            if path == monitoring.PATH:
+                return monitoring.serve(self, con, DATA)
             if not auth.authorize(self,con):
                 return
             if path == "/manual-job-sources":
@@ -1159,6 +1163,10 @@ class Handler(BaseHTTPRequestHandler):
                 if self.actor[1] != "admin":
                     return self.send_error(403)
                 return self.reply(feeds.details(con), headers=server_backups.NO_STORE)
+            if self.path == "/monitoring":
+                if self.actor[1] != "admin":
+                    return self.send_error(403)
+                return self.reply(monitoring.details(con), headers=server_backups.NO_STORE)
             if self.path == "/duplicates":
                 if self.actor[1] != "admin":
                     return self.send_error(403)
@@ -1295,7 +1303,7 @@ class Handler(BaseHTTPRequestHandler):
                 return self.reply((ROOT / self.path[1:]).read_bytes(), "font/woff2", headers={"Cache-Control": "private, max-age=604800"})
             if self.path in ("/shell.js", "/panels.js", "/look.js", "/dashboard.js", "/library_setup.js"):
                 return self.reply((ROOT / self.path[1:]).read_bytes(), "text/javascript")
-            if self.path in ("/graph.js", "/audit.js", "/libraries.js", "/desk.js", "/formula_editor.js", "/reporting.js", "/drop.js","/tasks.js","/interchange.js","/repository.js","/drop_forms.js","/failure_flows.js","/webhooks.js","/safeguards.js","/storage.js","/feeds.js","/duplicates.js","/docker_mods.js","/draftboard.js","/maintenance.js","/workshop.js","/agent_resources.js","/walkthrough.js"):
+            if self.path in ("/graph.js", "/audit.js", "/libraries.js", "/desk.js", "/formula_editor.js", "/reporting.js", "/drop.js","/tasks.js","/interchange.js","/repository.js","/drop_forms.js","/failure_flows.js","/webhooks.js","/safeguards.js","/storage.js","/feeds.js","/duplicates.js","/monitoring.js","/docker_mods.js","/draftboard.js","/maintenance.js","/workshop.js","/agent_resources.js","/walkthrough.js"):
                 return self.reply((ROOT / self.path[1:]).read_bytes(), "text/javascript")
             if path.startswith("/events/"):
                 key = unquote(path.removeprefix("/events/"))
@@ -1904,6 +1912,12 @@ class Handler(BaseHTTPRequestHandler):
                 with closing(db()) as con:
                     feeds.act(con, DATA, obj, self.actor, self.client_address[0])
                     return self.reply(feeds.details(con), headers=server_backups.NO_STORE)
+            if self.path == "/monitoring":
+                if self.actor[1] != "admin":
+                    return self.send_error(403)
+                with closing(db()) as con:
+                    answer = monitoring.act(con, obj, self.actor, self.client_address[0])
+                    return self.reply({**monitoring.details(con), **answer}, headers=server_backups.NO_STORE)
             if self.path == "/duplicates":
                 if self.actor[1] != "admin":
                     return self.send_error(403)
@@ -2562,6 +2576,7 @@ if __name__ == "__main__":
     rehearsal.start(db, DATA, wake)
     storage.start(db)
     feeds.start(db)
+    monitoring.start(db, DATA, wake.set)
     job_events.start_retention(db)
     public_statistics.start_storage_sync(db)
     detail_names = libraries.DetailNames() if external_db is not None else None

@@ -14,10 +14,11 @@ KEY_SUFFIX = ".plugin-key"
 KEY_NAME = "queue.sqlite" + KEY_SUFFIX
 MARKER = "$noctiflux-sealed-v1"
 TABLES = {"plugin_settings": ("package", "document"), "media_connections": ("service", "config"),
-          "fenrus_settings": ("name", "document"), "storage_connections": ("name", "document")}
+          "fenrus_settings": ("name", "document"), "storage_connections": ("name", "document"),
+          "monitoring_settings": ("name", "document")}
 # The fields that are encrypted. None stands for all of them.
 SEALED = {"plugin_settings": None, "media_connections": ("access_token",), "fenrus_settings": ("access_token",),
-          "storage_connections": ("secret", "private_key", "passphrase")}
+          "storage_connections": ("secret", "private_key", "passphrase"), "monitoring_settings": ("password",)}
 
 
 def key_path(database):

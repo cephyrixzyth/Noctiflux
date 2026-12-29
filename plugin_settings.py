@@ -27,13 +27,19 @@ def _field(name, kind="text", required=True):
 _SERVER = (_field("server_url"), _field("access_token", "password"))
 _ARR = (_field("server_url"), _field("api_key", "password"),
         {"name": "mapping", "kind": "mapping", "required": False, "requireUnique": True})
+_MAPPING = _ARR[2]
+_ACCOUNT = (_field("server_url"), _field("user"), _field("access_token", "password"), _MAPPING)
 # Settings each built-in integration reads while a job runs.
 INTEGRATIONS = {
     "Apprise": (_field("server_url"), _field("endpoint", required=False)),
+    "Audiobookshelf": (*_SERVER, _MAPPING),
     "Discord": (_field("webhook_id"), _field("webhook_token", "password")),
     "Emby": _SERVER,
     "Gotify": _SERVER,
     "Jellyfin": _SERVER,
+    "Kodi": (_field("server_url"), _field("user", required=False), _field("access_token", "password", required=False), _MAPPING),
+    "Lidarr": _ARR,
+    "Navidrome": _ACCOUNT,
     "Nextcloud": (_field("url"), _field("username"), _field("password", "password")),
     "OpenSubtitles": (_field("api_key", "password"), _field("username", required=False),
                       _field("password", "password", required=False)),
