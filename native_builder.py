@@ -24,6 +24,7 @@ from pathlib import Path
 from media_ops import INPUT_OPTIONS, encoder_device_args, planned_video_filters, subtitle_input, burn_subtitle_file, burn_subtitle_filter, ffmpeg_with_progress, ffmpeg_affinity_options
 import native_optimize
 import native_builder_hardware
+import video_looks
 from native_builder_model import builder_language, parsed_interlace, script_builder_model, source_model
 from native_media import NativeMediaFailure, TRIM_END_CREDITS as CREDITS
 from media_subtitle_codecs import is_image_subtitle, subtitle_output_codec
@@ -125,6 +126,7 @@ TYPES[CUSTOM_PARAMETERS] = ("FFMPEG Builder: Custom Parameters", 1, 1, 6, "fas f
 TYPES[DISABLE_METADATA] = ("FFMPEG Builder: Disable Noctiflux Metadata", 1, 1, 6, "fas fa-comment-slash")
 TYPES[METADATA_REMOVER] = ("FFmpeg Builder: Metadata Remover", 1, 1, 6, "fas fa-remove-format")
 TYPES[CUSTOM_VIDEO_FILTER] = ("FFmpeg Builder: Custom Video Filter", 1, 1, 6, "fas fa-filter")
+TYPES.update(video_looks.TYPES)
 TYPES[GENERATE_SUBTITLE] = ("FFmpeg Builder: Subtitle Generator",1,2,6,"fas fa-closed-captioning")
 TYPES[TRANSLATE_SUBTITLE] = ("FFmpeg Builder: Subtitle Translator",1,2,6,"fas fa-language")
 TYPES[RESOLVE_SUBTITLE] = ("FFmpeg Builder: Subtitle Resolver",1,2,6,"fas fa-closed-captioning")
@@ -340,6 +342,7 @@ def validate(kind,model):
         native_optimize.validate(model,encoder_resolved=False)
         return
     fields = {
+        **video_looks.FIELDS,
         TRIM_CLIP: ("trim_start", "trim_end"),
         HDR_TO_SDR: (), STRIP_DOVI: (), STANDARDIZE_DOVI: ("remove_hdr_ten_plus","use_crop_fix"), CUSTOM_PARAMETERS: ("parameters","force_encode"), DISABLE_METADATA: ("disable",), METADATA_REMOVER: METADATA_FIELDS, REMOVE_ATTACHMENTS: (), VIDEO_TAG: ("tag",), DURATION_START: ("duration","start"),
         KEEP_ORIGINAL: ("stream_type", "additional_languages", "keep_only_first", "first_if_none", "treat_empty_as_original"),
@@ -559,6 +562,8 @@ def validate(kind,model):
         fps = model.get("fps", 0)
         if type(fps) not in (int, float) or not -3.4028234663852886e38 <= fps <= 3.4028234663852886e38:
             raise ValueError("Expected a finite frame rate")
+    if kind in video_looks.TYPES:
+        video_looks.validate(kind, model)
     if kind == DEINTERLACE and not integer(model.get("mode", 0), 0, 3):
         raise ValueError("Deinterlace mode must be between 0 and 3")
     if kind == CROP and not integer(model.get("cropping_threshold",10),0,4096):
@@ -3157,13 +3162,25 @@ class BuilderOperation(str):
 
     def run(self,src,dst,name):
         burn = next((s["burn_subtitle"] for s in self.plan["streams"] if "burn_subtitle" in s),None)
-        if burn is None and not any("subtitle_text" in s for s in self.plan["streams"]):
+        steady = video_looks.wanted(self.plan)
+        if burn is None and steady is None and not any("subtitle_text" in s for s in self.plan["streams"]):
             return self.encode(src,dst,name)
         with tempfile.TemporaryDirectory(prefix="noctiflux-subtitles-") as folder:
+            if steady is not None:
+                self.study(steady, folder)
             if burn is None:
                 return self.encode(src,dst,name,subtitle_folder=Path(folder))
             subtitle=burn_subtitle_file(self.plan,burn,folder)
             return self.encode(src,dst,name,subtitle,Path(folder))
+
+    def study(self, track, folder):
+        """The first of the two passes that keep the picture steady."""
+        plan = self.plan
+        start, length = max(0, plan.get("start_time") or 0), plan.get("trim_end") or 0
+        command = [native_optimize.encoder_executable(self.variables), "-nostdin", "-hide_banner", "-loglevel", "error", *INPUT_OPTIONS,
+                   *(["-ss", str(start)] if start else []), *(["-t", str(length)] if length > 0 else []), "-i", plan["path"]]
+        video_looks.study(command, plan, track, folder, self.log,
+                          lambda args: ffmpeg_with_progress(args, cancelled=self.cancelled, timeout=None, **ffmpeg_affinity_options(self.variables, self.log)))
 
     def command(self,src,dst,subtitle,subtitle_folder,*,disable_hardware_decode=False,
                 audio_fix=None, executable_override=None):
@@ -4321,6 +4338,8 @@ def _prepare(kind,model,path,name,variables,*,provenance=None,log=None,cancelled
         return 1,None
     if kind == COMSKIP:
         return (1 if comskip_chapters(plan,model.get("run_comskip_if_no_edl",False),provenance,variables,log) else 2),None
+    if kind in video_looks.TYPES:
+        return video_looks.prepare(kind, model, plan, path, variables, log or (lambda message: None)), None
     if kind == CUSTOM_VIDEO_FILTER:
         from native_variables import expand
         expression = expand(model.get("filter") or "",variables)

@@ -1,6 +1,7 @@
 """Route FFmpeg hardware inputs and filters for the opt-in command planner."""
 
 import child_process
+import video_looks
 from functools import lru_cache
 import re
 import subprocess
@@ -250,6 +251,8 @@ def video_operations(track, api, available, source_format, target_format, subtit
         add(color, color if hardware else None, METADATA)
     if value := track.get("deinterlace"):
         add(value, gpu_deinterlace(value, api, available, track))
+    for value in video_looks.early(track):
+        add(value)
     if value := track.get("denoise"):
         strength = max(0, min(100, track.get("denoise_strength", 50)))
         add(value, gpu_denoise(strength, api, available, source_format))
@@ -308,6 +311,8 @@ def video_operations(track, api, available, source_format, target_format, subtit
             add(scale)
     if fps := track.get("fps_filter"):
         add(fps, "vpp_qsv=framerate="+fps.removeprefix("fps=fps=") if api == "Qsv" and "vpp_qsv" in available else None)
+    for value in video_looks.late(track):
+        add(value)
     if subtitle_filter:
         add(subtitle_filter)
     for value in track.get("custom_software_filters", ()):
@@ -327,7 +332,7 @@ def video_operations(track, api, available, source_format, target_format, subtit
 def plan_video(tracks, index, device, decode, filters, subtitle_filter=None, *, windows=False):
     encoded = [track for track in tracks if track["opts"] or any(track.get(key) for key in (
         "deinterlace", "denoise", "tone_map", "crop", "scaling", "fps_filter", "burn_subtitle",
-        "custom_software_filters", "custom_hardware_filters", "watermarks"))]
+        "custom_software_filters", "custom_hardware_filters", "watermarks", "looks"))]
     if not encoded:
         return [], {}
     if any(not track["opts"].get("c") for track in encoded):
