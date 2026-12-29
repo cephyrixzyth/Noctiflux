@@ -9,22 +9,27 @@ from http.client import HTTPException
 import json
 import logging
 from pathlib import Path
+import re
 import shutil
 import sqlite3
 import ssl
+import subprocess
 import threading
 import time
 from urllib.request import Request
 from xml.etree import ElementTree
 
 import media_connections
+import transfer_limits
 from outbound_guard import reason, urlopen
 
 
 EVERY_LIBRARY = 0
-SPACE, WATCHING = "space", "watching"
+SPACE, WATCHING, LOAD, HEAT = "space", "watching", "load", "heat"
 WATCHABLE = ("Plex", "Jellyfin", "Emby")
-DEFAULTS = {"space": False, "minimumGb": 10, "watching": False, "resumeMinutes": 5}
+DEFAULTS = {"space": False, "minimumGb": 10, "watching": False, "resumeMinutes": 5, "load": False, "maximumLoad": 85, "heat": False, "maximumHeat": 85,
+            "downloadLimit": 0, "uploadLimit": 0}
+COOLER = 5  # Percent or degrees below the limit before files start again.
 GIGABYTE = 1024 ** 3
 # A disk has to gain this share on top of the limit before its files start again, so that it does not flap.
 RECOVERY = 1.05
@@ -70,14 +75,16 @@ def store(con, chosen, current):
 
 def configure(con, obj):
     saved = settings(con)
-    for name in ("space", "watching"):
+    for name in ("space", "watching", "load", "heat"):
         saved[name] = obj.get(name, saved[name])
         if type(saved[name]) is not bool:
             raise ValueError("Turn each pause rule on or off")
-    for name, highest, label in (("minimumGb", 1_000_000, "free space of 1–1,000,000 GB"),
-                                 ("resumeMinutes", 1440, "wait of 0–1440 minutes")):
+    for name, lowest, highest, label in (("minimumGb", 1, 1_000_000, "free space of 1–1,000,000 GB"),
+                                         ("resumeMinutes", 0, 1440, "wait of 0–1440 minutes"), ("maximumLoad", 10, 100, "processor use of 10–100 percent"),
+                                         ("maximumHeat", 40, 120, "temperature of 40–120 °C"), ("downloadLimit", 0, 100_000, "download speed of 0–100,000 MB/s"),
+                                         ("uploadLimit", 0, 100_000, "upload speed of 0–100,000 MB/s")):
         saved[name] = obj.get(name, saved[name])
-        if type(saved[name]) is not int or not int(name == "minimumGb") <= saved[name] <= highest:
+        if type(saved[name]) is not int or not lowest <= saved[name] <= highest:
             raise ValueError("Choose a " + label)
     if saved["watching"] and not watched_servers(con):
         raise ValueError("Connect Plex, Jellyfin or Emby under Media servers first")
@@ -188,6 +195,68 @@ def watching(servers, problems):
     return ", ".join(active)
 
 
+# Load and heat
+
+_sampler = None
+
+
+def busy():
+    """How much of the processor was in use since the last call, in percent. None the first time and where nobody can tell."""
+    global _sampler
+    import resource_sampler
+
+    _sampler = _sampler or resource_sampler.Sampler("/")
+    return _sampler.sample()["cpuusage"]
+
+
+def temperatures(root=Path("/sys/class")):
+    """Every temperature of the processor and the graphics cards that Linux knows, in degrees Celsius, by name."""
+    found = {}
+
+    def read(path):
+        try:
+            return path.read_text().strip()
+        except (OSError, ValueError):
+            return ""
+    for chip in sorted(root.glob("hwmon/hwmon*")):
+        name = read(chip / "name")
+        if name in ("coretemp", "k10temp", "zenpower", "cpu_thermal", "soc_thermal", "amdgpu", "nouveau", "xe", "i915"):
+            for sensor in chip.glob("temp*_input"):
+                if (value := read(sensor)).lstrip("-").isdigit():
+                    label = "The graphics card" if name in ("amdgpu", "nouveau", "xe", "i915") else "The processor"
+                    found[label] = max(found.get(label, -273), int(value) / 1000)
+    if not found:
+        for zone in root.glob("thermal/thermal_zone*"):
+            if re.search(r"cpu|soc|pkg|x86", read(zone / "type"), re.I) and (value := read(zone / "temp")).lstrip("-").isdigit():
+                found["The processor"] = max(found.get("The processor", -273), int(value) / 1000)
+    if program := shutil.which("nvidia-smi"):
+        try:
+            answer = subprocess.run([program, "--query-gpu=temperature.gpu", "--format=csv,noheader,nounits"], stdin=subprocess.DEVNULL, capture_output=True, timeout=10, text=True)
+            values = [int(value) for value in answer.stdout.split() if value.isdigit()]
+        except (OSError, subprocess.SubprocessError):
+            values = []
+        if values:
+            found["The graphics card"] = max(found.get("The graphics card", -273), *values)
+    return found
+
+
+def machine_holds(chosen, held, problems):
+    """Whether this computer is too busy or too hot for another file."""
+    result = {}
+    if chosen["load"]:
+        used = busy()
+        if used is not None and used >= chosen["maximumLoad"] - (COOLER if (EVERY_LIBRARY, LOAD) in held else 0):
+            result[EVERY_LIBRARY, LOAD] = f"The processor is busy. New files start below {chosen['maximumLoad']}%"
+    if chosen["heat"]:
+        found = temperatures()
+        if not found:
+            problems.append("This computer does not tell its temperature")
+        for name, degrees in found.items():
+            if degrees >= chosen["maximumHeat"] - (COOLER if (EVERY_LIBRARY, HEAT) in held else 0):
+                result[EVERY_LIBRARY, HEAT] = f"{name} is hot. New files start below {chosen['maximumHeat']} °C"
+    return result
+
+
 def check(database, data, *, temporary=None, now=None):
     """Bring the holds up to date. Returns whether any file may start that could not before."""
     now = time.time() if now is None else now
@@ -201,6 +270,8 @@ def check(database, data, *, temporary=None, now=None):
                                           {library for library, kind in held if kind == SPACE}, temporary)
             wanted.update({(library, SPACE): why for library, why in short.items()})
         servers = watched_servers(con) if chosen["watching"] else []
+    transfer_limits.set_limits(chosen["downloadLimit"], chosen["uploadLimit"])
+    wanted.update(machine_holds(chosen, held, problems))
     # Without a connection open: a media server can take seconds to answer.
     last_playing = previous.get("lastPlaying") if chosen["watching"] else None
     if servers:

@@ -5,6 +5,7 @@ that would change, send or start something elsewhere. *Ask first* is a library s
 normally, but replacing or removing the original waits until an admin has compared the result.
 """
 from contextlib import closing
+from datetime import datetime
 from fractions import Fraction
 import json
 import logging
@@ -349,7 +350,7 @@ def sample_format(path):
             "ogv": "ogg"}.get(path.suffix.lower().lstrip("."), "matroska")
 
 
-def request_trial(con, data, obj):
+def request_trial(con, data, obj, estimate=None):
     import failure_flows
     import graph
     import job_lifecycle
@@ -368,7 +369,7 @@ def request_trial(con, data, obj):
         raise ValueError("A failure blueprint cannot be tried on a file")
     job = uuid.uuid4().hex
     details = dict(name=path.name, path=str(path), bytes=path.stat().st_size, seconds=seconds, flow=flow,
-                   flowName=plan[0])
+                   flowName=plan[0], **({"estimate": estimate} if estimate else {}))
     with con:
         con.execute("INSERT INTO rehearsals VALUES(?,?,'preparing',?,?)", (job, TRIAL, time.time(), json.dumps(details)))
     changed.set()
@@ -437,7 +438,12 @@ def settle(con, data, job, details, status, stage, result):
                            WHERE job=?""", (job,)).fetchone() or (None,) * 4
     lines = con.execute("SELECT stamp,message,message_bytes FROM events WHERE job=? ORDER BY rowid DESC LIMIT ?",
                         (job, LOG_LINES)).fetchall()
-    details.update(before=sizes[0], after=sizes[1] if status == "Complete" else None,
+    clock = con.execute("SELECT started,finished FROM report_jobs WHERE job=?", (job,)).fetchone()
+    try:
+        took = (datetime.fromisoformat(clock[1]) - datetime.fromisoformat(clock[0])).total_seconds()
+    except (TypeError, ValueError):
+        took = None
+    details.update(took=took, before=sizes[0], after=sizes[1] if status == "Complete" else None,
                    original=summary(sizes[2] and json.loads(sizes[2])),
                    result=summary(sizes[3] and json.loads(sizes[3])), output=result,
                    skipped=list(dict.fromkeys(notes(con, job))),
@@ -489,6 +495,7 @@ def sweep(con, data, now=None):
     with con:
         con.execute("UPDATE rehearsals SET state='removed' WHERE kind=? AND state IN ('done','failed') AND created<?",
                     (TRIAL, now - TRIAL_DAYS * 86400))
+        con.execute("DELETE FROM rehearsals WHERE kind='estimate' AND created<?", (now - TRIAL_DAYS * 86400,))
         con.execute("DELETE FROM rehearsals WHERE kind=? AND job NOT IN (SELECT id FROM jobs)", (ASK,))
         con.execute("DELETE FROM rehearsal_notes WHERE job NOT IN (SELECT id FROM jobs)")
 
@@ -542,7 +549,7 @@ def trials(con):
         result.append(dict(
             id=job, state=state, stage=stage or "", created=created, expires=created + TRIAL_DAYS * 86400,
             **{key: details.get(key) for key in ("name", "path", "bytes", "flowName", "sampled", "share", "before",
-                                                 "after", "original", "result", "output", "error", "log")},
+                                                 "after", "original", "result", "output", "error", "log", "estimate")},
             skipped=[elements.short(kind) for kind in details.get("skipped", ())]))
     return result
 
@@ -591,6 +598,9 @@ def start(database, data, wake, settings=lambda con: {}):
             changed.clear()
             try:
                 apply_approved(database, data, settings)
+                import savings
+
+                savings.prepare(database, data)
                 prepare_trials(database, data, wake)
                 settle_trials(database, data)
                 if time.monotonic() - swept > 3600 or not swept:

@@ -161,9 +161,11 @@
     const trigger=field(form,'Trigger','select');menu(trigger,state.tasks.triggers.map(x=>[x,x]),task.trigger||'Schedule')
     const timing=el('div');form.append(timing)
     const mode=field(timing,'Schedule mode','select')
-    menu(mode,[['Server time','server'],['Specific time zone','zone']],task.schedule?.timezone?'zone':'server')
+    menu(mode,[['Server time','server'],['Specific time zone','zone'],['Cron text','cron']],task.schedule?.cron?'cron':task.schedule?.timezone?'zone':'server')
     const weekly=el('div');timing.append(weekly)
     const tz=field(weekly,'Time zone','input');tz.value=task.schedule?.timezone||Intl.DateTimeFormat().resolvedOptions().timeZone||'UTC'
+    const cron=field(weekly,'Minute, hour, day of the month, month, day of the week','input')
+    cron.placeholder='30 3 * * 1-5';cron.spellcheck=false;cron.value=task.schedule?.cron||''
     const days=el('fieldset');days.append(el('legend','Weekdays'));weekly.append(days)
     const weekdays=['Mon','Tue','Wed','Thu','Fri','Sat','Sun'].map((title,index)=>{
       const label=el('label'),box=el('input');box.type='checkbox';box.checked=(task.schedule?.days||[0,1,2,3,4,5,6]).includes(index)
@@ -178,7 +180,9 @@
     const quarters=quarterSchedule(savedMask)
     serverSchedule.append(quarters.panel)
     function scheduleVisibility(){
-      weekly.hidden=mode.value!=='zone'
+      weekly.hidden=mode.value==='server'
+      cron.parentElement.hidden=mode.value!=='cron'
+      days.hidden=times.parentElement.hidden=mode.value!=='zone'
       serverSchedule.hidden=mode.value!=='server'
       quarters.panel.hidden=preset.value!=='custom'
     }
@@ -207,7 +211,7 @@
       e.preventDefault();save.disabled=true
       try{
         const presetMask=schedulePresets.find(item=>item.id===preset.value)?.mask
-        const schedule=mode.value==='server'?{quarters:presetMask??quarters.value()}:
+        const schedule=mode.value==='server'?{quarters:presetMask??quarters.value()}:mode.value==='cron'?{timezone:tz.value.trim(),cron:cron.value}:
           {timezone:tz.value.trim(),days:weekdays.flatMap((x,i)=>x.checked?[i]:[]),times:quarterTimes(times.value)}
         await post('/tasks',{id:task.id,name:name.value,enabled:enabled.checked,trigger:trigger.value,action:action.value,
           library:Number(target.value),script:script.value,libraryFilter:[...libraries.selectedOptions].map(o=>o.value),schedule})
@@ -234,7 +238,7 @@
       const row=el('div');row.className='item'
       const schedule=t.trigger==='Schedule'&&!t.schedule?.timezone
         ? presetFor(t.schedule?.quarters)?.name||'Custom schedule' : null
-      row.append(el('strong',t.name),el('small',[t.trigger,t.action,schedule].filter(Boolean).join(' · ')),
+      row.append(el('strong',t.name),el('small',[t.trigger,t.action,t.trigger==='Schedule'&&t.schedule?.cron||schedule].filter(Boolean).join(' · ')),
         button('Edit',()=>editor(t)),button('Run now',async()=>{
           try{showRun(t.name,await (await post('/tasks',{id:t.id,run:true})).json())}
           catch(e){document.getElementById('error').textContent=e.message}

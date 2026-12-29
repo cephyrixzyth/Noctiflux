@@ -23,6 +23,21 @@ class SystemTaskTests(unittest.TestCase):
         """)
         tasks.setup(self.db)
 
+    def test_cron_text_runs_once_for_each_fitting_minute_even_after_a_delay(self):
+        config = tasks.schedule({"timezone": "Europe/Berlin", "cron": " 30  3 * * 1-5 "})
+        self.assertEqual(config, {"timezone": "Europe/Berlin", "cron": "30 3 * * 1-5"})
+        for wrong in ({"timezone": "Europe/Berlin", "cron": "61 3 * * *"}, {"timezone": "Nowhere", "cron": "* * * * *"}):
+            with self.assertRaises(ValueError):
+                tasks.schedule(wrong)
+
+        def at(day, hour, minute, since=None):
+            return tasks.active_slot(config, datetime(2026, 6, day, hour, minute, 20, tzinfo=timezone.utc), since)
+        self.assertEqual(at(1, 1, 30), "2026-06-01 03:30 Europe/Berlin")  # A Monday, in summer time.
+        self.assertIsNone(at(1, 1, 31))
+        self.assertIsNone(at(6, 1, 30))
+        self.assertEqual(at(1, 1, 34, datetime(2026, 6, 1, 1, 29, 50, tzinfo=timezone.utc)), "2026-06-01 03:30 Europe/Berlin")
+        self.assertIsNone(at(1, 1, 34, datetime(2026, 6, 1, 1, 30, 50, tzinfo=timezone.utc)))
+
     def test_delayed_early_events_do_not_include_completion_fields(self):
         from contextlib import closing
         from pathlib import Path

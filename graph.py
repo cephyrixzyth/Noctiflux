@@ -2744,7 +2744,7 @@ def _run_native(node, name, path, original, original_name, source_name, variable
                 caller_continues=False, *, native_document=False):
     import native_files
     import native_variables
-    from interchange import DROP_MOVE, FOLDER_DATE, FILE_DATE, TOUCH, RENAMER, PATTERN_REPLACE, PATTERN_MATCH, SET_WORKING_FILE, WRITE_TEXT, MOVE_FOLDER, CREATE_FOLDER, FOLDER_EXISTS, HARD_LINKS, AGENT, LIBRARY, CHECKSUMS, BUILDER_TYPES, CONVERT_TYPES, EXTENSION, FILE_TYPES, FAIL_MATCH, MATCH, LOG, LOG_CONTAINS, LOG_IMAGE, NOTIFICATION, APPRISE, DISCORD, GOTIFY, PUSHBULLET, PUSHOVER, TELEGRAM, HTML_LINKS, HTML_IMAGES, PDF_CONTAINS, PDF_MATCHES, PDF_TO_TEXT, OUTPUT_PATH, SET_THUMBNAIL, LOG_VARIABLES, RANDOM, SLEEP, NEXTCLOUD_TYPES, STORAGE_TYPES, PDF_OCR_TYPES, PHOTO_TYPES, MUSIC_TYPES, FIT_TYPES, VIDEO_OUTPUT_TYPES, INTRO_TYPES, SUBTITLE_TOOL_TYPES, PROTECTION_TYPES, PDF_TOOL_TYPES, LIBRARY_REFRESH_TYPES, SUBTITLE_DOWNLOAD_TYPES, TMDB_TYPES, URL_TYPES, VARIABLE_TYPES, PROPERTY_TYPES
+    from interchange import DROP_MOVE, FOLDER_DATE, FILE_DATE, TOUCH, RENAMER, PATTERN_REPLACE, PATTERN_MATCH, SET_WORKING_FILE, WRITE_TEXT, MOVE_FOLDER, CREATE_FOLDER, FOLDER_EXISTS, HARD_LINKS, AGENT, LIBRARY, CHECKSUMS, BUILDER_TYPES, CONVERT_TYPES, EXTENSION, FILE_TYPES, FAIL_MATCH, MATCH, LOG, LOG_CONTAINS, LOG_IMAGE, NOTIFICATION, APPRISE, DISCORD, GOTIFY, PUSHBULLET, PUSHOVER, TELEGRAM, HTML_LINKS, HTML_IMAGES, PDF_CONTAINS, PDF_MATCHES, PDF_TO_TEXT, OUTPUT_PATH, SET_THUMBNAIL, LOG_VARIABLES, RANDOM, SLEEP, NEXTCLOUD_TYPES, STORAGE_TYPES, PDF_OCR_TYPES, PHOTO_TYPES, MUSIC_TYPES, FIT_TYPES, VIDEO_OUTPUT_TYPES, INTRO_TYPES, SUBTITLE_TOOL_TYPES, PROTECTION_TYPES, PDF_TOOL_TYPES, SCENE_TYPES, LIBRARY_REFRESH_TYPES, SUBTITLE_DOWNLOAD_TYPES, TMDB_TYPES, URL_TYPES, VARIABLE_TYPES, PROPERTY_TYPES
     import native_javascript
     import native_shell
     from interchange import INPUT_FOLDER
@@ -3167,8 +3167,11 @@ def _run_native(node, name, path, original, original_name, source_name, variable
             yield port
             variables[_ORIGINAL_WORKING] = False
             port = 1
-    elif kind in FIT_TYPES:
-        from fit_size import prepare
+    elif kind in (*FIT_TYPES, *SCENE_TYPES):
+        if kind in SCENE_TYPES:
+            from scene_encode import prepare
+        else:
+            from fit_size import prepare
         progress = variables.get(_STEP_PROGRESS)
         operation = prepare(node["model"], path, lambda message: variables[_LOG] and variables[_LOG](node["id"], message),
                             variables.get(_CANCELLED), progress and partial(progress, node["id"]))

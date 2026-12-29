@@ -33,7 +33,7 @@ def mask(raw):
     schedule = json.loads(raw)
     if "quarters" in schedule:
         return schedule["quarters"]
-    if not schedule:
+    if not schedule or "cron" in schedule:  # The mask has quarter hours only.
         return None
     days,times = schedule["days"],schedule["times"]
     return "".join("1" if (day+6)%7 in days and f"{hour:02}:{quarter*15:02}" in times else "0"

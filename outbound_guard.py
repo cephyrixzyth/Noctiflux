@@ -23,6 +23,7 @@ from urllib.request import (HTTPDefaultErrorHandler, HTTPErrorProcessor, HTTPHan
                             HTTPSHandler, OpenerDirector, ProxyHandler, Request, UnknownHandler)
 
 import child_process
+import transfer_limits
 
 NEVER = tuple(map(ipaddress.ip_network, (
     "169.254.0.0/16", "fe80::/10",                  # link-local, including most metadata services
@@ -174,7 +175,7 @@ def reason(error):
 def save(response, writer, *, limit=None, folder=None):
     """Copy a reply to a file. Stops with the job, past ``limit`` bytes, or when ``folder`` runs out of space."""
     total = 0
-    while chunk := response.read(1024 * 1024):
+    while chunk := response.read(256 * 1024):
         child_process.check_cancelled()
         total += len(chunk)
         if limit is not None and total > limit:
@@ -182,6 +183,7 @@ def save(response, writer, *, limit=None, folder=None):
         if folder is not None and shutil.disk_usage(folder).free < 2**30:
             raise ValueError("Not enough free space for the download")
         writer.write(chunk)
+        transfer_limits.passed(transfer_limits.DOWN, len(chunk))
     return total
 
 

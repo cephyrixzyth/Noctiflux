@@ -69,6 +69,67 @@ class ProcessingGuardTests(unittest.TestCase):
             self.check()
         self.assertIsNone(self.next_job())
 
+    def test_a_busy_processor_and_a_hot_card_hold_files_until_they_are_well_below_the_limit(self):
+        self.configure(load=True, maximumLoad=80, heat=True, maximumHeat=70)
+        for used, heat, kinds in ((None, 60, []), (80, 60, ["load"]), (76, 60, ["load"]), (74, 60, []), (76, 60, []), (10, 70, ["heat"]), (10, 66, ["heat"]), (10, 65, ["heat"]), (10, 64, [])):
+            with self.subTest(used=used, heat=heat), patch.object(guards, "busy", lambda: used), \
+                    patch.object(guards, "temperatures", lambda: {"The processor": 30, "The graphics card": heat}):
+                self.check()
+                self.assertEqual([hold["kind"] for hold in guards.details(self.db)["holds"]], kinds)
+                if kinds:
+                    self.assertIsNone(self.next_job())
+        self.assertEqual(self.next_job(), "films")
+
+    def test_temperatures_come_from_the_known_sensors(self):
+        root = Path(self.enterContext(tempfile.TemporaryDirectory()))
+        for path, text in (("hwmon/hwmon0/name", "coretemp\n"), ("hwmon/hwmon0/temp1_input", "51000"), ("hwmon/hwmon0/temp2_input", "58500"),
+                           ("hwmon/hwmon1/name", "nvme"), ("hwmon/hwmon1/temp1_input", "90000"), ("hwmon/hwmon2/name", "amdgpu"), ("hwmon/hwmon2/temp1_input", "44000"),
+                           ("thermal/thermal_zone0/type", "x86_pkg_temp"), ("thermal/thermal_zone0/temp", "99000")):
+            (root / path).parent.mkdir(parents=True, exist_ok=True)
+            (root / path).write_text(text)
+        with patch.object(guards.shutil, "which", return_value=None):
+            self.assertEqual(guards.temperatures(root), {"The processor": 58.5, "The graphics card": 44})
+            guards.shutil.rmtree(root / "hwmon")
+            self.assertEqual(guards.temperatures(root), {"The processor": 99})
+        tool = root / "nvidia-smi"
+        tool.write_text("#!/bin/sh\necho 61\necho 77\n")
+        tool.chmod(0o755)
+        with patch.object(guards.shutil, "which", return_value=str(tool)):
+            self.assertEqual(guards.temperatures(root)["The graphics card"], 77)
+
+    def test_limits_are_checked_and_take_effect(self):
+        self.addCleanup(guards.transfer_limits.set_limits, 0, 0)
+        for wrong in ({"maximumLoad": 5}, {"maximumHeat": 200}, {"downloadLimit": -1}, {"uploadLimit": 1.5}, {"load": 1}):
+            with self.subTest(wrong), self.assertRaises(ValueError):
+                self.configure(**wrong)
+        self.configure(downloadLimit=7)
+        self.check()
+        self.assertEqual(guards.transfer_limits._limits, {"download": 7_000_000, "upload": 0})
+
+    def test_a_library_waits_until_another_is_finished(self):
+        ids = dict(self.db.execute("SELECT name,id FROM libraries").fetchall())
+
+        def after(name, *others):
+            path, flow = self.db.execute("SELECT path,flow_id FROM libraries WHERE id=?", (ids[name],)).fetchone()
+            with self.db:
+                libraries.create(self.db, {"id": ids[name], "name": name, "path": path, "flow": flow, "after": [ids[other] for other in others]})
+        after("films", "music")
+        with self.assertRaisesRegex(ValueError, "wait for each other"):
+            after("music", "films")
+        with self.assertRaisesRegex(ValueError, "wait for each other"):
+            after("music", "music")
+        self.assertEqual(self.next_job(), "music")
+        with self.db:
+            self.db.execute("UPDATE jobs SET status='Running' WHERE id='music'")
+        self.assertIsNone(self.next_job())
+        with self.db:
+            self.db.execute("UPDATE jobs SET status='Failed' WHERE id='music'")
+        self.assertEqual(self.next_job(), "films")
+        with self.db:
+            self.db.execute("UPDATE jobs SET status='Queued'")
+            self.db.execute("UPDATE libraries SET enabled=0 WHERE name='music'")
+        self.assertEqual(self.next_job(), "films")
+
     def test_playback_holds_until_it_has_stopped_for_a_while(self):
         answers = {"/status/sessions": b'<MediaContainer size="1"><Video><Player state="playing"/></Video></MediaContainer>'}
 

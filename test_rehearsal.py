@@ -268,6 +268,34 @@ class RehearsalTests(unittest.TestCase):
                 self.wait(lambda: not (self.data / rehearsal.FOLDER / found["id"]).exists())
                 self.assertEqual(self.state()["trials"], [])
 
+    @unittest.skipUnless(shutil.which("ffmpeg") and shutil.which("ffprobe"), "FFmpeg is required")
+    def test_an_estimate_tries_a_few_files_and_reckons_for_the_library(self):
+        for number in range(5):
+            subprocess.run(["ffmpeg", "-v", "error", "-f", "lavfi", "-i", f"sine=f={200 + number}:d={4 + number}", str(self.media / f"{number}.wav")], check=True)
+        (self.media / "note.txt").write_text("not media")
+        flow = self.flow(step("file.input", "in", "Done", "zip"), zip_to("note"), step("file.replace_source", "note"))
+        self.library(flow, extensions=["wav", "txt"], enabled=False)
+        library = self.db.execute("SELECT id FROM libraries").fetchone()[0]
+        self.post("/safeguards", {"action": "estimate", "library": library, "flow": flow, "count": 3})
+        found = self.wait(lambda: [row for row in self.state()["estimates"] if row["state"] in ("done", "failed")])[0]
+        self.assertEqual((found["state"], found["files"], found["tried"], found["done"]), ("done", 5, 3, 3), found)
+        self.assertEqual(found["bytes"], sum(path.stat().st_size for path in self.media.glob("*.wav")))
+        self.assertLessEqual(found["best"], found["after"])
+        self.assertLessEqual(found["after"], found["worst"])
+        self.assertLess(found["worst"], found["bytes"])
+        self.assertEqual(len(list(self.media.iterdir())), 6)
+        self.post("/safeguards", {"action": "remove-estimate", "id": found["id"]})
+        self.assertEqual((self.state()["estimates"], self.state()["trials"]), ([], []))
+
+    def test_an_estimate_picks_files_of_every_size(self):
+        import savings
+        files = [(str(size), size) for size in (1, 1, 1, 10, 20, 30, 40)]
+        self.assertEqual(savings.pick(files, 3), ["20", "30", "40"])
+        self.assertEqual(savings.pick([("one", 5)], 3), ["one"])
+        details = {"bytes": 1000}
+        trials = [{"state": "done", "before": 100, "after": 50, "took": 10}, {"state": "done", "before": 100, "after": 70, "took": 20}, {"state": "failed", "before": None, "after": None}]
+        self.assertEqual(savings.total(details, trials), dict(tried=3, done=2, failed=1, after=600, best=500, worst=700, seconds=150))
+
     def test_a_failed_trial_starts_no_failure_blueprint(self):
         flow = self.flow(step("file.input", "in", "Done", "stop"), step("flow.fail", "stop", reason="not good"))
         self.trial(flow, self.original())

@@ -79,6 +79,7 @@ def reset(con, targets, log, *, delete):
         con.execute("DELETE FROM library_files WHERE library_id=?", (key,))
         if delete:
             con.execute("DELETE FROM libraries WHERE id=?", (key,))
+            con.execute("DELETE FROM library_order WHERE library_id=? OR earlier=?", (key, key))
         else:
             libraries.create(con, {"id":key, "action":"rescan"})
     if selected and not delete:

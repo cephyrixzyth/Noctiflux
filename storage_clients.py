@@ -16,6 +16,7 @@ from uuid import uuid4
 from xml.etree import ElementTree
 
 import child_process
+import transfer_limits
 import outbound_guard
 
 KINDS = {"s3": "S3", "sftp": "SFTP", "webdav": "WebDAV"}
@@ -51,6 +52,7 @@ def blocks(reader, length):
             raise StorageError("The file became shorter during the upload")
         length -= len(block)
         yield block
+        transfer_limits.passed(transfer_limits.UP, len(block))
 
 
 def copy(source, writer, size):
@@ -60,6 +62,7 @@ def copy(source, writer, size):
         child_process.check_cancelled()
         total += len(block)
         writer.write(block)
+        transfer_limits.passed(transfer_limits.DOWN, len(block))
     if total != size:
         raise StorageError(f"The storage sent {total:,} of {size:,} bytes")
 

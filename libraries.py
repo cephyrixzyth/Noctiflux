@@ -33,6 +33,7 @@ import library_events
 import draftboard_extras
 import path_filters
 import job_retries
+import library_order
 import recycle_bin
 import rehearsal
 import server_formulas
@@ -190,6 +191,7 @@ LIVE_OUTPUT_TRIGGERS = {
 
 
 def setup(con):
+    library_order.setup(con)
     public_api.setup_objects(con)
     stamp = manual_library_timestamp()
     con.execute("INSERT OR IGNORE INTO public_objects VALUES(?,?,?,?)", (
@@ -779,6 +781,8 @@ def create(con, obj, *, activate_dispatch=None, retain_disabling_scan=False):
     options[recycle_bin.OPTION] = recycle_bin.days(obj.get(recycle_bin.OPTION, stored.get(recycle_bin.OPTION, 0)))
     options[rehearsal.OPTION] = rehearsal.check_option(obj, stored, options)
     options.update(job_retries.options(obj, stored))
+    if earlier := library_order.option(con, id_, obj.get(library_order.OPTION, stored.get(library_order.OPTION, []))):
+        options[library_order.OPTION] = earlier
     options["preserve_path"] = bool(obj.get("preserve_path", True))
     options["collision"] = obj.get("collision", "skip")
     if options["collision"] not in ("skip", "unique"):
@@ -852,8 +856,10 @@ def create(con, obj, *, activate_dispatch=None, retain_disabling_scan=False):
         options[_STATE_SCAN_DEADLINE] = [revision, due]
     fields = (name, str(folder), flow, json.dumps(options), enabled, priority)
     if id_ is None:
-        con.execute("INSERT INTO libraries(name,path,flow_id,options,enabled,library_priority) VALUES(?,?,?,?,?,?)", fields)
+        id_ = con.execute("INSERT INTO libraries(name,path,flow_id,options,enabled,library_priority) VALUES(?,?,?,?,?,?) RETURNING id", fields).fetchone()[0]
+        library_order.store(con, id_, earlier)
     else:
+        library_order.store(con, id_, earlier)
         previous_path = previous[3]
         if previous_path != str(folder):
             rebase_tracking_paths(con, id_, previous_path, folder)

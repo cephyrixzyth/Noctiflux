@@ -9,11 +9,12 @@ import library_health
 import processing_guards
 import recycle_bin
 import rehearsal
+import savings
 
 
 def details(con, data):
     return {"bin": recycle_bin.details(con), "guards": processing_guards.details(con),
-            "health": library_health.details(con), **rehearsal.details(con, data)}
+            "health": library_health.details(con), "estimates": savings.listed(con), **rehearsal.details(con, data)}
 
 
 def notices(con):
@@ -48,6 +49,12 @@ def act(con, data, obj, actor, ip):
         job = rehearsal.request_trial(con, data, obj)
         with con:
             note(job, "Started a trial run", obj["path"])
+    elif action == "estimate":
+        key = savings.request(con, obj)
+        with con:
+            note(key, "Started an estimate", "Savings")
+    elif action == "remove-estimate":
+        savings.remove(con, data, obj.get("id"))
     elif action == "remove-trial":
         rehearsal.remove_trial(con, data, obj.get("id"))
     elif action == "recheck":

@@ -200,6 +200,7 @@ from episode_intros import TYPES as INTRO_TYPES
 from subtitle_tools import TYPES as SUBTITLE_TOOL_TYPES
 from file_protection import TYPES as PROTECTION_TYPES
 from pdf_tools import TYPES as PDF_TOOL_TYPES
+from scene_encode import TYPES as SCENE_TYPES
 from library_refresh import TYPES as LIBRARY_REFRESH_TYPES
 from subtitle_download import TYPES as SUBTITLE_DOWNLOAD_TYPES
 from native_tmdb import TYPES as TMDB_TYPES
@@ -223,6 +224,7 @@ NATIVE_TYPES.update(INTRO_TYPES)
 NATIVE_TYPES.update(SUBTITLE_TOOL_TYPES)
 NATIVE_TYPES.update(PROTECTION_TYPES)
 NATIVE_TYPES.update(PDF_TOOL_TYPES)
+NATIVE_TYPES.update(SCENE_TYPES)
 NATIVE_TYPES.update(LIBRARY_REFRESH_TYPES)
 NATIVE_TYPES.update(SUBTITLE_DOWNLOAD_TYPES)
 NATIVE_TYPES.update(TMDB_TYPES)
@@ -488,6 +490,8 @@ def native_outputs(kind, model, declared=None):
         from file_protection import supports
     elif kind in PDF_TOOL_TYPES:
         from pdf_tools import supports
+    elif kind in SCENE_TYPES:
+        from scene_encode import supports
     elif kind in SUBTITLE_TOOL_TYPES:
         from subtitle_tools import supports
     elif kind in INTRO_TYPES:

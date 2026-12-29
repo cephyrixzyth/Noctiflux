@@ -97,6 +97,16 @@
             event.preventDefault()
             void act(go, {action: 'trial', path: path.value.trim(), flow: Number(flow.value), seconds: Number(length.value)})
         }
+        const estimateLibrary = node('select'), estimateFlow = node('select'), estimateCount = numberInput(3, 20), estimateGo = node('button', '', 'Estimate savings')
+        estimateLibrary.required = estimateFlow.required = true
+        estimateCount.value = 6
+        const estimateForm = node('form', 'guard-form', field('Library', estimateLibrary), field('Blueprint', estimateFlow), field('Files to try', estimateCount), estimateGo)
+        estimateForm.onsubmit = event => {
+            event.preventDefault()
+            void act(estimateGo, {action: 'estimate', library: Number(estimateLibrary.value), flow: Number(estimateFlow.value), count: Number(estimateCount.value)})
+        }
+        const estimates = part('Estimate savings',
+            'Tries one minute of a few files and works out what a whole library of videos or music would save, and how long it would take. The files stay as they are.', estimateForm)
         const trials = part('Trial runs',
             'Run a blueprint on a copy of one file. Your file stays as it is, and steps that would change, send or start something elsewhere are skipped. A trial is removed after 7 days.', form)
 
@@ -123,21 +133,28 @@
 
         const space = checkbox('Pause when a disk is nearly full'), minimum = numberInput(1, 1000000)
         const watching = checkbox('Pause while somebody watches Plex, Jellyfin or Emby'), resume = numberInput(0, 1440)
+        const load = checkbox('Start no further file while the processor is busy'), maximumLoad = numberInput(10, 100)
+        const heat = checkbox('Pause while the processor or graphics card is hot'), maximumHeat = numberInput(40, 120)
+        const download = numberInput(0, 100000), upload = numberInput(0, 100000)
         const saveRules = node('button', '', 'Save pause rules')
         const rulesForm = node('form', 'guard-form guard-pairs', space.label, field('Keep at least this many GB free', minimum),
-            watching.label, field('Minutes to wait after playback stops', resume), saveRules)
+            watching.label, field('Minutes to wait after playback stops', resume),
+            load.label, field('Busy means at least this many percent', maximumLoad), heat.label, field('Hot means at least this many °C', maximumHeat),
+            field('Download at most this many MB in a second (0 for no limit)', download), field('Upload at most this many MB in a second (0 for no limit)', upload), saveRules)
         rulesForm.onsubmit = event => {
             event.preventDefault()
             void act(saveRules, {action: 'guards', space: space.input.checked, minimumGb: Number(minimum.value),
-                watching: watching.input.checked, resumeMinutes: Number(resume.value)}).then(saved => { if (saved) rulesForm.dataset.touched = '' })
+                watching: watching.input.checked, resumeMinutes: Number(resume.value),
+                load: load.input.checked, maximumLoad: Number(maximumLoad.value), heat: heat.input.checked, maximumHeat: Number(maximumHeat.value),
+                downloadLimit: Number(download.value), uploadLimit: Number(upload.value)}).then(saved => { if (saved) rulesForm.dataset.touched = '' })
         }
         const rules = part('Pause rules', 'New files wait while a rule applies. Files that are already being processed finish.', rulesForm)
 
         // What somebody is typing is not replaced by the next reload.
         for (const edited of [healthForm, rulesForm]) edited.oninput = () => { edited.dataset.touched = 'yes' }
-        host.append(status, error, waiting.section, trials.section, bin.section, health.section, rules.section)
-        return {status, error, waiting, trials, bin, health, rules, flow, length, empty, chosen, mode, days, sums: sums.input, healthForm,
-            space: space.input, minimum, watching: watching.input, resume, rulesForm}
+        host.append(status, error, waiting.section, estimates.section, trials.section, bin.section, health.section, rules.section)
+        return {status, error, waiting, estimates, estimateLibrary, estimateFlow, trials, bin, health, rules, flow, length, empty, chosen, mode, days, sums: sums.input, healthForm,
+            space: space.input, minimum, watching: watching.input, resume, load: load.input, maximumLoad, heat: heat.input, maximumHeat, download, upload, rulesForm}
     }
 
     function row(key, title, details, ...actions) {
@@ -174,6 +191,19 @@
             entry.log && button('Log', () => showLog(entry)), remove), trialStates[entry.state])
     }
 
+    function estimateRow(entry) {
+        const lines = ['With ' + entry.flowName + ' · ' + when(entry.created)]
+        if (entry.files) lines.push(many(entry.files, 'file') + ', ' + size(entry.bytes) + (entry.finished ? ' (' + many(entry.finished, 'file') + ' already processed, not counted)' : ''))
+        if (entry.after !== undefined) {
+            lines.push('About ' + size(entry.after) + ' afterwards, ' + change(entry.bytes, entry.after) + (entry.done > 1 ? '. The files tried would give ' + size(entry.best) + ' to ' + size(entry.worst) : ''))
+            if (entry.seconds) lines.push('About ' + (entry.seconds < 5400 ? many(Math.max(1, Math.round(entry.seconds / 60)), 'minute') : many(Math.round(entry.seconds / 3600), 'hour')) + ' of work, one file at a time')
+        }
+        if (entry.tried) lines.push(entry.done + ' of ' + entry.tried + ' tried' + (entry.failed ? ', ' + entry.failed + ' failed' : ''))
+        if (entry.error) lines.push(entry.error)
+        const remove = button('Remove', () => void act(remove, {action: 'remove-estimate', id: entry.id}))
+        return consoleShell.line(row(entry.id, entry.name, lines, remove), {counting: ['Looking through the library', 'busy'], running: ['Trying files', 'busy'], done: ['Done', 'good'], failed: ['Failed', 'bad']}[entry.state])
+    }
+
     function binRow(entry) {
         const restore = button('Restore', () => void act(restore, {action: 'restore', library: entry.library, id: entry.id}))
         const undo = entry.job && button('Undo', () => void act(undo, {action: 'undo', job: entry.job},
@@ -195,18 +225,20 @@
         const {waiting, trials, bin, health, guards} = state
         const flows = (deskAccess.flows || []).filter(flow => !flow.compatibilityError && !flow.steps?.nativeDraft
             && !['drop', 'module'].includes(flow.steps?.blueprint?.kind))
-        const known = JSON.stringify(flows.map(flow => [flow.id, flow.name]))
-        if (built.flow.dataset.known !== known) {
-            const selected = built.flow.value
-            built.flow.dataset.known = known
-            built.flow.replaceChildren(...flows.map(flow => new Option(flow.name, flow.id)))
-            if (flows.some(flow => String(flow.id) === selected)) built.flow.value = selected
+        for (const [list, choices] of [[built.flow, flows], [built.estimateFlow, flows], [built.estimateLibrary, state.health.libraries]]) {
+            const known = JSON.stringify(choices.map(choice => [choice.id, choice.name]))
+            if (list.dataset.known === known) continue
+            const selected = list.value
+            list.dataset.known = known
+            list.replaceChildren(...choices.map(choice => new Option(choice.name, choice.id)))
+            if (choices.some(choice => String(choice.id) === selected)) list.value = selected
         }
         if (!built.length.options.length) built.length.append(...state.samples.map(seconds => new Option(
             seconds ? many(seconds / 60, 'minute') + ' from the middle' : 'The whole file', seconds)))
 
         built.waiting.count.textContent = waiting.length || ''
         redraw(built.waiting.list, waiting, () => waiting.length ? waiting.map(waitingRow) : nothing('Nothing is waiting for you.'))
+        redraw(built.estimates.list, state.estimates, () => state.estimates.map(estimateRow))
         redraw(built.trials.list, trials, () => trials.map(trialRow))
 
         built.bin.count.textContent = bin.items.length ? size(bin.bytes) : ''
@@ -245,6 +277,12 @@
             built.minimum.value = rules.minimumGb
             built.watching.checked = rules.watching
             built.resume.value = rules.resumeMinutes
+            built.load.checked = rules.load
+            built.maximumLoad.value = rules.maximumLoad
+            built.heat.checked = rules.heat
+            built.maximumHeat.value = rules.maximumHeat
+            built.download.value = rules.downloadLimit
+            built.upload.value = rules.uploadLimit
         }
         redraw(built.rules.list, [guards.holds, guards.problems, guards.servers], () => [
             ...guards.holds.map(hold => consoleShell.line(row(hold.kind + hold.library, hold.library || 'All libraries', [hold.reason]), ['New files wait', 'busy'])),
