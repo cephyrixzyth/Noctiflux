@@ -235,6 +235,10 @@ class BlueprintConsoleTests(unittest.TestCase):
                     code, headers, body = request("GET", "/blueprints/editor.js", designer)
                     self.assertEqual((code, headers["Content-Type"]), (200, "text/javascript"))
                     self.assertIn(b"noctiflux.blueprint", body)
+                    code, headers, body = request("GET", "/blueprints/fields.js", designer)
+                    self.assertEqual((code, headers["Content-Type"]), (200, "text/javascript"))
+                    self.assertEqual(request("GET", "/blueprints/fields.js", reader)[0], 403)
+                    self.assertEqual(json.loads(request("GET", "/blueprints/choices", designer)[2])["tags"], [])
                     palette = {row["id"]: row for row in json.loads(request("GET", "/blueprints/elements", designer)[2])}
                     self.assertTrue(palette["file.input"].get("source"))
                     self.assertNotIn("source", palette["file.copy"])

@@ -3567,7 +3567,7 @@
      "name": "replacements",
      "kind": "pairs",
      "input": 14,
-     "help": "Pairs of a language code and the code to write in its place.",
+     "help": "Patterns to find in the name and the text to write in their place.",
      "checks": [
       {
        "type": "required"
@@ -14100,7 +14100,7 @@
      "name": "replacements",
      "kind": "pairs",
      "input": 14,
-     "help": "Pairs of a language code and the code to write in its place.",
+     "help": "Encoder parameters to find and what to write in their place.",
      "checks": [
       {
        "type": "required"

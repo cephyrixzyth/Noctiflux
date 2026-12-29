@@ -570,5 +570,5 @@ const panelBoards = (() => {
         window.opener.focus()
     }, true)
 
-    return {board, layoutMenu, lookup, dialog, say}
+    return {board, layoutMenu, lookup, dialog, say, menu: openMenu}
 })()

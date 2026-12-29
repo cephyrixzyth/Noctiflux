@@ -76,8 +76,9 @@ def palette(con=None):
 
 
 def choices(con):
-    """The workers and libraries a setting can point at."""
+    """The workers, libraries and tags a setting can point at."""
     import agents
+    import public_api
 
     workers = []
     for uid, configured, connected in agents.roster(con):
@@ -85,7 +86,8 @@ def choices(con):
         workers.append({"id": uid, "name": name})
     libraries = [{"id": uid, "name": name} for name, uid in con.execute(
         "SELECT name,json_extract(options,'$.library_uid') FROM libraries ORDER BY name") if uid]
-    return {"workers": sorted(workers, key=lambda item: item["name"].casefold()), "libraries": libraries}
+    return {"workers": sorted(workers, key=lambda item: item["name"].casefold()), "libraries": libraries,
+            "tags": [{"id": tag["uid"], "name": tag["name"]} for tag in public_api.objects(con, "tag")]}
 
 
 def readiness(con, doc):
