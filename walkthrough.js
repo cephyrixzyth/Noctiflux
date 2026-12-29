@@ -62,6 +62,8 @@
                 text: 'Find copies of the same file, and films or episodes you have in several versions. Nothing is removed until you pick it.'},
             {page: 'watched', needs: me.admin, title: 'Watched', target: () => [byId('watched')],
                 text: 'Let Plex, Jellyfin, Emby or Trakt tell what was watched, and clear it away after some time. Nothing is removed unless you allow it.'},
+            {page: 'discs', needs: me.admin, title: 'Discs', target: () => [byId('discs')],
+                text: 'Put a DVD, a Blu-ray or a music CD into the drive of the server, and its films or songs are saved as files. Copy-protected discs are left alone.'},
             {page: 'explore', needs: me.admin, title: 'Explore', target: () => [byId('explore')],
                 text: 'Search in names and texts, see what fills your disks, and find pictures and videos that look alike. Choose the libraries to go through first.'},
             {page: 'feeds', needs: me.admin, title: 'Feeds', target: () => [byId('feeds')],

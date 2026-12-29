@@ -96,8 +96,10 @@ def is_private(kind, model=None, variables=None):
             or kind.startswith("subtitle.") and model.get("save_as") == "file":
         return False
     destination = expand(model.get("destination_path") or "", variables)
+    if kind == "video.extract_disc" and model.get("titles") != "all":
+        return True
     if not destination:
-        return not kind.startswith(("archive.", "audio.split_", "video.save_"))  # Without a folder these are saved next to the original.
+        return not kind.startswith(("archive.", "audio.split_", "video.save_", "video.extract_disc"))  # Without a folder these are saved next to the original.
     temporary = variables.get("temp")
     return bool(temporary) and Path(os.path.normpath(destination)).is_relative_to(temporary)
 

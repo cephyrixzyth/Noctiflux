@@ -20467,6 +20467,86 @@
    "defaults": {}
   },
   {
+   "id": "video.extract_disc",
+   "label": "Extract Films from Disc Image",
+   "group": "Video",
+   "icon": "fas fa-compact-disc",
+   "type": "process",
+   "inputs": 1,
+   "outputs": 2,
+   "outcomes": [
+    "Films saved",
+    "No title is long enough, or already there"
+   ],
+   "settings": [
+    {
+     "name": "titles",
+     "kind": "text",
+     "input": 3,
+     "help": "The longest title takes the place of the image in this job. All titles are saved as files of their own.",
+     "options": [
+      {
+       "label": "The longest title, usually the film",
+       "value": "longest"
+      },
+      {
+       "label": "All long titles, for series",
+       "value": "all"
+      }
+     ]
+    },
+    {
+     "name": "minutes",
+     "kind": "integer",
+     "input": 6,
+     "help": "Leaves out menus and trailers.",
+     "checks": [
+      {
+       "type": "range",
+       "min": 0,
+       "max": 600
+      }
+     ],
+     "show_when": [
+      {
+       "setting": "titles",
+       "value": "all"
+      }
+     ]
+    },
+    {
+     "name": "replace_existing",
+     "kind": "flag",
+     "input": 2,
+     "help": "Save again when the files are already there.",
+     "show_when": [
+      {
+       "setting": "titles",
+       "value": "all"
+      }
+     ]
+    },
+    {
+     "name": "destination_path",
+     "kind": "text",
+     "input": 10,
+     "help": "Folder to write to. Leave empty to save beside the original file.",
+     "show_when": [
+      {
+       "setting": "titles",
+       "value": "all"
+      }
+     ]
+    }
+   ],
+   "tabs": [],
+   "defaults": {
+    "titles": "longest",
+    "minutes": 20,
+    "replace_existing": false
+   }
+  },
+  {
    "id": "web.input_url",
    "label": "URL Source",
    "group": "Web",
@@ -21150,6 +21230,7 @@
   "video.read_info": "Read Video Details",
   "video.remove_ads": "Cut Ad Breaks",
   "video.resolution": "Resolution Switch",
+  "video.extract_disc": "Extract Films from Disc Image",
   "video.size_per_hour": "Size per Hour Guard",
   "video.thumbnail": "Make Thumbnail",
   "web.download": "Download",
