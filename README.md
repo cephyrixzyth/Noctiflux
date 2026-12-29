@@ -146,6 +146,24 @@ The **Safeguards** page (administrators) collects what protects your files. The 
 
 Workers from an earlier version get no jobs from libraries that use the recycle bin or ask first, and no trial runs. Update the server before its workers.
 
+### Download subtitles
+
+The **Download Subtitles** element looks on OpenSubtitles.com and saves one `.srt` file per language beside the original, such as `Film.en.srt`. It needs an API key, which you get for free with an account there. Enter it under **Integrations → OpenSubtitles**. With your user name and password as well, the daily number of downloads of your account applies instead of the smaller one for guests.
+
+It first asks for subtitles made for exactly this file, then searches by title, year or episode unless you turn that off. Machine translations are left out. A language that already has its file is not asked for again. Run it before a step that replaces the original, because the service recognizes the released file and not your re-encoded one.
+
+### Use S3, SFTP and WebDAV storage
+
+The **Storage** page (administrators) holds the connections. Each one is tried before it is saved, and passwords and keys are stored encrypted.
+
+- **S3** works with any service that speaks the S3 protocol with signature version 4 and has the bucket in the path. Enter the address of the service, not of the bucket.
+- **SFTP** signs in with a password or a private key. The server's identity key is remembered when you save. If it changes later, Noctiflux refuses to connect until you save the connection again. Native installs need `python3 -m pip install -r requirements-storage.txt`. Docker includes it.
+- **WebDAV** signs in with a user name and password (Basic). Use an HTTPS address, because the password is sent with each request.
+
+**Send files**: the **Upload to Storage** element takes the name of a connection and a path. Without **Replace existing**, a file that is already there is left alone and the second outcome is taken.
+
+**Fetch files**: add a folder under **Fetched folders** and choose a folder on this server for its files, for example one that a library watches. Files on SFTP and WebDAV are fetched once they have not changed for a minute. Hidden files, links and names that end in `.part`, `.partial`, `.tmp`, `.crdownload` or `.!qB` are passed over. A file on this server is never replaced: when one with the same name is still there, the new one is not fetched and the page says so. With **Delete each file from the storage**, a file is removed there only after it was downloaded completely. The Dashboard says when a folder cannot be read.
+
 ## Signed API
 
 Open **API settings** as an administrator to enable the API, supply a token, or generate and rotate a token. You can also set `NOCTIFLUX_API_TOKEN` as the environment default. Use **API documentation** or open `/api/help` for endpoint examples and an interactive request form. The form signs requests locally in the browser.

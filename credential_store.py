@@ -14,7 +14,10 @@ KEY_SUFFIX = ".plugin-key"
 KEY_NAME = "queue.sqlite" + KEY_SUFFIX
 MARKER = "$noctiflux-sealed-v1"
 TABLES = {"plugin_settings": ("package", "document"), "media_connections": ("service", "config"),
-          "fenrus_settings": ("name", "document")}
+          "fenrus_settings": ("name", "document"), "storage_connections": ("name", "document")}
+# The fields that are encrypted. None stands for all of them.
+SEALED = {"plugin_settings": None, "media_connections": ("access_token",), "fenrus_settings": ("access_token",),
+          "storage_connections": ("secret", "private_key", "passphrase")}
 
 
 def key_path(database):
@@ -147,7 +150,7 @@ def decode(con, table, identity, raw, *, key=None):
 def encode(con, table, identity, model, *, retained=None):
     protected = dict(model)
     retained = retained or {}
-    selected = protected.keys() if table == "plugin_settings" else ("access_token",)
+    selected = SEALED[table] or protected.keys()
     cipher = None
     for field in selected:
         if field not in protected or protected[field] in ("", None):
@@ -210,7 +213,7 @@ def migrate(con):
         for table, identity, raw in list(rows(con)):
             model = decode(con, table, identity, raw)
             stored = json.loads(raw)
-            selected = stored.keys() if table == "plugin_settings" else ("access_token",)
+            selected = SEALED[table] or stored.keys()
             if not any(stored.get(field) not in ("", None) and not encrypted(stored[field]) for field in selected):
                 continue
             identifier, document = TABLES[table]

@@ -467,6 +467,7 @@ def migrate_runtime_storage(con, manifest, create, *, drop_default_index):
     import processing_guards
     import rehearsal
     import server_upgrade_backup
+    import storage as remote_storage
     from drop_credits import GUARD_SCHEMA, GUARD_TABLE, REFUND_SCHEMA, REFUND_TRIGGER
     from drop_retention import PREVIOUS_OUTPUTS_SCHEMA, PREVIOUS_OUTPUTS_TABLE, PREVIOUS_OUTPUT_TRIGGERS
     from drop_sso import STORAGE_SCHEMAS as DROP_SSO_SCHEMAS
@@ -516,6 +517,7 @@ def migrate_runtime_storage(con, manifest, create, *, drop_default_index):
                (console_preferences.TABLE, console_preferences.SCHEMA),
                (backup_copies.TABLE, backup_copies.SCHEMA),
                *processing_guards.STORAGE_SCHEMAS, *library_health.STORAGE_SCHEMAS, *rehearsal.STORAGE_SCHEMAS,
+               *remote_storage.STORAGE_SCHEMAS,
                (server_upgrade_backup.TABLE, server_upgrade_backup.SCHEMA))
     missing = [(table, schema) for table, schema in storage if table not in existing]
     triggers = {name for kind, name, _, _ in entries if kind == "trigger"}

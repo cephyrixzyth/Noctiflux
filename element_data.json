@@ -7369,6 +7369,58 @@
    "color": "#0082c9"
   },
   {
+   "id": "storage.upload",
+   "label": "Upload to Storage",
+   "group": "Cloud",
+   "icon": "fas fa-cloud-upload-alt",
+   "type": "process",
+   "inputs": 1,
+   "outputs": 2,
+   "outcomes": [
+    "Uploaded",
+    "Already there"
+   ],
+   "settings": [
+    {
+     "name": "connection",
+     "kind": "text",
+     "input": 1,
+     "help": "Name of a connection from the Storage page: S3, SFTP or WebDAV.",
+     "checks": [
+      {
+       "type": "required"
+      }
+     ]
+    },
+    {
+     "name": "destination_path",
+     "kind": "text",
+     "input": 13,
+     "help": "Path on the storage, below the connection's folder. End it with a slash to keep the file's name. Leave empty for the folder itself."
+    },
+    {
+     "name": "file",
+     "kind": "text",
+     "input": 13,
+     "help": "File to use. Leave empty for the working file."
+    },
+    {
+     "name": "replace_existing",
+     "kind": "flag",
+     "input": 2,
+     "help": "Replace a file that is already there. Otherwise the second outcome is taken."
+    }
+   ],
+   "tabs": [],
+   "defaults": {
+    "connection": null,
+    "destination_path": null,
+    "file": null,
+    "replace_existing": false
+   },
+   "color": "#3b8ea5"
+  },
+  {
    "id": "pdf.to_text",
    "label": "PDF to Text",
    "group": "PDF",
@@ -15750,6 +15802,78 @@
    }
   },
   {
+   "id": "subtitle.download",
+   "label": "Download Subtitles",
+   "group": "Video",
+   "icon": "fas fa-closed-captioning",
+   "type": "process",
+   "inputs": 1,
+   "outputs": 2,
+   "outcomes": [
+    "Downloaded",
+    "Nothing new"
+   ],
+   "settings": [
+    {
+     "name": "languages",
+     "kind": "list",
+     "input": 8,
+     "help": "Two-letter language codes, such as en, nl or pt-br. Each language gets its own .srt file.",
+     "checks": [
+      {
+       "type": "required"
+      }
+     ]
+    },
+    {
+     "name": "match_title",
+     "kind": "flag",
+     "input": 2,
+     "help": "Search by title, year and episode when no subtitles are known for exactly this file. These can be out of step with the video."
+    },
+    {
+     "name": "hearing_impaired",
+     "kind": "text",
+     "input": 3,
+     "help": "Whether to choose subtitles that also describe sounds.",
+     "options": [
+      {
+       "label": "No preference",
+       "value": "any"
+      },
+      {
+       "label": "Avoid",
+       "value": "avoid"
+      },
+      {
+       "label": "Prefer",
+       "value": "prefer"
+      }
+     ]
+    },
+    {
+     "name": "replace_existing",
+     "kind": "flag",
+     "input": 2,
+     "help": "Download again when the subtitle file is already there."
+    },
+    {
+     "name": "destination_path",
+     "kind": "text",
+     "input": 10,
+     "help": "Folder to write to. Leave empty to save beside the original file."
+    }
+   ],
+   "tabs": [],
+   "defaults": {
+    "languages": null,
+    "match_title": true,
+    "hearing_impaired": "any",
+    "replace_existing": false,
+    "destination_path": null
+   }
+  },
+  {
    "id": "video.extract_audio",
    "label": "Extract Audio",
    "group": "Video",
@@ -17607,6 +17731,7 @@
   "meta.show_lookup": "Look Up Series",
   "meta.write_nfo": "Write NFO",
   "nextcloud.upload": "Nextcloud: Upload",
+  "storage.upload": "Upload to Storage",
   "notify.apprise": "Notify: Apprise",
   "notify.desk": "Notify: In App",
   "notify.discord": "Notify: Discord",
@@ -17644,6 +17769,7 @@
   "subflow.output_4": "Module Exit 4",
   "subflow.output_5": "Module Exit 5",
   "subtitle.extract": "Extract Subtitles",
+  "subtitle.download": "Download Subtitles",
   "system.is_docker": "Runs in Docker",
   "system.is_linux": "Runs on Linux",
   "system.is_macos": "Runs on macOS",

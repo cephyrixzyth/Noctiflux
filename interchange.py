@@ -190,6 +190,8 @@ from native_builder import ADJUST_VOLUME, TYPES as BUILDER_TYPES
 from native_convert import TYPES as CONVERT_TYPES
 from native_files import TYPES as FILE_TYPES
 from native_nextcloud import TYPES as NEXTCLOUD_TYPES
+from native_storage import TYPES as STORAGE_TYPES
+from subtitle_download import TYPES as SUBTITLE_DOWNLOAD_TYPES
 from native_tmdb import TYPES as TMDB_TYPES
 from native_url import TYPES as URL_TYPES
 from native_variables import ANY as MATCH_ANY, IF_STRING, TYPES as VARIABLE_TYPES
@@ -201,6 +203,8 @@ NATIVE_TYPES[INPUT_FOLDER] = ("Input Folder", 0, 1, 0, "far fa-folder")
 import reprocess
 NATIVE_TYPES[reprocess.KIND] = ("Reprocess", 1, 0, 2, "fas fa-redo")
 NATIVE_TYPES.update(NEXTCLOUD_TYPES)
+NATIVE_TYPES.update(STORAGE_TYPES)
+NATIVE_TYPES.update(SUBTITLE_DOWNLOAD_TYPES)
 NATIVE_TYPES.update(TMDB_TYPES)
 NATIVE_TYPES.update(CONVERT_TYPES)
 NATIVE_TYPES.update(FILE_TYPES)
@@ -448,6 +452,10 @@ def native_outputs(kind, model, declared=None):
         from native_url import supports
     elif kind in NEXTCLOUD_TYPES:
         from native_nextcloud import supports
+    elif kind in STORAGE_TYPES:
+        from native_storage import supports
+    elif kind in SUBTITLE_DOWNLOAD_TYPES:
+        from subtitle_download import supports
     elif kind in TMDB_TYPES:
         from native_tmdb import supports
     elif kind in FILE_TYPES:
