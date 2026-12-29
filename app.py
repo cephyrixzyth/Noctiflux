@@ -111,6 +111,7 @@ import queue_controls
 import event_hooks
 import failure_flows
 import watched
+import explore
 import webhooks
 import access_rules
 import repository
@@ -200,6 +201,7 @@ def setup():
         event_hooks.setup(con)
         duplicates.setup(con)
         watched.setup(con)
+        explore.setup(con)
         monitoring.setup(con)
         job_retries.setup(con)
         backup_copies.setup(con)
@@ -1196,6 +1198,20 @@ class Handler(BaseHTTPRequestHandler):
                 if self.actor[1] != "admin":
                     return self.send_error(403)
                 return self.reply(watched.details(con), headers=server_backups.NO_STORE)
+            if path == "/explore" or path.startswith("/explore/"):
+                if self.actor[1] != "admin":
+                    return self.send_error(403)
+                if path == "/explore":
+                    return self.reply(explore.details(con, DATA), headers=server_backups.NO_STORE)
+                if path == "/explore/playlist":
+                    try:
+                        text = explore.playlist(con, DATA, json.loads(parse_qs(urlsplit(self.path).query).get("search", ["{}"])[0]))
+                    except ValueError as error:
+                        return self.reply({"error": str(error)}, code=400)
+                    return self.reply(text.encode(), "audio/x-mpegurl; charset=utf-8", headers={**server_backups.NO_STORE, "Content-Disposition": 'attachment; filename="playlist.m3u8"'})
+                number = path.removeprefix("/explore/picture/")
+                raw = explore.picture(con, DATA, int(number)) if number.isascii() and number.isdigit() and len(number) < 16 else None
+                return self.reply(raw, "image/jpeg", headers={"Cache-Control": "private, max-age=3600"}) if raw else self.send_error(404)
             if self.path.startswith("/rehearsal/"):
                 if self.actor[1] != "admin":
                     return self.send_error(403)
@@ -1332,7 +1348,7 @@ class Handler(BaseHTTPRequestHandler):
                 return self.reply((ROOT / self.path[1:]).read_bytes(), "font/woff2", headers={"Cache-Control": "private, max-age=604800"})
             if self.path in ("/shell.js", "/panels.js", "/look.js", "/dashboard.js", "/library_setup.js"):
                 return self.reply((ROOT / self.path[1:]).read_bytes(), "text/javascript")
-            if self.path in ("/graph.js", "/audit.js", "/libraries.js", "/desk.js", "/formula_editor.js", "/reporting.js", "/drop.js","/tasks.js","/interchange.js","/repository.js","/drop_forms.js","/failure_flows.js","/webhooks.js","/safeguards.js","/storage.js","/feeds.js","/duplicates.js","/watched.js","/monitoring.js","/docker_mods.js","/draftboard.js","/maintenance.js","/workshop.js","/agent_resources.js","/walkthrough.js", "/sign_in.js"):
+            if self.path in ("/graph.js", "/audit.js", "/libraries.js", "/desk.js", "/formula_editor.js", "/reporting.js", "/drop.js","/tasks.js","/interchange.js","/repository.js","/drop_forms.js","/failure_flows.js","/webhooks.js","/safeguards.js","/storage.js","/feeds.js","/duplicates.js","/watched.js","/explore.js","/monitoring.js","/docker_mods.js","/draftboard.js","/maintenance.js","/workshop.js","/agent_resources.js","/walkthrough.js", "/sign_in.js"):
                 return self.reply((ROOT / self.path[1:]).read_bytes(), "text/javascript")
             if path.startswith("/events/"):
                 key = unquote(path.removeprefix("/events/"))
@@ -1971,6 +1987,11 @@ class Handler(BaseHTTPRequestHandler):
                 with closing(db()) as con:
                     answer = watched.act(con, db, obj, self.actor, self.client_address[0])
                     return self.reply({**watched.details(con), **answer}, headers=server_backups.NO_STORE)
+            if self.path == "/explore":
+                if self.actor[1] != "admin":
+                    return self.send_error(403)
+                with closing(db()) as con:
+                    return self.reply(explore.act(con, DATA, wake, obj, self.actor, self.client_address[0]), headers=server_backups.NO_STORE)
             if self.path == "/safeguards":
                 if self.actor[1] != "admin":
                     return self.send_error(403)
@@ -2627,6 +2648,7 @@ if __name__ == "__main__":
     feeds.start(db)
     event_hooks.start(db)
     watched.start(db)
+    explore.start(db, DATA)
     monitoring.start(db, DATA, wake.set)
     job_events.start_retention(db)
     public_statistics.start_storage_sync(db)

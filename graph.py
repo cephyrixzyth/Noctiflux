@@ -3154,7 +3154,7 @@ def _run_native(node, name, path, original, original_name, source_name, variable
         port = 1
     elif kind in PHOTO_TYPES:
         from photo_tools import prepare
-        port = prepare(kind, node["model"], path, variables, lambda message: variables[_LOG] and variables[_LOG](node["id"], message))
+        port = prepare(kind, node["model"], path, variables, lambda message: variables[_LOG] and variables[_LOG](node["id"], message), name)
         if not isinstance(port, int):
             yield port
             variables[_ORIGINAL_WORKING] = False
