@@ -19,7 +19,7 @@ TABLES = {"plugin_settings": ("package", "document"), "media_connections": ("ser
           "event_addresses": ("uid", "document")}
 # The fields that are encrypted. None stands for all of them.
 SEALED = {"plugin_settings": None, "media_connections": ("access_token",), "fenrus_settings": ("access_token",),
-          "storage_connections": ("secret", "private_key", "passphrase"), "monitoring_settings": ("password",),
+          "storage_connections": ("secret", "private_key", "passphrase", "token"), "monitoring_settings": ("password",),
           "sign_in_codes": ("secret", "next"), "event_addresses": ("url", "secret", "headers")}
 
 

@@ -202,7 +202,7 @@ const consoleShell = (() => {
         duplicates: 'Files that are in your libraries more than once.',
         watched: 'Films and episodes that somebody has seen, and how long to keep them.',
         feeds: 'Podcasts, video channels and playlists whose new items are downloaded by themselves.',
-        storage: 'S3, SFTP and WebDAV: fetch files from there, and send results back.',
+        storage: 'S3, SFTP, WebDAV, Dropbox, Google Drive and mailboxes: fetch files from there, and send results back.',
         webhooks: 'Addresses other programs can call to start something here.',
         dropAdmin: 'The portal where people hand in files without a console account.',
     }

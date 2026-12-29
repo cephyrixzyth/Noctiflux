@@ -65,7 +65,7 @@
             {page: 'feeds', needs: me.admin, title: 'Feeds', target: () => [byId('feeds')],
                 text: 'Follow a podcast, a channel or a playlist. New items are downloaded to a folder, where a library can pick them up.'},
             {page: 'storage', needs: me.admin, title: 'Storage', target: () => [byId('storage')],
-                text: 'Connect S3, SFTP or WebDAV storage. Files can be fetched from there for a library, and a blueprint can send results back.'},
+                text: 'Connect S3, SFTP, WebDAV, Dropbox, Google Drive or a mailbox. Files can be fetched from there for a library, and a blueprint can send results back.'},
             {page: 'webhooks', needs: me.may('Webhooks', me.admin), title: 'Webhooks', target: () => [byId('webhooks')],
                 text: 'A webhook is an address another program can call to start something in Noctiflux.'},
             {page: 'dropAdmin', title: 'Drop forms', target: () => [byId('dropAdmin')],

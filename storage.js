@@ -1,7 +1,7 @@
-// The Storage page: connections to S3, SFTP and WebDAV, and the folders on them that are fetched.
+// The Storage page: connections to S3, SFTP, WebDAV, Dropbox, Google Drive and mailboxes, and the folders on them that are fetched.
 (() => {
     const {node, button, many, when, field, numberInput, checkbox, part} = window.pageKit
-    const kinds = {s3: 'S3', sftp: 'SFTP', webdav: 'WebDAV'}
+    const kinds = {s3: 'S3', sftp: 'SFTP', webdav: 'WebDAV', dropbox: 'Dropbox', gdrive: 'Google Drive', mail: 'Mailbox'}
     // Label and hint per field. Fields missing from a kind are hidden for it.
     const fields = {
         s3: {address: ['Address', 'https://s3.eu-central-1.amazonaws.com'], bucket: ['Bucket', ''], region: ['Region (empty: us-east-1)', 'eu-central-1'],
@@ -9,8 +9,21 @@
         sftp: {address: ['Server, with :port if it is not 22', 'nas.local'], folder: ['Folder (a leading / counts from the top)', ''], user: ['User name', ''],
             secret: ['Password', ''], private_key: ['Private key instead of a password (optional)', ''], passphrase: ['Passphrase of the key (optional)', '']},
         webdav: {address: ['Address', 'https://cloud.example/dav'], folder: ['Folder (optional)', ''], user: ['User name (optional)', ''], secret: ['Password', '']},
+        dropbox: {user: ['App key', ''], secret: ['App secret', ''], code: ['Code from Dropbox', ''], folder: ['Folder (optional)', '']},
+        gdrive: {user: ['Client ID', '….apps.googleusercontent.com'], secret: ['Client secret', ''], code: ['Address of the page after you allowed access', 'http://127.0.0.1/?code=…'],
+            folder: ['Folder (optional)', '']},
+        mail: {address: ['Mail server (IMAP), with :port if it is not 993', 'imap.example.com'], user: ['User name', 'scans@example.com'], secret: ['Password or app password', ''],
+            folder: ['Mail folder (empty: the inbox)', 'Invoices'], sender: ['Only mail from (optional)', 'anna@example.com, example.org']},
     }
-    const required = {s3: ['address', 'bucket', 'user'], sftp: ['address', 'user'], webdav: ['address']}
+    // Where access is allowed in the browser, and what to do there.
+    const allow = {
+        dropbox: {address: key => 'https://www.dropbox.com/oauth2/authorize?' + new URLSearchParams({client_id: key, response_type: 'code', token_access_type: 'offline'}),
+            text: 'Create an app in the Dropbox App Console, allow it to read and write files and their details under Permissions, and enter its key and secret. Then open the link, allow access and copy the code.'},
+        gdrive: {address: key => 'https://accounts.google.com/o/oauth2/v2/auth?' + new URLSearchParams({client_id: key, response_type: 'code', redirect_uri: 'http://127.0.0.1',
+            scope: 'https://www.googleapis.com/auth/drive', access_type: 'offline', prompt: 'consent'}),
+            text: 'Create an OAuth client of the kind Desktop app in the Google Cloud Console, turn on the Google Drive API and publish the app, because Google ends the access of an app in testing after a week. Then open the link and allow access. The page that follows cannot be shown. Copy its address.'},
+    }
+    const required = {s3: ['address', 'bucket', 'user'], sftp: ['address', 'user'], webdav: ['address'], dropbox: ['user', 'secret'], gdrive: ['user', 'secret'], mail: ['address', 'user', 'secret']}
     let state = null, built = null, loading = false, readAt = 0
 
     async function request(body) {
@@ -52,7 +65,7 @@
     function connectionRow(entry) {
         const remove = button('Remove', () => void act(remove, {action: 'remove-connection', name: entry.name},
             'Remove the connection ' + entry.name + '? Blueprints that use it will fail.'))
-        return consoleShell.line(row(entry.name, entry.name, [[entry.address, entry.bucket, entry.folder].filter(Boolean).join(' · ')],
+        return consoleShell.line(row(entry.name, entry.name, [[entry.address, entry.bucket, entry.kind === 'mail' && entry.user, entry.folder].filter(Boolean).join(' · ')],
             button('Edit', () => editConnection(entry)), remove), [kinds[entry.kind], ''])
     }
 
@@ -115,7 +128,7 @@
         kind.value = entry?.kind || 's3'
         kind.disabled = Boolean(entry)
         const inputs = {}, labels = {}
-        for (const key of ['address', 'bucket', 'region', 'folder', 'user', 'secret', 'private_key', 'passphrase']) {
+        for (const key of ['address', 'bucket', 'region', 'user', 'secret', 'code', 'folder', 'sender', 'private_key', 'passphrase']) {
             const input = inputs[key] = node(key === 'private_key' ? 'textarea' : 'input')
             if (key === 'secret' || key === 'passphrase') input.type = 'password'
             input.autocomplete = key === 'secret' || key === 'passphrase' ? 'new-password' : 'off'
@@ -123,20 +136,29 @@
             input.value = entry?.[key] || ''
             labels[key] = node('label', '', document.createTextNode(''), input)
         }
+        const link = Object.assign(node('a', '', 'Allow access'), {target: '_blank', rel: 'noopener'}), guide = node('small', '', ''), access = node('div', '', guide, link)
+        inputs.user.oninput = () => {
+            const ready = allow[kind.value] && inputs.user.value.trim()
+            link.hidden = !ready
+            if (ready) link.href = allow[kind.value].address(ready)
+        }
         kind.onchange = () => {
+            access.hidden = !allow[kind.value]
+            guide.textContent = allow[kind.value]?.text || ''
+            inputs.user.oninput()
             for (const [key, label] of Object.entries(labels)) {
                 const known = fields[kind.value][key]
                 label.hidden = !known
-                inputs[key].required = required[kind.value].includes(key)
+                inputs[key].required = required[kind.value].includes(key) && !entry?.stored.includes(key) || key === 'code' && Boolean(known) && !entry
                 if (!known) continue
                 label.firstChild.data = known[0]
-                inputs[key].placeholder = entry?.stored.includes(key) ? 'Saved. Leave empty to keep it.' : known[1]
+                inputs[key].placeholder = entry?.stored.includes(key === 'code' ? 'token' : key) ? key === 'code' ? 'Allowed. Needed only to allow it again.' : 'Saved. Leave empty to keep it.' : known[1]
             }
         }
         kind.onchange()
         edit(entry ? 'Edit ' + entry.name : 'Add connection', () => request({action: 'save-connection', existing: Boolean(entry), name: name.value, kind: kind.value,
             ...Object.fromEntries(Object.keys(fields[kind.value]).map(key => [key, inputs[key].value]))}),
-        field('Name, as blueprints will use it', name), field('Kind of storage', kind), ...Object.values(labels),
+        field('Name, as blueprints will use it', name), field('Kind of storage', kind), ...Object.entries(labels).flatMap(([key, label]) => key === 'code' ? [access, label] : [label]),
         node('small', '', 'The connection is tried before it is saved. Passwords and keys are stored encrypted.'))
     }
 
