@@ -8,6 +8,8 @@ const el = (tag, props = {}, ...kids) => {
     return node
 }
 // `picked` holds every chosen step; `selected` is the one whose settings are open, so it is empty when several are picked.
+// Marks a text that a person typed or named, so that the console's translation leaves it alone.
+const own = (node, typed = true) => { if (typed) node.dataset.own = ""; return node }
 const state = {elements: new Map(), list: [], choices: {workers: [], libraries: [], tags: []}, doc: null, selected: null, picked: new Set(), wire: null, view: "canvas", zoom: 1,
     dirty: false, problems: new Map(), past: [], future: [], latest: "", saving: false, copied: []}
 const FORMAT = "noctiflux.blueprint"
@@ -142,7 +144,7 @@ function addStep(element, {at, from, key} = {}) {
     }
     steps().push(item); state.wire = null; pick([item.id]); touch(); render(); bringIntoView(item.id)
     recent(element)
-    say(before ? `Added ${title(item)} after ${title(before)}, ${outcomeText(before, key === "!" ? "On error" : key)}` : "Added " + title(item))
+    say(before ? `Added ${title(item)} after ${title(before)}, ${outcomeText(before, key === "!" ? "On error" : key)}` : `Added ${title(item)}`)
     return item
 }
 function following(id, but) {
@@ -164,7 +166,7 @@ function removeSteps(ids) {
     for (const item of steps()) for (const key of [...Object.keys(item.routes || {}), "!"]) if (gone.has(targetOf(item, key))) link(item, key, next !== item.id ? next : null)
     pick([]); touch(); render()
     const mark = state.latest
-    say(names.length === 1 ? "Removed " + names[0] : `Removed ${names.length} steps`, {undo: () => { if (state.latest === mark) undo(); else say("Something changed since. Use Undo instead.", {always: true}) }})
+    say(names.length === 1 ? `Removed ${names[0]}` : `Removed ${names.length} steps`, {undo: () => { if (state.latest === mark) undo(); else say("Something changed since. Use Undo instead.", {always: true}) }})
 }
 // Copies of steps under new ids, with the routes among them.
 function clones(list) {
@@ -182,11 +184,11 @@ function putCopies(list, shift) {
     for (let tries = 0; tries < 200 && added.some(item => covers([item.at[0] + move[0], item.at[1] + move[1]], tall(item))); tries++) move[1] += 24
     for (const item of added) item.at = snapped([item.at[0] + move[0], item.at[1] + move[1]])
     steps().push(...added); pick(added.map(item => item.id)); touch(); render(); bringIntoView(added[0].id)
-    say(`Added ${added.length === 1 ? "a copy of " + title(added[0]) : added.length + " copies"}`)
+    say(added.length === 1 ? `Added a copy of ${title(added[0])}` : `Added ${added.length} copies`)
 }
 const pickedSteps = () => steps().filter(item => state.picked.has(item.id))
 const duplicate = () => putCopies(pickedSteps(), [0, 24])
-function copySteps() { state.copied = structuredClone(pickedSteps()); if (state.copied.length) say(state.copied.length === 1 ? "Copied " + title(state.copied[0]) : `Copied ${state.copied.length} steps`, {always: true}) }
+function copySteps() { state.copied = structuredClone(pickedSteps()); if (state.copied.length) say(state.copied.length === 1 ? `Copied ${title(state.copied[0])}` : `Copied ${state.copied.length} steps`, {always: true}) }
 function paste(at) {
     if (!at || !state.copied.length) return putCopies(state.copied, [0, 24])
     putCopies(state.copied, [at[0] - Math.min(...state.copied.map(item => item.at[0])), at[1] - Math.min(...state.copied.map(item => item.at[1]))])
@@ -314,7 +316,7 @@ function chooser({anchor, x, y, label, placeholder, rows}) {
         let group = null
         list.replaceChildren(...found.flatMap((row, index) => {
             const line = el("div", {id: "chooser" + index, className: "chooser-row" + (row.tone ? " " + row.tone : ""), onclick: () => choose(row), onpointermove: () => { if (at !== index) mark(index) }}, row.icon || null,
-                el("span", {}, row.label), row.small ? el("small", {textContent: row.small}) : null)
+                own(el("span", {}, row.label), row.own), row.small ? el("small", {textContent: row.small}) : null)
             line.setAttribute("role", "option")
             const head = row.group && row.group !== group ? [el("div", {className: "chooser-group", textContent: row.group, role: "presentation"})] : []
             group = row.group
@@ -349,13 +351,13 @@ function askStep({anchor, x, y, from, key, at, into}) {
         if (query.length) {
             const here = before && !into ? steps().filter(item => item.id !== from && !isSource(item) && query.every(word => title(item).toLowerCase().includes(word))) : []
             return [...elements.map(known => [score(known, query), known]).filter(([points]) => points).sort(([one], [two]) => two - one).map(([, known]) => ({...elementRow(known, "Elements", add(known)), small: known.group})),
-                ...here.map(item => ({label: title(item), group: "Steps already here", icon: glyph(kindOf(item)), run: () => route(from, key, item.id)}))]
+                ...here.map(item => ({label: title(item), own: Boolean(item.title), group: "Steps already here", icon: glyph(kindOf(item)), run: () => route(from, key, item.id)}))]
         }
         const wanted = !before ? steps().some(isSource) ? recent() : FIRST[state.doc.kind] || FIRST.process : nextFor(before, key)
         const here = before && !into ? steps().filter(item => item.id !== from && !isSource(item) && item.id !== led) : []
-        return [...(led ? [{label: "Remove this connection", group: "Now", icon: null, tone: "danger", small: "leads to " + title(step(led)), run: () => route(from, key, null)}] : []),
+        return [...(led ? [{label: "Remove this connection", group: "Now", icon: null, tone: "danger", small: `leads to ${title(step(led))}`, run: () => route(from, key, null)}] : []),
             ...wanted.map(id => state.elements.get(id)).filter(known => known && fits(known)).map(known => elementRow(known, "Suggested", add(known))),
-            ...here.map(item => ({label: title(item), group: "Go to a step already here", icon: glyph(kindOf(item)), run: () => route(from, key, item.id)})),
+            ...here.map(item => ({label: title(item), own: Boolean(item.title), group: "Go to a step already here", icon: glyph(kindOf(item)), run: () => route(from, key, item.id)})),
             ...elements.map(known => elementRow(known, known.group, add(known)))]
     }})
 }
@@ -415,12 +417,12 @@ function drawStep(item) {
     node.dataset.id = item.id; node.style.left = item.at[0] + "px"; node.style.top = item.at[1] + "px"
     node.tabIndex = 0; node.setAttribute("role", "group"); node.setAttribute("aria-label", `Step ${title(item)}`)
     if (!source) node.append(el("span", {className: "in"}))
-    const summary = summaryOf(item), more = el("button", {type: "button", className: "node-more", textContent: "⋯", title: "What you can do with this step", ariaLabel: "Actions for " + title(item)})
-    node.append(el("header", {}, glyph(known), el("div", {}, el("b", {textContent: title(item), title: title(item)}), el("small", {textContent: subline(item)})), el("span", {className: "badge", textContent: "!", hidden: true}), more))
-    if (summary) node.append(el("div", {className: "gist", textContent: summary, title: summary}))
+    const summary = summaryOf(item), more = el("button", {type: "button", className: "node-more", textContent: "⋯", title: "What you can do with this step", ariaLabel: `Actions for ${title(item)}`})
+    node.append(el("header", {}, glyph(known), el("div", {}, own(el("b", {textContent: title(item), title: title(item)}), Boolean(item.title)), el("small", {textContent: subline(item)})), el("span", {className: "badge", textContent: "!", hidden: true}), more))
+    if (summary) node.append(own(el("div", {className: "gist", textContent: summary, title: summary})))
     const row = (key, text, look) => {
         const to = targetOf(item, key), dot = el("button", {type: "button", className: "dot" + (to ? " led" : ""), title: to ? `Leads to ${title(step(to) || item)}. Click to change it, or drag to another step.` : "Click to add the next step, or drag to a step",
-            ariaLabel: `${text}: ${to ? "leads to " + title(step(to) || item) : "add the next step"}`})
+            ariaLabel: to ? `${text}: leads to ${title(step(to) || item)}` : `${text}: add the next step`})
         dot.dataset.key = key
         return el("div", {className: "out " + look}, el("span", {textContent: text}), dot)
     }
@@ -677,9 +679,9 @@ function drawStart() {
     const cards = (FIRST[state.doc.kind] || FIRST.process).map(id => state.elements.get(id)).filter(Boolean).map(known => el("button", {type: "button", className: "start-card", onclick: () => { addStep(known.id); nodeOf(state.selected)?.querySelector(".dot")?.focus({preventScroll: true}) }},
         glyph(known), el("span", {}, el("strong", {textContent: STARTS[known.id]?.[0] || known.label}), el("small", {textContent: STARTS[known.id]?.[1] || known.group}))))
     const same = state.list.filter(item => item.kind === state.doc.kind && item.steps)
-    const copies = same.length ? [el("h3", {textContent: "Or start from a copy"}), el("div", {className: "start-copies"}, ...same.slice(0, 8).map(item => el("button", {type: "button", textContent: item.name, title: item.summary || "", onclick: () => copyOf(item.id)})),
+    const copies = same.length ? [el("h3", {textContent: "Or start from a copy"}), el("div", {className: "start-copies"}, ...same.slice(0, 8).map(item => own(el("button", {type: "button", textContent: item.name, title: item.summary || "", onclick: () => copyOf(item.id)}))),
         same.length > 8 ? el("button", {type: "button", className: "quiet", textContent: `All ${same.length}…`, onclick: event => chooser({anchor: event.currentTarget, label: "Start from a copy", placeholder: "Search blueprints", rows: query => same
-            .filter(item => query.every(word => `${item.name} ${item.summary || ""}`.toLowerCase().includes(word))).map(item => ({label: item.name, small: `${item.steps} steps`, run: () => copyOf(item.id)}))})}) : null)] : []
+            .filter(item => query.every(word => `${item.name} ${item.summary || ""}`.toLowerCase().includes(word))).map(item => ({label: item.name, own: true, small: `${item.steps} steps`, run: () => copyOf(item.id)}))})}) : null)] : []
     box.replaceChildren(el("div", {}, el("h3", {textContent: "What should this blueprint work on?"}), el("p", {textContent: "Choose one to place the first step. Then press the dot beside an outcome to say what happens next."}), el("div", {className: "start-cards"}, ...cards), ...copies))
 }
 async function copyOf(id) {
@@ -712,12 +714,12 @@ function drawOutline() {
     const seen = new Set()
     const line = (item, lead) => {
         const row = el("div", {className: "row" + (state.picked.has(item.id) ? " selected" : ""), onclick: () => select(item.id)}, lead,
-            glyph(kindOf(item)), el("strong", {textContent: title(item)}), el("span", {className: "note", textContent: [subline(item), summaryOf(item)].filter(Boolean).join(" · ")}))
+            glyph(kindOf(item)), own(el("strong", {textContent: title(item)}), Boolean(item.title)), el("span", {className: "note", textContent: [subline(item), summaryOf(item)].filter(Boolean).join(" · ")}))
         return row
     }
     const branch = (id, lead) => {
         const item = step(id); if (!item) return el("div")
-        if (seen.has(id)) return el("div", {className: "row", onclick: () => select(id)}, lead, el("span", {textContent: "↩ back to "}), el("strong", {textContent: title(item)}))
+        if (seen.has(id)) return el("div", {className: "row", onclick: () => select(id)}, lead, el("span", {textContent: "↩ back to"}), own(el("strong", {textContent: title(item)}), Boolean(item.title)))
         seen.add(id)
         const kids = el("div", {className: "branch"})
         outcomes(item).forEach((name, position) => {
@@ -739,13 +741,13 @@ function picker(item, key, current) {
         if (choice.value !== "+") return route(item.id, key, choice.value || null)
         choice.value = current || ""; askStep({anchor: choice, from: item.id, key})
     }}, el("option", {value: "", textContent: key === "!" ? "stop with a failure" : "finish"}), el("option", {value: "+", textContent: "+ add a new step…"}))
-    for (const other of steps()) if (other.id !== item.id && !isSource(other)) choice.append(el("option", {value: other.id, textContent: title(other), selected: other.id === current}))
+    for (const other of steps()) if (other.id !== item.id && !isSource(other)) choice.append(own(el("option", {value: other.id, textContent: title(other), selected: other.id === current}), Boolean(other.title)))
     return choice
 }
 function drawRules() {
     const rows = []
     for (const item of steps()) {
-        const names = outcomes(item), name = () => el("strong", {textContent: title(item), style: "cursor:pointer", onclick: () => select(item.id)})
+        const names = outcomes(item), name = () => own(el("strong", {textContent: title(item), style: "cursor:pointer", onclick: () => select(item.id)}), Boolean(item.title))
         names.forEach((label, position) => rows.push(el("div", {className: "rule"}, el("span", {textContent: isSource(item) && names.length === 1 ? "When a file arrives at" : "When"}), name(),
             ...(isSource(item) && names.length === 1 ? [] : [el("span", {textContent: "gives"}), el("span", {className: "tag " + tone(position), textContent: outcomeText(item, label)})]),
             el("span", {textContent: "go to"}), picker(item, label, (item.routes || {})[label]))))
@@ -765,7 +767,7 @@ function inputsPanel(doc, drop) {
     const rows = list.map((entry, position) => {
         const kinds = drop ? DROP_TYPES : INPUT_KINDS, key = drop ? "type" : "kind", current = entry[key] ?? kinds[0][0]
         const kind = el("select", {onchange: () => { entry[key] = kinds[kind.selectedIndex][0]; touch(); drawInspector() }})
-        kinds.forEach(([value, label]) => kind.append(el("option", {textContent: label, selected: value === current})))
+        kinds.forEach(([value, label]) => kind.append(el("option", {value, textContent: label, selected: value === current})))
         const parts = [text(entry, "name", "Name"), el("label", {className: "field"}, el("span", {textContent: "Kind"}), kind), text(entry, "help", "Help")]
         if (drop) {
             parts.push(text(entry, "variable", "Variable", "Name the steps read it by"))
@@ -803,7 +805,7 @@ function drawInspector() {
         el("div", {className: "step-end"}, el("button", {textContent: "Duplicate", onclick: duplicate}), el("button", {textContent: "Copy", onclick: copySteps}), el("button", {className: "danger", textContent: "Remove", onclick: () => removeSteps(state.picked)})))
     if (!item) {
         const doc = state.doc
-        side.replaceChildren(el("h3", {textContent: doc.name || "New blueprint"}), el("div", {className: "note", textContent: doc.id ? `${steps().length} step${steps().length === 1 ? "" : "s"} · revision ${doc.revision ?? 1}` : "Not saved yet"}),
+        side.replaceChildren(own(el("h3", {textContent: doc.name || "New blueprint"}), Boolean(doc.name)), el("div", {className: "note", textContent: !doc.id ? "Not saved yet" : steps().length === 1 ? `1 step · revision ${doc.revision ?? 1}` : `${steps().length} steps · revision ${doc.revision ?? 1}`}),
             el("label", {className: "field"}, el("span", {textContent: "Summary"}), el("textarea", {value: doc.summary || "", rows: 3, style: "font-family:var(--sans)",
                 oninput: event => { if (event.target.value) doc.summary = event.target.value; else delete doc.summary; touch() }})),
             el("label", {className: "field"}, el("span", {textContent: "Tags"}), el("input", {type: "text", value: (doc.tags || []).join(", "), placeholder: "Comma separated",
@@ -818,7 +820,7 @@ function drawInspector() {
     const routes = outcomes(item).map((outcome, position) => el("div", {className: "route"}, outcomeTag(item, outcome, position), picker(item, outcome, (item.routes || {})[outcome])))
     if (outcomes(item).length || item.on_error) routes.push(el("div", {className: "route"}, el("span", {className: "tag err", textContent: "On error"}), picker(item, "!", item.on_error)))
     side.replaceChildren(
-        el("div", {className: "step-head"}, glyph(known), el("div", {}, el("h3", {textContent: known ? known.label : title(item)}), el("div", {className: "note", title: item.element, textContent: known ? known.group : "Unknown element " + item.element}))),
+        el("div", {className: "step-head"}, glyph(known), el("div", {}, el("h3", {textContent: known ? known.label : title(item)}), el("div", {className: "note", title: item.element, textContent: known ? known.group : `Unknown element ${item.element}`}))),
         el("label", {className: "field"}, el("span", {textContent: "Name on the canvas"}), name),
         el("h2", {textContent: "Settings"}), el("div", {id: "fields"}),
         el("h2", {textContent: "What happens next"}), ...(routes.length ? routes : [el("div", {className: "note", textContent: "The blueprint ends here."})]),
@@ -866,7 +868,7 @@ async function openList() {
     const names = {process: "Process", failure: "Failure handler", module: "Module", drop: "Drop form"}, rows = el("div")
     const draw = query => rows.replaceChildren(...state.list.filter(item => query.every(word => `${item.name} ${item.summary || ""}`.toLowerCase().includes(word)))
         .map(item => el("button", {title: item.summary || "", ariaCurrent: item.id === state.doc.id ? "true" : null, onclick: async () => { menu.hidden = true; if (item.id !== state.doc.id && leave()) await load(item.id) }},
-            el("span", {textContent: item.name}), el("small", {textContent: `${names[item.kind] || item.kind} · ${item.steps} steps${item.enabled ? "" : " · off"}`}))))
+            own(el("span", {textContent: item.name})), el("small", {textContent: `${names[item.kind] || item.kind} · ${item.steps} steps${item.enabled ? "" : " · off"}`}))))
     draw([])
     menu.replaceChildren(el("button", {className: "new", textContent: "+ New blueprint", onclick: () => { menu.hidden = true; if (leave()) show(blank()) }}),
         ...(state.list.length > 8 ? [el("input", {type: "search", placeholder: "Search blueprints", ariaLabel: "Search blueprints", oninput: event => draw(asQuery(event.target.value))})] : []), rows)

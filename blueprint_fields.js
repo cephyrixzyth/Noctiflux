@@ -27,7 +27,7 @@ async function insertDetail(button, box, braces) {
     const own = new Map()
     for (const item of steps()) for (const key of ["variable", "output_variable", "output_error_variable", "response_variable"]) {
         const name = item.settings?.[key]
-        if (typeof name === "string" && /^[\w.]+$/.test(name) && !detailNames.includes(name)) own.set(name, "Set by " + title(item))
+        if (typeof name === "string" && /^[\w.]+$/.test(name) && !detailNames.includes(name)) own.set(name, `Set by ${title(item)}`)
     }
     const names = [...own.keys(), ...known.keys(), ...detailNames.filter(name => !known.has(name))]
     chooser({anchor: button, label: "File details", placeholder: "Search, for example size or artist", rows: query => names
@@ -84,23 +84,23 @@ function control(item, field) {
     if (kind === "date_rule" && (!value || typeof value === "object")) return dateRule(value, set, quiet)
     if (kind === "references" && field.name === "tags" && (isEmpty(value) || Array.isArray(value))) {
         const chosen = value || [], known = state.choices.tags || []
-        const all = [...known, ...chosen.filter(id => !known.some(tag => tag.id === id)).map(id => ({id, name: "Missing tag " + id}))]
+        const all = [...known, ...chosen.filter(id => !known.some(tag => tag.id === id)).map(id => ({id, name: `Missing tag ${id}`}))]
         if (!all.length) return el("div", {className: "note", textContent: "No tags yet. Add them under Tags in the console settings."})
         return checks(all.map(tag => ({label: tag.name, value: tag.id})), chosen, set)
     }
     if (kind === "list" && field.options && (isEmpty(value) || Array.isArray(value))) return checks(field.options, value || [], set)
     if (field.options && field.input !== 30) {
         const choice = el("select", {onchange: () => set(field.options[choice.selectedIndex - offset].value)}), offset = field.options.some(option => option.value === value) ? 0 : 1
-        if (offset) choice.append(el("option", {textContent: isEmpty(value) ? "Choose…" : String(value), disabled: true, selected: true}))
-        field.options.forEach(option => choice.append(el("option", {textContent: option.label ?? String(option.value), selected: option.value === value})))
+        if (offset) choice.append(el("option", {value: "", textContent: isEmpty(value) ? "Choose…" : String(value), disabled: true, selected: true}))
+        field.options.forEach((option, index) => choice.append(el("option", {value: index, textContent: option.label ?? String(option.value), selected: option.value === value})))
         return choice
     }
     if (kind === "reference" && ["blueprint", "module", "worker", "library"].includes(field.name)) {
         const others = field.name === "worker" ? state.choices.workers : field.name === "library" ? state.choices.libraries
             : state.list.filter(entry => entry.id !== state.doc.id && (entry.kind === "module") === (field.name === "module"))
-        const choice = el("select", {onchange: () => set(choice.value || undefined)}, el("option", {value: "", textContent: "Choose a " + field.name + "…"}))
-        others.forEach(entry => choice.append(el("option", {value: entry.id, textContent: entry.name, selected: entry.id === value})))
-        if (value && !others.some(entry => entry.id === value)) choice.append(el("option", {value, textContent: "Missing " + field.name + " " + value, selected: true}))
+        const choice = el("select", {onchange: () => set(choice.value || undefined)}, el("option", {value: "", textContent: `Choose a ${field.name}…`}))
+        others.forEach(entry => choice.append(own(el("option", {value: entry.id, textContent: entry.name, selected: entry.id === value}))))
+        if (value && !others.some(entry => entry.id === value)) choice.append(el("option", {value, textContent: `Missing ${field.name} ${value}`, selected: true}))
         return choice
     }
     if (kind === "flag") return el("input", {type: "checkbox", checked: Boolean(value), onchange: event => set(event.target.checked)})
@@ -162,7 +162,7 @@ function pairs(item, field, rows, quiet, set) {
         } else key = el("input", {type: "text", ariaLabel: first, placeholder: one, value: row.Key ?? "", oninput: () => { row.Key = key.value; save() }})
         const other = el("input", {type: "text", ariaLabel: second, placeholder: two, value: row.Value ?? "", oninput: () => { row.Value = other.value; save() }})
         key.dataset.field = field.name + ":" + position
-        const remove = el("button", {type: "button", className: "small quiet", textContent: "×", title: "Remove this line", ariaLabel: "Remove line " + (position + 1), onclick: () => {
+        const remove = el("button", {type: "button", className: "small quiet", textContent: "×", title: "Remove this line", ariaLabel: `Remove line ${position + 1}`, onclick: () => {
             moveRoutes(item, position + 1, -1); list.splice(position, 1); set(list.length ? list : undefined)
         }})
         return el("div", {className: "pair"}, key, other, remove)
@@ -192,7 +192,7 @@ function dateRule(value, set, quiet) {
         if (next.Comparison >= 32) next.DateValue = now.DateValue || new Date().toISOString().slice(0, 10)
         else if (next.Comparison > 1) { next.Value1 = now.Value1 || 1440; if (next.Comparison > 4) next.Value2 = now.Value2 || 10080 }
         set(next)
-    }}, ...(DATE_RULES.some(([key]) => key === mode) ? [] : [el("option", {textContent: "Choose…", disabled: true, selected: true})]), ...DATE_RULES.map(([key, text]) => el("option", {value: key, textContent: text, selected: key === mode})))
+    }}, ...(DATE_RULES.some(([key]) => key === mode) ? [] : [el("option", {value: "", textContent: "Choose…", disabled: true, selected: true})]), ...DATE_RULES.map(([key, text]) => el("option", {value: key, textContent: text, selected: key === mode})))
     const span = key => {
         const minutes = now[key] || 0, size = (TIME_UNITS.find(([size]) => minutes && minutes % size === 0) || [1440])[0]
         const save = () => { now[key] = Math.max(0, Math.round(Number(number.value) * Number(unit.value))); quiet({...now}) }
