@@ -31,6 +31,7 @@ _MAPPING = _ARR[2]
 _ACCOUNT = (_field("server_url"), _field("user"), _field("access_token", "password"), _MAPPING)
 # Settings each built-in integration reads while a job runs.
 INTEGRATIONS = {
+    "AcoustID": (_field("api_key", "password"),),
     "Apprise": (_field("server_url"), _field("endpoint", required=False)),
     "Audiobookshelf": (*_SERVER, _MAPPING),
     "Discord": (_field("webhook_id"), _field("webhook_token", "password")),
@@ -172,9 +173,10 @@ def save(con, filename, obj):
 def for_plan(con, plan):
     from native_nextcloud import UPLOAD
     from native_notifications import PROVIDERS
+    from music_tools import PROVIDER as ACOUSTID, RECOGNIZE
     from subtitle_download import DOWNLOAD, PROVIDER as OPENSUBTITLES
 
-    providers = {**PROVIDERS, UPLOAD: "Nextcloud", DOWNLOAD: OPENSUBTITLES}
+    providers = {**PROVIDERS, UPLOAD: "Nextcloud", DOWNLOAD: OPENSUBTITLES, RECOGNIZE: ACOUSTID}
     plans = plan["definitions"].values() if isinstance(plan, dict) and "definitions" in plan else (plan,)
     needed = {providers[node["native"]] for definition in plans if isinstance(definition, dict)
               for node in definition.get("nodes", []) if node.get("native") in providers

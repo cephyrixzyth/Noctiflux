@@ -92,7 +92,7 @@ def is_private(kind, model=None, variables=None):
         return False
     destination = expand(model.get("destination_path") or "", variables)
     if not destination:
-        return not kind.startswith("archive.")  # Without a folder an archive is saved next to the original.
+        return not kind.startswith(("archive.", "audio.split_"))  # Without a folder these are saved next to the original.
     temporary = variables.get("temp")
     return bool(temporary) and Path(os.path.normpath(destination)).is_relative_to(temporary)
 

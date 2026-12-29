@@ -193,6 +193,7 @@ from native_nextcloud import TYPES as NEXTCLOUD_TYPES
 from native_storage import TYPES as STORAGE_TYPES
 from pdf_ocr import TYPES as PDF_OCR_TYPES
 from photo_tools import TYPES as PHOTO_TYPES
+from music_tools import TYPES as MUSIC_TYPES
 from library_refresh import TYPES as LIBRARY_REFRESH_TYPES
 from subtitle_download import TYPES as SUBTITLE_DOWNLOAD_TYPES
 from native_tmdb import TYPES as TMDB_TYPES
@@ -209,6 +210,7 @@ NATIVE_TYPES.update(NEXTCLOUD_TYPES)
 NATIVE_TYPES.update(STORAGE_TYPES)
 NATIVE_TYPES.update(PDF_OCR_TYPES)
 NATIVE_TYPES.update(PHOTO_TYPES)
+NATIVE_TYPES.update(MUSIC_TYPES)
 NATIVE_TYPES.update(LIBRARY_REFRESH_TYPES)
 NATIVE_TYPES.update(SUBTITLE_DOWNLOAD_TYPES)
 NATIVE_TYPES.update(TMDB_TYPES)
@@ -464,6 +466,8 @@ def native_outputs(kind, model, declared=None):
         from pdf_ocr import supports
     elif kind in PHOTO_TYPES:
         from photo_tools import supports
+    elif kind in MUSIC_TYPES:
+        from music_tools import supports
     elif kind in LIBRARY_REFRESH_TYPES:
         from library_refresh import supports
     elif kind in SUBTITLE_DOWNLOAD_TYPES:
