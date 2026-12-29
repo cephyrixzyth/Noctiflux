@@ -14,6 +14,7 @@ import desk_visits
 import directory_sign_in
 import walkthrough
 import forms_security
+import media_requests
 import oidc_login
 import page_style
 import passkeys
@@ -154,6 +155,7 @@ def setup(con):
     desk_visits.setup(con)
     walkthrough.setup(con)
     console_preferences.setup(con)
+    media_requests.setup(con)
     initial_account(con)
 
 
@@ -209,7 +211,7 @@ def authorize(handler, con, write=False):
     if not console_permissions.route_allowed(actor[1], handler.path, write):
         handler.send_error(403)
         return False
-    if console_permissions.mask(actor[1]) is None and write and handler.path not in console_permissions.OWN_ACCOUNT and (actor[1]=="viewer" or actor[1]!="admin" and handler.path in ("/report-schedules","/smtp-settings","/api-settings","/docker-mods","/draftboard-settings","/system-maintenance","/backups","/safeguards","/storage","/feeds","/duplicates","/watched","/explore","/discs","/monitoring","/backups/import","/workshop-settings","/media-connections","/settings","/libraries","/drop-settings","/tasks","/repository","/failures","/webhooks","/access-rules","/sign-in-settings","/recovery-emails","/oidc-settings","/directory-settings","/settings-file","/shared-links","/shared-collections")):
+    if console_permissions.mask(actor[1]) is None and write and handler.path not in (*console_permissions.OWN_ACCOUNT, *console_permissions.EVERYBODY) and (actor[1]=="viewer" or actor[1]!="admin" and handler.path in ("/report-schedules","/smtp-settings","/api-settings","/docker-mods","/draftboard-settings","/system-maintenance","/backups","/safeguards","/storage","/feeds","/duplicates","/watched","/explore","/discs","/monitoring","/backups/import","/workshop-settings","/media-connections","/settings","/libraries","/drop-settings","/tasks","/repository","/failures","/webhooks","/access-rules","/sign-in-settings","/recovery-emails","/oidc-settings","/directory-settings","/settings-file","/shared-links","/shared-collections")):
         handler.send_error(403)
         return False
     handler.actor = actor

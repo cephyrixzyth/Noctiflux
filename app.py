@@ -90,6 +90,7 @@ import audit_log
 import plugins
 import plugin_settings
 import media_connections
+import media_requests
 import notification_delivery
 import oidc_login
 import drop
@@ -1205,6 +1206,11 @@ class Handler(BaseHTTPRequestHandler):
                 if self.actor[1] != "admin":
                     return self.send_error(403)
                 return self.reply(feeds.details(con), headers=server_backups.NO_STORE)
+            if self.path == "/requests":
+                return self.reply(media_requests.details(con, self.actor), headers=server_backups.NO_STORE)
+            if self.path.startswith("/request-picture/"):
+                found = media_requests.picture(self.path.removeprefix("/request-picture/"))
+                return self.reply(found[0], found[1], headers={"Cache-Control": "private, max-age=604800"}) if found else self.send_error(404)
             if self.path == "/monitoring":
                 if self.actor[1] != "admin":
                     return self.send_error(403)
@@ -1395,7 +1401,7 @@ class Handler(BaseHTTPRequestHandler):
                 return self.reply((ROOT / self.path[1:]).read_bytes(), "font/woff2", headers={"Cache-Control": "private, max-age=604800"})
             if self.path in ("/shell.js", "/panels.js", "/look.js", "/dashboard.js", "/library_setup.js", "/language.js"):
                 return self.reply((ROOT / self.path[1:]).read_bytes(), "text/javascript")
-            if self.path in ("/graph.js", "/audit.js", "/libraries.js", "/desk.js", "/formula_editor.js", "/reporting.js", "/drop.js","/tasks.js","/interchange.js","/repository.js","/drop_forms.js","/failure_flows.js","/webhooks.js","/safeguards.js","/storage.js","/feeds.js","/duplicates.js","/watched.js","/explore.js","/discs.js","/monitoring.js","/docker_mods.js","/draftboard.js","/maintenance.js","/workshop.js","/agent_resources.js","/walkthrough.js", "/sign_in.js"):
+            if self.path in ("/graph.js", "/audit.js", "/libraries.js", "/desk.js", "/formula_editor.js", "/reporting.js", "/drop.js","/tasks.js","/interchange.js","/repository.js","/drop_forms.js","/failure_flows.js","/webhooks.js","/safeguards.js","/storage.js","/feeds.js","/requests.js","/duplicates.js","/watched.js","/explore.js","/discs.js","/monitoring.js","/docker_mods.js","/draftboard.js","/maintenance.js","/workshop.js","/agent_resources.js","/walkthrough.js", "/sign_in.js"):
                 return self.reply((ROOT / self.path[1:]).read_bytes(), "text/javascript")
             if path.startswith("/events/"):
                 key = unquote(path.removeprefix("/events/"))
@@ -2040,6 +2046,14 @@ class Handler(BaseHTTPRequestHandler):
                 with closing(db()) as con:
                     feeds.act(con, DATA, obj, self.actor, self.client_address[0])
                     return self.reply(feeds.details(con), headers=server_backups.NO_STORE)
+            if self.path == "/requests":
+                with closing(db()) as con:
+                    try:
+                        answer = media_requests.act(con, DATA, obj, self.actor, self.client_address[0])
+                    except PermissionError:
+                        return self.send_error(403)
+                    return self.reply(answer["answer"] if "answer" in answer else {**media_requests.details(con, self.actor), **answer},
+                                      headers=server_backups.NO_STORE)
             if self.path == "/monitoring":
                 if self.actor[1] != "admin":
                     return self.send_error(403)
@@ -2738,6 +2752,7 @@ if __name__ == "__main__":
     rehearsal.start(db, DATA, wake)
     storage.start(db)
     feeds.start(db)
+    media_requests.start(db)
     event_hooks.start(db)
     watched.start(db)
     explore.start(db, DATA)
