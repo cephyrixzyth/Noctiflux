@@ -204,6 +204,8 @@ from scene_encode import TYPES as SCENE_TYPES
 from library_refresh import TYPES as LIBRARY_REFRESH_TYPES
 from download_programs import TYPES as DOWNLOAD_PROGRAM_TYPES
 from chat_notifications import TYPES as CHAT_TYPES
+from watched import TYPES as WATCHED_TYPES
+from movie_extras import TYPES as MOVIE_EXTRA_TYPES
 from subtitle_download import TYPES as SUBTITLE_DOWNLOAD_TYPES
 from native_tmdb import TYPES as TMDB_TYPES
 from native_url import TYPES as URL_TYPES
@@ -230,6 +232,8 @@ NATIVE_TYPES.update(SCENE_TYPES)
 NATIVE_TYPES.update(LIBRARY_REFRESH_TYPES)
 NATIVE_TYPES.update(DOWNLOAD_PROGRAM_TYPES)
 NATIVE_TYPES.update(CHAT_TYPES)
+NATIVE_TYPES.update(WATCHED_TYPES)
+NATIVE_TYPES.update(MOVIE_EXTRA_TYPES)
 NATIVE_TYPES.update(SUBTITLE_DOWNLOAD_TYPES)
 NATIVE_TYPES.update(TMDB_TYPES)
 NATIVE_TYPES.update(CONVERT_TYPES)
@@ -502,6 +506,10 @@ def native_outputs(kind, model, declared=None):
         from episode_intros import supports
     elif kind in DOWNLOAD_PROGRAM_TYPES:
         from download_programs import supports
+    elif kind in MOVIE_EXTRA_TYPES:
+        from movie_extras import supports
+    elif kind in WATCHED_TYPES:
+        from watched import supports
     elif kind in CHAT_TYPES:
         from chat_notifications import supports
     elif kind in LIBRARY_REFRESH_TYPES:

@@ -60,6 +60,8 @@
                 text: 'A failure handler is a blueprint that runs when a job fails, for example to send a message. Notifications are collected here too.'},
             {page: 'duplicates', needs: me.admin, title: 'Duplicates', target: () => [byId('duplicates')],
                 text: 'Find copies of the same file, and films or episodes you have in several versions. Nothing is removed until you pick it.'},
+            {page: 'watched', needs: me.admin, title: 'Watched', target: () => [byId('watched')],
+                text: 'Let Plex, Jellyfin, Emby or Trakt tell what was watched, and clear it away after some time. Nothing is removed unless you allow it.'},
             {page: 'feeds', needs: me.admin, title: 'Feeds', target: () => [byId('feeds')],
                 text: 'Follow a podcast, a channel or a playlist. New items are downloaded to a folder, where a library can pick them up.'},
             {page: 'storage', needs: me.admin, title: 'Storage', target: () => [byId('storage')],

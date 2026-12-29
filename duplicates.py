@@ -335,21 +335,28 @@ def remove(con, library, relative):
         WHERE (f.digest=? OR f.title=?) AND NOT (f.library_id=? AND f.path=?)""", (digest, text, library, relative)).fetchall()
     if not any(is_unchanged(Path(base, *other.split("/")), seen) for base, other, seen in others):
         raise ValueError(f"{relative} was not removed, because its other files are gone or have changed")
+    take_out(con, root, options, relative, stamp, "Duplicate")
+    with con:
+        con.execute("DELETE FROM duplicate_files WHERE library_id=? AND path=?", (library, relative))
+    return str(full)
+
+
+def take_out(con, root, options, relative, stamp, why):
+    """Move a file of a library to its recycle bin, or delete it when there is none. Only the file that was looked at."""
+    full = Path(root, *relative.split("/"))
     if in_use(con, full):
         raise ValueError(f"{relative} was not removed, because a job is using it")
     try:
         # The library is read under its own path here, so its bin is found there too.
         with agent_mappings({root: root}), recycle_bin.using(recycle_bin.context(json.loads(options), root, None)):
             with library_inputs.parent_directory(full.parent) as parent:
-                remove_verified(parent, full.name, stamp, logical=full, reason="Duplicate")
+                remove_verified(parent, full.name, stamp, logical=full, reason=why)
     except FileNotFoundError:
         pass
     except ValueError as error:
         raise ValueError(f"{relative} was not removed: {error}") from error
     except OSError as error:
         raise ValueError(f"{relative} was not removed: {error.strerror or error}") from error
-    with con:
-        con.execute("DELETE FROM duplicate_files WHERE library_id=? AND path=?", (library, relative))
     return str(full)
 
 

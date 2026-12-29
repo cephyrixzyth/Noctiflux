@@ -45,6 +45,7 @@ def for_plan(con, plan):
     from native_jellyfin import KIND, EMBY
     from native_plex import UPDATER, ANALYZE
     from library_refresh import SERVICES as REFRESHED
+    import watched
     services = {**REFRESHED, KIND: "Jellyfin", EMBY: "Emby", UPDATER: "Plex", ANALYZE: "Plex"}
     services.update({kind: kind.split(".")[1] for kind in KINDS})
     plans = plan["definitions"].values() if isinstance(plan, dict) and "definitions" in plan else (plan,)
@@ -53,7 +54,7 @@ def for_plan(con, plan):
     for definition in plans:
         if isinstance(definition, dict):
             for node in definition.get("nodes", []):
-                service = services.get(node.get("native"))
+                service = services.get(node.get("native")) or watched.provider(node)
                 model = node.get("model") or {}
                 if not service:
                     continue
