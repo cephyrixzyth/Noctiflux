@@ -1,13 +1,15 @@
-// The Storage page: connections to S3, SFTP, WebDAV, Dropbox, Google Drive and mailboxes, and the folders on them that are fetched.
+// The Storage page: connections to S3, SFTP, FTP, WebDAV, Dropbox, Google Drive and mailboxes, and the folders on them that are fetched.
 (() => {
     const {node, button, many, when, field, numberInput, checkbox, part} = window.pageKit
-    const kinds = {s3: 'S3', sftp: 'SFTP', webdav: 'WebDAV', dropbox: 'Dropbox', gdrive: 'Google Drive', mail: 'Mailbox'}
+    const kinds = {s3: 'S3', sftp: 'SFTP', ftp: 'FTP', webdav: 'WebDAV', dropbox: 'Dropbox', gdrive: 'Google Drive', mail: 'Mailbox'}
     // Label and hint per field. Fields missing from a kind are hidden for it.
     const fields = {
         s3: {address: ['Address', 'https://s3.eu-central-1.amazonaws.com'], bucket: ['Bucket', ''], region: ['Region (empty: us-east-1)', 'eu-central-1'],
             folder: ['Folder in the bucket (optional)', ''], user: ['Access key', ''], secret: ['Secret key', '']},
         sftp: {address: ['Server, with :port if it is not 22', 'nas.local'], folder: ['Folder (a leading / counts from the top)', ''], user: ['User name', ''],
             secret: ['Password', ''], private_key: ['Private key instead of a password (optional)', ''], passphrase: ['Passphrase of the key (optional)', '']},
+        ftp: {address: ['Server, starting with ftp:// if it cannot encrypt', 'nas.local'], folder: ['Folder (a leading / counts from the top)', ''], user: ['User name (empty: anonymous)', ''],
+            secret: ['Password', '']},
         webdav: {address: ['Address', 'https://cloud.example/dav'], folder: ['Folder (optional)', ''], user: ['User name (optional)', ''], secret: ['Password', '']},
         dropbox: {user: ['App key', ''], secret: ['App secret', ''], code: ['Code from Dropbox', ''], folder: ['Folder (optional)', '']},
         gdrive: {user: ['Client ID', '….apps.googleusercontent.com'], secret: ['Client secret', ''], code: ['Address of the page after you allowed access', 'http://127.0.0.1/?code=…'],
@@ -23,7 +25,7 @@
             scope: 'https://www.googleapis.com/auth/drive', access_type: 'offline', prompt: 'consent'}),
             text: 'Create an OAuth client of the kind Desktop app in the Google Cloud Console, turn on the Google Drive API and publish the app, because Google ends the access of an app in testing after a week. Then open the link and allow access. The page that follows cannot be shown. Copy its address.'},
     }
-    const required = {s3: ['address', 'bucket', 'user'], sftp: ['address', 'user'], webdav: ['address'], dropbox: ['user', 'secret'], gdrive: ['user', 'secret'], mail: ['address', 'user', 'secret']}
+    const required = {s3: ['address', 'bucket', 'user'], sftp: ['address', 'user'], ftp: ['address'], webdav: ['address'], dropbox: ['user', 'secret'], gdrive: ['user', 'secret'], mail: ['address', 'user', 'secret']}
     let state = null, built = null, loading = false, readAt = 0
 
     async function request(body) {

@@ -92,6 +92,68 @@
     }
     root.append(digest,actions,result);return root
   }
+  // Collections: templates and resources that people share as one file on a web server.
+  function sharing(){
+    const {node,button:control,size,field:labelled,part,edit}=window.pageKit
+    const error=node('p','guard-error');error.setAttribute('role','alert')
+    async function send(body){
+      const response=await fetch('/shared-collections',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)})
+      if(!response.ok)throw await refusal(response)
+      return response.json()
+    }
+    const run=action=>async event=>{
+      const pressed=event.currentTarget;pressed.disabled=true;error.textContent=''
+      try{await action()}catch(failure){error.textContent=failure.message}finally{pressed.disabled=false}
+    }
+    const line=(title,details,...actions)=>node('div','item',node('strong','',title),...details.filter(Boolean).map(text=>node('small','',text)),...actions)
+    const act=(text,action,label)=>{const made=control(text,()=>{});made.onclick=run(action);if(label)made.setAttribute('aria-label',label);return made}
+    function draw(answer){
+      section.list.replaceChildren(...answer.collections.map(entry=>line(entry.name,[entry.address],
+        act('Open',async()=>show(await send({action:'open',address:entry.address})),'Open '+entry.name),
+        act('Remove',async()=>draw(await send({action:'remove',address:entry.address})),'Remove '+entry.name))))
+      if(!answer.collections.length)section.list.append(node('small','','No collections yet.'))
+    }
+    function show(answer){
+      draw(answer)
+      const opened=answer.opened,dialog=node('dialog','storage-dialog'),heading=node('h2','',opened.name),list=node('div'),problem=node('p','guard-error')
+      heading.id='collectionTitle';dialog.setAttribute('aria-labelledby',heading.id);problem.setAttribute('role','alert')
+      const fill=items=>list.replaceChildren(...items.map(item=>{
+        const take=control(item.state==='here'?'Already here':item.state==='other'?'Take as new version':'Take over',async()=>{
+          take.disabled=true;problem.textContent=''
+          try{
+            const next=await send({action:'take',address:opened.address,kind:item.kind,name:item.name,digest:item.digest})
+            fill(next.opened.items);await refresh().catch(()=>{})
+          }catch(failure){problem.textContent=failure.message;take.disabled=false}
+        })
+        take.disabled=item.state==='here';take.setAttribute('aria-label',take.textContent+': '+item.name)
+        return line(item.name,[(item.kind==='template'?'Blueprint template':'Resource')+' · '+size(item.bytes),item.description,
+          item.scripts&&'Contains scripts. They run with the rights of this server, so take them only from people you trust.'],take)
+      }))
+      fill(opened.items)
+      dialog.append(heading,node('p','',opened.description),list,problem,node('footer','',control('Close',()=>dialog.close())))
+      dialog.onclose=()=>dialog.remove();document.body.append(dialog);dialog.showModal()
+    }
+    function add(){
+      const address=node('input');Object.assign(address,{type:'url',required:true,placeholder:'https://example.org/blueprints.json'})
+      edit('Add collection',async()=>{const answer=await send({action:'add',address:address.value});setTimeout(()=>show(answer))},
+        labelled('Address of the collection',address),node('small','','Nothing is taken over until you pick it. The address of a file page on GitHub works, too.'))
+    }
+    function save(){
+      const name=node('input'),about=node('textarea');name.required=true;name.maxLength=200;about.maxLength=2000
+      const boxes=state.repository.map(item=>{const box=node('input');box.type='checkbox';box.value=item.id;return node('label','guard-check',box,document.createTextNode(item.name))})
+      edit('Save a collection',async()=>{
+        const answer=await send({action:'save-file',name:name.value,description:about.value,items:boxes.map(label=>label.firstChild).filter(box=>box.checked).map(box=>Number(box.value))})
+        const link=node('a');link.href=URL.createObjectURL(new Blob([JSON.stringify(answer.file,null,1)],{type:'application/json'}))
+        link.download='noctiflux-collection.json';link.click();setTimeout(()=>URL.revokeObjectURL(link.href),60000)
+      },labelled('Name',name),labelled('Description (optional)',about),...(boxes.length?boxes:[node('small','','Add a resource or template first.')]),
+      node('small','','The newest version of each is saved. Look through them first: blueprints can hold folder names, addresses and passwords that you typed into an element.'))
+    }
+    const section=part('Shared collections','Blueprints and resources from other people. To share your own, save a collection and put the file on a website or into a public code repository.',
+      control('Add collection',add),control('Save a collection',save))
+    section.section.prepend(error)
+    fetch('/shared-collections',{cache:'no-store'}).then(async response=>{if(!response.ok)throw await refusal(response);draw(await response.json())}).catch(failure=>{error.textContent=failure.message})
+    return section.section
+  }
   window.renderRepository=data=>{
     const root=document.getElementById('repository')
     if(!root || !Array.isArray(data.repository))return
@@ -103,6 +165,7 @@
       const resource=button('Add resource',()=>publish('resource')),template=button('Add template',()=>publish('template'))
       add.append(resource,template)
       root.append(header,add,list);views={list,resource,template}
+      if(data.role==='admin')root.append(sharing())
     }
     views.resource.hidden=!consoleArea(data,'Resources')
     views.template.hidden=!consoleArea(data,'Flows')

@@ -1,4 +1,4 @@
-"""One way to list, read, write and remove files on S3, SFTP and WebDAV storage."""
+"""One way to list, read, write and remove files on S3, SFTP, FTP and WebDAV storage."""
 import base64
 from collections import namedtuple
 from contextlib import closing, contextmanager, suppress
@@ -19,9 +19,9 @@ import child_process
 import transfer_limits
 import outbound_guard
 
-KINDS = {"s3": "S3", "sftp": "SFTP", "webdav": "WebDAV", "dropbox": "Dropbox", "gdrive": "Google Drive", "mail": "mailbox"}
+KINDS = {"s3": "S3", "sftp": "SFTP", "ftp": "FTP", "webdav": "WebDAV", "dropbox": "Dropbox", "gdrive": "Google Drive", "mail": "mailbox"}
 # Here a file appears only once it is complete.
-COMPLETE = frozenset(KINDS) - {"sftp", "webdav"}
+COMPLETE = frozenset(KINDS) - {"sftp", "ftp", "webdav"}
 BLOCK = 1024 * 1024
 LARGEST_REPLY = 32 * 1024 * 1024
 MOST_FILES = 200_000
@@ -463,8 +463,9 @@ def sftp_address(address):
 def connect(config):
     """Open a connection. Whatever goes wrong inside is reported without addresses or credentials."""
     import cloud_storage
+    import ftp_storage
 
-    kind = {"s3": S3, "sftp": Sftp, "webdav": WebDav, **cloud_storage.KINDS}[config["kind"]]
+    kind = {"s3": S3, "sftp": Sftp, "ftp": ftp_storage.Ftp, "webdav": WebDav, **cloud_storage.KINDS}[config["kind"]]
     try:
         with closing(kind(config)) as client:
             yield client
@@ -474,6 +475,8 @@ def connect(config):
         raise StorageError("The storage address was not found") from None
     except (EOFError, HTTPException) as error:
         raise StorageError(f"The connection to the storage broke off ({type(error).__name__})") from None
+    except ftp_storage.Error as error:
+        raise StorageError(f"The FTP server refused: {error}") from None
     except Exception as error:
         if not type(error).__module__.startswith("paramiko"):
             raise

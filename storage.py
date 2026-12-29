@@ -17,6 +17,7 @@ SECRETS = credential_store.SEALED[TABLE]
 FIELDS = {"s3": ("address", "bucket", "region", "folder", "user", "secret"),
           "webdav": ("address", "folder", "user", "secret"),
           "sftp": ("address", "folder", "user", "secret", "private_key", "passphrase"),
+          "ftp": ("address", "folder", "user", "secret"),
           "dropbox": ("user", "secret", "folder"),
           "gdrive": ("user", "secret", "folder"),
           "mail": ("address", "user", "secret", "folder", "sender")}
@@ -24,6 +25,7 @@ BROWSER = ("dropbox", "gdrive")  # Access is allowed there, which gives a code.
 REQUIRED = {"s3": {"address": "the address", "bucket": "the bucket", "user": "the access key", "secret": "the secret key"},
             "webdav": {"address": "the address"},
             "sftp": {"address": "the server", "user": "the user name"},
+            "ftp": {"address": "the server"},
             "dropbox": {"user": "the app key", "secret": "the app secret"},
             "gdrive": {"user": "the client ID", "secret": "the client secret"},
             "mail": {"address": "the mail server", "user": "the user name", "secret": "the password"}}
@@ -102,7 +104,7 @@ def read_connection(con, obj):
         raise ValueError("Enter the password or a private key")
     if kind in BROWSER and not config.get("token") and not text(obj, "code", 4096):
         raise ValueError("Open the link, allow access and enter the code")
-    rooted = kind == "sftp" and config["folder"].startswith("/")
+    rooted = kind in ("sftp", "ftp") and config["folder"].startswith("/")
     if kind != "mail":  # Mail folders have their own separators.
         config["folder"] = ("/" if rooted else "") + storage_clients.join(config["folder"])
     return name, {field: value for field, value in config.items() if value}
@@ -116,7 +118,7 @@ def save_connection(con, obj):
             if config["kind"] in BROWSER and (code := text(obj, "code", 4096)):
                 config["token"] = client.allow(code)
             client.check()
-            if config["kind"] == "sftp":
+            if config["kind"] in ("sftp", "ftp"):
                 config["host_key"] = client.host_key
     except FileNotFoundError:
         raise ValueError("The folder was not found on the storage") from None

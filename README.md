@@ -144,6 +144,8 @@ The Windows build supports the desk, local uploads, watched file and folder disc
 
 The Repository tab stores checksum-verified versions of named resources and blueprint templates. Templates capture their modules and recreate them when instantiated. The reports view can export stored media stream measurements even after the source file is unavailable.
 
+**Shared collections** (administrators) exchange templates and resources with other people. **Save a collection** makes one JSON file that you can put on a website or into a public code repository. **Add collection** takes the address of such a file and shows what is in it. Nothing is taken over until you pick it, and what you pick is stored as a new version beside your own. Templates that contain scripts are marked, because scripts run with the rights of the server.
+
 ### Try failed files again
 
 A library can try a failed file again by itself, for example when a network share was gone for a moment. Set **New attempts after a failure** and the minutes before the first one under **Scan settings**. Every next attempt waits twice as long, up to a day. Until then the file is on hold in the queue with the reason beside it, and **Release hold** starts it at once. Failure blueprints, tasks and reports only see the failure when no attempt is left. A file that a **Fail** element stops is not tried again.
@@ -394,12 +396,13 @@ The **Feeds** page (administrators) downloads new items by itself to a folder on
 
 Choose how many of the existing items to fetch at the start; after that everything new comes, up to 20 files per round. **Only titles with these words** takes a list separated by commas. Files are named after their date and title, and nothing is ever replaced. What you delete later is not fetched again. An item that fails is tried five times. Live streams are fetched once they are over.
 
-### Use S3, SFTP, WebDAV, Dropbox, Google Drive and mailboxes
+### Use S3, SFTP, FTP, WebDAV, Dropbox, Google Drive and mailboxes
 
 The **Storage** page (administrators) holds the connections. Each one is tried before it is saved, and passwords and keys are stored encrypted.
 
 - **S3** works with any service that speaks the S3 protocol with signature version 4 and has the bucket in the path. Enter the address of the service, not of the bucket.
 - **SFTP** signs in with a password or a private key. The server's identity key is remembered when you save. If it changes later, Noctiflux refuses to connect until you save the connection again. Native installs need `python3 -m pip install -r requirements-storage.txt`. Docker includes it.
+- **FTP** connections are encrypted (FTPS) unless the address starts with `ftp://`, which also sends the password in the clear. A certificate that no authority signed is remembered when you save, and any other certificate is refused later.
 - **WebDAV** signs in with a user name and password (Basic). Use an HTTPS address, because the password is sent with each request.
 - **Dropbox** needs an app of your own from the Dropbox App Console, with the permissions to read and write files and their details. Enter its key and secret, open **Allow access** and paste the code that Dropbox shows.
 - **Google Drive** needs an OAuth client of the kind Desktop app from the Google Cloud Console, in a project with the Google Drive API turned on. Publish the app there, because Google ends the access of an app in testing after a week. After you allow access, the browser goes to a page that cannot be shown: paste its whole address. Google's own documents, sheets and slides are passed over. Deleted files go to the bin of the Drive.
@@ -407,7 +410,7 @@ The **Storage** page (administrators) holds the connections. Each one is tried b
 
 **Send files**: the **Upload to Storage** element takes the name of a connection and a path. Without **Replace existing**, a file that is already there is left alone and the second outcome is taken.
 
-**Fetch files**: add a folder under **Fetched folders** and choose a folder on this server for its files, for example one that a library watches. Files on SFTP and WebDAV are fetched once they have not changed for a minute. Hidden files, links and names that end in `.part`, `.partial`, `.tmp`, `.crdownload` or `.!qB` are passed over. A file on this server is never replaced: when one with the same name is still there, the new one is not fetched and the page says so. With **Delete each file from the storage**, a file is removed there only after it was downloaded completely. The Dashboard says when a folder cannot be read.
+**Fetch files**: add a folder under **Fetched folders** and choose a folder on this server for its files, for example one that a library watches. Files on SFTP, FTP and WebDAV are fetched once they have not changed for a minute. Hidden files, links and names that end in `.part`, `.partial`, `.tmp`, `.crdownload` or `.!qB` are passed over. A file on this server is never replaced: when one with the same name is still there, the new one is not fetched and the page says so. With **Delete each file from the storage**, a file is removed there only after it was downloaded completely. The Dashboard says when a folder cannot be read.
 
 ## AI assistants (MCP)
 

@@ -473,11 +473,8 @@ def publish(con,obj,*,mime_type=None,verify_supplied_digest=True):
         raise ValueError("Select a template or resource to publish")
     kind=obj["kind"]
     name=text_name(obj["name"])
-    row=con.execute("SELECT id FROM repository_items WHERE kind=? AND name=?",(kind,name)).fetchone()
-    key=row[0] if row else con.execute(
-        "INSERT INTO repository_items(kind,name,resource_uid) VALUES(?,?,?) RETURNING id",
-        (kind,name,str(uuid.uuid4()) if kind=="resource" else None)).fetchone()[0]
-    current=con.execute("SELECT COALESCE(MAX(version),0) FROM repository_versions WHERE item=?",(key,)).fetchone()[0]
+    current, = con.execute("""SELECT COALESCE(MAX(v.version),0) FROM repository_items i JOIN repository_versions v ON v.item=i.id
+                              WHERE i.kind=? AND i.name=?""", (kind, name)).fetchone()
     if type(obj.get("expected"))!=int or obj["expected"]!=current:
         raise ValueError("Repository version changed. Refresh and retry.")
     if kind=="resource":
@@ -496,9 +493,22 @@ def publish(con,obj,*,mime_type=None,verify_supplied_digest=True):
     digest=hashlib.sha256(body).hexdigest()
     if kind=="resource" and verify_supplied_digest and obj.get("digest")!=digest:
         raise ValueError("Resource checksum mismatch")
+    return store(con, kind, name, filename, body, mime_type)
+
+
+def store(con, kind, name, filename, body, mime_type=None):
+    """Keep contents as the newest version of a template or resource."""
+    name = text_name(name)
+    if len(body) > LIMIT or filename in (".", "..") or "/" in filename or "\\" in filename:
+        raise ValueError("This file cannot be stored")
+    row = con.execute("SELECT id FROM repository_items WHERE kind=? AND name=?", (kind, name)).fetchone()
+    key = row[0] if row else con.execute(
+        "INSERT INTO repository_items(kind,name,resource_uid) VALUES(?,?,?) RETURNING id",
+        (kind, name, str(uuid.uuid4()) if kind == "resource" else None)).fetchone()[0]
+    current, = con.execute("SELECT COALESCE(MAX(version),0) FROM repository_versions WHERE item=?", (key,)).fetchone()
     con.execute("""INSERT INTO repository_versions(item,version,filename,digest,body,mime_type,created)
                    VALUES(?,?,?,?,?,?,strftime('%Y-%m-%d %H:%M:%f','now'))""",
-                (key,current+1,filename,digest,body,mime_type))
+                (key, current + 1, filename, hashlib.sha256(body).hexdigest(), body, mime_type))
     return key
 
 
