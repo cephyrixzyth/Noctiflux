@@ -8031,6 +8031,208 @@
    }
   },
   {
+   "id": "pdf.merge",
+   "label": "Merge Into PDF",
+   "group": "PDF",
+   "icon": "fas fa-object-group",
+   "type": "process",
+   "inputs": 1,
+   "outputs": 2,
+   "outcomes": [
+    "Merged",
+    "Nothing to merge"
+   ],
+   "settings": [
+    {
+     "name": "first",
+     "kind": "text",
+     "input": 9,
+     "help": "A PDF file or picture to put before the pages, such as a cover.",
+     "extensions": []
+    },
+    {
+     "name": "last",
+     "kind": "text",
+     "input": 9,
+     "help": "A PDF file or picture to put after them.",
+     "extensions": []
+    },
+    {
+     "name": "bookmarks",
+     "kind": "flag",
+     "input": 2,
+     "help": "Add a bookmark for each file."
+    }
+   ],
+   "tabs": [],
+   "defaults": {
+    "first": "",
+    "last": "",
+    "bookmarks": true
+   }
+  },
+  {
+   "id": "pdf.split",
+   "label": "Split PDF",
+   "group": "PDF",
+   "icon": "fas fa-cut",
+   "type": "process",
+   "inputs": 1,
+   "outputs": 2,
+   "outcomes": [
+    "Split",
+    "Nothing to split"
+   ],
+   "settings": [
+    {
+     "name": "by",
+     "kind": "text",
+     "input": 3,
+     "help": "Where a new file begins.",
+     "options": [
+      {
+       "label": "Every few pages",
+       "value": "pages"
+      },
+      {
+       "label": "At chosen pages",
+       "value": "ranges"
+      },
+      {
+       "label": "At bookmarks",
+       "value": "bookmarks"
+      },
+      {
+       "label": "At blank pages, which are left out",
+       "value": "blank"
+      }
+     ]
+    },
+    {
+     "name": "pages",
+     "kind": "integer",
+     "input": 6,
+     "help": "Pages in each file.",
+     "checks": [
+      {
+       "type": "range",
+       "min": 1,
+       "max": 10000
+      }
+     ],
+     "show_when": [
+      {
+       "setting": "by",
+       "value": "pages"
+      }
+     ]
+    },
+    {
+     "name": "ranges",
+     "kind": "text",
+     "input": 1,
+     "help": "One file for each part, as in 1-3, 5, 8-",
+     "show_when": [
+      {
+       "setting": "by",
+       "value": "ranges"
+      }
+     ]
+    },
+    {
+     "name": "replace_existing",
+     "kind": "flag",
+     "input": 2,
+     "help": "Replace files that are already there."
+    },
+    {
+     "name": "destination_path",
+     "kind": "text",
+     "input": 10,
+     "help": "Folder to write to. Leave empty to save beside the original file."
+    }
+   ],
+   "tabs": [],
+   "defaults": {
+    "by": "pages",
+    "pages": 1,
+    "ranges": "",
+    "replace_existing": false,
+    "destination_path": null
+   }
+  },
+  {
+   "id": "pdf.compress",
+   "label": "Compress PDF",
+   "group": "PDF",
+   "icon": "fas fa-compress-alt",
+   "type": "process",
+   "inputs": 1,
+   "outputs": 2,
+   "outcomes": [
+    "Smaller",
+    "Left as it is"
+   ],
+   "settings": [
+    {
+     "name": "dpi",
+     "kind": "integer",
+     "input": 6,
+     "help": "Pictures get this many dots per inch at the size they are shown. 150 is good on screens, 300 for print.",
+     "checks": [
+      {
+       "type": "range",
+       "min": 50,
+       "max": 600
+      }
+     ]
+    },
+    {
+     "name": "quality",
+     "kind": "integer",
+     "input": 6,
+     "help": "JPEG quality of the pictures.",
+     "checks": [
+      {
+       "type": "range",
+       "min": 10,
+       "max": 95
+      }
+     ]
+    }
+   ],
+   "tabs": [],
+   "defaults": {
+    "dpi": 150,
+    "quality": 75
+   }
+  },
+  {
+   "id": "document.to_pdf",
+   "label": "Convert Document to PDF",
+   "group": "PDF",
+   "icon": "fas fa-file-word",
+   "type": "process",
+   "inputs": 1,
+   "outputs": 2,
+   "outcomes": [
+    "Converted",
+    "Not a document"
+   ],
+   "settings": [
+    {
+     "name": "archive",
+     "kind": "flag",
+     "input": 2,
+     "help": "Make a PDF/A file for keeping records."
+    }
+   ],
+   "tabs": [],
+   "defaults": {
+    "archive": false
+   }
+  },
+  {
    "id": "pdf.to_text",
    "label": "PDF to Text",
    "group": "PDF",
@@ -19564,6 +19766,10 @@
   "pdf.contains_text": "PDF Contains Text",
   "pdf.matches_text": "PDF Text Pattern",
   "pdf.make_searchable": "Make PDF Searchable",
+  "pdf.merge": "Merge Into PDF",
+  "pdf.split": "Split PDF",
+  "pdf.compress": "Compress PDF",
+  "document.to_pdf": "Convert Document to PDF",
   "pdf.to_text": "PDF to Text",
   "plex.analyze": "Plex: Analyze",
   "plex.refresh": "Plex: Rescan",

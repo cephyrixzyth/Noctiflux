@@ -208,6 +208,13 @@ The **Make PDF Searchable** element reads scanned pages and puts the words invis
 
 The image has everything this needs. A native worker needs Tesseract with its `pdf.ttf` file, Poppler, and `python3 -m pip install -r requirements-pdf.txt`.
 
+### Merge, split, compress and convert documents
+
+- **Merge Into PDF** puts PDF files and pictures together, sorted by name so that 2 comes before 10. Give it a folder (a library that takes folders as input) or a ZIP archive. For a single file, it adds a page before or after it, such as a cover or your terms. Fields of forms can no longer be filled in afterwards.
+- **Split PDF** saves parts such as `Scan 01.pdf` beside the original: every few pages, chosen pages such as `1-3, 5, 8-`, at bookmarks, or at blank pages between scanned documents.
+- **Compress PDF** stores photos and scans at the resolution you choose. Text, drawings and black-and-white scans stay as they are. Files with a digital signature are left alone.
+- **Convert Document to PDF** opens Word, Excel, PowerPoint, OpenDocument and similar files. It uses a [Gotenberg](https://gotenberg.dev) service, whose address you enter under **Integrations → Gotenberg**, or LibreOffice when it is installed on the worker. The image has neither, because LibreOffice would add more than 1 GB. The result can look different when the document uses fonts that the service does not have.
+
 ### Photos
 
 - **Remove Photo Details** takes the location out of a photo before you share it, or also names and serial numbers, or everything. The picture, its rotation and its colors stay the same. Afterwards the file is checked again, and the element fails if something could not be removed. The short video inside a motion photo is not checked.
