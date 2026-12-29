@@ -30,4 +30,5 @@ def card(title, body):
     """A small page around ready-made markup; the title is plain text."""
     return f"""<!doctype html><html lang="en"><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1"><title>{escape(title)} · Noctiflux</title>
+<link rel="icon" type="image/png" href="/icons/icon-32.png"><link rel="apple-touch-icon" href="/icons/apple-180.png"><link rel="manifest" href="/noctiflux.webmanifest"><meta name="theme-color" content="#0B111C">
 <style>{CARD}</style><main><div class="brand">{MARK}<span>Noctiflux</span></div><h1>{escape(title)}</h1>{body}</main></html>"""

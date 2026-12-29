@@ -244,7 +244,7 @@ def ffmpeg_picture(path, *output, start=None, limit=8_000_000):
     return result.stdout[:limit]
 
 
-def opened(path):
+def opened(path, most=320):
     """A picture as Pillow sees it. For RAW photos it is the picture that the camera put inside."""
     from PIL import Image, ImageOps
 
@@ -254,7 +254,7 @@ def opened(path):
 
         source = io.BytesIO(camera_picture(path))
     with Image.open(source) as picture:
-        picture.draft("RGB", (320, 320))
+        picture.draft("RGB", (most, most))
         return ImageOps.exif_transpose(picture).convert("RGB")
 
 
@@ -276,18 +276,18 @@ def looks(path, kind, facts):
     return result
 
 
-def small_picture(path, kind, facts):
-    """A JPEG of at most 320 points for the page."""
+def small_picture(path, kind, facts, most=320):
+    """A JPEG of at most so many points on its longer side. It carries nothing else of the original."""
     if kind == "image":
         try:
-            picture = opened(path)
-            picture.thumbnail((320, 320))
+            picture = opened(path, most)
+            picture.thumbnail((most, most))
             made = io.BytesIO()
             picture.save(made, "JPEG", quality=80)
             return made.getvalue()
         except (ImportError, OSError, ValueError, SyntaxError, *decompression()):
             pass
-    return ffmpeg_picture(path, "-vf", "scale=320:320:force_original_aspect_ratio=decrease", "-c:v", "mjpeg", "-q:v", "5", "-f", "image2pipe", start=(facts.get("seconds") or 0) * .15 or None)
+    return ffmpeg_picture(path, "-vf", f"scale='min({most},iw)':'min({most},ih)':force_original_aspect_ratio=decrease", "-c:v", "mjpeg", "-q:v", "5", "-f", "image2pipe", start=(facts.get("seconds") or 0) * .15 or None)
 
 
 def pairs(entries):

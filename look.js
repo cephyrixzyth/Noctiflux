@@ -61,8 +61,13 @@ window.lookPage = (() => {
         accent.oninput = () => { shell.changeLook({accent: accent.value}); refresh() }
         const accentRow = node('fieldset', {}, node('legend', {textContent: 'Accent color'}), node('div', {className: 'look-accent'}, accent, themeColor), warning)
         accent.setAttribute('aria-label', 'Accent color')
+        const language = node('select', {}, node('option', {value: '', textContent: 'English'})), spoken = window.consoleLanguage
+        const languageRow = node('fieldset', {}, node('legend', {textContent: 'Language'}), language, node('small', {textContent: 'What has no translation yet stays in English. More languages can be added as files.'}))
+        language.setAttribute('aria-label', 'Language')
+        language.onchange = () => spoken.choose(language.value)
+        void spoken.list().then(known => { language.append(...known.map(({code, name}) => { const option = node('option', {value: code, textContent: name}); option.lang = code; return option })); language.value = spoken.wanted() })
         const box = panelBoards.dialog('Look and density', node('p', {className: 'look-intro', textContent: 'Changes show at once and follow your account to other devices.'}),
-            node('fieldset', {}, node('legend', {textContent: 'Theme'}), themes), accentRow, settings,
+            node('fieldset', {}, node('legend', {textContent: 'Theme'}), themes), accentRow, languageRow, settings,
             node('footer', {}, node('button', {type: 'button', textContent: 'Reset everything', onclick: () => {
                 const before = shell.look()
                 shell.changeLook({theme: 'blueprint', accent: '', ...Object.fromEntries(Object.entries(shell.choices).map(([name, values]) => [name, values[0]]))})

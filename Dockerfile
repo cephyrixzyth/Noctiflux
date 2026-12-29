@@ -113,13 +113,15 @@ RUN ln -s /usr/share/dotnet/dotnet /usr/local/bin/dotnet \
     && dotnet --list-runtimes
 
 WORKDIR /app
-COPY requirements-oidc.txt requirements-docker-mods.txt requirements-draftboard.txt requirements-library-events.txt requirements-pdf.txt requirements-photos.txt requirements-sign-in.txt requirements-storage.txt requirements-voice.txt requirements-workshop-postgres.txt requirements-archive-compat.txt ./
+COPY requirements-oidc.txt requirements-docker-mods.txt requirements-draftboard.txt requirements-library-events.txt requirements-pdf.txt requirements-photos.txt requirements-sign-in.txt requirements-storage.txt requirements-voice.txt requirements-workshop-postgres.txt requirements-archive-compat.txt requirements-ldap.txt ./
 RUN pip install --no-cache-dir -r requirements-oidc.txt -r requirements-docker-mods.txt -r requirements-draftboard.txt \
-    -r requirements-library-events.txt -r requirements-pdf.txt -r requirements-photos.txt -r requirements-sign-in.txt -r requirements-storage.txt -r requirements-voice.txt -r requirements-workshop-postgres.txt -r requirements-archive-compat.txt ffsubsync==0.5.1 \
+    -r requirements-library-events.txt -r requirements-pdf.txt -r requirements-photos.txt -r requirements-sign-in.txt -r requirements-storage.txt -r requirements-voice.txt -r requirements-workshop-postgres.txt -r requirements-archive-compat.txt -r requirements-ldap.txt ffsubsync==0.5.1 \
     && mkdir -p /app/common
 
 COPY *.py *.html *.css *.js *.mjs *.json ./
 COPY fonts ./fonts
+COPY icons ./icons
+COPY languages ./languages
 COPY webhook_vendor ./webhook_vendor
 COPY task_parser/published ./task_parser/published
 COPY subtitle_language_data ./subtitle_language_data

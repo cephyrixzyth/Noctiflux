@@ -100,10 +100,14 @@ const consoleShell = (() => {
         for (const [name, values] of Object.entries(choices)) if (now[name] === values[0]) delete now[name]
         if (now.theme === 'blueprint') delete now.theme
         if (!now.accent) delete now.accent
+        const {language} = prefs.get('look')
+        if (language) now.language = language
         prefs.set('look', now)
         applyLook()
     }
     applyLook()
+    // Lets a browser install the page as an app. Browsers offer that only over HTTPS and on this computer itself.
+    if ('serviceWorker' in navigator) addEventListener('load', () => navigator.serviceWorker.register('/service-worker.js').catch(() => {}))
     prefs.listen('look', applyLook)
 
     // One panel of a page, opened in a window of its own: the same page with everything else left out.

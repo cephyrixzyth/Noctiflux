@@ -92,6 +92,36 @@
             built.status.textContent = many(answer.queued, 'file') + ' added to the queue.'
         }, field('Blueprint', flow), node('small', '', 'The files are taken as they are found now. A blueprint can change or replace files, so try it with a few first.'))
     }
+    function share() {
+        const name = node('input'), password = node('input'), days = select([['7', 'A week'], ['30', 'A month'], ['365', 'A year'], ['', 'Until I remove it']], '30'), originals = checkbox('Also give the original files, and play films and music')
+        Object.assign(name, {required: true, maxLength: 120})
+        Object.assign(password, {type: 'password', minLength: 6, maxLength: 200, autocomplete: 'new-password'})
+        window.pageKit.edit('Share ' + many(shown.count, 'file'), async () => {
+            const answer = await askLinks({action: 'create', name: name.value, password: password.value, days: days.value ? Number(days.value) : null, originals: originals.input.checked, search: shown.search})
+            drawLinks(answer)
+            await copy(answer.path)
+        }, field('Name that visitors see', name), field('Password (optional)', password), field('The link works for', days), originals.label,
+            node('small', '', 'Anybody with the link sees what this search finds, also files that come later. Without the originals they see pictures in a reduced size, without the place where they were taken. Your visitors have to be able to reach this server.'))
+    }
+    async function askLinks(body) {
+        const response = await fetch('/shared-links', body ? {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(body)} : {cache: 'no-store'})
+        if (!response.ok) throw await refusal(response, 'Could not read the shared links')
+        return response.json()
+    }
+    async function copy(path) {
+        try { await navigator.clipboard.writeText(location.origin + path); built.status.textContent = 'The link was copied.' }
+        catch { built.status.textContent = 'The link is ' + location.origin + path }
+    }
+    function drawLinks(answer) {
+        built.links.section.hidden = !answer.links.length
+        built.links.list.replaceChildren(...answer.links.map(link => {
+            const open = node('a', '', link.name), remove = button('Remove', () => { if (confirm('Remove the link ' + link.name + '? The files stay.')) void run(remove, async () => drawLinks(await askLinks({action: 'remove', token: link.token}))) })
+            Object.assign(open, {href: link.path, target: '_blank', rel: 'noopener'})
+            const past = link.ends && link.ends * 1000 < Date.now()
+            return node('div', 'item', node('strong', '', open), node('small', '', [past ? 'ended ' + when(link.ends) : link.ends ? 'until ' + when(link.ends) : 'no end', link.password ? 'with a password' : 'no password', link.originals ? 'with the originals' : 'reduced pictures only'].join(' · ')),
+                node('div', 'explore-actions', button('Copy the link', () => copy(link.path)), remove))
+        }))
+    }
     function keep() {
         const name = node('input')
         Object.assign(name, {required: true, maxLength: 80})
@@ -170,7 +200,7 @@
         const text = node('input'), where = select(libraries()), order = select(Object.entries(orders)), conditions = node('div'), results = node('div', 'explore-results'), go = node('button', 'hot', 'Search')
         Object.assign(text, {type: 'search', maxLength: 500, placeholder: 'Words from a name or a text'})
         const list = button('Download as playlist', () => { location.href = '/explore/playlist?search=' + encodeURIComponent(JSON.stringify(shown.search)) })
-        const after = node('div', 'explore-actions', button('Process these files', send), list)
+        const after = node('div', 'explore-actions', button('Process these files', send), button('Share these files', share), list)
         after.hidden = true
         const form = node('form', 'explore-search', field('Search for', text), field('In', where), field('Sort', order), conditions,
             node('div', 'explore-actions', button('Add a condition', () => conditions.append(condition())), button('Save this search', () => { if (form.reportValidity()) keep() }), go))
@@ -179,6 +209,9 @@
         const saved = node('div', 'explore-saved')
         finding.list.before(saved, form)
         finding.list.append(after, results)
+
+        const links = part('Shared links', 'What people without an account can see.')
+        links.section.hidden = true
 
         const of = select(libraries()), numbers = node('div', 'explore-numbers')
         of.setAttribute('aria-label', 'Library')
@@ -207,8 +240,8 @@
         }
         const settings = part('Index', 'Noctiflux goes through these libraries four times a day, at the lowest priority, and never changes a file.', now)
         settings.list.before(options)
-        document.getElementById('explore').append(status, error, finding.section, there.section, similar.section, settings.section)
-        return {status, error, text, where, order, conditions, results, after, saved, of, numbers, alike: similar, remove, chosen, words: words.input, looks: looks.input, options, settings, now}
+        document.getElementById('explore').append(status, error, finding.section, links.section, there.section, similar.section, settings.section)
+        return {status, error, text, where, order, conditions, results, after, saved, links, of, numbers, alike: similar, remove, chosen, words: words.input, looks: looks.input, options, settings, now}
     }
 
     function draw() {
@@ -244,8 +277,10 @@
         try {
             state = await ask()
             readAt = Date.now()
+            const first = !built
             built ??= build()
             draw()
+            if (first) drawLinks(await askLinks())
             // The two lists below cost more, so they are read again only when a round has ended.
             const key = JSON.stringify([state.finished, state.settings, Boolean(state.waiting)])
             if (drawn !== key) {

@@ -8,6 +8,16 @@ The first time an account opens the console, a walkthrough offers to show every 
 
 **Search** (Ctrl+K) finds any page, setting or action by name. **Theme** changes the colors of the console and the Blueprint editor. The console's colors are roles in `theme.css`; pages use the roles and never a color of their own. The bundled IBM Plex fonts are under the SIL Open Font License (`fonts/LICENSE`).
 
+### Language
+
+The console is in English and can be shown in German, Spanish or French: choose it under **Look and density**. What has no translation yet stays in English, and so do the sign-in page and the messages of the server.
+
+To add a language or change words, put a file such as `languages/nl.json` in the data folder: `{"name": "Nederlands", "texts": {"Queue": "Wachtrij", "{} selected": "{} geselecteerd"}}`. The keys are the English texts, and `{}` stands for a part that changes. A file for a language that comes with Noctiflux adds to it.
+
+### Install it as an app
+
+Chrome, Edge and other browsers can install the console as an app from their address bar or menu; on an iPhone or iPad use **Add to Home Screen**. Browsers offer this only when the console is opened over HTTPS, or on the computer that runs it. The app always needs the server: nothing is kept on the device.
+
 ### Panels, layouts and the look
 
 The Dashboard, the Queue and the side panels of the Blueprint editor can be arranged:
@@ -255,6 +265,12 @@ The **Explore** page (administrators) works with an index. Choose the libraries 
 
 The index is the file `explore.db` in the data directory. It holds the texts that were read. It is in no backup, and is built again when you delete it while the server is stopped.
 
+### Share files with a link
+
+**Share these files** below a search on the Explore page makes a link for people without an account. It shows what the search finds at the moment, so files that are added later appear too. Give it a password and a last day if you like. Visitors see pictures in a reduced size and without the details that the camera saved, such as the place. When you also give the original files, they can play films and music and download everything the search finds.
+
+Your visitors have to be able to reach the server, and the rules under **Network access** apply to them as well. Remove a link under **Shared links** and it stops at once.
+
 ### Find duplicates
 
 The **Duplicates** page (administrators) searches the libraries you choose when you press **Look for duplicates**. It lists two kinds:
@@ -358,6 +374,50 @@ The **Storage** page (administrators) holds the connections. Each one is tried b
 **Send files**: the **Upload to Storage** element takes the name of a connection and a path. Without **Replace existing**, a file that is already there is left alone and the second outcome is taken.
 
 **Fetch files**: add a folder under **Fetched folders** and choose a folder on this server for its files, for example one that a library watches. Files on SFTP and WebDAV are fetched once they have not changed for a minute. Hidden files, links and names that end in `.part`, `.partial`, `.tmp`, `.crdownload` or `.!qB` are passed over. A file on this server is never replaced: when one with the same name is still there, the new one is not fetched and the page says so. With **Delete each file from the storage**, a file is removed there only after it was downloaded completely. The Dashboard says when a folder cannot be read.
+
+## AI assistants (MCP)
+
+Assistants that speak the Model Context Protocol can use Noctiflux at `https://your-server/mcp` (Streamable HTTP). Turn on the API under **API settings** and choose **AI assistants** there. It shows two tokens: one may only look, the other may also queue files, scan, retry, cancel and pause. Send it as `Authorization: Bearer TOKEN`. No tool deletes files or changes settings, but a blueprint can change or replace the files it is given. Both tokens change when you rotate the API token.
+
+An assistant can read names, search results, texts from documents that the Explore page has indexed, and logs. The company behind the assistant then receives them, too.
+
+## Command line
+
+**Download the command line program** under **API settings** gives `noctiflux_cli.py`, one file that needs only Python 3.9 or newer. In the container it is `/app/noctiflux_cli.py`.
+
+```
+python3 noctiflux_cli.py setup http://nas:8787
+python3 noctiflux_cli.py add /media/film.mkv --blueprint "Video to HEVC"
+python3 noctiflux_cli.py files --status failed --json
+python3 noctiflux_cli.py wait FILE_ID && echo finished
+```
+
+`setup` asks for the API token and saves it in a file that only you can read. Scripts can set `NOCTIFLUX_URL` and `NOCTIFLUX_API_TOKEN` instead. `--help` lists all commands.
+
+## Settings from a file
+
+Set `NOCTIFLUX_SETTINGS_FILE` to the path of a YAML file to set up a server without the console, or to keep its settings in a repository:
+
+```yaml
+variables:
+  quality: "22"
+integrations:
+  Radarr:
+    server_url: http://radarr:7878
+    api_key: ${RADARR_KEY}
+    mapping: {/movies: /media/films}
+blueprints:
+  - file: blueprints/shrink.json
+libraries:
+  - name: Films
+    path: /media/films
+    blueprint: Shrink films
+    extensions: [mkv, mp4]
+```
+
+`${NAME}` is an environment variable and `${file:/run/secrets/name}` is what a file holds; both work everywhere but in blueprints. A blueprint is an exported file or its content, and a library has the fields of `POST /api/libraries` with the name of its blueprint. The file is applied when the server starts, and by **Apply the file now** under **Settings file**. An entry is applied when it is new or has changed in the file, so what you change in the console stays until then. Nothing is removed when an entry leaves the file.
+
+**Download the settings of now** gives such a file. It has the values of variables in it, but for each password of an integration only the name of an environment variable. Accounts, storage places, simple linear blueprints and the other settings pages are not in it.
 
 ## Signed API
 
@@ -803,6 +863,15 @@ To enable password recovery, configure **Email settings** and assign a local acc
 Saved plugin values and media access tokens use authenticated encryption. For a standalone installation with saved plugin or media credentials, install `requirements-plugin-settings.txt` before startup. The first startup on the new version encrypts existing settings and removes their plaintext from the current SQLite file and write-ahead log. The server stores the key in the owner-only `queue.sqlite.plugin-key` file beside its database. Noctiflux backups with encrypted settings contain both the database and the key.
 
 To install trusted custom operations, point NOCTIFLUX_PLUGIN_DIR at an operator-controlled directory before startup. A JSON manifest supplies a name, command argument list, and optional output suffix. For example, on macOS, a manifest with `{"name":"Copy bytes","command":["/bin/cp","{input}","{output}"]}` adds a copy operation. Commands run as the processing worker's OS account. Install matching commands on any node that will use them.
+
+### Sign in with an LDAP directory
+
+Under **Sign-in settings**, **LDAP directory** lets people sign in with their name and password from OpenLDAP, Active Directory, lldap and similar servers. Enter the address, an account that may search, where the people are, and the group for each role. **Try it** checks all of it, also with a name and password if you enter them.
+
+- Use `ldaps://`, or `ldap://` with STARTTLS; otherwise passwords cross your network readable.
+- People get an account here at their first sign-in. Their role follows their groups at each sign-in and once in a while in between, and who leaves the directory or its groups is signed out.
+- A local account with the same name keeps its own password and is never handed to the directory. Keep one local administrator, so that you can sign in when the directory is away.
+- Two-step sign-in works for these accounts too. Their password is changed in the directory, not here.
 
 ### Desk security
 
