@@ -1,5 +1,6 @@
 """Asking for films and series, answering, and handing over to Radarr and Sonarr."""
 from contextlib import closing
+from decimal import Decimal
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import json
 from pathlib import Path
@@ -7,7 +8,7 @@ import shutil
 import tempfile
 from threading import Thread
 import unittest
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 from urllib.parse import parse_qs, urlsplit
 
 import app
@@ -300,6 +301,11 @@ class Requests(RequestCase):
         self.act(ADMIN, "remove", id=next(entry["id"] for entry in self.listed() if entry["title"] == "The Matrix"))
         with self.assertRaisesRegex(ValueError, "already in the library"):
             self.film()
+
+    def test_limits_are_whole_numbers_on_postgresql(self):
+        con = Mock()
+        con.execute.return_value.fetchone.return_value = (Decimal(3),)
+        self.assertIs(type(requests.used(con, "anna", "film", 7, 0)), int)
 
     def test_limits_and_trust(self):
         self.tmdb()
