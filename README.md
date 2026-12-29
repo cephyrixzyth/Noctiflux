@@ -152,6 +152,15 @@ The **Download Subtitles** element looks on OpenSubtitles.com and saves one `.sr
 
 It first asks for subtitles made for exactly this file, then searches by title, year or episode unless you turn that off. Machine translations are left out. A language that already has its file is not asked for again. Run it before a step that replaces the original, because the service recognizes the released file and not your re-encoded one.
 
+### Find duplicates
+
+The **Duplicates** page (administrators) searches the libraries you choose when you press **Look for duplicates**. It lists two kinds:
+
+- **Copies**: files with exactly the same content, whatever their names are.
+- **Versions**: different files of the same film or episode, going by names such as `Film (2019)` or `Show S01E02`. Extras, extended cuts and numbered parts are kept apart.
+
+Nothing is removed until you pick it, and at least one file of each group always stays. A removed file goes to the recycle bin when its library has one, otherwise it is deleted for good. Files that share their space on the disk through hard links count as one.
+
 ### Follow podcasts, channels and playlists
 
 The **Feeds** page (administrators) downloads new items by itself to a folder on this server, for example one that a library watches.
