@@ -217,7 +217,7 @@ class LibraryTests(unittest.TestCase):
                 folder.mkdir()
                 (folder / "one.mkv").write_bytes(b"one")
                 document = blueprint.decode({"format": blueprint.FORMAT, "name": kind, "kind": "process", "enabled": True, "steps": [
-                    {"id": "in", "element": "file.input", "settings": {}, "routes": {"Done": "it"}}, {"id": "it", "element": kind, "settings": {"save_as": "file"} if kind in tools.TYPES else {}}]})
+                    {"id": "in", "element": "file.input", "settings": {}, "routes": {"Done": "it"}}, {"id": "it", "element": kind, "settings": {"save_as": "file"} if kind in tools.TYPES else {"question": "Is it?"} if kind == "ai.decide" else {}}]})
                 with db:
                     flow, = db.execute("SELECT id FROM flows").fetchone()
                     db.execute("UPDATE flows SET steps=? WHERE id=?", (json.dumps(interchange.from_native(document)["steps"]), flow))
