@@ -17,7 +17,9 @@ function actionButton(title, run) {
             message.className = 'dialog-error'
             message.setAttribute('role','alert')
             message.textContent = error.message
-            dialog.append(message)
+            const end = dialog.querySelector(':scope > footer')
+            if (end) end.before(message)
+            else dialog.append(message)
         }
     }
     return button
@@ -227,7 +229,7 @@ const manualQueue = (() => {
         mode.value = ['list', 'bulk', 'upload'].includes(saved.mode) ? saved.mode : 'list'
         const showAgents = agents.length > 1
         field('manualAgentLabel').hidden = !showAgents
-        agentPicker.replaceChildren(new Option('Any agent', ''),
+        agentPicker.replaceChildren(new Option('All agents', ''),
             ...(showAgents ? agents.map(agent => new Option(agent.name, agent.uid)) : []))
         agentPicker.value = showAgents && agents.some(agent => agent.uid === saved.agent) ? saved.agent : ''
         paths = []
@@ -384,6 +386,7 @@ function showJobViewer(job, selected) {
     const status = make('p','')
     status.setAttribute('role','status')
     const download = make('a','Download log')
+    download.className = 'button'
     const buttons = new Map()
     const active = ['Queued','Running','Stopping']
     let controller, timer
@@ -447,10 +450,7 @@ function showJobViewer(job, selected) {
         add('runner','Processing log')
         add('server','Server log')
     }
-    const actions = make('div','')
-    actions.className = 'row'
-    actions.append(download,actionButton('Close',()=>dialog.close()))
-    dialog.append(make('h2',name),tabs,status,output,actions)
+    dialog.append(make('h2',name),tabs,status,output,consoleShell.foot(actionButton('Close',()=>dialog.close()),null,download))
     dialog.onclose = () => {
         controller?.abort()
         clearTimeout(timer)
@@ -475,7 +475,7 @@ function showText(title, value) {
     const pre = make('pre', value)
     if (value instanceof Node) pre.replaceChildren(value)
     pre.style.whiteSpace = 'pre-wrap'
-    modal.append(make('h2', title), pre, actionButton('Close', () => modal.close()))
+    modal.append(make('h2', title), pre, consoleShell.foot(actionButton('Close', () => modal.close())))
     document.body.append(modal)
     modal.onclose = () => modal.remove()
     modal.showModal()
@@ -607,7 +607,7 @@ function createFromTemplate(flow){
         }catch(error){message.textContent=error.message}
         finally{save.disabled=false}
     })
-    dialog.append(make('h2','Create from template'),label,formFields,message,actionButton('Cancel',()=>dialog.close()),save)
+    dialog.append(make('h2','Create from template'),label,formFields,message,consoleShell.foot(actionButton('Cancel',()=>dialog.close()),save))
     document.body.append(dialog)
     dialog.onclose=()=>dialog.remove()
     dialog.showModal()
@@ -644,13 +644,13 @@ async function editFormula(formula){
     dialog.append(make('h2',formula?'Edit formula':'New formula'))
     const readFields=editFormulaFields(dialog,doc,!formula)
     const error=make('p','')
-    dialog.append(error,actionButton('Cancel',()=>dialog.close()),actionButton('Save',async()=>{
+    dialog.append(error,consoleShell.foot(actionButton('Cancel',()=>dialog.close()),actionButton('Save',async()=>{
         try{
             const document=readFields()
             await post('/formulas',formula?{action:'save',uid:formula.uid,version:formula.version,document}:{action:'import',document})
             dialog.close()
         }catch(e){error.textContent=e.message}
-    }))
+    })))
     document.body.append(dialog);dialog.onclose=()=>dialog.remove();dialog.showModal()
 }
 function renderFormulas(host,formulas,canEdit){
@@ -660,22 +660,22 @@ function renderFormulas(host,formulas,canEdit){
             try{await post('/formulas',{action:'import',document:JSON.parse(await file.files[0].text())})}
             catch(e){el('error').textContent=e.message}finally{file.value=''}
         }
-        host.append(actionButton('New formula',()=>editFormula(null)),actionButton('Import formula',()=>file.click()),file)
+        host.append(consoleShell.head('Formulas',actionButton('Import formula',()=>file.click()),actionButton('New formula',()=>editFormula(null))),file)
     }
     for(const formula of formulas){
         const row=item(formula.name,[formula.media,formula.description].filter(Boolean).join(' · '))
+        if(canEdit)row.append(actionButton('Edit',()=>editFormula(formula)))
         row.append(actionButton('View',async()=>showText(formula.name,JSON.stringify(await readFormula(formula),null,2))),
             actionButton('Export',async()=>{
                 const a=document.createElement('a')
                 a.href=URL.createObjectURL(new Blob([JSON.stringify(await readFormula(formula),null,2)],{type:'application/json'}))
                 a.download=formula.name+'.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)
             }))
-        if(canEdit)row.append(actionButton('Edit',()=>editFormula(formula)),
-            actionButton('Duplicate',()=>post('/formulas',{action:'duplicate',uid:formula.uid,version:formula.version})),
+        if(canEdit)row.append(actionButton('Duplicate',()=>post('/formulas',{action:'duplicate',uid:formula.uid,version:formula.version})),
             actionButton('Delete',()=>{
                 if(window.confirm('Delete “'+formula.name+'”?'))return post('/formulas',{action:'delete',uid:formula.uid,version:formula.version})
             }))
-        host.append(row)
+        host.append(consoleShell.line(row))
     }
 }
 const selectedFlowExports = new Set()
@@ -692,7 +692,7 @@ function renderFlowLibrary(flows,deleted,canEdit,formulas,canPublish){
         counts.set(group,(counts.get(group)||0)+1)
     }
     groups.replaceChildren(new Option('All blueprints ('+flows.length+')',''),
-        new Option('In Use ('+flows.filter(f=>f.in_use).length+')','used'),
+        new Option('In use ('+flows.filter(f=>f.in_use).length+')','used'),
         new Option('Formulas ('+formulas.length+')','formulas'),
         ...Array.from(counts,([group,count])=>new Option(group+' ('+count+')',group)))
     groups.value=['used','formulas'].includes(activeGroup)||counts.has(activeGroup)?activeGroup:''
@@ -777,8 +777,8 @@ function renderFlowLibrary(flows,deleted,canEdit,formulas,canPublish){
             archive.append(make('summary','Deleted blueprints'))
             for(const flow of deleted){
                 const row=item(flow.name,flow.deleted+' UTC')
-                row.append(actionButton('Recover blueprint',()=>post('/flows',{action:'recover',id:flow.id})))
-                archive.append(row)
+                row.append(actionButton('Recover',()=>post('/flows',{action:'recover',id:flow.id})))
+                archive.append(consoleShell.line(row))
             }
             library.append(archive)
         }
@@ -792,11 +792,10 @@ function flowItem(flow,canEdit,canPublish) {
     const detail = flow.compatibilityError ? 'Module unavailable'
         : flow.steps.nativeDraft ? 'Draft · '+count(flow.steps.blueprint.steps.length,'step')
         : Array.isArray(flow.steps) ? flow.steps.join(' → ') : count((flow.steps.blueprint?.steps || flow.steps.nodes).length,'connected step')
-    const row = item(flow.name, [detail,...flowTags(flow),...(flow.in_use?['In Use']:[])].join(" · "))
+    const row = item(flow.name, [detail,...flowTags(flow),...(flow.in_use?['In use']:[])].join(" · "))
     row.id='saved-flow-'+flow.id
     row.tabIndex=-1
-    row.append(window.auditObjectButton("Flow",flow.id))
-    const duplicate=async asFileDropFlow=>{
+        const duplicate=async asFileDropFlow=>{
         const response=await post('/flows',{action:'duplicate',id:flow.id,asFileDropFlow})
         const result=await response.json()
         const created=deskAccess.flows.find(saved=>saved.id===result.id)
@@ -815,7 +814,7 @@ function flowItem(flow,canEdit,canPublish) {
         row.append(actionButton('Duplicate as drop form',()=>duplicate(true)))
     if(canEdit && doc && doc.kind!=="drop" && !doc.read_only){
         const enabled = doc.enabled!==false
-        row.append(actionButton(enabled?'Disable blueprint':'Enable blueprint',
+        row.append(actionButton(enabled?'Disable':'Enable',
             ()=>post('/flows',{action:'flow-state',uid:doc.id,enabled:!enabled})))
     }
     if(flow.steps.nativeDraft) row.append(actionButton('Compatibility details',()=>showText(flow.name,flow.steps.diagnostics.join('\n'))))
@@ -830,7 +829,7 @@ function flowItem(flow,canEdit,canPublish) {
     }))
     if (canExportBlueprint(flow))
         row.append(actionButton('Export blueprint',()=>window.exportDefinition(flow)))
-    row.append(actionButton('Edit definition', () => {
+    row.append(actionButton(flow.steps.blueprint ? 'Edit as text' : 'Edit', () => {
         if (!Array.isArray(flow.steps) && !flow.steps.blueprint) return window.editGraph(flow)
         const modal = document.createElement('dialog')
         const name = document.createElement('input')
@@ -841,14 +840,15 @@ function flowItem(flow,canEdit,canPublish) {
         area.value = JSON.stringify(flow.steps.blueprint || flow.steps, null, 2)
         if(flow.steps.blueprint) name.readOnly=true
         const message = make('p', '')
-        modal.append(make('h2','Edit blueprint'), make('label','Name'), name, make('label',flow.steps.blueprint?'Noctiflux definition (JSON)':'Steps (JSON)'), area, message,
-            actionButton('Cancel', () => modal.close()), actionButton('Save revision', async () => {
+        const field = (title, input) => { const label = make('label', title); label.append(input); return label }
+        modal.append(make('h2','Edit blueprint'), field('Name', name), field(flow.steps.blueprint ? 'Noctiflux definition (JSON)' : 'Steps (JSON)', area), message,
+            consoleShell.foot(actionButton('Cancel', () => modal.close()), actionButton('Save', async () => {
                 try {
                     const definition=JSON.parse(area.value)
                     await post('/flows', flow.steps.blueprint ? {id:flow.id,version:flow.version,blueprint:definition} : {id:flow.id,version:flow.version,name:name.value,steps:definition})
                     modal.close()
                 } catch (e) { message.textContent = e.message }
-            }))
+            })))
         document.body.append(modal)
         modal.onclose = () => modal.remove()
         modal.showModal()
@@ -857,7 +857,7 @@ function flowItem(flow,canEdit,canPublish) {
         const response = await fetch('/revisions/'+flow.id)
         if (!response.ok) throw await refusal(response,'Could not load the revision history.')
         const rows = await response.json()
-        if(!rows.length) return showText(flow.name,'No earlier revisions.')
+        if(!rows.length) return showText('History of '+flow.name,'No earlier revisions.')
         const modal=document.createElement('dialog')
         const message=make('p','')
         message.setAttribute('role','alert')
@@ -874,9 +874,9 @@ function flowItem(flow,canEdit,canPublish) {
                     modal.close()
                     }catch(error){message.textContent=error.message}
                 }))
-            modal.append(entry)
+            modal.append(consoleShell.line(entry))
         }
-        modal.append(actionButton('Close',()=>modal.close()))
+        modal.append(consoleShell.foot(actionButton('Close',()=>modal.close())))
         document.body.append(modal);modal.onclose=()=>modal.remove();modal.showModal()
     }))
     if(canEdit)row.append(actionButton('Delete',()=>{
@@ -886,16 +886,11 @@ function flowItem(flow,canEdit,canPublish) {
         }
     }))
     // The everyday buttons stay in view and the rest folds away.
-    const everyday = [flow.steps.blueprint ? 'Open in editor' : 'Edit definition','Use template','Duplicate','Compatibility details']
+    const everyday = [flow.steps.blueprint ? 'Open in editor' : 'Edit','Use template','Duplicate','Compatibility details']
     const buttons = [...row.querySelectorAll(':scope > button')]
     const shown = everyday.flatMap(title => buttons.filter(button => button.textContent === title))
-    const more = make('details','')
-    more.className = 'item-more'
-    const menu = make('div','')
-    menu.className = 'item-menu'
-    menu.append(...buttons.filter(button => !shown.includes(button)))
-    more.append(make('summary','More'),menu)
-    row.append(...shown,more)
+    const rest = [...buttons.filter(button => !shown.includes(button)),window.auditObjectButton('Flow',flow.id)]
+    row.append(...shown,consoleShell.moreMenu(...rest))
     return consoleShell.line(row)
 }
 function compareRevision(previous,current){
@@ -964,26 +959,26 @@ function jobItem(job) {
         preview.alt = job.display_name || job.name
         row.prepend(preview)
     }
-    if (job.has_output) {
-        const link = make('a','Download output')
-        link.href = '/output/'+job.id
-        row.append(link, ' ')
-    }
     if (files && !job.archived && job.status !== 'Stopping') {
         const active = ['Queued','Running'].includes(job.status)
         row.append(actionButton(active ? 'Cancel' : 'Reprocess', () =>
             post('/job-action',{id:job.id,action:active?'cancel':'retry'})))
-    }
-    if(files && job.status==='Queued'){
-        if(job.hold_until) row.append(actionButton('Release hold',()=>post('/job-action',{id:job.id,action:'unhold'})))
-        row.append(actionButton('Process outside schedule',()=>post('/job-action',{id:job.id,action:'force'})),
-            actionButton('Raise priority',()=>post('/job-action',{id:job.id,action:'priority',priority:100})))
     }
     const logs = consoleArea(deskAccess,'Log')
     if (files) row.append(actionButton('Details',()=>showJobViewer(job,'info')))
     if (logs) {
         row.append(actionButton('Log',()=>showJobViewer(job,'runner')))
         if (job.has_server_log) row.append(actionButton('Server log',()=>showJobViewer(job,'server')))
+    }
+    if(files && job.status==='Queued'){
+        if(job.hold_until) row.append(actionButton('Release hold',()=>post('/job-action',{id:job.id,action:'unhold'})))
+        row.append(actionButton('Process outside schedule',()=>post('/job-action',{id:job.id,action:'force'})),
+            actionButton('Raise priority',()=>post('/job-action',{id:job.id,action:'priority',priority:100})))
+    }
+    if (job.has_output) {
+        const link = make('a','Download result')
+        link.href = '/output/'+job.id
+        row.append(link)
     }
     consoleShell.line(row,[state,job.hold_until ? 'off' : {Complete:'good',Running:'busy',Stopping:'busy',Failed:'bad'}[job.status] || 'off'])
     if (files || logs) row.ondblclick = event => {
@@ -1273,9 +1268,9 @@ const queueViews = (() => {
         if (!state) return data.jobs
         more.hidden = state.rows.length >= state.total
         more.textContent = 'Show more ('+state.rows.length+' of '+state.total+')'
-        updateChoices(library,state.libraries,'Any library','library')
-        updateChoices(agent,state.agents,'Any agent','agent')
-        updateChoices(flow,state.flows,'Any blueprint','flowname')
+        updateChoices(library,state.libraries,'All libraries','library')
+        updateChoices(agent,state.agents,'All agents','agent')
+        updateChoices(flow,state.flows,'All blueprints','flowname')
         for (const button of tabs) {
             const count = state.counts[button.dataset.status] || 0
             const number = button.querySelector('small')
@@ -1336,7 +1331,7 @@ function updateSettings(settings) {
             }catch(error){status.textContent=error.message}
             finally{restore.disabled=false}
         })
-        dialog.append(make('h2','Add starter blueprints'),make('p','Adds the ready-made blueprints that are missing, such as Video to HEVC and Music to MP3.'),label,status,restore,actionButton('Cancel',()=>dialog.close()))
+        dialog.append(make('h2','Add starter blueprints'),make('p','Adds the ready-made blueprints that are missing, such as Video to HEVC and Music to MP3.'),label,status,consoleShell.foot(actionButton('Cancel',()=>dialog.close()),restore))
         document.body.append(dialog)
         dialog.onclose=()=>dialog.remove()
         dialog.showModal()
@@ -1383,8 +1378,8 @@ function identityControls(data) {
             ['archive','Backups',admin,editBackups],
             ['machine','Monitoring',admin,()=>window.editMonitoring()],
             ['mail','Email settings',admin,editEmailSettings],
-            ['libraries','File Server',admin,editFileServer],
-            ['lines','Server and node logs',consoleArea(data,'Log',admin),showServiceLogs],
+            ['libraries','File server',admin,editFileServer],
+            ['lines','Server and agent logs',consoleArea(data,'Log',admin),showServiceLogs],
             ['settings','Logging settings',admin,editLoggingSettings],
         ],
     }
@@ -1425,7 +1420,7 @@ async function showMyDevices() {
                 button.setAttribute('aria-label','Sign out '+device.device+' at '+device.address)
                 row.append(button)
             }
-            return row
+            return consoleShell.line(row)
         }))
         everyoneElse.hidden = devices.every(device=>device.current)
     }
@@ -1438,7 +1433,7 @@ async function showMyDevices() {
             feedback.textContent = error.message
         }
     }
-    dialog.append(make('h2','My devices'),list,feedback,everyoneElse,actionButton('Close',()=>dialog.close()))
+    dialog.append(make('h2','My devices'),list,feedback,consoleShell.foot(actionButton('Close',()=>dialog.close()),null,everyoneElse))
     dialog.onclose = () => dialog.remove()
     try {
         await load()
@@ -1465,7 +1460,7 @@ async function showSignInIdentity() {
         label.append(field)
         dialog.append(label)
     }
-    dialog.append(actionButton('Close',()=>dialog.close()))
+    dialog.append(consoleShell.foot(actionButton('Close',()=>dialog.close())))
     dialog.onclose = () => dialog.remove()
     document.body.append(dialog)
     dialog.showModal()
@@ -1492,8 +1487,9 @@ async function showPluginManager() {
     const render = () => {
         const query = search.value.trim().toLowerCase()
         integrations.replaceChildren(...packages.filter(item => item.name.toLowerCase().includes(query)).map(item => {
-            const row = make('li', item.name)
-            if (item.configurable) row.append(' ', actionButton('Settings',()=>editPluginSettings(item.filename)))
+            const row = make('li', '')
+            row.append(make('span', item.name))
+            if (item.configurable) row.append(actionButton('Settings',()=>editPluginSettings(item.filename)))
             return row
         }))
         const shown = operations.filter(name => name.toLowerCase().includes(query))
@@ -1504,7 +1500,7 @@ async function showPluginManager() {
     search.oninput = render
     render()
     dialog.append(make('h2','Integrations'),search,integrations,commandsTitle,commands,status,
-        actionButton('Close',()=>dialog.close()))
+        consoleShell.foot(actionButton('Close',()=>dialog.close())))
     dialog.onclose = () => dialog.remove()
     document.body.append(dialog)
     dialog.showModal()
@@ -1551,7 +1547,7 @@ async function editPluginSettings(filename) {
                 source.value = existing.Key ?? ''
                 target.value = existing.Value ?? ''
                 const sourceLabel = make('label','Source path')
-                const targetLabel = make('label','Node path')
+                const targetLabel = make('label','Agent path')
                 sourceLabel.append(source)
                 targetLabel.append(target)
                 const pair = [source, target, existing.Value === null]
@@ -1564,7 +1560,7 @@ async function editPluginSettings(filename) {
                 pairs.push(pair)
                 rows.append(row)
             }
-            const addPair = actionButton('Add path mapping',()=>add())
+            const addPair = actionButton('Add mapping',()=>add())
             addPair.type = 'button'
             for (const pair of model.values[name] || []) add(pair)
             group.append(make('legend',label),rows,addPair)
@@ -1619,8 +1615,8 @@ async function editPluginSettings(filename) {
             }
         })
         attempt.type = 'button'
-        form.append(status,save,attempt,reset,close)
-    } else form.append(status,save,reset,close)
+        form.append(status,consoleShell.foot(close,save,attempt,reset))
+    } else form.append(status,consoleShell.foot(close,save,reset))
     dialog.append(make('h2',title),...(model.hint ? [make('p',model.hint)] : []),form)
     dialog.onclose = () => dialog.remove()
     document.body.append(dialog)
@@ -1632,8 +1628,9 @@ const serviceLogLevels = {DEBUG:'Debug', INFO:'Information', WARNING:'Warning', 
 async function showServiceLogs() {
     const dialog = document.createElement('dialog')
     dialog.className = 'service-log-dialog'
-    dialog.setAttribute('aria-label','Server and node logs')
+    dialog.setAttribute('aria-label','Server and agent logs')
     const form = document.createElement('form')
+    form.className = 'filter-bar'
     const source = document.createElement('select'), file = document.createElement('select')
     const level = document.createElement('select'), filter = document.createElement('input')
     const higher = document.createElement('input')
@@ -1654,6 +1651,7 @@ async function showServiceLogs() {
     const output = make('pre','')
     output.setAttribute('aria-label','Log entries')
     const download = make('a','Download log')
+    download.className = 'button'
     const search = make('button','Search')
     let files = [], generation = 0
     async function read() {
@@ -1701,8 +1699,8 @@ async function showServiceLogs() {
     form.onsubmit = event => {event.preventDefault();read()}
     form.append(label('Source',source),label('Log file',file),label('Search text',filter),label('Severity',level),
         label('Include higher severity',higher),search)
-    dialog.append(make('h2','Server and node logs'),form,status,output,download,' ',
-        actionButton('Refresh',refreshFiles),actionButton('Close',()=>dialog.close()))
+    dialog.append(make('h2','Server and agent logs'),form,status,output,
+        consoleShell.foot(actionButton('Close',()=>dialog.close()),null,actionButton('Refresh',refreshFiles),download))
     dialog.onclose = () => dialog.remove()
     document.body.append(dialog)
     dialog.showModal()
@@ -1745,7 +1743,7 @@ async function editLoggingSettings() {
     const save = make('button','Save')
     const cancel = actionButton('Cancel',()=>dialog.close())
     cancel.type = 'button'
-    form.append(status,save,cancel)
+    form.append(status,consoleShell.foot(cancel,save))
     form.onsubmit = async event => {
         event.preventDefault()
         save.disabled = true
@@ -1777,7 +1775,7 @@ async function showRevisionCatalog() {
                 revisions.append(actionButton('Revision '+revision.revision,()=>showText(revision.name,
                     JSON.stringify(revision.steps.blueprint || revision.steps,null,2))))
             }
-            showText(flow.name,revisions.childNodes.length ? revisions : 'No earlier revisions.')
+            showText('History of '+flow.name,revisions.childNodes.length ? revisions : 'No earlier revisions.')
         }))
     }
     showText('Blueprint revisions',list.childNodes.length ? list : 'No saved blueprints.')
@@ -1794,11 +1792,18 @@ async function editConsoleCatalog(kind) {
         const response = await fetch(endpoint,{cache:'no-store'})
         if (!response.ok) throw Error('Could not load '+title.toLowerCase())
         const rows = await response.json()
-        list.replaceChildren(...rows.map(entry=>actionButton(entry.name,()=>edit(entry))))
+        list.replaceChildren(...rows.map(entry=>{
+            const row = item(entry.name,kind === 'tag' ? entry.description || '' : '')
+            const change = actionButton('Edit',()=>edit(entry))
+            change.setAttribute('aria-label','Edit '+entry.name)
+            row.append(change)
+            return consoleShell.line(row)
+        }))
+        if (!rows.length) list.append(make('p',kind === 'variable' ? 'No variables yet.' : 'No tags yet.'))
     }
     function edit(entry) {
         const popup = document.createElement('dialog')
-        popup.setAttribute('aria-label',entry ? 'Edit '+kind : 'Add '+kind)
+        popup.setAttribute('aria-label',entry ? 'Edit '+kind : 'New '+kind)
         const form = document.createElement('form')
         const inputs = {}
         for (const key of fields) {
@@ -1828,21 +1833,17 @@ async function editConsoleCatalog(kind) {
             event.preventDefault()
             submit({uid:entry?.uid,...Object.fromEntries(fields.map(key=>[key,inputs[key].value]))})
         }
-        form.append(status,save,cancel)
-        if (entry) {
-            const remove = actionButton('Delete',()=>{
-                if (window.confirm('Delete “'+entry.name+'”?')) return submit({action:'delete',uid:entry.uid})
-            })
-            remove.type = 'button'
-            form.append(remove)
-        }
-        popup.append(make('h2',entry ? 'Edit '+kind : 'Add '+kind),form)
+        const remove = entry && actionButton('Delete',()=>{
+            if (window.confirm('Delete “'+entry.name+'”?')) return submit({action:'delete',uid:entry.uid})
+        })
+        form.append(status,consoleShell.foot(cancel,save,remove))
+        popup.append(make('h2',entry ? 'Edit '+kind : 'New '+kind),form)
         popup.onclose = () => popup.remove()
         document.body.append(popup)
         popup.showModal()
     }
     await load()
-    dialog.append(make('h2',title),list,actionButton('Add '+kind,()=>edit(null)),actionButton('Close',()=>dialog.close()))
+    dialog.append(consoleShell.head(title,actionButton('New '+kind,()=>edit(null))),list,consoleShell.foot(actionButton('Close',()=>dialog.close())))
     dialog.onclose = () => dialog.remove()
     document.body.append(dialog)
     dialog.showModal()
@@ -1865,7 +1866,7 @@ async function editMediaConnections() {
     ignoreCertificate.type = 'checkbox'
     const certificateLabel = field('Ignore certificate errors',ignoreCertificate)
     const embyUser = document.createElement('input')
-    const embyUserLabel = field('User name',embyUser)
+    const embyUserLabel = field('Username',embyUser)
     server.type = 'url'
     token.type = 'password'
     token.autocomplete = 'new-password'
@@ -1874,6 +1875,7 @@ async function editMediaConnections() {
         key.value = pair.Key || ''
         value.value = pair.Value || ''
         row.append(field('From',key), field('To',value), actionButton('Remove',()=>row.remove()))
+        row.className = 'manual-variable'
         mappings.append(row)
     }
     function selectService() {
@@ -1910,8 +1912,8 @@ async function editMediaConnections() {
     selectService()
     dialog.append(make('h2','Media connections'), field('Service',service), field('Server URL',server),
         credentialLabel, embyUserLabel, certificateLabel, make('h3','Path mappings'), mappings, actionButton('Add mapping',()=>addMapping()),
-        error, actionButton('Cancel',()=>dialog.close()), actionButton('Use environment settings',()=>save(true)),
-        actionButton('Save',()=>save(false)))
+        error, consoleShell.foot(actionButton('Cancel',()=>dialog.close()), actionButton('Save',()=>save(false)),
+            actionButton('Use environment settings',()=>save(true))))
     dialog.onclose = ()=>dialog.remove()
     document.body.append(dialog)
     dialog.showModal()
@@ -1937,12 +1939,12 @@ async function showSettingsFile() {
         catch (error) { notice.textContent = error.message }
         finally { again.disabled = false }
     })
-    const save = make('a','Download the settings of now')
+    const save = make('a','Download current settings')
     save.className = 'button'
     save.href = '/settings-file/export'
     save.download = 'noctiflux.yaml'
     draw(await response.json())
-    dialog.append(make('h2','Settings file'),body,make('p','The download leaves out accounts. In place of each password of an integration it has the name of an environment variable. The values of variables are in it.'),notice,save,again,actionButton('Close',()=>dialog.close()))
+    dialog.append(make('h2','Settings file'),body,make('p','The download leaves out accounts. In place of each password of an integration it has the name of an environment variable. The values of variables are in it.'),notice,consoleShell.foot(actionButton('Close',()=>dialog.close()),null,save,again))
     dialog.onclose = () => dialog.remove()
     document.body.append(dialog)
     dialog.showModal()
@@ -2018,17 +2020,17 @@ async function editApiSettings() {
             label.append(input)
             assistants.append(label)
         }
-        assistants.append(make('p','Both change when you rotate the API token. Use them only over HTTPS or in your own network.'))
+        assistants.append(make('p','Both change when you replace the API token. Use them only over HTTPS or in your own network.'))
     }
 
     const buttons = [
         actionButton('Save', () => save({enabled:enabled.checked, token:token.value})),
-        actionButton('Rotate token', () => save({enabled:enabled.checked, rotate:true})),
+        actionButton('Replace token', () => save({enabled:enabled.checked, rotate:true})),
         actionButton('Use environment settings', () => save({reset:true})),
         actionButton('AI assistants', () => showAssistants().catch(error => { feedback.textContent = error.message })),
     ]
     dialog.append(make('h2','API settings'), enabledLabel, tokenLabel, places,
-                  feedback, generated, assistants, ...buttons, actionButton('Close', () => dialog.close()))
+                  feedback, generated, assistants, consoleShell.foot(actionButton('Close', () => dialog.close()), ...buttons))
     dialog.onclose = () => dialog.remove()
     document.body.append(dialog)
     dialog.showModal()
@@ -2062,7 +2064,7 @@ async function editSignInSettings() {
     save.type = 'submit'
     const cancel = actionButton('Cancel',()=>dialog.close())
     cancel.type = 'button'
-    form.append(feedback,save,cancel)
+    form.append(feedback,consoleShell.foot(cancel,save))
     form.onsubmit = async event => {
         event.preventDefault()
         save.disabled = true
@@ -2075,11 +2077,13 @@ async function editSignInSettings() {
             save.disabled = false
         }
     }
-    dialog.append(make('h2','Sign-in settings'),form,
-        actionButton('Local accounts',editLocalAccounts),
+    const ways = make('div','')
+    ways.className = 'row'
+    ways.append(actionButton('Local accounts',editLocalAccounts),
         actionButton('Recovery email addresses',editRecoveryAddresses),
         actionButton('OpenID Connect',editOpenIdSettings),
         actionButton('LDAP directory',editDirectorySettings))
+    dialog.append(make('h2','Sign-in settings'),make('h3','Who can sign in'),ways,make('h3','Sessions and lockout'),form)
     document.body.append(dialog)
     dialog.onclose=()=>dialog.remove()
     dialog.showModal()
@@ -2112,11 +2116,11 @@ async function editLocalAccounts() {
             const edit = actionButton('Edit',()=>editLocalAccount(account,state,update))
             edit.setAttribute('aria-label','Edit '+account.name)
             entry.append(edit)
-            list.append(entry)
+            list.append(consoleShell.line(entry))
         }
     }
-    const add = actionButton('Add account',()=>editLocalAccount(null,state,update,state.accounts.length===0))
-    dialog.append(make('h2','Local accounts'),list,add,actionButton('Close',()=>dialog.close()))
+    const add = actionButton('New account',()=>editLocalAccount(null,state,update,state.accounts.length===0))
+    dialog.append(consoleShell.head('Local accounts',add),list,consoleShell.foot(actionButton('Close',()=>dialog.close())))
     dialog.onclose = () => dialog.remove()
     document.body.append(dialog)
     render()
@@ -2124,7 +2128,7 @@ async function editLocalAccounts() {
 }
 
 function editLocalAccount(account, state, update, first = false) {
-    const title = account ? 'Edit local account' : 'Add local account'
+    const title = account ? 'Edit account' : 'New account'
     const dialog = document.createElement('dialog')
     dialog.setAttribute('aria-label',title)
     const form = document.createElement('form')
@@ -2203,7 +2207,7 @@ function editLocalAccount(account, state, update, first = false) {
                 credential.onfocus = () => credential.select()
                 const next = actionButton(signInRequired ? 'Sign in' : 'Done',()=>dialog.close())
                 const notice = make('p','Copy the generated password before closing.')
-                form.replaceWith(notice,label('Generated password',credential),next)
+                form.replaceWith(notice,label('Generated password',credential),consoleShell.foot(null,next))
                 credential.focus()
             } else dialog.close()
         } catch (error) {
@@ -2235,9 +2239,7 @@ function editLocalAccount(account, state, update, first = false) {
             form.append(make('small','Current issuer '+state.oidcAuthority))
         }
     }
-    form.append(feedback,save,cancel)
-    if (account?.twoStep || account?.passkeys) form.append(reset)
-    if (account) form.append(remove)
+    form.append(feedback,consoleShell.foot(cancel,save,(account?.twoStep || account?.passkeys) && reset,account && remove))
     dialog.oncancel = event => { if (busy) event.preventDefault() }
     dialog.onclose = () => {
         dialog.remove()
@@ -2274,7 +2276,7 @@ async function editDirectorySettings() {
         label.append(input)
         form.append(label)
     }
-    const notice = make('p',''), save = make('button','Save'), attempt = actionButton('Try it',()=>void send(true)), cancel = actionButton('Cancel',()=>dialog.close())
+    const notice = make('p',''), save = make('button','Save'), attempt = actionButton('Test',()=>void send(true)), cancel = actionButton('Cancel',()=>dialog.close())
     notice.setAttribute('role','alert')
     save.type = 'submit'
     attempt.type = cancel.type = 'button'
@@ -2290,7 +2292,7 @@ async function editDirectorySettings() {
         finally { save.disabled = attempt.disabled = false }
     }
     form.onsubmit = event => { event.preventDefault(); void send(false) }
-    form.append(notice,save,attempt,cancel)
+    form.append(notice,consoleShell.foot(cancel,save,attempt))
     dialog.append(make('h2','LDAP directory'),make('p','People get an account here when they first sign in. Their role follows their group each time. A local account with the same name keeps its own password, so keep one administrator who does not depend on the directory.'),form)
     dialog.onclose = () => dialog.remove()
     document.body.append(dialog)
@@ -2344,7 +2346,7 @@ async function editOpenIdSettings() {
     save.type = 'submit'
     const cancel = actionButton('Cancel',()=>dialog.close())
     cancel.type = 'button'
-    form.append(notice,save,cancel)
+    form.append(notice,consoleShell.foot(cancel,save))
     form.onsubmit = async event => {
         event.preventDefault()
         const values = {}
@@ -2392,9 +2394,9 @@ async function editRecoveryAddresses() {
         load()
         const feedback = make('p','')
         feedback.setAttribute('role','alert')
-        const save = make('button','Save recovery address')
+        const save = make('button','Save')
         save.type = 'submit'
-        form.append(choice,label,feedback,save)
+        form.append(choice,label,feedback,consoleShell.foot(actionButton('Cancel',()=>dialog.close()),save))
         form.onsubmit = async event => {
             event.preventDefault()
             save.disabled = true
@@ -2409,9 +2411,8 @@ async function editRecoveryAddresses() {
         }
         dialog.append(form)
     } else {
-        dialog.append(make('p','Create a local account to assign a recovery email address.'))
+        dialog.append(make('p','Create a local account to assign a recovery email address.'),consoleShell.foot(actionButton('Close',()=>dialog.close())))
     }
-    dialog.append(actionButton('Close',()=>dialog.close()))
     dialog.onclose=()=>dialog.remove()
     document.body.append(dialog)
     dialog.showModal()
@@ -2435,11 +2436,11 @@ function editOwnPassword() {
     }
     const status = make('p','')
     status.setAttribute('role','alert')
-    const save = make('button','Save password')
+    const save = make('button','Save')
     save.type = 'submit'
     const cancel = actionButton('Cancel',()=>dialog.close())
     cancel.type = 'button'
-    form.append(status,save,cancel)
+    form.append(status,consoleShell.foot(cancel,save))
     form.onsubmit = async event => {
         event.preventDefault()
         save.disabled = true
@@ -2467,7 +2468,7 @@ async function editEmailSettings() {
         const label=make('label',title)
         const input=document.createElement(key==='SECURITY'?'select':'input')
         if (key==='SECURITY') {
-            for (const mode of ['starttls','tls','auto','plain']) input.add(new Option(mode,mode))
+            for (const [mode,name] of [['starttls','STARTTLS'],['tls','TLS'],['auto','Automatic'],['plain','None']]) input.add(new Option(name,mode))
         }
         if (key==='PASSWORD') {
             input.type='password'
@@ -2499,8 +2500,8 @@ async function editEmailSettings() {
         catch (err) {error.textContent=err.message}
         finally {testButton.disabled=false}
     }
-    const testButton=actionButton('Send test to sender address',()=>save(false,true))
-    dialog.append(clearLabel,error,testButton,actionButton('Cancel',()=>dialog.close()),actionButton('Use environment settings',()=>save(true)),actionButton('Save',()=>save(false)))
+    const testButton=actionButton('Send a test',()=>save(false,true))
+    dialog.append(clearLabel,error,consoleShell.foot(actionButton('Cancel',()=>dialog.close()),actionButton('Save',()=>save(false)),testButton,actionButton('Use environment settings',()=>save(true))))
     dialog.onclose=()=>dialog.remove()
     document.body.append(dialog)
     dialog.showModal()
@@ -2508,7 +2509,7 @@ async function editEmailSettings() {
 
 async function editFileServer() {
     const response = await fetch('/file-server-settings', {cache:'no-store'})
-    if (!response.ok) throw Error('Could not load File Server settings')
+    if (!response.ok) throw Error('Could not load File server settings')
     const config = await response.json()
     const dialog = document.createElement('dialog')
     const form = document.createElement('form')
@@ -2519,7 +2520,7 @@ async function editFileServer() {
         form.append(label)
         return field
     }
-    const enabled = control('Enable File Server', 'input', {type:'checkbox', checked:config.enabled})
+    const enabled = control('Enable File server', 'input', {type:'checkbox', checked:config.enabled})
     const folders = control('Additional allowed directories, one per line', 'textarea',
                             {rows:4, value:config.paths.join('\n'), spellcheck:false})
     if (config.libraryPaths.length) {
@@ -2534,7 +2535,7 @@ async function editFileServer() {
     const cancel = actionButton('Cancel', () => dialog.close())
     cancel.type = 'button'
     const save = make('button', 'Save')
-    form.append(status, cancel, save)
+    form.append(status, consoleShell.foot(cancel, save))
     form.onsubmit = async event => {
         event.preventDefault()
         save.disabled = true
@@ -2548,7 +2549,7 @@ async function editFileServer() {
             save.disabled = false
         }
     }
-    dialog.append(make('h2', 'File Server'), form)
+    dialog.append(make('h2', 'File server'), form)
     dialog.addEventListener('close', () => dialog.remove())
     document.body.append(dialog)
     dialog.showModal()
@@ -2567,7 +2568,7 @@ async function editAccessRules() {
         label.append(field);dialog.append(label);fields[scope]=field
     }
     const error=make('p','')
-    dialog.append(error,actionButton('Save',async()=>{
+    dialog.append(error,consoleShell.foot(actionButton('Cancel',()=>dialog.close()),actionButton('Save',async()=>{
         try {
             const updated={}
             for(const [scope,field] of Object.entries(fields)){
@@ -2579,7 +2580,7 @@ async function editAccessRules() {
             }
             await post('/access-rules',updated);dialog.close()
         } catch(e){error.textContent=e.message}
-    }),actionButton('Close',()=>dialog.close()))
+    })))
     dialog.addEventListener('close',()=>dialog.remove());document.body.append(dialog);dialog.showModal()
 }
 
@@ -2630,8 +2631,9 @@ async function editProcessingAgents() {
         agentPath.field.value = mapping.value || ''
         serverPath.field.required = agentPath.field.required = true
         serverPath.field.title = agentPath.field.title = 'Enter an absolute POSIX, Windows drive, or UNC path'
-        const remove = actionButton('Remove mapping',()=>row.remove())
+        const remove = actionButton('Remove',()=>row.remove())
         remove.type = 'button'
+        row.className = 'manual-variable'
         row.append(serverPath.label,agentPath.label,remove)
         mappingList.append(row)
     }
@@ -2654,7 +2656,7 @@ async function editProcessingAgents() {
         entry.field.required = true
         return {...entry,key}
     })
-    const save = make('button','Save agent settings')
+    const save = make('button','Save')
     const history = make('span')
     const close = actionButton('Close',()=>dialog.close())
     close.type = 'button'
@@ -2712,7 +2714,7 @@ async function editProcessingAgents() {
         }
     }
     form.append(agent.label,installed,enabled.label,precheck.label,...values.slice(0,3).map(({label})=>label),codecs.label,resolutions,
-        ...values.slice(3).map(({label})=>label),filesystem,pathMappings,status,save,history,close)
+        ...values.slice(3).map(({label})=>label),filesystem,pathMappings,status,consoleShell.foot(close,save,history))
     dialog.append(make('h2','Processing agents'),form)
     dialog.onclose = () => dialog.remove()
     document.body.append(dialog)

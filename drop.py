@@ -273,7 +273,7 @@ form{{padding:1.5rem;background:#131C2C;border:1px solid #2B313C;border-radius:1
 p{{white-space:pre-wrap}}button{{font:inherit;font-weight:600;padding:.6rem 1.4rem;border:0;border-radius:7px;background:#F2B24C;color:#1A1405}}
 </style><link rel="stylesheet" href="/portal.css"></head>
 <body class="login-page"><main><header>{name}</header><form id="form-login-form" action="/login" method="get">
-<p>{html.escape(message)}</p><button type="submit">Login</button></form></main></body></html>""".encode()
+<p>{html.escape(message)}</p><button type="submit">Sign in</button></form></main></body></html>""".encode()
 
 
 def admin_snapshot(con, is_admin=True, portal=None):

@@ -288,7 +288,7 @@
   function showLimits(){
     const {limit,extensions}=selectedLimits()
     picker.accept=extensions?.join(',')||''
-    const message=limit===null?'No publication size limit':limit===2**31?'Maximum size 2 GiB':'Maximum size '+limit.toLocaleString()+' bytes'
+    const message=limit===null?'No publication size limit':limit===2**31?'Maximum size 2 GB':'Maximum size '+limit.toLocaleString()+' bytes'
     byId('uploadLimits').textContent=extensions?message+' · '+(extensions.join(', ')||'No extensions allowed'):message
   }
   window.updateDropUploadLimits=showLimits

@@ -166,7 +166,7 @@ async function editMaintenance() {
 
     check.disabled = restart.disabled = true
     dialog.append(make('h2','Server maintenance'),version,channelControl,release,serverControl,installServer,workerControl,workerPackage,
-        status,check,restart,database,close)
+        status,consoleShell.foot(close,check,restart,database))
     dialog.onclose = () => { clearInterval(polling); dialog.remove() }
     document.body.append(dialog)
     dialog.showModal()
@@ -197,7 +197,7 @@ async function editDatabaseConnection() {
     const fields = {}
     for (const [key, label, type] of [
         ['host', 'Host', 'text'], ['port', 'Port', 'number'], ['name', 'Database', 'text'],
-        ['user', 'User', 'text'], ['password', 'Password', 'password']
+        ['user', 'Username', 'text'], ['password', 'Password', 'password']
     ]) {
         const control = make('label', label)
         const input = document.createElement('input')
@@ -329,7 +329,7 @@ async function editDatabaseConnection() {
         controls()
     }
     dialog.onclose = () => { clearTimeout(poll); dialog.remove() }
-    dialog.append(make('h2', 'Database connection'), current, providerControl, options, status, test, apply, saveBackup, close)
+    dialog.append(make('h2', 'Database connection'), current, providerControl, options, status, consoleShell.foot(close, apply, test, saveBackup))
     document.body.append(dialog)
     dialog.showModal()
     provider.onchange()
@@ -376,9 +376,9 @@ async function editBackups() {
     folderHint.className = 'backup-hint'
     const copies = make('p', '')
     copies.setAttribute('role', 'status')
-    const save = make('button', 'Save settings')
+    const save = make('button', 'Save')
     save.type = 'submit'
-    const now = actionButton('Backup now', () => change({action:'create'}))
+    const now = actionButton('Back up now', () => change({action:'create'}))
     const archive = document.createElement('input')
     archive.type = 'file'
     archive.accept = '.zip,application/zip'
@@ -412,13 +412,13 @@ async function editBackups() {
         results.replaceChildren()
         const filter = search.value.trim().toLowerCase()
         const items = current.backups.filter(item => (`${item.kind} ${item.format || ''} ${date(item.created)} ${item.version || ''}`).toLowerCase().includes(filter))
-        if (!items.length) results.append(make('p', filter ? 'No matching backups' : 'No backups yet'))
+        if (!items.length) results.append(make('p', filter ? 'No backup matches your search.' : 'No backups yet.'))
         const quantity = (number, noun) => `${number} ${noun}${number === 1 ? '' : 's'}`
         for (const item of items) {
-            const row = document.createElement('section')
+            const row = document.createElement('div')
+            row.className = 'item'
             const counts = item.counts
-            const size = (item.bytes / 1048576).toLocaleString(undefined, {maximumFractionDigits: 2, minimumFractionDigits: 2})
-            const download = make('a', 'Export')
+                        const download = make('a', 'Export')
             download.href = '/backup-download/' + item.id
             const remove = actionButton('Delete', () => {
                 if (window.confirm(current.copies.folder ? 'Delete this server backup? Its copy in the second folder is kept.' : 'Delete this server backup?')) change({action:'delete',id:item.id})
@@ -430,12 +430,12 @@ async function editBackups() {
             })
             remove.disabled = working
             restore.disabled = working || current.busy || !current.restore.available || current.restore.pending
-            row.append(make('h3', `${item.kind} · ${date(item.created)}`),
-                make('p', [item.format ? item.format + ' ' + item.version : item.version || 'Version unavailable',
-                    size + ' MiB', quantity(counts.files, 'file record'),
+            row.append(make('strong', `${item.kind} · ${date(item.created)}`),
+                make('small', [item.format ? item.format + ' ' + item.version : item.version || 'Version unavailable',
+                    pageKit.size(item.bytes), quantity(counts.files, 'file record'),
                     quantity(counts.flows, 'blueprint'), counts.libraries === 1 ? '1 library' : counts.libraries + ' libraries'].join(' · ')),
-                download, ' ', restore, ' ', remove)
-            results.append(row)
+                restore, download, remove)
+            results.append(consoleShell.line(row))
         }
     }
     search.oninput = () => current && render()
@@ -588,12 +588,10 @@ async function editBackups() {
         event.preventDefault()
         change({action:'settings', enabled:enabled.checked, frequencyDays:frequency.valueAsNumber, keep:count.valueAsNumber, copyFolder:folder.value})
     }
-    schedule.append(label('Automatic backups', enabled), label('Frequency in days', frequency), label('Keep backups', count), folderLabel, folderHint, save)
+    schedule.append(label('Automatic backups', enabled), label('Days between backups', frequency), label('Backups to keep', count), folderLabel, folderHint, save)
+    save.className = 'hot'
     dialog.setAttribute('aria-label','Server backups')
-    const actions = document.createElement('div')
-    actions.className = 'backup-actions'
-    actions.append(now, upload, archive, close)
-    dialog.append(make('h2','Server backups'), schedule, due, copies, actions, status, search, results)
+    dialog.append(consoleShell.head('Server backups', upload, now), archive, schedule, due, copies, status, search, results, consoleShell.foot(close))
     dialog.onclose = () => {
         clearInterval(poll)
         dialog.remove()

@@ -22,7 +22,7 @@
     const {d}=modal(title)
     d.append(el('p','Copy this credential for the calling service.'))
     const f=input(d,'Credential','input',value);f.readOnly=true
-    d.append(button('Done',()=>d.close()));d.showModal();f.select()
+    d.append(consoleShell.foot(null,button('Done',()=>d.close())));d.showModal();f.select()
   }
   function edit(h={}){
     const {d,error}=modal(h.id?'Edit webhook':'New webhook'),form=el('form');d.append(form)
@@ -44,7 +44,7 @@
     const enabled=input(form,'Enabled','input');enabled.type='checkbox';enabled.style.width='auto';enabled.checked=h.enabled??true
     function fields(){sig.hidden=auth.value!=='Signature';timeout.disabled=mode.value==='None'}
     auth.onchange=mode.onchange=fields;fields()
-    const footer=el('footer'),save=el('button','Save webhook');save.className='hot'
+    const footer=el('footer'),save=el('button','Save');save.className='hot'
     footer.append(button('Cancel',()=>d.close()),save);form.append(error,footer)
     form.onsubmit=async e=>{e.preventDefault();save.disabled=true
       try{
@@ -59,26 +59,25 @@
   }
   async function history(h,id){
     const {d,error}=modal('Webhook run'),out=el('pre');out.style.cssText='white-space:pre-wrap;overflow-wrap:anywhere'
-    d.append(out,error,button('Close',()=>d.close()));d.showModal()
+    d.append(out,error,consoleShell.foot(button('Close',()=>d.close())));d.showModal()
     try{const result=await api({action:'history',id:h.id,run:id});out.textContent=JSON.stringify(result,null,2)}
     catch(err){error.textContent=err.message}
   }
   async function webhookRepository(){
-    const {d,error}=modal('Webhook repository'),list=el('div'),status=el('p'),footer=el('footer')
+    const {d,error}=modal('Shared webhooks'),list=el('div'),status=el('p')
     const file=input(d,'Webhook package','input');file.type='file';file.accept='.json,application/json'
     status.setAttribute('role','status')
-    const load=button('Import package',async()=>{
+    const load=button('Import',async()=>{
       const selected=file.files[0]
       if(!selected)return
       await attempt(load,async()=>{
-        if(selected.size>1048576)throw Error('Maximum webhook package size is 1 MiB')
+        if(selected.size>1048576)throw Error('Maximum webhook package size is 1 MB')
         await importPackage({document:JSON.parse(await selected.text())})
       })
     })
     load.disabled=true
     file.onchange=()=>{load.disabled=file.files.length===0}
-    footer.append(load,button('Close',()=>d.close()))
-    d.append(list,error,status,footer);d.showModal()
+    d.append(list,error,status,consoleShell.foot(button('Close',()=>d.close()),load));d.showModal()
     try{
       const entries=await api({action:'repository'})
       list.replaceChildren(...entries.map(item=>{
@@ -92,7 +91,7 @@
         }))
         card.append(preview);return card
       }))
-      if(!entries.length)list.append(el('p','No shared webhooks.'))
+      if(!entries.length)list.append(el('p','No shared webhooks yet.'))
     }catch(err){error.textContent=err.message}
 
     async function attempt(control,work){
@@ -107,19 +106,19 @@
     function previewPackage(document,selection){
       const {d:preview,error:previewError}=modal(document.name)
       const code=el('pre',document.webhook.code);code.style.whiteSpace='pre-wrap'
-      const download=button('Download package',()=>{
+      const download=button('Download',()=>{
         const objectUrl=URL.createObjectURL(new Blob([JSON.stringify(document,null,2)],{type:'application/json'}))
         const link=el('a');link.href=objectUrl;link.download='webhook.json';link.click()
         setTimeout(()=>URL.revokeObjectURL(objectUrl),1000)
       })
-      const install=button('Import webhook',async()=>{
+      const install=button('Import',async()=>{
         install.disabled=true
         try{await importPackage(selection);preview.close()}catch(err){previewError.textContent=err.message}
         finally{install.disabled=false}
       })
       preview.append(el('p',document.description),el('p',document.webhook.method+' /webhook/'+document.webhook.route))
       if(document.help)preview.append(el('p',document.help))
-      preview.append(code,previewError,download,install,button('Close',()=>preview.close()));preview.showModal()
+      preview.append(code,previewError,consoleShell.foot(button('Close',()=>preview.close()),install,download));preview.showModal()
     }
   }
   async function fenrusSettings(){
@@ -127,7 +126,7 @@
     const url=input(form,'Dashboard URL','input');url.readOnly=true
     const enabled=input(form,'Enabled','input');enabled.type='checkbox';enabled.style.width='auto'
     const token=input(form,'Existing token (optional)','input');token.type='password';token.autocomplete='new-password'
-    const footer=el('footer'),save=el('button','Save'),rotate=button('Rotate token',()=>send(true))
+    const save=el('button','Save'),rotate=button('Replace token',()=>send(true))
     const show=button('Show token',async()=>{
       show.disabled=true;error.textContent=''
       try{
@@ -136,8 +135,8 @@
       }catch(err){error.textContent=err.message}
       finally{show.disabled=false}
     })
-    save.type='submit';save.className='hot'
-    footer.append(button('Close',()=>d.close()),show,rotate,save);form.append(error,footer);d.append(form)
+    save.type='submit'
+    form.append(error,consoleShell.foot(button('Close',()=>d.close()),save,show,rotate));d.append(form)
     enabled.disabled=token.disabled=save.disabled=rotate.disabled=show.disabled=true
     d.showModal()
 
@@ -179,7 +178,7 @@
     const secret=input(form,a.hasSecret?'Secret for the signature (leave empty to keep it)':'Secret for the signature (optional)','input');secret.type='password';secret.autocomplete='new-password'
     const headers=input(form,'More headers · one "Name: value" per line'+(a.headers?.length?' (leave empty to keep '+a.headers.join(', ')+')':' (optional)'),'textarea')
     headers.placeholder='Authorization: Bearer …'
-    const footer=el('footer'),save=el('button','Save address');save.className='hot'
+    const footer=el('footer'),save=el('button','Save');save.className='hot'
     footer.append(button('Cancel',()=>d.close()),save);error.setAttribute('role','alert');form.append(error,footer)
     form.onsubmit=async e=>{e.preventDefault();save.disabled=true
       try{
@@ -218,10 +217,14 @@
     if(!Array.isArray(data.webhooks))return
     if(!list){
       list=el('div');fenrusButton=button('Fenrus dashboard',fenrusSettings)
-      host.append(el('h2','Webhooks'),button('New webhook',()=>edit()),button('Repository',webhookRepository),fenrusButton,list)
+      const incoming=el('section'),outgoing=el('section'),make=button('New webhook',()=>edit())
+      make.className='hot'
+      incoming.append(consoleShell.head('Incoming webhooks',fenrusButton,button('Shared webhooks',webhookRepository),make),list)
       addresses=el('div')
-      host.append(el('h2','Send events'),el('p','Tell other programs when a file is added, starts, succeeds or fails. Add the address here, then choose it in a task with the action Send event.'),
-        button('New address',()=>editAddress()),addresses)
+      const about=el('p','Tell other programs when a file is added, starts, succeeds or fails. Add the address here, then choose it in a task with the action Send event.')
+      about.className='guard-about'
+      outgoing.append(consoleShell.head('Outgoing events',button('New address',()=>editAddress())),about,addresses)
+      host.append(incoming,outgoing)
     }
     const known=JSON.stringify(data.eventAddresses||[])
     if(known!==prevAddresses){
@@ -229,7 +232,7 @@
       prevAddresses=known
       addresses.replaceChildren(...(data.eventAddresses||[]).map(addressRow))
       for(const row of addresses.querySelectorAll('.item'))if(open&&row.querySelector('strong').textContent===open)row.querySelector('details').open=true
-      if(!data.eventAddresses?.length)addresses.append(el('small','No addresses.'))
+      if(!data.eventAddresses?.length)addresses.append(el('small','No addresses yet.'))
     }
     fenrusButton.hidden=data.role!=='admin'
     const version=JSON.stringify(data.webhooks);if(version===prev)return;prev=version
@@ -244,7 +247,7 @@
         catch(err){error.textContent=err.message}finally{share.disabled=false}
       })
       card.append(share)
-      if(h.auth!=='None')card.append(button('Rotate credential',async()=>{
+      if(h.auth!=='None')card.append(button('Replace credential',async()=>{
         if(!confirm('Replace this webhook credential?'))return
         try{const r=await api({action:'rotate',id:h.id});secret(r.credential)}catch(e){error.textContent=e.message}
       }))
@@ -260,6 +263,6 @@
       }card.append(window.auditObjectButton('Webhook',h.id))
       return consoleShell.line(card,h.enabled?['Enabled','good']:['Disabled','off'])
     }))
-    if(!data.webhooks.length)list.append(el('small','No configured webhooks.'))
+    if(!data.webhooks.length)list.append(el('small','No webhooks yet.'))
   }
 })()

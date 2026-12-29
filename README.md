@@ -854,7 +854,7 @@ address. For a TLS proxy, preserve the agent-facing Host header and forward
 HTTP and WebSocket traffic to the local server. Agent requests still
 require the configured token and follow the agent network access rules.
 
-**File Server** in the administrator menu decides whether workers may deliver finished files into watched libraries through this server. Turn it on and list any extra output folders. Watched libraries are always included.
+**File server** in the administrator menu decides whether workers may deliver finished files into watched libraries through this server. Turn it on and list any extra output folders. Watched libraries are always included.
 
 The signed download endpoint uses the first byte range in a valid list.
 It serves the complete file when the header is malformed or uses an

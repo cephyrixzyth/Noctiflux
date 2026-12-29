@@ -20,9 +20,13 @@ button:hover,a.button:hover{border-color:var(--accent);background:var(--chip2)}
 button.hot,a.button.hot{background:var(--accent);border-color:var(--accent);color:var(--accent-ink);font-weight:600}
 button.hot:hover,a.button.hot:hover{filter:brightness(1.08)}
 button:disabled{opacity:.5;cursor:default}
+button.danger{color:var(--bad)}button.danger:hover:enabled{border-color:var(--bad);background:var(--bad-soft)}
+input[type=color]{width:64px;height:34px;padding:3px}
 label{display:grid;gap:7px;margin:14px 0;color:var(--muted);font-size:calc(13px*var(--text-scale))}
-small{display:block;color:var(--muted);margin-top:5px}
+small{display:block;color:var(--muted);margin-top:5px;font-size:calc(12px*var(--text-scale))}
 .grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
+.part-head{display:flex;align-items:center;flex-wrap:wrap;gap:8px;min-height:34px;margin-bottom:calc(12px*var(--space))}.part-head>:is(h2,h3){margin:0 auto 0 0}
+.part-head:has(+.guard-about){margin-bottom:6px}
 .row{display:flex;align-items:center;flex-wrap:wrap;gap:10px}.row h2{margin:0}.row>h2{margin-right:auto}
 .item{padding:calc(13px*var(--space)) 0;border-bottom:1px solid var(--line);overflow-wrap:anywhere}.item:last-child{border:0}
 .item strong{font-weight:600}
@@ -33,14 +37,14 @@ small{display:block;color:var(--muted);margin-top:5px}
 .item-actions{display:flex;flex-wrap:wrap;align-items:center;gap:6px}.item-actions :is(button,a){margin:0}
 .item-line>small,.item-line>p{flex-basis:100%;margin:0}
 .item-choice.item-choice{flex:none;width:auto;margin:0}label.item-choice{padding:6px 0}
-main .item-more{position:relative;margin:0;padding:0;border:0;font-size:calc(13px*var(--text-scale))}
-main .item-more>summary{padding:7px 11px;border:1px solid var(--line2);border-radius:var(--radius);background:var(--chip);font-weight:500;list-style:none}
+:is(main,dialog) .item-more{position:relative;margin:0;padding:0;border:0;font-size:calc(13px*var(--text-scale))}
+:is(main,dialog) .item-more>summary{padding:7px 11px;cursor:pointer;border:1px solid var(--line2);border-radius:var(--radius);background:var(--chip);font-weight:500;list-style:none}
 .item-more>summary::-webkit-details-marker{display:none}.item-more>summary::after{content:"";display:inline-block;margin:0 0 2px 7px;border:4px solid transparent;border-top-color:currentColor;border-bottom:0}
 .item-more>summary:hover{border-color:var(--accent)}
 .item-menu{position:absolute;right:0;top:calc(100% + 4px);z-index:4;display:grid;min-width:200px;padding:5px;border:1px solid var(--line2);border-radius:8px;background:var(--panel);box-shadow:var(--shadow)}
-.item-menu>button{border-color:transparent;background:none;text-align:left}.item-menu>button:hover{background:var(--chip2)}
+.item-menu>:is(button,a){margin:0;padding:7px 11px;border:1px solid transparent;border-radius:var(--radius);background:none;color:var(--text);font-weight:500;text-align:left;text-decoration:none}.item-menu>:is(button,a):hover{border-color:transparent;background:var(--chip2)}.item-menu>button.danger{color:var(--bad)}
 .step{display:flex;gap:8px;margin-bottom:8px}
-dialog footer{display:flex;justify-content:flex-end;gap:8px;margin-top:20px}
+dialog footer{display:flex;flex-wrap:wrap;align-items:center;justify-content:flex-end;gap:8px;margin-top:20px}.foot-more{display:flex;flex-wrap:wrap;gap:8px;margin-right:auto}
 dialog pre{overflow-wrap:anywhere}
 #error{color:var(--bad)}
 .native-editor{width:min(980px,94vw)}.native-editor textarea{width:100%}
@@ -70,7 +74,7 @@ dialog pre{overflow-wrap:anywhere}
 .service-log-dialog{width:min(820px,94vw)}
 .report-schedule-dialog{max-height:calc(100vh - 24px);max-height:calc(100dvh - 24px);overflow:auto}
 .report-schedule-filters{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:12px}
-.report-schedule-dialog footer{position:sticky;bottom:0;background:var(--panel);padding:8px 0;margin-top:12px}
+.report-schedule-dialog footer{position:sticky;bottom:calc(-20px*var(--space));z-index:1;background:var(--panel);padding:10px 0 calc(20px*var(--space));margin:12px 0 calc(-20px*var(--space))}
 .report-interactive-chart{margin:20px 0;padding:12px;border:1px solid var(--line2);border-radius:6px}
 .report-interactive-chart figcaption{font-weight:600}
 .report-interactive-chart output{display:block;min-height:1.6em;color:var(--good)}
@@ -240,13 +244,19 @@ body[data-page=dashboard] .page-head{position:absolute;width:1px;height:1px;over
 #commands p{margin:0;padding:18px;color:var(--muted);text-align:center}
 
 /* shared page parts */
-#blueprints .row{margin-bottom:10px}#blueprints .row h2{flex:1 0 100%;margin-bottom:6px}
-main label:has(>input[type=checkbox]),dialog label:has(>input[type=checkbox]){display:flex;align-items:center;gap:8px}
-main label>input[type=checkbox],dialog label>input[type=checkbox]{width:auto;flex:none;margin:0}
-main details{margin:10px 0;padding:10px 12px;border:1px solid var(--line);border-radius:8px}main details>summary{cursor:pointer;font-weight:600}
+/* a box to tick always stands before its words, whichever comes first in the page */
+main label:has(>input[type=checkbox]),dialog label:has(>input[type=checkbox]){display:flex;align-items:center;justify-content:flex-start;gap:8px;color:var(--text)}
+main label>input[type=checkbox],dialog label>input[type=checkbox]{order:-1;width:auto;flex:none;margin:0}
+main details{margin:10px 0;padding:10px 12px;border:1px solid var(--line);border-radius:8px}main details>summary{cursor:pointer;font-weight:600}main details[open]:not(.item-more)>summary{margin-bottom:10px}
+/* what a list says when it is empty */
+main section>div>small:only-child{margin:0;font-size:inherit}
+/* a choice that is on, wherever a row of buttons picks one */
+:is(.queue-filter-actions,.request-lists,.setup-places,.player-seasons,.report-chart-controls) button[aria-pressed=true],.player-symbol[aria-pressed=true]{border-color:var(--accent);background:var(--accent-soft);color:var(--text)}
+/* fields that stand alone in a section do not stretch across the whole page */
+main section>form>label,main #dropAdmin label,main .form-column>*,#discs form>label,#explore form>label{max-width:640px}
 main>*{scroll-margin-top:240px}
-dialog button,dialog a.button{margin:0 6px 6px 0}.manual-dialog button{margin:0}
-dialog fieldset{border:1px solid var(--line);border-radius:8px}
+dialog button,dialog a.button{margin:0 6px 6px 0}:is(.manual-dialog,dialog footer,dialog .part-head,dialog .item-actions) :is(button,a.button){margin:0}
+fieldset{border:1px solid var(--line);border-radius:8px}main fieldset:not([class]){margin:14px 0}
 #error:not(:empty){position:sticky;bottom:12px;z-index:3;margin:14px 0 0;padding:10px 14px;background:var(--bad-soft);border:1px solid var(--bad);border-radius:8px}
 dialog>.dialog-error{color:var(--bad)}
 .queue-more{margin-top:12px}
@@ -263,7 +273,7 @@ main th{color:var(--muted);font-weight:600;font-size:calc(12px*var(--text-scale)
 
 #reports ul{list-style:none;padding:0}#reports li{margin:8px 0}#reports li:has(>table){margin:18px 0}
 main caption{padding:0 0 6px;text-align:left;font-weight:600}
-.report-filters{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:12px;margin-top:14px}.report-filters label{margin:0}
+.report-filters{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:12px;margin-top:14px}.report-filters{align-items:end}.report-filters label{margin:0}.report-filters>button{justify-self:start}
 .report-totals{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;margin:18px 0}
 .report-totals>div{padding:14px 16px;border:1px solid var(--line);border-radius:var(--radius-lg);background:var(--chip)}
 .report-totals span{color:var(--muted);font-size:calc(13px*var(--text-scale))}.report-totals strong{display:block;margin-top:4px;font:600 calc(24px*var(--text-scale)) var(--head);letter-spacing:-.02em}
@@ -359,7 +369,7 @@ main caption{padding:0 0 6px;text-align:left;font-weight:600}
 .path-field{display:flex;gap:8px}.path-field input{flex:1;min-width:0}.path-field button{flex:none;margin:0}
 
 /* Safeguards */
-.guard-about{margin:-6px 0 14px;color:var(--muted);max-width:76ch}
+.guard-about{margin:0 0 14px;color:var(--muted);max-width:76ch}
 .guard-count{margin-left:10px;color:var(--muted);font-weight:500;font-size:calc(13px*var(--text-scale))}
 .guard-status:empty,.guard-error:empty{display:none}.guard-status{color:var(--good)}.guard-error{color:var(--bad);overflow-wrap:anywhere}
 .guard-now{color:var(--muted);overflow-wrap:anywhere}
@@ -445,3 +455,19 @@ body.player-music{padding-bottom:70px}.player-queue{width:min(620px,94vw);max-he
 .request-seasons{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,190px),1fr));gap:8px 16px;margin:14px 0;padding:0;border:0}.request-seasons legend{padding:0 0 7px;color:var(--muted)}
 :is(.request-dialog,.storage-dialog) .request-seasons .guard-check{display:flex;flex-wrap:wrap;align-items:center;gap:4px 8px;margin:0;color:inherit}.request-seasons small{flex-basis:100%;margin-left:22px;color:var(--muted)}
 .request-row>.request-poster{flex:none;width:46px;height:69px}.request-row>.request-blank{padding:2px;font-size:0}
+/* Filters of a list: fields of the same size in rows, and the buttons for them on a line below. */
+.filter-bar{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,200px),1fr));gap:calc(12px*var(--space)) 12px;align-items:end;margin-bottom:14px}
+.filter-bar label{margin:0}.filter-bar>:is(.row,footer){grid-column:1/-1}
+.explore-search{margin-bottom:12px}.explore-search label{margin:0}.explore-search .explore-actions{margin:0}main section>select{margin-bottom:10px}main section>select,#reports label:has(>select){max-width:320px}main section form+div{margin-top:12px}main form>small+button{margin-top:10px}
+.filter-actions{margin-top:12px}
+.item-text p:empty{display:none}
+.report-trends+details,.report-schedules{margin-top:18px}
+.plugin-manager ul{list-style:none;padding:0;max-height:46vh}.plugin-manager li{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:6px 0;border-bottom:1px solid var(--line)}
+.filter-bar>button{justify-self:start}
+.workshop-tools+section:empty{display:none}
+.report-schedule-filters{align-items:start}.report-schedule-filters label{margin:0 0 14px}
+dialog .item-actions{align-items:flex-start}dialog .item-menu{position:static;margin-top:4px}
+.item-menu.from-left{right:auto;left:0}
+/* A dialog with several extra buttons gets room for all of them on one line. */
+dialog:not([class]):has(.foot-more>:nth-child(2)){width:min(620px,94vw)}
+.report-filters label,.report-filters input{min-width:0}

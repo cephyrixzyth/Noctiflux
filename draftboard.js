@@ -80,8 +80,8 @@ async function editDraftboard() {
         return update({enabled:enabled.checked})
     }
     dialog.append(make('h2','Draftboard connections'),
-        make('p','Draftboard desktop apps send files here from another computer and can deliver results into the folders below.'),label,note,list,make('h3','Output folders'),
-        folders, actionButton('Add output folder', () => editFolder()), actionButton('Close',() => dialog.close()))
+        make('p','Draftboard desktop apps send files here from another computer and can deliver results into the folders below.'),label,note,list,consoleShell.head(make('h3','Output folders'),actionButton('Add output folder', () => editFolder())),
+        folders, consoleShell.foot(actionButton('Close',() => dialog.close())))
     dialog.onclose = () => dialog.remove()
     document.body.append(dialog)
     dialog.showModal()

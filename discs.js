@@ -46,9 +46,9 @@
                 draw()
             }
         }
-        const settings = part('Settings', 'Choose folders that belong to your libraries, and their blueprints take over from there.')
+        const settings = part('Disc settings', 'Choose folders that belong to your libraries, and their blueprints take over from there.')
         settings.list.append(form)
-        const history = part('Lately', 'The last discs.')
+        const history = part('History', 'The last discs.')
         document.getElementById('discs').append(status, error, drives.section, settings.section, history.section)
         return {status, error, drives, form, on: on.input, films, music, titles: titles.input, format: format.input, minutes, lookup: lookup.input, eject: eject.input, history}
     }

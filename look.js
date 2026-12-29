@@ -68,7 +68,7 @@ window.lookPage = (() => {
         void spoken.list().then(known => { language.append(...known.map(({code, name}) => { const option = node('option', {value: code, textContent: name}); option.lang = code; return option })); language.value = spoken.wanted() })
         const box = panelBoards.dialog('Look and density', node('p', {className: 'look-intro', textContent: 'Changes show at once and follow your account to other devices.'}),
             node('fieldset', {}, node('legend', {textContent: 'Theme'}), themes), accentRow, languageRow, settings,
-            node('footer', {}, node('button', {type: 'button', textContent: 'Reset everything', onclick: () => {
+            shell.foot(node('button', {type: 'button', textContent: 'Reset everything', onclick: () => {
                 const before = shell.look()
                 shell.changeLook({theme: 'blueprint', accent: '', ...Object.fromEntries(Object.entries(shell.choices).map(([name, values]) => [name, values[0]]))})
                 draw()

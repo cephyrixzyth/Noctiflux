@@ -53,7 +53,7 @@
         show()
         const form = node('form', '', field('Ask', service), everybody, field('Days to keep it after watching', days), favorites.label, automatic.label,
             node('small', '', library.bin ? 'Removed files go to the recycle bin of the library.' : 'This library has no recycle bin, so nothing is removed by itself. Set it under Output destination.'),
-            error, node('footer', '', button('Cancel', () => dialog.close()), save))
+            error, consoleShell.foot(button('Cancel', () => dialog.close()), save))
         form.onsubmit = async event => {
             event.preventDefault()
             error.textContent = ''
@@ -66,7 +66,7 @@
             finally { save.disabled = false }
         }
         dialog.setAttribute('aria-label', 'Watched files in ' + library.name)
-        dialog.append(node('h2', '', library.name), form)
+        dialog.append(node('h2', '', 'Watched files in ' + library.name), form)
         dialog.onclose = () => dialog.remove()
         document.body.append(dialog)
         dialog.showModal()
@@ -105,8 +105,8 @@
         if (rule && known.finished) lines.push([library.count ? many(library.count, 'file') + ' ready, ' + size(library.bytes) : 'Nothing is ready', library.later && many(library.later, 'file') + ' later', 'looked ' + when(known.finished)].filter(Boolean).join(' · '))
         if (known.problem) lines.push(known.problem)
         const off = rule && button('Turn off', () => void act(off, {action: 'save', library: library.id, off: true}))
-        const row = node('div', 'item', node('strong', '', library.name), ...lines.map(line => node('small', '', line)), button(rule ? 'Change' : 'Set up', () => edit(library)), ...(off ? [off] : []))
-        return consoleShell.line(row, !rule ? ['Off', 'off'] : known.problem ? ['Needs attention', 'bad'] : known.finished ? ['On', 'good'] : ['Waiting to look', 'busy'])
+        const row = node('div', 'item', node('strong', '', library.name), ...lines.map(line => node('small', '', line)), button(rule ? 'Edit' : 'Set up', () => edit(library)), ...(off ? [off] : []))
+        return consoleShell.line(row, !rule ? ['Disabled', 'off'] : known.problem ? ['Needs attention', 'bad'] : known.finished ? ['Enabled', 'good'] : ['Waiting to look', 'busy'])
     }
     function fileRow(file) {
         const box = node('input'), key = keyOf(file)
