@@ -18,6 +18,14 @@
         state = answer
         readAt = Date.now()
         draw()
+        if (body && shown) {
+            // The titles found above show what has just become of them.
+            for (const card of shown.results) {
+                const found = state.requests.filter(entry => entry.kind === card.kind && titled(entry) === titled(card)).map(entry => entry.status)
+                if (found.length) card.state = ['Getting', 'Approved', 'Waiting', 'Available'].find(name => found.includes(name)) || null
+            }
+            drawFound()
+        }
         return answer
     }
     async function act(control, body, question) {
@@ -32,11 +40,16 @@
     const titled = entry => entry.title + (entry.year ? ' (' + entry.year + ')' : '')
     const mark = name => states[name] ? node('span', 'dash-state ' + states[name][1], states[name][0]) : null
     function poster(entry) {
-        if (!entry.poster) return node('span', 'request-poster request-blank', entry.title)
+        // The title is written beside it, so only the eye needs this one.
+        const blank = () => {
+            const created = node('span', 'request-poster request-blank', entry.title)
+            created.setAttribute('aria-hidden', 'true')
+            return created
+        }
+        if (!entry.poster) return blank()
         const image = node('img', 'request-poster')
-        // The title is written beside it.
         Object.assign(image, {src: '/request-picture/' + entry.poster, alt: '', loading: 'lazy'})
-        image.onerror = () => image.replaceWith(node('span', 'request-poster request-blank', entry.title))
+        image.onerror = () => image.replaceWith(blank())
         return image
     }
 
@@ -113,8 +126,6 @@
                 const answer = await refresh({action: 'ask', kind: entry.kind, source: entry.source, id: entry.id, seasons: free.filter(input => input.checked).map(input => Number(input.value)), note: note.value})
                 dialog.close()
                 built.status.textContent = titled(entry) + ': ' + answer.message
-                card.state = state.requests.find(request => request.mine && request.kind === entry.kind && titled(request) === titled(entry))?.status || card.state
-                drawFound()
             } catch (failure) { error.textContent = failure.message; ready() }
         }
         dialog.append(form)
