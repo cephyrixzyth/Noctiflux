@@ -152,6 +152,12 @@ The **Download Subtitles** element looks on OpenSubtitles.com and saves one `.sr
 
 It first asks for subtitles made for exactly this file, then searches by title, year or episode unless you turn that off. Machine translations are left out. A language that already has its file is not asked for again. Run it before a step that replaces the original, because the service recognizes the released file and not your re-encoded one.
 
+### Make scans searchable
+
+The **Make PDF Searchable** element reads scanned pages and puts the words invisibly on top of them, so that you can search in the file and copy from it. Pages that already have text are skipped, and the pages themselves stay as they are. A picture (PNG, JPEG, TIFF, BMP, WebP) becomes a PDF file. Choose one or more languages, or leave the list empty for `NOCTIFLUX_OCR_LANGUAGE` (English by default). A file with a digital signature is left alone, because any change breaks the signature.
+
+The image has everything this needs. A native worker needs Tesseract with its `pdf.ttf` file, Poppler, and `python3 -m pip install -r requirements-pdf.txt`.
+
 ### Find duplicates
 
 The **Duplicates** page (administrators) searches the libraries you choose when you press **Look for duplicates**. It lists two kinds:

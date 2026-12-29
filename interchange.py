@@ -191,6 +191,7 @@ from native_convert import TYPES as CONVERT_TYPES
 from native_files import TYPES as FILE_TYPES
 from native_nextcloud import TYPES as NEXTCLOUD_TYPES
 from native_storage import TYPES as STORAGE_TYPES
+from pdf_ocr import TYPES as PDF_OCR_TYPES
 from library_refresh import TYPES as LIBRARY_REFRESH_TYPES
 from subtitle_download import TYPES as SUBTITLE_DOWNLOAD_TYPES
 from native_tmdb import TYPES as TMDB_TYPES
@@ -205,6 +206,7 @@ import reprocess
 NATIVE_TYPES[reprocess.KIND] = ("Reprocess", 1, 0, 2, "fas fa-redo")
 NATIVE_TYPES.update(NEXTCLOUD_TYPES)
 NATIVE_TYPES.update(STORAGE_TYPES)
+NATIVE_TYPES.update(PDF_OCR_TYPES)
 NATIVE_TYPES.update(LIBRARY_REFRESH_TYPES)
 NATIVE_TYPES.update(SUBTITLE_DOWNLOAD_TYPES)
 NATIVE_TYPES.update(TMDB_TYPES)
@@ -456,6 +458,8 @@ def native_outputs(kind, model, declared=None):
         from native_nextcloud import supports
     elif kind in STORAGE_TYPES:
         from native_storage import supports
+    elif kind in PDF_OCR_TYPES:
+        from pdf_ocr import supports
     elif kind in LIBRARY_REFRESH_TYPES:
         from library_refresh import supports
     elif kind in SUBTITLE_DOWNLOAD_TYPES:
