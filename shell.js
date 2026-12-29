@@ -132,6 +132,8 @@ const consoleShell = (() => {
         failures: 'M12 4l9 16H3zM12 10v4M12 17h.01',
         tasks: 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18M12 7v5l4 2',
         safeguards: 'M12 3l8 3v6c0 5-4 8-8 9-4-1-8-4-8-9V6zM12 8v5M12 16h.01',
+        duplicates: 'M8 8h12v12H8zM16 8V4H4v12h4',
+        feeds: 'M5 19h.01M5 12a7 7 0 0 1 7 7M5 5a14 14 0 0 1 14 14',
         storage: 'M7 18a4 4 0 0 1-.6-7.95A6 6 0 0 1 18 9.5a4.3 4.3 0 0 1-.5 8.5zM12 17v-6M9.5 13.5L12 11l2.5 2.5',
         webhooks: 'M9 7a3 3 0 1 1 4 3l3 5M16 18h-8M7 12l3-5M7 12a3 3 0 1 0 1 6M16 15a3 3 0 1 1-1 5',
         dropAdmin: 'M12 3v11M8 10l4 4 4-4M4 15v5h16v-5',
@@ -181,9 +183,9 @@ const consoleShell = (() => {
 
     // ----- the rail. Settings start folded; pages start open.
     const groups = [
-        ['Workspace', ['dashboard', 'libraries', 'queue', 'safeguards', 'agentResources', 'reports']],
+        ['Workspace', ['dashboard', 'libraries', 'queue', 'safeguards', 'duplicates', 'agentResources', 'reports']],
         ['Blueprints', ['blueprints', 'editor', 'repository', 'failures']],
-        ['Automation', ['tasks', 'storage', 'webhooks', 'dropAdmin']],
+        ['Automation', ['tasks', 'feeds', 'storage', 'webhooks', 'dropAdmin']],
     ]
     const about = {
         dashboard: 'What Noctiflux is doing now and what it has done lately.',
@@ -196,6 +198,8 @@ const consoleShell = (() => {
         failures: 'What happens when a job fails, and the messages it left.',
         tasks: 'Scheduled work for the server itself.',
         safeguards: 'What keeps your originals safe: approvals, trial runs, the recycle bin and file checks.',
+        duplicates: 'Files that are in your libraries more than once.',
+        feeds: 'Podcasts, video channels and playlists whose new items are downloaded by themselves.',
         storage: 'S3, SFTP and WebDAV: fetch files from there, and send results back.',
         webhooks: 'Addresses other programs can call to start something here.',
         dropAdmin: 'The portal where people hand in files without a console account.',

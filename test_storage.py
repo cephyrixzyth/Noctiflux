@@ -13,6 +13,9 @@ from urllib.parse import parse_qs, unquote, urlsplit
 from xml.sax.saxutils import escape
 
 import app
+import arrivals
+import duplicates
+import feeds
 import native_storage
 import plugin_settings
 import rehearsal
@@ -110,7 +113,7 @@ class StorageTests(unittest.TestCase):
         self.data, self.inbox = self.root / "data", self.root / "inbox"
         self.inbox.mkdir()
         self.enterContext(patch.object(app, "DATA", self.data))
-        self.enterContext(patch.object(storage, "SPARE_BYTES", 0))
+        self.enterContext(patch.object(arrivals, "SPARE_BYTES", 0))
         app.setup()
         self.db = self.enterContext(closing(app.db()))
         self.server = self.enterContext(ThreadingHTTPServer(("127.0.0.1", 0), Remote))
@@ -258,7 +261,7 @@ class StorageTests(unittest.TestCase):
 
     def test_an_older_external_database_gets_the_tables(self):
         with self.db as con:
-            for table, _ in storage.STORAGE_SCHEMAS:
+            for table, _ in storage.STORAGE_SCHEMAS + feeds.STORAGE_SCHEMAS + duplicates.STORAGE_SCHEMAS:
                 con.execute(f"DROP TABLE {table}")
             manifest = {"schema": [list(row) for row in con.execute(
                 "SELECT type,name,tbl_name,sql FROM sqlite_schema WHERE sql IS NOT NULL AND name NOT LIKE 'sqlite_%'")]}
@@ -267,7 +270,7 @@ class StorageTests(unittest.TestCase):
             created = []
             server_database.migrate_runtime_storage(con, manifest, lambda _, table, schema, definition: (
                 created.append(table), con.execute(schema)), drop_default_index=lambda: None)
-            self.assertEqual(created, [table for table, _ in storage.STORAGE_SCHEMAS])
+            self.assertEqual(created, [table for table, _ in storage.STORAGE_SCHEMAS + feeds.STORAGE_SCHEMAS + duplicates.STORAGE_SCHEMAS])
 
 
 if __name__ == "__main__":
