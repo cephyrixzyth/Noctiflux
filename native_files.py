@@ -1280,6 +1280,10 @@ def script_working_file_size(workspace, target):
         return None
 
 
+class FileOperation:
+    """Something an element does to the working file: ``run(src, dst, name)`` writes the result and returns its name."""
+
+
 class SelectWorkingFile:
     def __init__(self, target, keep_previous, catch_error, *, capture_source=False, workspace=None):
         self.target = target

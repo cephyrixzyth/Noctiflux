@@ -6767,6 +6767,111 @@
    }
   },
   {
+   "id": "image.remove_details",
+   "label": "Remove Photo Details",
+   "group": "Images",
+   "icon": "fas fa-user-secret",
+   "type": "process",
+   "inputs": 1,
+   "outputs": 2,
+   "outcomes": [
+    "Removed",
+    "Nothing to remove"
+   ],
+   "settings": [
+    {
+     "name": "remove",
+     "kind": "text",
+     "input": 3,
+     "help": "What to remove. The picture itself, its rotation and its colors stay the same.",
+     "options": [
+      {
+       "label": "Location",
+       "value": "location"
+      },
+      {
+       "label": "Location, names and serial numbers",
+       "value": "location_and_people"
+      },
+      {
+       "label": "Everything",
+       "value": "everything"
+      }
+     ]
+    }
+   ],
+   "tabs": [],
+   "defaults": {
+    "remove": "location"
+   }
+  },
+  {
+   "id": "image.read_details",
+   "label": "Read Photo Details",
+   "group": "Images",
+   "icon": "fas fa-map-marker-alt",
+   "type": "process",
+   "inputs": 1,
+   "outputs": 2,
+   "outcomes": [
+    "Place found",
+    "No place"
+   ],
+   "settings": [],
+   "tabs": [],
+   "defaults": {}
+  },
+  {
+   "id": "image.to_jpeg_xl",
+   "label": "Convert to JPEG XL",
+   "group": "Images",
+   "icon": "fas fa-compress-alt",
+   "type": "process",
+   "inputs": 1,
+   "outputs": 2,
+   "outcomes": [
+    "Converted",
+    "JPEG XL already"
+   ],
+   "settings": [
+    {
+     "name": "quality",
+     "kind": "integer",
+     "input": 18,
+     "help": "100 keeps every pixel. A JPEG file then becomes smaller and can be turned back into the very same file. Lower values take less space.",
+     "checks": [
+      {
+       "type": "range",
+       "min": 1,
+       "max": 100
+      }
+     ],
+     "inverse": false,
+     "hide_value": false
+    }
+   ],
+   "tabs": [],
+   "defaults": {
+    "quality": 100
+   }
+  },
+  {
+   "id": "image.from_jpeg_xl",
+   "label": "Convert From JPEG XL",
+   "group": "Images",
+   "icon": "fas fa-expand-alt",
+   "type": "process",
+   "inputs": 1,
+   "outputs": 2,
+   "outcomes": [
+    "Converted",
+    "Not JPEG XL"
+   ],
+   "settings": [],
+   "tabs": [],
+   "defaults": {}
+  },
+  {
    "id": "image.set_photo_date",
    "label": "Date From Photo",
    "group": "Images",
@@ -17901,14 +18006,18 @@
   "image.auto_crop": "Auto Crop Image",
   "image.convert": "Convert Image",
   "image.flip": "Flip Image",
+  "image.from_jpeg_xl": "Convert From JPEG XL",
   "image.input": "Image Source",
   "image.is_image": "Is an Image",
   "image.is_landscape": "Is Landscape",
   "image.is_portrait": "Is Portrait",
   "image.pixel_check": "Pixel Count Check",
+  "image.read_details": "Read Photo Details",
+  "image.remove_details": "Remove Photo Details",
   "image.resize": "Resize Image",
   "image.rotate": "Rotate Image",
   "image.set_photo_date": "Date From Photo",
+  "image.to_jpeg_xl": "Convert to JPEG XL",
   "image.to_video": "Image to Video",
   "jellyfin.make_trickplay": "Jellyfin: Build Seek Previews",
   "jellyfin.refresh": "Jellyfin: Rescan",

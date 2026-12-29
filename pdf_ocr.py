@@ -12,6 +12,7 @@ import subprocess
 import tempfile
 
 import child_process
+from native_files import FileOperation
 import subtitle_ops
 
 SEARCHABLE = "pdf.make_searchable"
@@ -111,7 +112,7 @@ def recognize(picture, target, languages, *options):
         raise ValueError("Tesseract cannot open this picture. Save it as an 8-bit PNG or JPEG file first")
 
 
-class MakeSearchable:
+class MakeSearchable(FileOperation):
     """Write the result once the blueprint's working file may change."""
 
     def __init__(self, source, name, numbers, boxes, languages, cancelled=None):
