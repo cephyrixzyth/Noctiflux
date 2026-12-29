@@ -210,7 +210,7 @@ const consoleShell = (() => {
         explore: 'Search your libraries, see what is in them, and find pictures and videos that look alike.',
         feeds: 'Podcasts, video channels and playlists whose new items are downloaded by themselves.',
         discs: 'Films and music from the discs you put into a drive.',
-        storage: 'S3, SFTP, WebDAV, Dropbox, Google Drive and mailboxes: fetch files from there, and send results back.',
+        storage: 'S3, SFTP, FTP, WebDAV, Dropbox, Google Drive and mailboxes: fetch files from there, and send results back.',
         webhooks: 'Addresses other programs can call to start something here.',
         dropAdmin: 'The portal where people hand in files without a console account.',
     }

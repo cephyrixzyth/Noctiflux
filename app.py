@@ -116,6 +116,7 @@ import explore
 import mcp_server
 import settings_file
 import installed_app
+import shared_collections
 import shared_links
 import languages
 import directory_sign_in
@@ -210,6 +211,7 @@ def setup():
         watched.setup(con)
         settings_file.setup(con)
         shared_links.setup(con)
+        shared_collections.setup(con)
         explore.setup(con)
         disc_drives.setup(con)
         monitoring.setup(con)
@@ -1222,6 +1224,10 @@ class Handler(BaseHTTPRequestHandler):
             if path == "/languages" or path.startswith("/languages/"):
                 answer = languages.read(DATA, path.removeprefix("/languages").strip("/"))
                 return self.reply(answer, headers={"Cache-Control": "no-cache"}) if answer is not None else self.send_error(404)
+            if self.path == "/shared-collections":
+                if self.actor[1] != "admin":
+                    return self.send_error(403)
+                return self.reply(shared_collections.details(con), headers=server_backups.NO_STORE)
             if self.path == "/shared-links":
                 if self.actor[1] != "admin":
                     return self.send_error(403)
@@ -2058,6 +2064,11 @@ class Handler(BaseHTTPRequestHandler):
                 with closing(db()) as con:
                     answer = watched.act(con, db, obj, self.actor, self.client_address[0])
                     return self.reply({**watched.details(con), **answer}, headers=server_backups.NO_STORE)
+            if self.path == "/shared-collections":
+                if self.actor[1] != "admin":
+                    return self.send_error(403)
+                with closing(db()) as con:
+                    return self.reply(shared_collections.act(con, obj, self.actor, self.client_address[0]), headers=server_backups.NO_STORE)
             if self.path == "/shared-links":
                 if self.actor[1] != "admin":
                     return self.send_error(403)
