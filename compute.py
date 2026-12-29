@@ -911,9 +911,7 @@ def workshop_request(config, task, options, paths, job, *, audio_as_flac=False):
     if state not in ("2", "complete", "completed", "success", "succeeded"):
         failure = status.get("error") or "Workshop task failed"
         if uploaded_mka:
-            from workshop_audio import UNSUPPORTED_AUDIO
-
-            if any(indicator in failure for indicator in UNSUPPORTED_AUDIO):
+            if any(indicator in failure for indicator in ("not of a supported type", "No valid files were specified")):  # From a Workshop of version 1.3 or older.
                 return workshop_request(config, task, options, paths, job, audio_as_flac=True)
         raise ValueError(failure)
     result = status.get("result")

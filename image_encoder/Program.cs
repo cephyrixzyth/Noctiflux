@@ -49,6 +49,8 @@ static string Name(MagickFormat format) => format switch
     _ => format.ToString().ToLowerInvariant()
 };
 
+if (args.Length == 2 && args[0] == "info" || args.Length == 8 && args[0] == "convert") return DesktopPictures.Run(args);
+
 if (args.Length == 2 && args[0] == "darkness")
 {
     var data = File.ReadAllBytes(args[1]);

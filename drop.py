@@ -684,7 +684,7 @@ def handler(db, data, wake):
                         hCaptchaSiteId=info["captcha_site"] if info["required"] and info["allow_registrations"] and not who else "",
                         signInProviders=drop_sso.choices(con) if info["required"] and not who else [],
                         formToken=accounts.form_token(token) if token else "",
-                        user=who,multipartUpload=bool(who and drop_multipart.AVAILABLE),
+                        user=who,multipartUpload=bool(who),
                         purchaseUrl=info["purchase_url"] if who else "",purchaseInPopup=bool(info["purchase_popup"]),
                         prices=dict(con.execute("SELECT flow,cost FROM drop_prices")) if who or not info["required"] else {}),cookie=cookie)
             if path == "/sse":
@@ -876,8 +876,6 @@ def handler(db, data, wake):
             return token
 
         def upload_form(self, flow_uid):
-            if not drop_multipart.AVAILABLE:
-                return self.send_error(503)
             uid = event_uid(flow_uid)
             session = accounts.cookie_token(self)
             owner = None

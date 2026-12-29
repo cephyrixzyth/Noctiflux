@@ -6,8 +6,6 @@ import drop_accounts as accounts
 
 class DropAccounts(unittest.TestCase):
     def setUp(self):
-        self.enterContext(patch("drop_accounts.urlopen",side_effect=OSError))
-        accounts.disposable_domain.cache_clear()
         self.db=sqlite3.connect(':memory:')
         self.addCleanup(self.db.close)
         accounts.setup(self.db)
@@ -36,16 +34,22 @@ class DropAccounts(unittest.TestCase):
             accounts.login(self.db,"test@invalid.test","1234test")
         self.assertTrue(accounts.login(self.db,"test@invalid.test","newpass1"))
 
-    def test_disposable_address_lookup(self):
-        from io import BytesIO
-        with patch("drop_accounts.urlopen",return_value=BytesIO(b'{"disposable":true}')) as lookup:
-            self.assertFalse(accounts.disposable_domain("gmail.com"))
-            self.assertTrue(accounts.disposable_domain("yopmail.com"))
-            lookup.assert_not_called()
-            for local in ("first","second"):
-                with self.assertRaisesRegex(ValueError,"Email address is invalid"):
-                    accounts.register(self.db,local+"@EXAMPLE.ORG","","Valid123!")
-            lookup.assert_called_once_with("https://open.kickbox.com/v1/disposable/example.org",timeout=4)
+    def test_blocked_email_domains(self):
+        def refused(email):
+            with self.assertRaisesRegex(ValueError,"Email address is invalid"):
+                accounts.register(self.db,email,"","Valid123!")
+        refused("first@YOPMAIL.com")
+        refused("first@inbox.mailinator.com")
+        self.assertFalse(accounts.blocked_domain(accounts.policy(self.db),"gmail.com"))
+        accounts.configure(self.db,{"action":"blocked-domains","domains":" @Example.org,\nother.test. \n\n"})
+        self.assertEqual(accounts.policy(self.db)["blocked_domains"],"example.org\nother.test")
+        refused("first@example.org")
+        self.assertFalse(accounts.blocked_domain(accounts.policy(self.db),"notexample.org"))
+        self.assertFalse(accounts.blocked_domain(accounts.policy(self.db),"yopmail.com"))
+        accounts.configure(self.db,{"action":"blocked-domains","domains":""})
+        self.assertFalse(accounts.blocked_domain(accounts.policy(self.db),"example.org"))
+        with self.assertRaisesRegex(ValueError,"not an email domain"):
+            accounts.configure(self.db,{"action":"blocked-domains","domains":"someone@example.org"})
 
     def test_confirmation_required_before_login(self):
         sent=[]

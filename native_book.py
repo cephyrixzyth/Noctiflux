@@ -891,24 +891,6 @@ def archive_destination(model, variables, provenance):
     raise ValueError("Archive destination requires a library root or a destination folder")
 
 
-try:
-    from zlib_ng import zlib_ng as _zip_compression
-except ImportError:
-    _zip_compression = None
-
-
-class _BasicZipFile(zipfile.ZipFile):
-    def _open_to_write(self, zinfo, force_zip64=False):
-        # Replace only this entry's encoder. Other ZIP writers keep their normal settings.
-        compressor = None
-        if _zip_compression and zinfo.compress_type == zipfile.ZIP_DEFLATED:
-            compressor = _zip_compression.compressobj(9, _zip_compression.DEFLATED, -15)
-        entry = super()._open_to_write(zinfo, force_zip64)
-        if compressor is not None:
-            entry._compressor = compressor
-        return entry
-
-
 class _BasicZipEntry(zipfile.ZipInfo):
     def _encodeFilenameFlags(self):
         name, flags = super()._encodeFilenameFlags()
@@ -935,7 +917,7 @@ def create_zip(path, name, model, variables, provenance, working_output=None, *,
         raise ValueError("ZIP destination overlaps its input")
     with agent_workspace.scratch(path) as tmp, ExitStack() as stack:
         output = Path(working_output) if working_output is not None else Path(tmp)/"output.zip"
-        with _BasicZipFile(output,"w",zipfile.ZIP_DEFLATED) as archive:
+        with zipfile.ZipFile(output,"w",zipfile.ZIP_DEFLATED) as archive:
             def add_file(reader, member, metadata=None):
                 source = os.fstat(reader.fileno())
                 modified, mode = metadata or (source.st_mtime_ns, source.st_mode)
@@ -946,8 +928,6 @@ def create_zip(path, name, model, variables, provenance, working_output=None, *,
                 info = _BasicZipEntry(member, date)
                 info.external_attr = (mode if mode is not None else source.st_mode) << 16
                 info.file_size = source.st_size
-                # Python 3.12 exposes the same per-entry setting as a private slot.
-                info._compresslevel = 9
                 info.compress_type = archive.compression if source.st_size else zipfile.ZIP_STORED
                 with archive.open(info,"w") as entry:
                     shutil.copyfileobj(reader,entry)
