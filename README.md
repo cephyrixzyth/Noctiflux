@@ -339,6 +339,8 @@ When the [Torrents page](#download-torrents) is turned on, an administrator can 
 
 **What is there already** is recognized by file names such as `Film (2019)` or `Show S01E02`, in all libraries and in the folders you add under **Settings**. Noctiflux looks every half hour while there are open requests. A season counts as available once all its episodes are there. Specials cannot be asked for.
 
+**Play** beside an available title opens it on the **Player** page, for people who may play from one of its libraries.
+
 **Settings** also has the limit of films and seasons per person, the accounts whose requests need no approval, and messages: one service, such as Discord or ntfy, tells administrators about new requests, and e-mail goes to the recovery address of each account.
 
 For family and friends, create an account with **Custom permissions** and only **Requests**. Viewers and operators can ask as well.

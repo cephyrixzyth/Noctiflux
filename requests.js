@@ -117,7 +117,8 @@
             film ? null : seasons,
             open ? field('Note for the administrator (optional)', note) : null,
             open && limit ? node('small', '', limit.used + ' of ' + many(limit.most, entry.kind === 'film' ? 'film' : 'season') + ' used in ' + many(limit.days, 'day')) : null,
-            error, node('footer', '', button(open ? 'Cancel' : 'Close', () => dialog.close()), open ? go : null))
+            error, node('footer', '', button(open ? 'Cancel' : 'Close', () => dialog.close()),
+                entry.play && button('Play', () => { dialog.close(); location.hash = entry.play }), open ? go : null))
         form.onsubmit = async event => {
             event.preventDefault()
             go.disabled = true
@@ -155,7 +156,9 @@
         return found
     }
     function row(entry) {
-        const actions = [], add = (text, body, question, className) => {
+        const actions = []
+        if (entry.status === 'Available' && state.player) actions.push(button('Play', event => void play(entry, event.currentTarget)))
+        const add = (text, body, question, className) => {
             const created = button(text, () => void act(created, {...body, id: entry.id}, question), className)
             actions.push(created)
         }
@@ -176,6 +179,13 @@
         return consoleShell.line(created, entry.problem ? ['Needs attention', 'bad'] : states[entry.status])
     }
 
+    async function play(entry, control) {
+        control.disabled = true
+        built.status.textContent = built.error.textContent = ''
+        try { location.hash = (await send({action: 'play', id: entry.id})).address }
+        catch (failure) { built.error.textContent = titled(entry) + ': ' + failure.message }
+        finally { control.disabled = false }
+    }
     function decline(entry) {
         const reason = node('textarea')
         Object.assign(reason, {maxLength: 500, rows: 3})
