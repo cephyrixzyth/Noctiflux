@@ -90,6 +90,7 @@ import audit_log
 import plugins
 import plugin_settings
 import media_connections
+import notification_delivery
 import oidc_login
 import drop
 import drop_retention
@@ -107,6 +108,7 @@ import logging
 import service_logs
 import public_workflows
 import queue_controls
+import event_hooks
 import failure_flows
 import webhooks
 import access_rules
@@ -194,6 +196,7 @@ def setup():
         library_health.setup(con)
         storage.setup(con)
         feeds.setup(con)
+        event_hooks.setup(con)
         duplicates.setup(con)
         monitoring.setup(con)
         job_retries.setup(con)
@@ -1484,6 +1487,8 @@ class Handler(BaseHTTPRequestHandler):
                                     for doc in failure_documents.values()] if visible("Flows") else [],
                     libraryFailureFlows=library_failure_flows,
                     libraryFormulas=library_formulas, taskLibraries=task_libraries, taskScriptChoices=task_scripts_choices,
+                    taskAddressChoices=event_hooks.names(con) if visible("Tasks") else [],
+                    eventAddresses=event_hooks.snapshot(con) if manages("Webhooks") else None,
                     formulas=formula_catalog.snapshot(con) if visible("Flows") else [],
                     deletedFlows=flow_lifecycle.deleted(con) if role != "viewer" and visible("Flows") else [],
                     jobs=jobs, libraries=libraries.snapshot(con) if visible("Libraries") else [],
@@ -1812,6 +1817,8 @@ class Handler(BaseHTTPRequestHandler):
                     name = plugin_settings.save(con, filename, obj)
                     audit_log.observed(con, "Plugin", audit_log.named_key(filename.casefold()),
                                        "Settings saved", name, *self.actor, self.client_address[0])
+                if obj.get("test") is True:
+                    return self.reply({"saved": True, "test": notification_delivery.trial(db, name)}, headers={"Cache-Control": "no-store"})
                 return self.reply({"saved": True}, headers={"Cache-Control": "no-store"})
             if self.path == "/logging-settings":
                 if self.actor[1] != "admin":
@@ -2343,6 +2350,8 @@ class Handler(BaseHTTPRequestHandler):
                 elif self.path == "/webhooks":
                     if obj.get("action") in ("repository", "preview-webhook", "share-webhook", "import-webhook"):
                         result = repository.webhook_action(con, obj)
+                    elif str(obj.get("action")).endswith("-address"):
+                        result = event_hooks.configure(con, obj)
                     else:
                         result = webhooks.save(con, obj)
                     con.commit()
@@ -2604,6 +2613,7 @@ if __name__ == "__main__":
     rehearsal.start(db, DATA, wake)
     storage.start(db)
     feeds.start(db)
+    event_hooks.start(db)
     monitoring.start(db, DATA, wake.set)
     job_events.start_retention(db)
     public_statistics.start_storage_sync(db)

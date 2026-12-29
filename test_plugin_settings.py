@@ -18,7 +18,7 @@ class IntegrationSettingsTests(unittest.TestCase):
 
     def test_every_integration_is_listed_with_its_fields(self):
         names = [row["name"] for row in plugin_settings.catalog()]
-        self.assertEqual(names, sorted(names))
+        self.assertEqual(names, sorted(names, key=str.casefold))
         self.assertIn("Nextcloud", names)
         editor = plugin_settings.editor(self.con, "gotify")
         self.assertEqual(editor["package"], "Gotify")

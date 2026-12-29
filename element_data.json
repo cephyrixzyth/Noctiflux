@@ -6388,6 +6388,220 @@
    "caption": false
   },
   {
+   "id": "notify.matrix",
+   "label": "Notify: Matrix",
+   "group": "Notify",
+   "icon": "fas fa-comments",
+   "type": "notify",
+   "inputs": 1,
+   "outputs": 2,
+   "outcomes": [
+    "Sent",
+    "Not sent"
+   ],
+   "settings": [
+    {
+     "name": "title",
+     "kind": "text",
+     "input": 13,
+     "help": "Title text."
+    },
+    {
+     "name": "message",
+     "kind": "text",
+     "input": 30,
+     "help": "Message text. Templates can insert variables.",
+     "checks": [
+      {
+       "type": "required"
+      }
+     ],
+     "options": [
+      {
+       "label": "File and size",
+       "value": "{{ file.original.path }}\n{{ file.size | file_size }}"
+      },
+      {
+       "label": "Before and after",
+       "value": "{{ saved = file.original.size - file.size }}\n{{ file.original.path }}\nBefore: {{ file.original.size | file_size }}\nAfter: {{ file.size | file_size }}\n{{ if saved >= 0 }}Saved: {{ saved | file_size }}{{ else }}Grew by: {{ saved | math.abs | file_size }}{{ end }}"
+      }
+     ]
+    }
+   ],
+   "tabs": [],
+   "defaults": {
+    "title": null,
+    "message": null
+   },
+   "failure": true,
+   "color": "#7bdcb5",
+   "caption": false
+  },
+  {
+   "id": "notify.ntfy",
+   "label": "Notify: ntfy",
+   "group": "Notify",
+   "icon": "fas fa-bell",
+   "type": "notify",
+   "inputs": 1,
+   "outputs": 2,
+   "outcomes": [
+    "Sent",
+    "Not sent"
+   ],
+   "settings": [
+    {
+     "name": "title",
+     "kind": "text",
+     "input": 13,
+     "help": "Title text."
+    },
+    {
+     "name": "priority",
+     "kind": "integer",
+     "input": 6,
+     "help": "1 is quiet, 3 is normal, 5 rings loudly.",
+     "checks": [
+      {
+       "type": "range",
+       "min": 1,
+       "max": 5
+      }
+     ]
+    },
+    {
+     "name": "message",
+     "kind": "text",
+     "input": 30,
+     "help": "Message text. Templates can insert variables.",
+     "checks": [
+      {
+       "type": "required"
+      }
+     ],
+     "options": [
+      {
+       "label": "File and size",
+       "value": "{{ file.original.path }}\n{{ file.size | file_size }}"
+      },
+      {
+       "label": "Before and after",
+       "value": "{{ saved = file.original.size - file.size }}\n{{ file.original.path }}\nBefore: {{ file.original.size | file_size }}\nAfter: {{ file.size | file_size }}\n{{ if saved >= 0 }}Saved: {{ saved | file_size }}{{ else }}Grew by: {{ saved | math.abs | file_size }}{{ end }}"
+      }
+     ]
+    }
+   ],
+   "tabs": [],
+   "defaults": {
+    "title": null,
+    "priority": 3,
+    "message": null
+   },
+   "failure": true,
+   "color": "#5fc9b0",
+   "caption": false
+  },
+  {
+   "id": "notify.slack",
+   "label": "Notify: Slack",
+   "group": "Notify",
+   "icon": "fas fa-hashtag",
+   "type": "notify",
+   "inputs": 1,
+   "outputs": 2,
+   "outcomes": [
+    "Sent",
+    "Not sent"
+   ],
+   "settings": [
+    {
+     "name": "title",
+     "kind": "text",
+     "input": 13,
+     "help": "Title text."
+    },
+    {
+     "name": "message",
+     "kind": "text",
+     "input": 30,
+     "help": "Message text. Templates can insert variables.",
+     "checks": [
+      {
+       "type": "required"
+      }
+     ],
+     "options": [
+      {
+       "label": "File and size",
+       "value": "{{ file.original.path }}\n{{ file.size | file_size }}"
+      },
+      {
+       "label": "Before and after",
+       "value": "{{ saved = file.original.size - file.size }}\n{{ file.original.path }}\nBefore: {{ file.original.size | file_size }}\nAfter: {{ file.size | file_size }}\n{{ if saved >= 0 }}Saved: {{ saved | file_size }}{{ else }}Grew by: {{ saved | math.abs | file_size }}{{ end }}"
+      }
+     ]
+    }
+   ],
+   "tabs": [],
+   "defaults": {
+    "title": null,
+    "message": null
+   },
+   "failure": true,
+   "color": "#e0a3d8",
+   "caption": false
+  },
+  {
+   "id": "notify.teams",
+   "label": "Notify: Teams",
+   "group": "Notify",
+   "icon": "fas fa-users",
+   "type": "notify",
+   "inputs": 1,
+   "outputs": 2,
+   "outcomes": [
+    "Sent",
+    "Not sent"
+   ],
+   "settings": [
+    {
+     "name": "title",
+     "kind": "text",
+     "input": 13,
+     "help": "Title text."
+    },
+    {
+     "name": "message",
+     "kind": "text",
+     "input": 30,
+     "help": "Message text. Templates can insert variables.",
+     "checks": [
+      {
+       "type": "required"
+      }
+     ],
+     "options": [
+      {
+       "label": "File and size",
+       "value": "{{ file.original.path }}\n{{ file.size | file_size }}"
+      },
+      {
+       "label": "Before and after",
+       "value": "{{ saved = file.original.size - file.size }}\n{{ file.original.path }}\nBefore: {{ file.original.size | file_size }}\nAfter: {{ file.size | file_size }}\n{{ if saved >= 0 }}Saved: {{ saved | file_size }}{{ else }}Grew by: {{ saved | math.abs | file_size }}{{ end }}"
+      }
+     ]
+    }
+   ],
+   "tabs": [],
+   "defaults": {
+    "title": null,
+    "message": null
+   },
+   "failure": true,
+   "color": "#a3a8f0",
+   "caption": false
+  },
+  {
    "id": "image.input",
    "label": "Image Source",
    "group": "Images",
@@ -7348,6 +7562,166 @@
     "mapping": null
    },
    "skip_editor": true
+  },
+  {
+   "id": "readarr.refresh",
+   "label": "Readarr: Rescan",
+   "group": "Media Managers",
+   "icon": "fas fa-book",
+   "type": "process",
+   "inputs": 1,
+   "outputs": 2,
+   "outcomes": [
+    "Done",
+    "Not done"
+   ],
+   "settings": [
+    {
+     "name": "server_url",
+     "kind": "text",
+     "input": 1,
+     "help": "Address of the server. Leave empty to use the one saved under Integrations."
+    },
+    {
+     "name": "access_token",
+     "kind": "text",
+     "input": 1,
+     "help": "API key of the server. Leave empty to use the one saved under Integrations."
+    },
+    {
+     "name": "mapping",
+     "kind": "pairs",
+     "input": 14,
+     "help": "Pairs of a local path and the path the server sees for it.",
+     "show_variables": false,
+     "allow_duplicates": false
+    }
+   ],
+   "tabs": [],
+   "defaults": {
+    "server_url": null,
+    "access_token": null,
+    "mapping": null
+   },
+   "skip_editor": true
+  },
+  {
+   "id": "download.check",
+   "label": "Download Check",
+   "group": "Media Managers",
+   "icon": "fas fa-cloud-download-alt",
+   "type": "logic",
+   "inputs": 1,
+   "outputs": 3,
+   "outcomes": [
+    "Finished",
+    "Still busy",
+    "Not found"
+   ],
+   "settings": [
+    {
+     "name": "program",
+     "kind": "text",
+     "input": 3,
+     "help": "Its address goes under Integrations.",
+     "options": [
+      {
+       "label": "qBittorrent",
+       "value": "qBittorrent"
+      },
+      {
+       "label": "SABnzbd",
+       "value": "SABnzbd"
+      }
+     ]
+    },
+    {
+     "name": "shared",
+     "kind": "flag",
+     "input": 2,
+     "help": "Count a download as finished only when it is no longer shared, because its limit is reached or you stopped it.",
+     "show_when": [
+      {
+       "setting": "program",
+       "value": "qBittorrent"
+      }
+     ]
+    }
+   ],
+   "tabs": [],
+   "defaults": {
+    "program": "qBittorrent",
+    "shared": false
+   }
+  },
+  {
+   "id": "download.finish",
+   "label": "Finish Download",
+   "group": "Media Managers",
+   "icon": "fas fa-check-double",
+   "type": "process",
+   "inputs": 1,
+   "outputs": 2,
+   "outcomes": [
+    "Done",
+    "Not found"
+   ],
+   "settings": [
+    {
+     "name": "program",
+     "kind": "text",
+     "input": 3,
+     "help": "Its address goes under Integrations.",
+     "options": [
+      {
+       "label": "qBittorrent",
+       "value": "qBittorrent"
+      },
+      {
+       "label": "SABnzbd",
+       "value": "SABnzbd"
+      }
+     ]
+    },
+    {
+     "name": "action",
+     "kind": "text",
+     "input": 3,
+     "help": "The files stay on the disk. SABnzbd can only remove.",
+     "options": [
+      {
+       "label": "Remove from the list",
+       "value": "remove"
+      },
+      {
+       "label": "Stop sharing",
+       "value": "stop"
+      },
+      {
+       "label": "Set a category",
+       "value": "category"
+      }
+     ]
+    },
+    {
+     "name": "category",
+     "kind": "text",
+     "input": 1,
+     "help": "It is created when it does not exist.",
+     "show_when": [
+      {
+       "setting": "action",
+       "value": "category"
+      }
+     ]
+    }
+   ],
+   "tabs": [],
+   "defaults": {
+    "program": "qBittorrent",
+    "action": "remove",
+    "category": null
+   }
   },
   {
    "id": "kodi.refresh",
@@ -19842,6 +20216,9 @@
   "jellyfin.make_trickplay": "Jellyfin: Build Seek Previews",
   "jellyfin.refresh": "Jellyfin: Rescan",
   "lidarr.refresh": "Lidarr: Rescan",
+  "readarr.refresh": "Readarr: Rescan",
+  "download.check": "Download Check",
+  "download.finish": "Finish Download",
   "kodi.refresh": "Kodi: Rescan",
   "lyrics.download": "Download Lyrics",
   "navidrome.refresh": "Navidrome: Rescan",
@@ -19878,6 +20255,10 @@
   "notify.discord": "Notify: Discord",
   "notify.email": "Notify: Email",
   "notify.gotify": "Notify: Gotify",
+  "notify.matrix": "Notify: Matrix",
+  "notify.ntfy": "Notify: ntfy",
+  "notify.slack": "Notify: Slack",
+  "notify.teams": "Notify: Teams",
   "notify.pushbullet": "Notify: Pushbullet",
   "notify.pushover": "Notify: Pushover",
   "notify.telegram": "Notify: Telegram",
