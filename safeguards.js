@@ -132,7 +132,7 @@
             'Reads your files in the background to find damaged ones: video, sound, pictures, ZIP archives, comics and e-books. It never changes a file, and it waits while somebody watches.', healthForm)
 
         const space = checkbox('Pause when a disk is nearly full'), minimum = numberInput(1, 1000000)
-        const watching = checkbox('Pause while somebody watches Plex, Jellyfin or Emby'), resume = numberInput(0, 1440)
+        const watching = checkbox('Pause while somebody watches here, or on Plex, Jellyfin or Emby'), resume = numberInput(0, 1440)
         const load = checkbox('Start no further file while the processor is busy'), maximumLoad = numberInput(10, 100)
         const heat = checkbox('Pause while the processor or graphics card is hot'), maximumHeat = numberInput(40, 120)
         const download = numberInput(0, 100000), upload = numberInput(0, 100000)

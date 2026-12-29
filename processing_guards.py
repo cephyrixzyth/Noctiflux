@@ -20,6 +20,7 @@ from urllib.request import Request
 from xml.etree import ElementTree
 
 import media_connections
+import streams
 import transfer_limits
 from outbound_guard import reason, urlopen
 
@@ -86,8 +87,6 @@ def configure(con, obj):
         saved[name] = obj.get(name, saved[name])
         if type(saved[name]) is not int or not lowest <= saved[name] <= highest:
             raise ValueError("Choose a " + label)
-    if saved["watching"] and not watched_servers(con):
-        raise ValueError("Connect Plex, Jellyfin or Emby under Media servers first")
     store(con, saved, state(con))
 
 
@@ -185,6 +184,8 @@ def playing(service, config):
 
 def watching(servers, problems):
     active = []
+    if count := streams.playing():
+        active.append(f"The Player page is playing {count} {'film' if count == 1 else 'films'}")
     for service, config in servers:
         try:
             if count := playing(service, config):
@@ -274,7 +275,7 @@ def check(database, data, *, temporary=None, now=None):
     wanted.update(machine_holds(chosen, held, problems))
     # Without a connection open: a media server can take seconds to answer.
     last_playing = previous.get("lastPlaying") if chosen["watching"] else None
-    if servers:
+    if chosen["watching"]:
         if active := watching(servers, problems):
             last_playing = now
             wanted[EVERY_LIBRARY, WATCHING] = active

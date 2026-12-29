@@ -113,6 +113,7 @@ import failure_flows
 import watched
 import disc_drives
 import explore
+import player
 import mcp_server
 import settings_file
 import installed_app
@@ -1002,6 +1003,8 @@ class Handler(BaseHTTPRequestHandler):
                 config = workshop_settings.resolved(con)
             console = parse_qs(urlsplit(self.path).query).get("format") == ["console"]
             return compute.stream_events(self, config, console=console)
+        if path == "/player" or path.startswith("/player/"):
+            return player.serve(self, db, DATA)
         with closing(db()) as con:
             if path == forms_recovery.FORM:
                 return forms_recovery.request_page(self, con)
@@ -1393,9 +1396,11 @@ class Handler(BaseHTTPRequestHandler):
                 return self.reply((ROOT / self.path[1:]).read_bytes(), "text/css; charset=utf-8")
             if self.path.startswith("/fonts/") and self.path.removeprefix("/fonts/") in FONTS:
                 return self.reply((ROOT / self.path[1:]).read_bytes(), "font/woff2", headers={"Cache-Control": "private, max-age=604800"})
+            if self.path == "/player_vendor/hls.min.js":
+                return self.reply((ROOT / self.path[1:]).read_bytes(), "text/javascript", headers={"Cache-Control": "private, max-age=86400"})
             if self.path in ("/shell.js", "/panels.js", "/look.js", "/dashboard.js", "/library_setup.js", "/language.js"):
                 return self.reply((ROOT / self.path[1:]).read_bytes(), "text/javascript")
-            if self.path in ("/graph.js", "/audit.js", "/libraries.js", "/desk.js", "/formula_editor.js", "/reporting.js", "/drop.js","/tasks.js","/interchange.js","/repository.js","/drop_forms.js","/failure_flows.js","/webhooks.js","/safeguards.js","/storage.js","/feeds.js","/duplicates.js","/watched.js","/explore.js","/discs.js","/monitoring.js","/docker_mods.js","/draftboard.js","/maintenance.js","/workshop.js","/agent_resources.js","/walkthrough.js", "/sign_in.js"):
+            if self.path in ("/graph.js", "/audit.js", "/libraries.js", "/desk.js", "/formula_editor.js", "/reporting.js", "/drop.js","/tasks.js","/interchange.js","/repository.js","/drop_forms.js","/failure_flows.js","/webhooks.js","/safeguards.js","/storage.js","/feeds.js","/duplicates.js","/watched.js","/explore.js","/player.js","/discs.js","/monitoring.js","/docker_mods.js","/draftboard.js","/maintenance.js","/workshop.js","/agent_resources.js","/walkthrough.js", "/sign_in.js"):
                 return self.reply((ROOT / self.path[1:]).read_bytes(), "text/javascript")
             if path.startswith("/events/"):
                 key = unquote(path.removeprefix("/events/"))
@@ -1549,7 +1554,7 @@ class Handler(BaseHTTPRequestHandler):
                     user=self.actor[0], role=role if permissions is None else "custom", permissions=permissions,
                     localAccount=bool(getattr(self, "forms_session", None)), oidcAccount=bool(self.oidc_identity),
                     secured=oidc_login.enabled(con) or bool(con.execute("SELECT 1 FROM users LIMIT 1").fetchone()),
-                    ops=OPS if visible("Flows") else [], flows=flows if visible("Flows") else [], queueFlows=queue_flows,
+                    player=player.visible(con, self.actor), ops=OPS if visible("Flows") else [], flows=flows if visible("Flows") else [], queueFlows=queue_flows,
                     manualAgents=public_agents.queue_targets(con) if visible("Files") and role != "viewer" else [],
                     queueView=queue_view, dashboard=overview,
                     failureTargets=[dict(uid=doc["id"], name=doc["name"])
@@ -2074,6 +2079,12 @@ class Handler(BaseHTTPRequestHandler):
                     return self.send_error(403)
                 with closing(db()) as con:
                     return self.reply(shared_links.act(con, obj, self.actor, self.client_address[0]), headers=server_backups.NO_STORE)
+            if self.path == "/player":
+                with closing(db()) as con:
+                    try:
+                        return self.reply(player.act(con, DATA, obj, self.actor, self.client_address[0]), headers=server_backups.NO_STORE)
+                    except PermissionError:
+                        return self.send_error(403)
             if self.path == "/explore":
                 if self.actor[1] != "admin":
                     return self.send_error(403)
@@ -2741,6 +2752,7 @@ if __name__ == "__main__":
     event_hooks.start(db)
     watched.start(db)
     explore.start(db, DATA)
+    player.start(db, DATA)
     disc_drives.start(db)
     directory_sign_in.start(db)
     monitoring.start(db, DATA, wake.set)

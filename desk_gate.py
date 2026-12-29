@@ -148,7 +148,7 @@ def page_policy(body, path):
         digest = hashlib.sha256(script.replace(b"\r\n", b"\n")).digest()
         allowed.append(f"'sha256-{base64.b64encode(digest).decode()}'")
     rules = ["default-src 'self'", "script-src " + " ".join(allowed), "style-src 'self' 'unsafe-inline'",
-             "img-src 'self' data: blob:", "object-src 'none'", "base-uri 'none'", "frame-ancestors 'none'"]
+             "img-src 'self' data: blob:", "media-src 'self' blob:", "object-src 'none'", "base-uri 'none'", "frame-ancestors 'none'"]
     if not path.startswith("/draftboard/"):
         # Draftboard sign-in finishes on a listener owned by the desktop app.
         rules.append("form-action 'self'")
