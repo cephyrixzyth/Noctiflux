@@ -7,7 +7,7 @@ from urllib.parse import urlsplit
 
 import credential_store
 
-SERVICES = ("Jellyfin", "Emby", "Plex", "Radarr", "Sonarr", "Lidarr", "Kodi", "Navidrome", "Audiobookshelf")
+SERVICES = ("Jellyfin", "Emby", "Plex", "Radarr", "Sonarr", "Lidarr", "Readarr", "Kodi", "Navidrome", "Audiobookshelf")
 NAMED = ("Kodi", "Navidrome")  # These sign in with a user name and a password.
 server_db = None
 _job_settings = ContextVar("media_connection_settings", default=None)
@@ -27,7 +27,7 @@ def settings(service, con=None):
         if saved is not None:
             return saved
     prefix = "NOCTIFLUX_" + service.upper() + "_"
-    credential = "API_KEY" if service in ("Radarr", "Sonarr", "Lidarr") else "PASSWORD" if service in NAMED else "TOKEN"
+    credential = "API_KEY" if service in ("Radarr", "Sonarr", "Lidarr", "Readarr") else "PASSWORD" if service in NAMED else "TOKEN"
     config = {"server_url": os.getenv(prefix+"SERVER", ""), "access_token": os.getenv(prefix+credential, ""),
               "mapping": json.loads(os.getenv(prefix+"MAPPING", "[]"))}
     if (service == "Emby" or service in NAMED) and (user := os.getenv(prefix+"USER")):

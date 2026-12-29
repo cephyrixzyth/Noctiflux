@@ -5,6 +5,7 @@ from contextvars import ContextVar
 import re
 from urllib.parse import urlsplit
 
+import chat_notifications
 import credential_store
 import media_connections
 
@@ -52,13 +53,20 @@ INTEGRATIONS = {
     "Pushover": (_field("api_token", "password"), _field("user_key", "password")),
     "Radarr": _ARR,
     "Sonarr": _ARR,
+    "Matrix": (_field("server_url"), _field("room_id"), _field("access_token", "password")),
+    "ntfy": (_field("server_url", required=False), _field("topic"), _field("access_token", "password", required=False)),
+    "qBittorrent": (_field("server_url"), _field("user", required=False), _field("access_token", "password", required=False), _MAPPING),
+    "Readarr": _ARR,
+    "SABnzbd": _ARR,
+    "Slack": (_field("webhook_url", "password"),),
+    "Teams": (_field("webhook_url", "password"),),
     "Telegram": (_field("bot_token", "password"), _field("chat_id")),
 }
 _BY_KEY = {name.casefold(): name for name in INTEGRATIONS}
 
 
 def catalog():
-    return [{"filename": name, "name": name, "package": name, "configurable": True} for name in INTEGRATIONS]
+    return [{"filename": name, "name": name, "package": name, "configurable": True} for name in sorted(INTEGRATIONS, key=str.casefold)]
 
 
 def lookup(con, name):
@@ -92,7 +100,8 @@ def editor(con, filename):
                 stored.append(key)
         elif key in model:
             visible[key] = model[key]
-    return {"name": name, "package": package, "fields": schema, "values": visible, "stored": stored}
+    return {"name": name, "package": package, "fields": schema, "values": visible, "stored": stored,
+            "hint": chat_notifications.HINTS.get(package, ""), "testable": package in chat_notifications.HINTS}
 
 
 def normalize(schema, model, *, required):
@@ -174,6 +183,7 @@ def save(con, filename, obj):
 
 
 def for_plan(con, plan):
+    import download_programs
     from native_nextcloud import UPLOAD
     from native_notifications import PROVIDERS
     from file_protection import PROVIDERS as PROTECTION
@@ -186,6 +196,8 @@ def for_plan(con, plan):
     needed = {providers[node["native"]] for definition in plans if isinstance(definition, dict)
               for node in definition.get("nodes", []) if node.get("native") in providers
               and providers[node["native"]] not in ("Email", "Local")}
+    needed.update(name for definition in plans if isinstance(definition, dict) for node in definition.get("nodes", [])
+                  if (name := download_programs.provider(node)))
     if isinstance(plan, dict):
         needed.update(package["name"] for package in plan.get("nativePluginPackages", {}).values())
     import native_storage

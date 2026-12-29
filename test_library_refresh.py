@@ -50,6 +50,13 @@ class LibraryRefreshTests(unittest.TestCase):
         self.assertTrue(refresh.supports(kind, model))
         return refresh.update(kind, model, path, log=self.said.append)
 
+    def test_readarr(self):
+        self.answers = {"/api/v1/author": [{"id": 4, "path": "/books/Author"}, {"id": 5, "path": "/books/Author Two"}], "/api/v1/command": {}}
+        mapping = [{"Key": "/data", "Value": "/books"}]
+        self.assertEqual(self.run_one("readarr.refresh", "/data/Author/Book/1.epub", mapping=mapping), 1)
+        self.assertEqual(self.asked[-1][:4], ("POST", "/api/v1/command", {}, {"name": "RefreshAuthor", "authorId": 4}))
+        self.assertEqual(self.run_one("readarr.refresh", "/data/Author 3/1.epub", mapping=mapping), 2)
+
     def test_lidarr(self):
         self.answers = {"/api/v1/artist": [{"id": 3, "path": "/music/Art"}, {"id": 4, "path": "/music/Artist/"}], "/api/v1/command": {"id": 1}}
         mapping = [{"Key": "/data", "Value": "/music"}]

@@ -192,6 +192,8 @@
     const target=field(form,'Library','select');menu(target,availableLibraries.map(l=>[l.name,l.id]),task.library??undefined)
     const script=field(form,'System script','select')
     menu(script,[['Select a script',''],...(state.taskScriptChoices || state.taskScripts || []).filter(s=>s.type===1).map(s=>[s.name,s.uid])],task.script||'')
+    const address=field(form,'Send to','select')
+    menu(address,[['Select an address',''],...(state.taskAddressChoices||[]).map(a=>[a.name,a.uid])],task.action==='Send event'?task.script||'':'')
     const libraries=field(form,'Libraries','select');libraries.multiple=true
     const manual=state.tasks.manualLibrary
     menu(libraries,[...(manual?[[manual.name,manual.uid]]:[]),...availableLibraries.map(l=>[l.name,l.library_uid])])
@@ -203,6 +205,7 @@
       script.parentElement.hidden=action.value!=='Run script'
       libraries.parentElement.hidden=!trigger.value.startsWith('File ')
       script.required=action.value==='Run script'
+      address.parentElement.hidden=!(address.required=action.value==='Send event')
     }
     trigger.onchange=visibility;action.onchange=visibility;visibility()
     const footer=el('footer'),save=el('button','Save task');save.className='hot'
@@ -214,7 +217,7 @@
         const schedule=mode.value==='server'?{quarters:presetMask??quarters.value()}:mode.value==='cron'?{timezone:tz.value.trim(),cron:cron.value}:
           {timezone:tz.value.trim(),days:weekdays.flatMap((x,i)=>x.checked?[i]:[]),times:quarterTimes(times.value)}
         await post('/tasks',{id:task.id,name:name.value,enabled:enabled.checked,trigger:trigger.value,action:action.value,
-          library:Number(target.value),script:script.value,libraryFilter:[...libraries.selectedOptions].map(o=>o.value),schedule})
+          library:Number(target.value),script:action.value==='Send event'?address.value:script.value,libraryFilter:[...libraries.selectedOptions].map(o=>o.value),schedule})
         dialog.close()
       }catch(e){error.textContent=e.message}finally{save.disabled=false}
     }
@@ -231,14 +234,14 @@
       runs.append(el('summary','Task history · latest 100'),history)
       host.append(header,list,scripts,runs);refs={header,list,history,runs,scripts,scriptList}
     }
-    const signature=JSON.stringify([data.tasks,data.taskScripts,data.role,data.permissions])
+    const signature=JSON.stringify([data.tasks,data.taskScripts,data.taskAddressChoices,data.role,data.permissions])
     if(signature===last)return
     last=signature
     refs.list.replaceChildren(...data.tasks.definitions.map(t=>{
       const row=el('div');row.className='item'
       const schedule=t.trigger==='Schedule'&&!t.schedule?.timezone
         ? presetFor(t.schedule?.quarters)?.name||'Custom schedule' : null
-      row.append(el('strong',t.name),el('small',[t.trigger,t.action,t.trigger==='Schedule'&&t.schedule?.cron||schedule].filter(Boolean).join(' · ')),
+      row.append(el('strong',t.name),el('small',[t.trigger,t.action,t.trigger==='Schedule'&&t.schedule?.cron||schedule,t.action==='Send event'&&state.taskAddressChoices?.find(a=>a.uid===t.script)?.name].filter(Boolean).join(' · ')),
         button('Edit',()=>editor(t)),button('Run now',async()=>{
           try{showRun(t.name,await (await post('/tasks',{id:t.id,run:true})).json())}
           catch(e){document.getElementById('error').textContent=e.message}

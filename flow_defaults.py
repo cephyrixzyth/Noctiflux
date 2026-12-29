@@ -99,6 +99,8 @@ def definitions():
         _alert("Failure to Telegram", "Sends the failed file to Telegram.", "notify.telegram", {}),
         _alert("Failure to Gotify", "Sends the failed file to Gotify.", "notify.gotify",
                {"title": "Noctiflux: a file failed"}),
+        *(_alert(f"Failure to {name}", f"Sends the failed file to {name}.", "notify." + name.lower(), {"title": "Noctiflux: a file failed"})
+          for name in ("ntfy", "Slack", "Teams", "Matrix")),
         starter("Drop: Convert Picture", "Lets a visitor drop a picture and pick the format to get back.",
                 "fas fa-image:#8FB8FF", [
                     ("source", "image.input", None, {}, {1: "convert"}),

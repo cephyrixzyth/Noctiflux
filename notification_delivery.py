@@ -1,4 +1,5 @@
 """Durable outgoing failure notifications sent through operator-configured Apprise services."""
+import chat_notifications
 import native_notifications
 import os
 import plugin_settings
@@ -6,7 +7,7 @@ import time
 import uuid
 from contextlib import closing
 
-PROVIDERS = ("Apprise", "Discord", "Gotify", "Pushbullet", "Pushover", "Telegram")
+PROVIDERS = ("Apprise", "Discord", "Gotify", "Pushbullet", "Pushover", "Telegram", *chat_notifications.CONFIG)
 
 
 def setup(con):
@@ -68,3 +69,14 @@ def dispatch(db, transport=send):
     with closing(db()) as con, con:
         con.execute("UPDATE outgoing_notifications SET status=? WHERE id=? AND attempt=?",(status,row[0],attempt))
     return True
+
+
+def trial(db, name):
+    """Send a test message with the saved settings, for the settings dialog."""
+    provider = next((entry for entry in PROVIDERS if entry.casefold() == name.casefold()), None)
+    if provider is None:
+        raise ValueError("This integration sends no messages")
+    with closing(db()) as con:
+        settings = {provider.casefold(): plugin_settings.values(con, provider)}
+    with plugin_settings.using(settings):
+        return native_notifications.send(provider, "Noctiflux", "This is a test message. Notifications work.", {})

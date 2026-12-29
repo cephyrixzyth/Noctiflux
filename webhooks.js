@@ -172,13 +172,46 @@
       finally{save.disabled=false;rotate.disabled=!canRotate;show.disabled=!canShow}
     }
   }
-  let prev='', list, fenrusButton
+  function editAddress(a={}){
+    const {d,error}=modal(a.uid?'Edit address':'New address'),form=el('form');d.append(form)
+    const name=input(form,'Name','input',a.name);name.required=true
+    const url=input(form,a.uid?'Address (leave empty to keep '+a.host+'/…)':'Address','input');url.type='url';url.required=!a.uid;url.placeholder='https://example.org/hook'
+    const secret=input(form,a.hasSecret?'Secret for the signature (leave empty to keep it)':'Secret for the signature (optional)','input');secret.type='password';secret.autocomplete='new-password'
+    const headers=input(form,'More headers · one "Name: value" per line'+(a.headers?.length?' (leave empty to keep '+a.headers.join(', ')+')':' (optional)'),'textarea')
+    headers.placeholder='Authorization: Bearer …'
+    const footer=el('footer'),save=el('button','Save address');save.className='hot'
+    footer.append(button('Cancel',()=>d.close()),save);error.setAttribute('role','alert');form.append(error,footer)
+    form.onsubmit=async e=>{e.preventDefault();save.disabled=true
+      try{
+        const lines=headers.value.split(/\n/).map(x=>x.trim()).filter(Boolean)
+        if(lines.some(x=>x.indexOf(':')<1))throw Error('Write each header as "Name: value"')
+        await api({action:'save-address',uid:a.uid,name:name.value,url:url.value||undefined,secret:secret.value||undefined,
+          headers:lines.length?Object.fromEntries(lines.map(x=>[x.slice(0,x.indexOf(':')).trim(),x.slice(x.indexOf(':')+1).trim()])):undefined})
+        d.close()
+      }catch(err){error.textContent=err.message}finally{save.disabled=false}}
+    d.showModal()
+  }
+  function addressRow(a){
+    const card=el('div'),error=el('p'),last=a.deliveries[0];card.className='item';error.setAttribute('role','alert')
+    const run=(control,data)=>async()=>{control.disabled=true;error.textContent='';try{await api({uid:a.uid,...data})}catch(err){error.textContent=err.message}finally{control.disabled=false}}
+    const attempt=button('Send a test'),remove=button('Delete')
+    attempt.onclick=run(attempt,{action:'try-address'})
+    remove.onclick=()=>confirm('Delete '+a.name+'?')&&run(remove,{action:'remove-address'})()
+    card.append(el('strong',a.name),el('small',[a.host,a.hasSecret?'Signed':'Not signed',...a.headers].join(' · ')),button('Edit',()=>editAddress(a)),attempt,remove,error)
+    if(a.deliveries.length){
+      const runs=el('details');runs.append(el('summary','Events · latest 20'))
+      for(const x of a.deliveries)runs.append(el('p',[new Date(x.created*1000).toLocaleString(),x.event,x.status,x.attempts>1&&x.attempts+' attempts',x.detail].filter(Boolean).join(' · ')))
+      card.append(runs)
+    }
+    return consoleShell.line(card,last?{Delivered:['Working','good'],Failed:['Last event failed','bad'],Waiting:['Sending','busy']}[last.status]:['Not used yet','off'])
+  }
+  let prev='', prevAddresses='', list, addresses, fenrusButton
   window.renderWebhooks=data=>{
     const host=document.getElementById('webhooks')
     if(!host)return
     if(!consoleArea(data,'Webhooks',data.role==='admin')){
       if(host.dataset.access!=='restricted')host.replaceChildren(el('p','Administrator access is required to manage webhooks.'))
-      host.dataset.access='restricted';list=null;prev='';return
+      host.dataset.access='restricted';list=null;prev=prevAddresses='';return
     }
     if(host.dataset.access==='restricted')host.replaceChildren()
     delete host.dataset.access
@@ -186,6 +219,17 @@
     if(!list){
       list=el('div');fenrusButton=button('Fenrus dashboard',fenrusSettings)
       host.append(el('h2','Webhooks'),button('New webhook',()=>edit()),button('Repository',webhookRepository),fenrusButton,list)
+      addresses=el('div')
+      host.append(el('h2','Send events'),el('p','Tell other programs when a file is added, starts, succeeds or fails. Add the address here, then choose it in a task with the action Send event.'),
+        button('New address',()=>editAddress()),addresses)
+    }
+    const known=JSON.stringify(data.eventAddresses||[])
+    if(known!==prevAddresses){
+      const open=addresses.querySelector('details[open]')?.closest('.item')?.querySelector('strong')?.textContent
+      prevAddresses=known
+      addresses.replaceChildren(...(data.eventAddresses||[]).map(addressRow))
+      for(const row of addresses.querySelectorAll('.item'))if(open&&row.querySelector('strong').textContent===open)row.querySelector('details').open=true
+      if(!data.eventAddresses?.length)addresses.append(el('small','No addresses.'))
     }
     fenrusButton.hidden=data.role!=='admin'
     const version=JSON.stringify(data.webhooks);if(version===prev)return;prev=version

@@ -27,7 +27,7 @@
    defaultBox.type='checkbox';defaultBox.checked=!!flow?.is_default;defaultBox.style.width='auto'
    const error=make('p','')
    modal.append(make('h2',flow?'Edit failure handler':'New failure handler'),field('Name',name),field('Default for failed jobs',defaultBox),
-    field('Failure actions (JSON)',steps),make('small','Actions include Log, Notify, Apprise, Discord, Gotify, Pushbullet, Pushover and Telegram. Available variables: {FailedElement}, {FlowName}, {FailureReason}, {Filename}, {JobId}'),error,
+    field('Failure actions (JSON)',steps),make('small','Actions include Log, Notify, Apprise, Discord, Gotify, Pushbullet, Pushover, Telegram, ntfy, Slack, Teams and Matrix. Available variables: {FailedElement}, {FlowName}, {FailureReason}, {Filename}, {JobId}'),error,
     actionButton('Cancel',()=>modal.close()),actionButton('Save',async()=>{try{
      const obj={name:name.value,default:defaultBox.checked,steps:JSON.parse(steps.value)}
      if(flow)obj.id=flow.id;await post('/failures',obj);modal.close()

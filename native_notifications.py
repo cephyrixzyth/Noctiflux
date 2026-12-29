@@ -3,6 +3,7 @@ from http.client import HTTPException
 import hashlib
 import json
 import os
+import chat_notifications
 import plugin_settings
 import re
 import file_properties
@@ -24,7 +25,8 @@ PROVIDERS={
  "notify.gotify":"Gotify",
  "notify.pushover":"Pushover",
  "notify.pushbullet":"Pushbullet",
- "notify.telegram":"Telegram"}
+ "notify.telegram":"Telegram",
+ **chat_notifications.PROVIDERS}
 CONFIG={
     "Email":("NOCTIFLUX_SMTP_HOST","NOCTIFLUX_SMTP_FROM"),
     "Local":(),
@@ -33,7 +35,8 @@ CONFIG={
     "Gotify":("NOCTIFLUX_GOTIFY_URL","NOCTIFLUX_GOTIFY_TOKEN"),
     "Pushbullet":("NOCTIFLUX_PUSHBULLET_TOKEN",),
     "Pushover":("NOCTIFLUX_PUSHOVER_TOKEN","NOCTIFLUX_PUSHOVER_USER"),
-    "Telegram":("NOCTIFLUX_TELEGRAM_TOKEN","NOCTIFLUX_TELEGRAM_CHAT")}
+    "Telegram":("NOCTIFLUX_TELEGRAM_TOKEN","NOCTIFLUX_TELEGRAM_CHAT"),
+    **chat_notifications.NEEDED}
 FIELDS={"file.path","file.original.path","FailedElement","FlowName","FailureReason","Filename","JobId"}
 DISCORD_COLORS={"Success":8447519,"Warning":15124255,"Error":15155743,"Failure":12984294}
 TOKEN=re.compile(r"\{\{\s*([\w.]+)\s*\}\}|\{([\w.]+)\}")
@@ -132,7 +135,8 @@ def validate(step):
             render(value,{})
         return
     extra={"Apprise":{"tag","message_type"},"Discord":{"message_type","title"},"Gotify":{"priority","title"},
-           "Telegram":set(),"Pushbullet":{"title"},"Pushover":{"priority","expire","retry","title"}}[provider]
+           "Telegram":set(),"Pushbullet":{"title"},"Pushover":{"priority","expire","retry","title"},
+           "ntfy":{"title","priority"},"Slack":{"title"},"Teams":{"title"},"Matrix":{"title"}}[provider]
     if provider=="Pushbullet" and not str(m.get("title") or "").strip():raise ValueError("A Pushbullet title is required")
     if set(m)-({"message"}|extra):raise ValueError("Unsupported native provider setting")
     for k in ("message","title"):
@@ -142,6 +146,7 @@ def validate(step):
         if "{{" in sample or "}}" in sample:raise ValueError("Unsupported notification template")
     if provider=="Discord" and m.get("message_type") is not None and not isinstance(m["message_type"],str):raise ValueError("Unsupported message type")
     if provider=="Apprise" and not supports_apprise(m):raise ValueError("Expected Apprise tags")
+    if provider == "ntfy" and not chat_notifications.supports("notify.ntfy",m):raise ValueError("Invalid provider priority")
     if provider in ("Gotify","Pushover") and type(m.get("priority",0)) is not int:raise ValueError("Invalid provider priority")
     if provider=="Pushover" and (not -2<=m.get("priority",0)<=2 or any(type(m.get(k,2)) is not int for k in ("retry","expire"))):raise ValueError("Invalid Pushover priority or interval")
 
@@ -625,7 +630,7 @@ def duplicate_handler(con,handler):
         number += 1
     actions = json.loads(steps)
     for step in actions:
-        if step["action"] in ("Notify","Apprise","Discord","Gotify","Pushbullet","Pushover","Telegram"):
+        if step["action"] in ("Notify","Apprise","Discord","Gotify","Pushbullet","Pushover","Telegram",*chat_notifications.CONFIG):
             step.setdefault("title",base)
     if not con.execute("SELECT 1 FROM native_failure_imports WHERE handler=?",(handler,)).fetchone():
         con.execute("INSERT INTO failure_flows(name,steps,is_default) VALUES(?,?,0)",(name,json.dumps(actions)))
@@ -687,7 +692,7 @@ def encode_handler(identifier, name, steps, document=None):
         else:
             provider = "Local" if step["action"]=="Notify" else step["action"]
             model = {"message":message}
-            if provider in ("Local","Discord","Gotify","Pushbullet"):
+            if provider in ("Local","Discord","Gotify","Pushbullet",*chat_notifications.CONFIG):
                 model["title"] = step.get("title",name)
             action = dict(action="NativeNotification",provider=provider,model=model)
         if "routes" in step:
@@ -807,6 +812,7 @@ def send(provider,title,body,model):
     env=os.environ
     config = plugin_settings.current(provider)
     headers={"Content-Type":"application/json"}
+    method="POST"
     if provider=="Email":
         import native_email
         return "Delivered" if native_email.send(model["recipients"],title,body)==1 else "Delivery failed"
@@ -875,10 +881,15 @@ def send(provider,title,body,model):
         url=f"https://api.telegram.org/bot{token}/sendMessage"
         headers["Content-Type"]="application/x-www-form-urlencoded"
         payload={"chat_id":chat,"text":body}
+    elif provider in chat_notifications.CONFIG:
+        if not body.strip():return "No message to send"
+        prepared = chat_notifications.request(provider,config or chat_notifications.from_environment(provider,env),title,body,model)
+        if prepared is None:return "Destination missing"
+        url,headers,payload,method = prepared
     else:raise ValueError("Unknown notification provider")
     if not url:return "Destination missing"
     data=(urlencode(payload) if provider in ("Pushover","Telegram") else json.dumps(payload)).encode()
-    req=Request(url,data=data,headers=headers,method="POST")
+    req=Request(url,data=data,headers=headers,method=method)
     try:
         with urlopen(req,timeout=15) as response:
             return "Delivered" if 200<=response.status<300 else "Delivery failed"

@@ -146,6 +146,45 @@ class Delivery(unittest.TestCase):
                 worker.join()
         self.assertEqual(received,[("/gotify/message",{"title":"Noctiflux","message":"File clip.mp4","priority":75})]*2)
 
+    def test_chat_services_get_the_text_as_it_is(self):
+        import io
+        import json
+        import os
+        from unittest.mock import patch
+        import graph
+        import interchange
+        import plugin_settings
+
+        class Reply(io.BytesIO):
+            status = 200
+        settings = {"ntfy": {"topic": "secret-topic", "access_token": "tk"}, "slack": {"webhook_url": "https://hooks.slack.test/a"},
+                    "teams": {"webhook_url": "https://teams.test/b?sig=1"}, "matrix": {"server_url": "https://matrix.test/", "room_id": "!a/b:test", "access_token": "mx"}}
+        expected = {
+            "ntfy": ("POST", "https://ntfy.sh/", {"topic": "secret-topic", "title": "Done", "message": "<clip> & *x*", "priority": 5}),
+            "slack": ("POST", "https://hooks.slack.test/a", {"text": "*Done*\n&lt;clip&gt; &amp; *x*"}),
+            "matrix": ("PUT", "https://matrix.test/_matrix/client/v3/rooms/%21a%2Fb%3Atest/send/m.room.message/", {"msgtype": "m.text", "body": "Done\n<clip> & *x*"})}
+        for name in settings:
+            model = {"title": "Done", "message": "<clip> & *x*", **({"priority": 5} if name == "ntfy" else {})}
+            flow = {"start": "send", "nodes": [{"id": "send", "native": "notify." + name, "model": model, "ports": {"1": "ok", "2": "failed"}},
+                                               {"id": "ok", "op": "Copy file", "next": None}, {"id": "failed", "op": "Gzip compress", "next": None}]}
+            self.assertEqual(interchange.native_outputs("notify." + name, model), 2)
+            graph.validate(flow, ["Copy file", "Gzip compress"])
+            with self.subTest(name), patch.dict(os.environ, {}, clear=True), patch.object(out.native_notifications, "urlopen", return_value=Reply()) as opened:
+                self.assertEqual(list(graph.iterate(flow, lambda: "clip.mp4", lambda: None)), ["Gzip compress"])
+                opened.assert_not_called()
+                with plugin_settings.using(settings):
+                    self.assertEqual(list(graph.iterate(flow, lambda: "clip.mp4", lambda: None)), ["Copy file"])
+                request = opened.call_args.args[0]
+                sent = json.loads(request.data)
+                if name == "teams":
+                    card = sent["attachments"][0]["content"]
+                    self.assertEqual([entry["inlines"][0]["text"] for entry in card["body"]], ["Done", "<clip> & *x*"])
+                    continue
+                method, address, content = expected[name]
+                self.assertEqual((request.get_method(), sent), (method, content))
+                self.assertTrue(request.full_url.startswith(address), request.full_url)
+                self.assertEqual(request.get_header("Authorization"), {"ntfy": "Bearer tk", "matrix": "Bearer mx"}.get(name))
+
     def test_pushover_emergency_form_and_file_flow_output(self):
         import io
         import os

@@ -3,6 +3,7 @@ import json
 from uuid import UUID
 
 from libraries import MANUAL_LIBRARY_UID
+import event_hooks
 import tasks
 from public_files import database_date, guid
 
@@ -73,6 +74,8 @@ def document(con,record,refs):
 def to_desk(model,record,refs):
     script = str(guid(model["script"])) if "script" in model else None
     action = tasks.BUILTIN_SCRIPTS.get(script,"Run script")
+    if record and record["action"] == event_hooks.ACTION and script == record["script"]:
+        action = event_hooks.ACTION
     trigger = model.get("type",0)
     if isinstance(trigger,str):
         trigger = next((i for i,name in enumerate(NAMES) if name.casefold()==trigger.casefold()),-1)

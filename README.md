@@ -258,9 +258,29 @@ Nothing is removed until you pick it, and at least one file of each group always
 These elements start a scan after a blueprint has changed a file. Enter each server once under **Media connections** or **Integrations**, or in the element itself. When the server has the file under another path, add a path mapping.
 
 - **Lidarr: Rescan** looks for the artist whose folder holds the file. It needs the API key.
+- **Readarr: Rescan** looks for the author whose folder holds the file. It needs the API key.
 - **Kodi: Rescan** scans the folder of the file, in the music library for sound files and in the video library for the rest. Turn on **Allow remote control via HTTP** in Kodi and enter its user name and password.
 - **Navidrome: Rescan** scans the music library. It needs an administrator's user name and password.
 - **Audiobookshelf: Rescan** scans the library that holds the file. It needs an administrator's API key.
+
+### Work with qBittorrent and SABnzbd
+
+Enter the address and sign-in of the program under **Integrations**. When it sees your files under another path, add a path mapping there.
+
+- **Download Check** finds the download that the job's file came from and tells whether it is finished, still busy, or not known to the program. For qBittorrent it can also wait for the end of sharing. With **Reprocess** or a retry behind **Still busy** a blueprint can try again later.
+- **Finish Download** removes the download from the program's list, stops sharing it, or sets its category. It never deletes files: use **Delete Original** for that, so that approvals and the recycle bin apply. SABnzbd can only remove a finished download from its list.
+
+A sign-in that fails or a program that does not answer makes the job fail, so nothing goes on as if the download were finished.
+
+### Send notifications
+
+**Integrations** holds the settings of Apprise, Discord, Gotify, Matrix, ntfy, Pushbullet, Pushover, Slack, Teams and Telegram. The dialog of each says where to find them, and **Save and send a test** tries them at once. Then use the matching **Notify** element in a blueprint or a failure blueprint. Messages to Matrix are not encrypted. Settings can also come from the environment: `NOCTIFLUX_NTFY_URL`, `NOCTIFLUX_NTFY_TOPIC` and `NOCTIFLUX_NTFY_TOKEN`, `NOCTIFLUX_SLACK_WEBHOOK`, `NOCTIFLUX_TEAMS_WEBHOOK`, `NOCTIFLUX_MATRIX_URL`, `NOCTIFLUX_MATRIX_ROOM` and `NOCTIFLUX_MATRIX_TOKEN`.
+
+### Send events to other programs
+
+Under **Webhooks → Send events** add the address of another program, such as Home Assistant, n8n or your own script. A task with the action **Send event** then posts a small JSON document there when a file is added, starts, succeeds or fails, or at a set time. It says what happened (`event`, for example `file.succeeded`), when, and has the file and its library, but none of your shared variables.
+
+When the address has a secret, `X-Noctiflux-Signature` is `sha256=` and the HMAC-SHA256 of the `X-Noctiflux-Timestamp` header, a dot and the body. An address that cannot be reached or answers with a server error gets up to five more attempts within about six hours. The page shows the latest 20 events of each address.
 
 ### Prometheus and Home Assistant
 

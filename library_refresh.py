@@ -1,4 +1,4 @@
-"""Tell Lidarr, Kodi, Navidrome and Audiobookshelf that a file has changed."""
+"""Tell Lidarr, Readarr, Kodi, Navidrome and Audiobookshelf that a file has changed."""
 from base64 import b64encode
 from hashlib import md5
 from http.client import HTTPException
@@ -13,10 +13,11 @@ from native_arr import mapped_path, match_path
 from native_jellyfin import parent_directory
 from outbound_guard import reason, urlopen
 
-SERVICES = {"lidarr.refresh": "Lidarr", "kodi.refresh": "Kodi", "navidrome.refresh": "Navidrome",
+SERVICES = {"lidarr.refresh": "Lidarr", "readarr.refresh": "Readarr", "kodi.refresh": "Kodi", "navidrome.refresh": "Navidrome",
             "audiobookshelf.refresh": "Audiobookshelf"}
 TYPES = {
     "lidarr.refresh": ("Lidarr Refresh", 1, 2, 2, "fas fa-compact-disc"),
+    "readarr.refresh": ("Readarr Refresh", 1, 2, 2, "fas fa-book"),
     "kodi.refresh": ("Kodi Refresh", 1, 2, 2, "fas fa-tv"),
     "navidrome.refresh": ("Navidrome Refresh", 1, 2, 2, "fas fa-music"),
     "audiobookshelf.refresh": ("Audiobookshelf Refresh", 1, 2, 2, "fas fa-headphones"),
@@ -57,7 +58,7 @@ def update(kind, model, path, is_directory=False, log=lambda message: None):
 
     path = mapped_path(path, mapping)
     try:
-        done = {"Lidarr": lidarr, "Kodi": kodi, "Navidrome": navidrome, "Audiobookshelf": audiobookshelf}[service](
+        done = {"Lidarr": lidarr, "Readarr": readarr, "Kodi": kodi, "Navidrome": navidrome, "Audiobookshelf": audiobookshelf}[service](
             request, path, path if is_directory else parent_directory(path), user, token)
     except (OSError, ValueError, HTTPException) as error:
         log(f"Warning: {service} did not start a scan: " + reason(error))
@@ -81,6 +82,15 @@ def lidarr(request, path, folder, user, token):
         return None
     request("/api/v1/command", {"name": "RefreshArtist", "artistId": int(artist["id"])}, headers)
     return artist["path"]
+
+
+def readarr(request, path, folder, user, token):
+    headers = {"X-Api-Key": token}
+    author = match_path([entry for entry in answer(request("/api/v1/author", headers=headers), list) if isinstance(entry, dict)], path, [])
+    if author is None:
+        return None
+    request("/api/v1/command", {"name": "RefreshAuthor", "authorId": int(author["id"])}, headers)
+    return author["path"]
 
 
 def kodi(request, path, folder, user, token):

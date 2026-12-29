@@ -12,6 +12,7 @@ from uuid import UUID, uuid4, uuid5
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 import cron_text
+import event_hooks
 import queue_controls
 from maintenance import UPDATE_TRIGGER, UPDATING_TRIGGER, VERSION
 from public_api import DuplicateGlobalVariable, unique_global_variables
@@ -19,10 +20,10 @@ from reporting import JOB_CLOCK_SQL
 
 TRIGGERS = ("Schedule", "File added", "File processing", "File processed",
             "File process success", "File process failure", UPDATE_TRIGGER, UPDATING_TRIGGER)
-ACTIONS = ("Pause queue", "Resume queue", "Rescan library", "Run script")
+ACTIONS = ("Pause queue", "Resume queue", "Rescan library", "Run script", event_hooks.ACTION)
 BUILTIN_SCRIPTS = {
     str(uuid5(UUID("d2ba34c9-4d0c-414b-8992-673b468f6f0b"), action)): action
-    for action in ACTIONS[:-1]
+    for action in ACTIONS[:3]
 }
 TASK_JOB_CHANGE_NAME = "task_job_change"
 FAILED_JOB_TRIGGERS = "trigger IN ('File processed','File process failure')"
@@ -200,6 +201,10 @@ def save(con, obj, *, uid=None, wire_schedule=False):
     if action=="Run script" and (not isinstance(script,str) or not con.execute(
             "SELECT 1 FROM task_scripts WHERE uid=? AND json_extract(document,'$.type')=1", (script,)).fetchone()):
         raise ValueError("Choose an existing System script")
+    if action == event_hooks.ACTION:
+        script = obj.get("script")
+        if not event_hooks.exists(con, script):
+            raise ValueError("Choose the address to send to. Add one on the Webhooks page")
     filters = obj.get("libraryFilter", [])
     if not isinstance(filters,list) or any(not isinstance(value,str) for value in filters):
         raise ValueError("Choose watched libraries")
@@ -380,6 +385,15 @@ def dispatch(con,run_id=None,*,data=None,db=None):
             changed = con.execute("UPDATE libraries SET last_scan=0,revision=revision+1 WHERE id=?", (target,))
             ok = changed.rowcount==1
             detail = "Rescan requested"
+        elif action == event_hooks.ACTION:
+            ok = event_hooks.exists(con, script)
+            if ok:
+                try:
+                    variables = script_variables(con, job, cause, data, job_status)
+                except DuplicateGlobalVariable:
+                    variables = {}
+                event_hooks.record(con, script, cause, variables, slot)
+            detail = "Event handed over for sending"
         elif action=="Run script" and (document := get(con,script)):
             try:
                 variables = script_variables(con,job,cause,data,job_status)

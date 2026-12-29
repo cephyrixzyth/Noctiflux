@@ -1680,9 +1680,9 @@ class PublicWorkflowTests(SignedRequests, unittest.TestCase):
         import flow_defaults
         self.assertEqual(self.restore_starters(),(200,b""))
         defaults = flow_defaults.definitions()
-        self.assertEqual(len(defaults),12)
-        self.assertEqual(len(self.documents()[1]),12)
-        self.assertEqual(self.con.execute("SELECT COUNT(*) FROM failure_flows").fetchone()[0],3)
+        self.assertEqual(len(defaults),16)
+        self.assertEqual(len(self.documents()[1]),16)
+        self.assertEqual(self.con.execute("SELECT COUNT(*) FROM failure_flows").fetchone()[0],7)
         chosen = next(d for d in defaults if d["name"]=="Picture to WebP")
         status, original = self.document(chosen["id"])
         self.assertEqual(status,200)

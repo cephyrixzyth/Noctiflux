@@ -1587,6 +1587,7 @@ async function editPluginSettings(filename) {
             fields.set(name,()=>kind === 'boolean' ? input.checked : kind === 'password' && !input.value ? undefined : input.value)
         }
     }
+    const entered = () => Object.fromEntries([...fields].map(([name,read])=>[name,read()]).filter(([,value])=>value!==undefined))
     async function persist(body) {
         save.disabled = reset.disabled = true
         try {
@@ -1600,11 +1601,26 @@ async function editPluginSettings(filename) {
     }
     form.onsubmit = event => {
         event.preventDefault()
-        const values = Object.fromEntries([...fields].map(([name,read])=>[name,read()]).filter(([,value])=>value!==undefined))
-        return persist({values})
+        return persist({values:entered()})
     }
-    form.append(status,save,reset,close)
-    dialog.append(make('h2',title),form)
+    if (model.testable) {
+        const attempt = actionButton('Save and send a test',async ()=>{
+            if (!form.reportValidity()) return
+            save.disabled = reset.disabled = attempt.disabled = true
+            status.textContent = 'Sending…'
+            try {
+                const answer = await (await post(route,{values:entered(),test:true})).json()
+                status.textContent = answer.test === 'Delivered' ? 'Sent. Check whether it arrived.' : 'Saved, but not sent: '+answer.test
+            } catch (error) {
+                status.textContent = error.message
+            } finally {
+                save.disabled = reset.disabled = attempt.disabled = false
+            }
+        })
+        attempt.type = 'button'
+        form.append(status,save,attempt,reset,close)
+    } else form.append(status,save,reset,close)
+    dialog.append(make('h2',title),...(model.hint ? [make('p',model.hint)] : []),form)
     dialog.onclose = () => dialog.remove()
     document.body.append(dialog)
     dialog.showModal()
@@ -1867,7 +1883,7 @@ async function editMediaConnections() {
         ignoreCertificate.checked = Boolean(config.ignore_certificate_errors)
         server.value = config.server_url
         token.value = ''
-        const secret = {Radarr:'API key',Sonarr:'API key',Lidarr:'API key',Kodi:'Password',Navidrome:'Password',Audiobookshelf:'API key'}[service.value] || 'Access token'
+        const secret = {Radarr:'API key',Sonarr:'API key',Lidarr:'API key',Readarr:'API key',Kodi:'Password',Navidrome:'Password',Audiobookshelf:'API key'}[service.value] || 'Access token'
         credentialLabel.firstChild.textContent = secret
         token.placeholder = config.has_token ? 'Saved ' + (secret === 'API key' ? secret : secret.toLowerCase()) : ''
         mappings.replaceChildren()
