@@ -98,7 +98,8 @@
                 'Look and density': 'theme, accent color, text size, spacing, hidden names and motion'}],
             ['Your account', {
                 'My devices': 'see where you are signed in, and sign out elsewhere',
-                'Change password': 'choose a new password'}],
+                'Change password': 'choose a new password',
+                'Two-step sign-in and passkeys': 'protect your account with a code from your phone, or sign in with a fingerprint'}],
         ]
         for (const [title, entries] of setup) {
             const shown = Object.entries(entries).filter(([name]) => adminButton(name))

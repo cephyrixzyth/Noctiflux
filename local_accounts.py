@@ -8,6 +8,8 @@ import console_permissions
 import console_preferences
 import forms_recovery
 import oidc_login
+import passkeys
+import two_step
 import walkthrough
 
 
@@ -23,6 +25,10 @@ def list_accounts(con):
             entry["permissionMask"] = selected
         if issuer:
             entry["oidc"] = {"issuer": issuer, "subject": subject}
+        if two_step.active(con, name):
+            entry["twoStep"] = True
+        if held := passkeys.listing(con, name):
+            entry["passkeys"] = len(held)
         accounts.append(entry)
     return accounts
 
@@ -73,6 +79,7 @@ def remove_account(con, name, actor, ip):
     con.execute("DELETE FROM users WHERE name=?", (name,))
     walkthrough.forget(con, name)
     console_preferences.forget(con, name)
+    two_step.forget(con, name)
     audit_log.observed(con, "Local account", name, "Removed", "Account", *actor, ip)
     return {}
 
@@ -139,6 +146,7 @@ def save_account(con, data, actor, ip):
             con.execute("UPDATE oidc_links SET user=? WHERE user=?", (name, original))
             walkthrough.rename(con, original, name)
             console_preferences.rename(con, original, name)
+            two_step.rename(con, original, name)
             con.execute("UPDATE audit_objects SET object_key=? WHERE kind='Local account' AND object_key=?",
                         (name, original))
         if role != previous_role:
@@ -169,4 +177,11 @@ def mutate(con, data, actor, ip):
         return remove_account(con, data.get("originalName"), actor, ip)
     if action in ("create", "edit"):
         return save_account(con, data, actor, ip)
+    if action == "reset-sign-in":
+        name = data.get("originalName")
+        existing_account(con, name)
+        # A lost device may still be signed in.
+        auth.revoke_account_sessions(con, name)
+        two_step.reset(con, name, *actor, ip)
+        return {}
     raise ValueError("Unknown local account action")

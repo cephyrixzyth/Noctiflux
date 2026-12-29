@@ -78,6 +78,8 @@ import desk_claim
 import desk_gate
 import desk_tls
 import desk_visits
+import passkeys
+import two_step
 import walkthrough
 import local_accounts
 import forms_recovery
@@ -1010,6 +1012,11 @@ class Handler(BaseHTTPRequestHandler):
                 return self.reply(reporting.export(con))
             if self.path.startswith("/api/"):
                 return public_api.serve(self,con,data=DATA,wake=wake,refresh_runners=refresh_runners,sync_mods=sync_startup_mods)
+            if path == "/login/passkey":
+                try:
+                    return self.reply(passkeys.request(con, desk_gate.base_url(self)), headers={"Cache-Control": "no-store"})
+                except ValueError as error:
+                    return self.reply({"error": str(error)}, code=409, headers={"Cache-Control": "no-store"})
             if path == monitoring.PATH:
                 return monitoring.serve(self, con, DATA)
             if not auth.authorize(self,con):
@@ -1213,6 +1220,10 @@ class Handler(BaseHTTPRequestHandler):
             if path == "/my-devices":
                 return self.reply(desk_visits.listing(con, self.actor[0], getattr(self, "desk_session", None), time.time()),
                                   headers={"Cache-Control": "no-store"})
+            if path == "/two-step":
+                if not getattr(self, "forms_session", None):
+                    return self.send_error(403)
+                return self.reply(two_step.state(con, self.actor[0]), headers={"Cache-Control": "no-store"})
             if path == "/walkthrough":
                 return self.reply(walkthrough.state(con, *self.actor[:2]), headers={"Cache-Control": "no-store"})
             if path == "/console-preferences":
@@ -1310,7 +1321,7 @@ class Handler(BaseHTTPRequestHandler):
                 return self.reply((ROOT / self.path[1:]).read_bytes(), "font/woff2", headers={"Cache-Control": "private, max-age=604800"})
             if self.path in ("/shell.js", "/panels.js", "/look.js", "/dashboard.js", "/library_setup.js"):
                 return self.reply((ROOT / self.path[1:]).read_bytes(), "text/javascript")
-            if self.path in ("/graph.js", "/audit.js", "/libraries.js", "/desk.js", "/formula_editor.js", "/reporting.js", "/drop.js","/tasks.js","/interchange.js","/repository.js","/drop_forms.js","/failure_flows.js","/webhooks.js","/safeguards.js","/storage.js","/feeds.js","/duplicates.js","/monitoring.js","/docker_mods.js","/draftboard.js","/maintenance.js","/workshop.js","/agent_resources.js","/walkthrough.js"):
+            if self.path in ("/graph.js", "/audit.js", "/libraries.js", "/desk.js", "/formula_editor.js", "/reporting.js", "/drop.js","/tasks.js","/interchange.js","/repository.js","/drop_forms.js","/failure_flows.js","/webhooks.js","/safeguards.js","/storage.js","/feeds.js","/duplicates.js","/monitoring.js","/docker_mods.js","/draftboard.js","/maintenance.js","/workshop.js","/agent_resources.js","/walkthrough.js", "/sign_in.js"):
                 return self.reply((ROOT / self.path[1:]).read_bytes(), "text/javascript")
             if path.startswith("/events/"):
                 key = unquote(path.removeprefix("/events/"))
@@ -1843,6 +1854,14 @@ class Handler(BaseHTTPRequestHandler):
                                        *self.actor, self.client_address[0])
                 wake.set()
                 return self.reply({"ok": True})
+            if self.path == "/two-step":
+                if not getattr(self, "forms_session", None):
+                    return self.send_error(403)
+                with closing(db()) as con, con:
+                    con.execute("BEGIN IMMEDIATE")
+                    answer = two_step.act(con, self, obj, lambda password: auth.confirm_password(
+                        con, self.actor[0], self.forms_session, password))
+                return self.reply(answer, headers={"Cache-Control": "no-store"})
             if self.path == "/local-accounts":
                 if self.actor[1] != "admin":
                     return self.send_error(403)

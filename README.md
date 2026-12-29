@@ -709,6 +709,12 @@ The desk reads these environment variables at startup. Lists are separated by co
 
 **Sign-in.** Failed attempts pause the account name and, after five times as many, the address they came from. The sign-in page says how many tries are left and how long a pause lasts. Password reset mail is limited to 3 per recipient and 12 per address in 15 minutes. **My devices** lists your signed-in browsers and signs out any of them. A sign-in ends after 30 days, or after the configured session lifetime if that is longer.
 
+**Two-step sign-in.** Every local account can turn it on under **Settings → Two-step sign-in and passkeys**. Scan the picture with an authenticator app (or type in the key) and enter the code it shows. From then on the desk asks for a code after the password. You get ten recovery codes, which each work once in place of a code. Keep them away from your phone. After five wrong codes the account's codes pause for the lockout time. The codes depend on the time, so the clock of the server has to be right. The picture needs `python3 -m pip install -r requirements-sign-in.txt` on native installs. Docker includes it.
+
+**Passkeys.** The same dialog adds passkeys: sign in with a fingerprint, a face, a PIN or a security key, without a password or code. Browsers allow them only at an `https://` address with a host name, or at `localhost`, and each passkey works only at the host name where it was added. The password keeps working, so turn on two-step sign-in as well to protect that way in. Two-step sign-in and passkeys belong to local accounts. For OpenID Connect, use what your provider offers.
+
+**Lost your phone?** Use a recovery code, or ask an administrator to open **Sign-in settings → Local accounts → Edit** and choose **Remove two-step sign-in and passkeys**. If no administrator can sign in, run `python3 two_step.py off USERNAME` on the server with the same settings as Noctiflux, or `docker exec noctiflux python two_step.py off USERNAME`. Resetting a password does not turn off two-step sign-in.
+
 **Outbound requests.** Web requests, webhooks, notifications and media server connections use HTTP or HTTPS only, and each redirect is checked again. Cloud metadata and link-local addresses are always refused unless `NOCTIFLUX_OUTBOUND_ALLOW` names them. Local networks stay reachable by default because media servers live there. These rules do not cover scripts, shell commands, command plugins, the identity provider or model servers.
 
 Stop the server for a cold backup. Restore into a new directory.
