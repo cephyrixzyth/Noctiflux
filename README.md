@@ -134,6 +134,10 @@ The Windows build supports the desk, local uploads, watched file and folder disc
 
 The Repository tab stores checksum-verified versions of named resources and blueprint templates. Templates capture their modules and recreate them when instantiated. The reports view can export stored media stream measurements even after the source file is unavailable.
 
+### Try failed files again
+
+A library can try a failed file again by itself, for example when a network share was gone for a moment. Set **New attempts after a failure** and the minutes before the first one under **Scan settings**. Every next attempt waits twice as long, up to a day. Until then the file is on hold in the queue with the reason beside it, and **Release hold** starts it at once. Failure blueprints, tasks and reports only see the failure when no attempt is left. A file that a **Fail** element stops is not tried again.
+
 ### Keep your originals safe
 
 The **Safeguards** page (administrators) collects what protects your files. The Dashboard says under **Needs attention** when something there waits for you.
