@@ -166,7 +166,7 @@ def authorize(handler, con, query):
     if not actor:
         path = continuation_path(query)
         target = html.escape(path, quote=True)
-        page = oidc_login.login_page(con, auth.LOGIN)
+        page = auth.sign_in_page(con)
         page = page.replace(b'action="/login"', f'action="{target}"'.encode(), 1)
         oidc_path = "/oidc/login?" + urlencode({"continue": path})
         page = page.replace(b'href="/oidc/login"', f'href="{oidc_path}"'.encode(), 1)

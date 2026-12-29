@@ -15,6 +15,8 @@ import walkthrough
 import forms_security
 import oidc_login
 import page_style
+import passkeys
+import two_step
 import getpass
 import hashlib
 import hmac
@@ -32,6 +34,33 @@ from urllib.parse import parse_qs
 LOGIN = page_style.card("Sign in", """<form method="post" action="/login"><label>Username<input name="user" required autocomplete="username"></label>
 <label>Password<input name="password" type="password" required autocomplete="current-password"></label><button>Sign in</button></form>
 <p><a href="/forgot-password">Forgot password?</a></p>""").encode()
+# Shown once somebody has a passkey. The script sends the browser's answer with the form above it.
+PASSKEY = """<div id="passkeys" hidden><button type="button" id="passkey">Sign in with a passkey</button><p id="passkeyNote" role="status"></p></div>
+<script>(() => {
+    if (!window.PublicKeyCredential) return
+    const button = document.getElementById('passkey'), note = document.getElementById('passkeyNote'), form = document.querySelector('form')
+    const bytes = text => Uint8Array.from(atob(text.replace(/-/g, '+').replace(/_/g, '/')), char => char.charCodeAt(0))
+    const text = raw => btoa(String.fromCharCode(...new Uint8Array(raw))).replace(/\\+/g, '-').replace(/\\//g, '_').replace(/=+$/, '')
+    document.getElementById('passkeys').hidden = false
+    button.onclick = async () => {
+        button.disabled = true
+        note.textContent = ''
+        try {
+            const response = await fetch('/login/passkey', {cache: 'no-store'}), offer = await response.json()
+            if (!response.ok) throw Error(offer.error)
+            const found = await navigator.credentials.get({publicKey: {challenge: bytes(offer.challenge), rpId: offer.host, userVerification: 'required', timeout: 240000}})
+            for (const [name, value] of Object.entries({passkey: found.rawId, passkey_client: found.response.clientDataJSON,
+                passkey_device: found.response.authenticatorData, passkey_signature: found.response.signature})) {
+                const field = form.querySelector('input[name=' + name + ']') || form.appendChild(document.createElement('input'))
+                Object.assign(field, {type: 'hidden', name, value: text(value)})
+            }
+            form.submit()
+        } catch (failure) {
+            note.textContent = failure.name === 'NotAllowedError' ? 'No passkey was used.' : failure.message
+            button.disabled = false
+        }
+    }
+})()</script>"""
 LOCAL_ROLES = ("viewer", "operator", "admin")
 MIN_ACCOUNT_PASSWORD = 12
 LOGIN_FORM_LIMIT = 4096
@@ -118,6 +147,7 @@ def setup(con):
         CREATE TABLE IF NOT EXISTS audit(stamp TEXT DEFAULT CURRENT_TIMESTAMP,user TEXT,action TEXT);
     """)
     oidc_login.setup(con)
+    two_step.setup(con)
     console_sessions.retire_with(con, "sessions")
     desk_visits.setup(con)
     walkthrough.setup(con)
@@ -170,7 +200,7 @@ def authorize(handler, con, write=False):
         if not write and handler.path=="/" and desk_claim.unclaimed(con):
             desk_claim.page(handler)
         elif not write and handler.path=="/":
-            handler.reply(oidc_login.login_page(con, LOGIN),"text/html; charset=utf-8")
+            handler.reply(sign_in_page(con),"text/html; charset=utf-8")
         else:
             handler.send_error(401)
         return False
@@ -210,6 +240,22 @@ def change_password(con, name, session, data):
     replace_password(con, name, new_password(password), keep_session=session)
 
 
+def confirm_password(con, name, session, password):
+    """Ask who is at a signed-in browser again before the ways to sign in change."""
+    if not con.in_transaction:
+        con.execute("BEGIN IMMEDIATE")
+    if not session or not con.execute('SELECT 1 FROM sessions WHERE id=? AND "user"=? AND expires>?',
+                                      (session, name, time.time())).fetchone():
+        raise ValueError("Sign in with a local account to change how you sign in")
+    key = forms_security.scope(con, ("confirm", name))
+    if wait := forms_security.retry_after(key):
+        raise ValueError(f"Too many wrong passwords. Try again in {forms_security.spoken(wait)}.")
+    verified = isinstance(password, str) and len(password) <= LOGIN_FORM_LIMIT and password_matches(password, credentials(con, name))
+    forms_security.finish(key, verified, forms_security.settings(con))
+    if not verified:
+        raise ValueError("The password is incorrect")
+
+
 def log_sign_in(con, name, action, observe):
     if observe is None:
         con.execute('INSERT INTO audit("user",action) VALUES(?,?)', (name, action))
@@ -217,10 +263,85 @@ def log_sign_in(con, name, action, observe):
         observe(name, action)
 
 
-def login_page(con, notice, location):
+def sign_in_page(con):
     page = oidc_login.login_page(con, LOGIN)
+    return page.replace(b"</main>", PASSKEY.encode() + b"</main>") if passkeys.any_known(con) else page
+
+
+def login_page(con, notice, location):
+    page = sign_in_page(con)
     page = page.replace(b"<form ", f'<p role="alert">{escape(notice)}</p><form '.encode(), 1)
     return page.replace(b'action="/login"', f'action="{escape(location if location != "/" else "/login")}"'.encode(), 1)
+
+
+def second_step_page(con, note, location, notice=""):
+    """Ask for the code. It goes to the address the password went to, so that Draftboard can continue."""
+    alert = f'<p role="alert">{escape(notice)}</p>' if notice else ""
+    return page_style.card("Enter your code", f"""{alert}<form method="post" action="{escape(location if location != "/" else "/login")}">
+<input type="hidden" name="second_step" value="{escape(note)}"><label>Code from your authenticator app, or a recovery code
+<input name="code" required autofocus maxlength="40" autocomplete="one-time-code" autocapitalize="characters" spellcheck="false"></label><button>Sign in</button></form>
+<p><a href="/">Start again</a></p>""").encode()
+
+
+def second_step(handler, con, form, location, observe):
+    """Check the code that follows the password."""
+    note, now = form.get("second_step", [""])[0], time.time()
+    headers = {"Cache-Control": "no-store"}
+    if not con.in_transaction:
+        con.execute("BEGIN IMMEDIATE")
+    name = two_step.read_note(con, note, credentials, now)
+    if name is None or not two_step.active(con, name):
+        con.rollback()
+        return handler.reply(login_page(con, "That took too long. Sign in again.", location), "text/html; charset=utf-8",
+                             code=401, headers=headers)
+    key, options = two_step.guesses(con, name), two_step.limits(forms_security.settings(con))
+    used, problem, wait = None, "", forms_security.retry_after(key)
+    if not wait:
+        try:
+            used = two_step.accept(con, name, form.get("code", [""])[0], now)
+        except ValueError as error:
+            # The saved key cannot be read. A recovery code still works.
+            problem = f"{error}. Use a recovery code."
+        wait = forms_security.finish(key, used is not None, options)
+    if wait or used is None:
+        con.rollback()
+        with con:
+            log_sign_in(con, name, "Sign-in blocked by lockout" if wait else "Sign-in code failed", observe)
+        left = 0 if wait else forms_security.tries_left(key, options)
+        pause = forms_security.spoken(wait or options["lockoutMinutes"] * 60)
+        if wait:
+            headers["Retry-After"] = str(wait)
+        notice = (f"Too many wrong codes. Try again in {pause}." if wait else problem or
+                  (f"That code did not work. {left} more {'try' if left == 1 else 'tries'} before a pause of {pause}." if left
+                   else f"That code did not work. Codes are now paused for {pause}."))
+        return handler.reply(second_step_page(con, note, location, notice), "text/html; charset=utf-8",
+                             code=429 if wait else 401, headers=headers)
+    open_session(handler, con, name, now, location=location, observe=observe,
+                 action="Signed in with a recovery code" if used == "recovery" else "sign in")
+
+
+def passkey_login(handler, con, form, location, observe):
+    """A passkey proves the device and its owner, so neither a password nor a code is asked."""
+    origin = forms_security.address_scope(con, getattr(handler, "client_address", ("",))[0])
+    options, notice = forms_security.settings(con), ""
+    wait = forms_security.retry_after(origin)
+    if not wait:
+        fields = {name: form.get(field, [""])[0] for name, field in
+                  dict(id="passkey", client="passkey_client", device="passkey_device", signature="passkey_signature").items()}
+        if not con.in_transaction:
+            con.execute("BEGIN IMMEDIATE")
+        try:
+            name = passkeys.redeem(con, desk_gate.base_url(handler), fields)
+        except ValueError as error:
+            con.rollback()
+            notice = str(error)
+            forms_security.finish(origin, False, forms_security.address_limits(options))
+        else:
+            return open_session(handler, con, name, time.time(), location=location, observe=observe,
+                                action="Signed in with a passkey")
+    headers = {"Cache-Control": "no-store", **({"Retry-After": str(wait)} if wait else {})}
+    return handler.reply(login_page(con, notice or f"Too many failed tries. Try again in {forms_security.spoken(wait)}.", location),
+                         "text/html; charset=utf-8", code=429 if wait else 401, headers=headers)
 
 
 def reject_login(handler, con, name, wait, observe, *, known, left=None, minutes=0, location="/"):
@@ -247,6 +368,10 @@ def login(handler, con, *, location="/", observe=None):
     if not 0 < size <= LOGIN_FORM_LIMIT:
         return handler.send_error(400)
     form = parse_qs(handler.rfile.read(size).decode())
+    if "second_step" in form:
+        return second_step(handler, con, form, location, observe)
+    if "passkey" in form:
+        return passkey_login(handler, con, form, location, observe)
     name = form.get("user",[""])[0]
     password = form.get("password",[""])[0]
     row = credentials(con, name)
@@ -276,16 +401,20 @@ def login(handler, con, *, location="/", observe=None):
         forms_security.finish(origin, False, forms_security.address_limits(options))
     if wait or not verified:
         return reject(wait)
+    if two_step.active(con, name):
+        note = two_step.note_for(con, name, row, time.time())
+        con.rollback()
+        return handler.reply(second_step_page(con, note, location), "text/html; charset=utf-8", headers={"Cache-Control": "no-store"})
     open_session(handler, con, name, time.time(), location=location, observe=observe)
 
 
-def open_session(handler, con, name, now, *, location="/", observe=None):
+def open_session(handler, con, name, now, *, location="/", observe=None, action="sign in"):
     token = secrets.token_urlsafe(32)
     session = console_sessions.issue(con, token, now)
     con.execute("DELETE FROM sessions WHERE expires<=?", (now,))
     con.execute("INSERT INTO sessions VALUES(?,?,?)", (session.key, name, session.deadline / 1000))
     desk_visits.opened(con, session.key, now, handler)
-    log_sign_in(con, name, "sign in", observe)
+    log_sign_in(con, name, action, observe)
     con.commit()
     redirect(handler,console_sessions.cookie(con, session, secure=desk_gate.secure(handler)),location=location)
 

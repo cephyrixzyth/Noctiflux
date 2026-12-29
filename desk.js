@@ -1393,7 +1393,7 @@ function identityControls(data) {
     const own=[]
     if (data.secured) {
         own.push(['machine',actionButton('My devices',showMyDevices)])
-        if (data.localAccount) own.push(['key',actionButton('Change password',editOwnPassword)])
+        if (data.localAccount) own.push(['key',actionButton('Change password',editOwnPassword)],['key',actionButton('Two-step sign-in and passkeys',()=>window.editSignIn())])
         if (data.oidcAccount) own.push(['user',actionButton('Sign-in identity',showSignInIdentity)])
         const form=document.createElement('form')
         form.method='post'
@@ -2035,6 +2035,8 @@ async function editLocalAccounts() {
             const entry = item(account.name, accountRoleNames[account.role] || account.role)
             if (account.email) entry.append(make('small',account.email))
             if (account.oidc) entry.append(make('small','OpenID Connect linked'))
+            if (account.twoStep) entry.append(make('small','Two-step sign-in'))
+            if (account.passkeys) entry.append(make('small',account.passkeys+(account.passkeys===1?' passkey':' passkeys')))
             const edit = actionButton('Edit',()=>editLocalAccount(account,state,update))
             edit.setAttribute('aria-label','Edit '+account.name)
             entry.append(edit)
@@ -2104,11 +2106,16 @@ function editLocalAccount(account, state, update, first = false) {
             submit({action:'delete',originalName:account.name})
         }
     })
-    cancel.type = remove.type = 'button'
+    const reset = actionButton('Remove two-step sign-in and passkeys',()=>{
+        if (window.confirm('Let “'+account.name+'” sign in with the password alone? This also signs the account out everywhere.')) {
+            submit({action:'reset-sign-in',originalName:account.name})
+        }
+    })
+    cancel.type = remove.type = reset.type = 'button'
     let busy = false
     let signInRequired = false
     async function submit(details) {
-        busy = save.disabled = cancel.disabled = remove.disabled = true
+        busy = save.disabled = cancel.disabled = remove.disabled = reset.disabled = true
         try {
             const response = await fetch('/local-accounts',{
                 method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(details)
@@ -2130,7 +2137,7 @@ function editLocalAccount(account, state, update, first = false) {
         } catch (error) {
             feedback.textContent = error.message
         } finally {
-            busy = save.disabled = cancel.disabled = remove.disabled = false
+            busy = save.disabled = cancel.disabled = remove.disabled = reset.disabled = false
         }
     }
     form.onsubmit = event => {
@@ -2157,6 +2164,7 @@ function editLocalAccount(account, state, update, first = false) {
         }
     }
     form.append(feedback,save,cancel)
+    if (account?.twoStep || account?.passkeys) form.append(reset)
     if (account) form.append(remove)
     dialog.oncancel = event => { if (busy) event.preventDefault() }
     dialog.onclose = () => {
