@@ -16496,6 +16496,295 @@
    }
   },
   {
+   "id": "subtitle.clean",
+   "label": "Clean Up Subtitles",
+   "group": "Video",
+   "icon": "fas fa-broom",
+   "type": "process",
+   "inputs": 1,
+   "outputs": 2,
+   "outcomes": [
+    "Changed",
+    "No change"
+   ],
+   "settings": [
+    {
+     "name": "remove_ads",
+     "kind": "flag",
+     "input": 2,
+     "help": "Remove captions with advertising and the names of subtitle makers."
+    },
+    {
+     "name": "remove_descriptions",
+     "kind": "flag",
+     "input": 2,
+     "help": "Remove sounds in brackets and names in capitals, which are meant for people who are hard of hearing."
+    },
+    {
+     "name": "remove_music",
+     "kind": "flag",
+     "input": 2,
+     "help": "Remove lines with music notes."
+    },
+    {
+     "name": "remove_formatting",
+     "kind": "flag",
+     "input": 2,
+     "help": "Remove italics, colors and other formatting."
+    },
+    {
+     "name": "fix_text",
+     "kind": "flag",
+     "input": 2,
+     "help": "Fix spaces, and in English also the usual mistakes of text recognition, such as l'm for I'm."
+    },
+    {
+     "name": "fix_times",
+     "kind": "flag",
+     "input": 2,
+     "help": "Give each caption enough time to be read, and keep captions from overlapping."
+    },
+    {
+     "name": "line_length",
+     "kind": "integer",
+     "input": 6,
+     "help": "Break lines that are longer than this many characters. 0 leaves lines as they are.",
+     "checks": [
+      {
+       "type": "range",
+       "min": 0,
+       "max": 120
+      }
+     ]
+    },
+    {
+     "name": "remove_containing",
+     "kind": "text",
+     "input": 1,
+     "help": "Words with commas between them. Captions that contain one of them are removed."
+    }
+   ],
+   "tabs": [],
+   "defaults": {
+    "remove_ads": true,
+    "remove_descriptions": false,
+    "remove_music": false,
+    "remove_formatting": false,
+    "fix_text": true,
+    "fix_times": true,
+    "line_length": 0,
+    "remove_containing": null
+   }
+  },
+  {
+   "id": "subtitle.combine_languages",
+   "label": "Combine Two Languages",
+   "group": "Video",
+   "icon": "fas fa-language",
+   "type": "process",
+   "inputs": 1,
+   "outputs": 2,
+   "outcomes": [
+    "Combined",
+    "Not combined"
+   ],
+   "settings": [
+    {
+     "name": "first_language",
+     "kind": "text",
+     "input": 1,
+     "help": "Language code of the main subtitles, such as en."
+    },
+    {
+     "name": "second_language",
+     "kind": "text",
+     "input": 1,
+     "help": "Language code of the other subtitles, such as es."
+    },
+    {
+     "name": "layout",
+     "kind": "text",
+     "input": 3,
+     "help": "Where the second language goes. The top of the picture needs an MKV file or an ASS file.",
+     "options": [
+      {
+       "label": "Below the first",
+       "value": "below"
+      },
+      {
+       "label": "At the top of the picture",
+       "value": "top"
+      }
+     ]
+    },
+    {
+     "name": "save_as",
+     "kind": "text",
+     "input": 3,
+     "help": "A new track in the video, or a file beside the original.",
+     "options": [
+      {
+       "label": "Track in the video",
+       "value": "track"
+      },
+      {
+       "label": "File",
+       "value": "file"
+      }
+     ]
+    },
+    {
+     "name": "replace_existing",
+     "kind": "flag",
+     "input": 2,
+     "help": "Write the file again when it is already there.",
+     "show_when": [
+      {
+       "setting": "save_as",
+       "value": "file"
+      }
+     ]
+    },
+    {
+     "name": "destination_path",
+     "kind": "text",
+     "input": 10,
+     "help": "Folder to write to. Leave empty to save beside the original file.",
+     "show_when": [
+      {
+       "setting": "save_as",
+       "value": "file"
+      }
+     ]
+    }
+   ],
+   "tabs": [],
+   "defaults": {
+    "first_language": null,
+    "second_language": null,
+    "layout": "below",
+    "save_as": "track",
+    "replace_existing": false,
+    "destination_path": null
+   }
+  },
+  {
+   "id": "subtitle.label_speakers",
+   "label": "Label Speakers",
+   "group": "Video",
+   "icon": "fas fa-users",
+   "type": "process",
+   "inputs": 1,
+   "outputs": 2,
+   "outcomes": [
+    "Labeled",
+    "Not labeled"
+   ],
+   "settings": [
+    {
+     "name": "language",
+     "kind": "text",
+     "input": 1,
+     "help": "Language code of the subtitles, such as en. Leave empty for the fullest ones."
+    },
+    {
+     "name": "style",
+     "kind": "text",
+     "input": 3,
+     "help": "How a change of speaker is shown.",
+     "options": [
+      {
+       "label": "Name at the start",
+       "value": "names"
+      },
+      {
+       "label": "Dash at the start",
+       "value": "dashes"
+      },
+      {
+       "label": "A color for each speaker",
+       "value": "colors"
+      }
+     ]
+    },
+    {
+     "name": "speakers",
+     "kind": "integer",
+     "input": 6,
+     "help": "How many people speak. 0 finds out by itself.",
+     "checks": [
+      {
+       "type": "range",
+       "min": 0,
+       "max": 20
+      }
+     ]
+    },
+    {
+     "name": "names",
+     "kind": "text",
+     "input": 1,
+     "help": "Names in the order in which people first speak, with commas between them. Others are called Speaker 1, Speaker 2 and so on.",
+     "show_when": [
+      {
+       "setting": "style",
+       "value": "names"
+      }
+     ]
+    },
+    {
+     "name": "save_as",
+     "kind": "text",
+     "input": 3,
+     "help": "A new track in the video, or a file beside the original.",
+     "options": [
+      {
+       "label": "Track in the video",
+       "value": "track"
+      },
+      {
+       "label": "File",
+       "value": "file"
+      }
+     ]
+    },
+    {
+     "name": "replace_existing",
+     "kind": "flag",
+     "input": 2,
+     "help": "Write the file again when it is already there.",
+     "show_when": [
+      {
+       "setting": "save_as",
+       "value": "file"
+      }
+     ]
+    },
+    {
+     "name": "destination_path",
+     "kind": "text",
+     "input": 10,
+     "help": "Folder to write to. Leave empty to save beside the original file.",
+     "show_when": [
+      {
+       "setting": "save_as",
+       "value": "file"
+      }
+     ]
+    }
+   ],
+   "tabs": [],
+   "defaults": {
+    "language": null,
+    "style": "names",
+    "speakers": 0,
+    "names": null,
+    "save_as": "track",
+    "replace_existing": false,
+    "destination_path": null
+   }
+  },
+  {
    "id": "subtitle.download",
    "label": "Download Subtitles",
    "group": "Video",
@@ -19158,6 +19447,9 @@
   "subflow.output_4": "Module Exit 4",
   "subflow.output_5": "Module Exit 5",
   "subtitle.extract": "Extract Subtitles",
+  "subtitle.clean": "Clean Up Subtitles",
+  "subtitle.combine_languages": "Combine Two Languages",
+  "subtitle.label_speakers": "Label Speakers",
   "subtitle.download": "Download Subtitles",
   "system.is_docker": "Runs in Docker",
   "system.is_linux": "Runs on Linux",

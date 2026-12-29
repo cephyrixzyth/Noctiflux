@@ -478,6 +478,13 @@ def needs_script_source(steps):
     return False
 
 
+# Elements that save a file beside the original unless they are given a folder, and those that look at the files around it.
+# Without a line here a library does not tell the job where its original is, and these elements then fail.
+BESIDE_ORIGINAL = ("subtitle.download", "lyrics.download", "audio.split_tracks", "video.save_clip", "video.save_contact_sheet", "video.save_web_stream",
+                   "video.save_versions", "video.save_comparison", "subtitle.combine_languages", "subtitle.label_speakers")
+WITH_NEIGHBOURS = frozenset(("audio.add_replay_gain", "audio.split_tracks", "video.save_comparison", "video.find_intro", "subtitle.combine_languages", "subtitle.label_speakers"))
+
+
 def needs_provenance(steps,include_optional=False):
     if not isinstance(steps,dict) or steps.get("nativeDraft"):
         return False
@@ -503,8 +510,10 @@ def needs_provenance(steps,include_optional=False):
     if (include_optional or "formulaDocument" not in steps) and any(n.get("native")==TAG_NORMALIZER and (n["model"].get("use_common") or n["model"].get("tags_to_keep") is None
            or "cover_art" in n["model"]["tags_to_keep"]) for n in nodes):
         return True
+    if include_optional and any(n.get("native") in WITH_NEIGHBOURS for n in nodes):
+        return True
     url_input = any(n.get("id") == steps.get("start") and n.get("native") == INPUT for n in nodes)
-    return any((n.get("native") in TYPES or (n.get("native") in (NFO, "subtitle.download") and
+    return any((n.get("native") in TYPES or (n.get("native") in (NFO, *BESIDE_ORIGINAL) and n["model"].get("save_as", "file") == "file" and
                 (include_optional or not (n["model"].get("destination_path") or "").strip())))
                and not (n.get("native") == DELETE_PATH and deletes_working_file(n["model"]) and not include_optional)
                and not transfer_destination_unset(n.get("native"), n.get("model", {}))
