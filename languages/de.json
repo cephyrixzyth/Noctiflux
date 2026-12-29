@@ -282,6 +282,14 @@
   "Hide {}": "{} ausblenden",
   "Panel options for {}": "Optionen für {}",
   "Open in its own window: {}": "In eigenem Fenster öffnen: {}",
-  "{} panel": "Bereich {}"
+  "{} panel": "Bereich {}",
+  "Discs": "Discs",
+  "Films and music from the discs you put into a drive.": "Filme und Musik von den Discs, die du in ein Laufwerk legst.",
+  "Drives": "Laufwerke",
+  "Lately": "Zuletzt",
+  "Read this disc": "Diese Disc lesen",
+  "People": "Personen",
+  "Give a name": "Namen geben",
+  "Change the name": "Namen ändern"
  }
 }

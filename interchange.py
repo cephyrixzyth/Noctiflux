@@ -201,6 +201,7 @@ from subtitle_tools import TYPES as SUBTITLE_TOOL_TYPES
 from file_protection import TYPES as PROTECTION_TYPES
 from pdf_tools import TYPES as PDF_TOOL_TYPES
 from ai_text import TYPES as AI_TEXT_TYPES
+from disc_films import TYPES as DISC_TYPES
 from ai_media import TYPES as AI_MEDIA_TYPES
 from scene_encode import TYPES as SCENE_TYPES
 from library_refresh import TYPES as LIBRARY_REFRESH_TYPES
@@ -231,6 +232,7 @@ NATIVE_TYPES.update(SUBTITLE_TOOL_TYPES)
 NATIVE_TYPES.update(PROTECTION_TYPES)
 NATIVE_TYPES.update(PDF_TOOL_TYPES)
 NATIVE_TYPES.update(AI_TEXT_TYPES)
+NATIVE_TYPES.update(DISC_TYPES)
 NATIVE_TYPES.update(AI_MEDIA_TYPES)
 NATIVE_TYPES.update(SCENE_TYPES)
 NATIVE_TYPES.update(LIBRARY_REFRESH_TYPES)
@@ -500,6 +502,8 @@ def native_outputs(kind, model, declared=None):
         from video_outputs import supports
     elif kind in PROTECTION_TYPES:
         from file_protection import supports
+    elif kind in DISC_TYPES:
+        from disc_films import supports
     elif kind in AI_TEXT_TYPES:
         from ai_text import supports
     elif kind in AI_MEDIA_TYPES:

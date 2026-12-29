@@ -292,6 +292,19 @@ The index is the file `explore.db` in the data directory. It holds the texts tha
 
 Your visitors have to be able to reach the server, and the rules under **Network access** apply to them as well. Remove a link under **Shared links** and it stops at once.
 
+### Read discs
+
+The **Discs** page (administrators) saves what is on a disc when you put it into the drive of the server. Turn it on, and choose a folder for films and one for music. If these folders belong to a library, its blueprint takes over from there.
+
+- **DVD and Blu-ray**: each film becomes an MKV file with its chapters, languages and subtitles. Picture and sound stay as they are, except that uncompressed sound becomes FLAC. Take the longest title, or all titles from a number of minutes on for a disc with episodes. A scene with several camera angles is saved with the first one.
+- **Music CDs**: each song becomes a FLAC or MP3 file with its name, artist, album and cover from MusicBrainz. The song lengths of the CD are sent there. A CD that is not known there gets numbers instead of names.
+
+Noctiflux does not remove copy protection. Most bought films have it: such a disc is recognized and left alone. Your own recordings and discs without protection work. A disc that was read before is not read again, unless you press **Read this disc**.
+
+In Docker, hand the drive to the container and add the group that owns it: `--device /dev/sr0 --group-add "$(stat -c %g /dev/sr0)"`. `NOCTIFLUX_DISC_DRIVES` names other drives, separated by commas. Outside Docker, install `cd-paranoia` for music and `libudfread0` for films. Windows servers cannot read discs.
+
+**Extract Films from Disc Image** does the same in a blueprint, for ISO images of DVDs and Blu-ray discs.
+
 ### Find duplicates
 
 The **Duplicates** page (administrators) searches the libraries you choose when you press **Look for duplicates**. It lists two kinds:

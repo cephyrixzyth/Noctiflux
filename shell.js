@@ -139,6 +139,7 @@ const consoleShell = (() => {
         duplicates: 'M8 8h12v12H8zM16 8V4H4v12h4',
         watched: 'M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12zM12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6z',
         explore: 'M10.5 4a6.5 6.5 0 1 0 0 13 6.5 6.5 0 0 0 0-13zM15.5 15.5L21 21M8 12v-2M10.5 12V7.500M13 12v-3',
+        discs: 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM12 9.5a2.5 2.5 0 1 0 0 5 2.500 2.500 0 0 0 0-5zM6 12a6 6 0 0 1 6-6',
         feeds: 'M5 19h.01M5 12a7 7 0 0 1 7 7M5 5a14 14 0 0 1 14 14',
         storage: 'M7 18a4 4 0 0 1-.6-7.95A6 6 0 0 1 18 9.5a4.3 4.3 0 0 1-.5 8.5zM12 17v-6M9.5 13.5L12 11l2.5 2.5',
         webhooks: 'M9 7a3 3 0 1 1 4 3l3 5M16 18h-8M7 12l3-5M7 12a3 3 0 1 0 1 6M16 15a3 3 0 1 1-1 5',
@@ -191,7 +192,7 @@ const consoleShell = (() => {
     const groups = [
         ['Workspace', ['dashboard', 'libraries', 'queue', 'safeguards', 'explore', 'duplicates', 'watched', 'agentResources', 'reports']],
         ['Blueprints', ['blueprints', 'editor', 'repository', 'failures']],
-        ['Automation', ['tasks', 'feeds', 'storage', 'webhooks', 'dropAdmin']],
+        ['Automation', ['tasks', 'feeds', 'discs', 'storage', 'webhooks', 'dropAdmin']],
     ]
     const about = {
         dashboard: 'What Noctiflux is doing now and what it has done lately.',
@@ -208,6 +209,7 @@ const consoleShell = (() => {
         watched: 'Films and episodes that somebody has seen, and how long to keep them.',
         explore: 'Search your libraries, see what is in them, and find pictures and videos that look alike.',
         feeds: 'Podcasts, video channels and playlists whose new items are downloaded by themselves.',
+        discs: 'Films and music from the discs you put into a drive.',
         storage: 'S3, SFTP, WebDAV, Dropbox, Google Drive and mailboxes: fetch files from there, and send results back.',
         webhooks: 'Addresses other programs can call to start something here.',
         dropAdmin: 'The portal where people hand in files without a console account.',

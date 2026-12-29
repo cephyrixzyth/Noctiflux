@@ -111,6 +111,7 @@ import queue_controls
 import event_hooks
 import failure_flows
 import watched
+import disc_drives
 import explore
 import mcp_server
 import settings_file
@@ -210,6 +211,7 @@ def setup():
         settings_file.setup(con)
         shared_links.setup(con)
         explore.setup(con)
+        disc_drives.setup(con)
         monitoring.setup(con)
         job_retries.setup(con)
         backup_copies.setup(con)
@@ -1209,6 +1211,10 @@ class Handler(BaseHTTPRequestHandler):
                 if self.actor[1] != "admin":
                     return self.send_error(403)
                 return self.reply(duplicates.details(con), headers=server_backups.NO_STORE)
+            if self.path == "/discs":
+                if self.actor[1] != "admin":
+                    return self.send_error(403)
+                return self.reply(disc_drives.details(con), headers=server_backups.NO_STORE)
             if self.path == "/watched":
                 if self.actor[1] != "admin":
                     return self.send_error(403)
@@ -1383,7 +1389,7 @@ class Handler(BaseHTTPRequestHandler):
                 return self.reply((ROOT / self.path[1:]).read_bytes(), "font/woff2", headers={"Cache-Control": "private, max-age=604800"})
             if self.path in ("/shell.js", "/panels.js", "/look.js", "/dashboard.js", "/library_setup.js", "/language.js"):
                 return self.reply((ROOT / self.path[1:]).read_bytes(), "text/javascript")
-            if self.path in ("/graph.js", "/audit.js", "/libraries.js", "/desk.js", "/formula_editor.js", "/reporting.js", "/drop.js","/tasks.js","/interchange.js","/repository.js","/drop_forms.js","/failure_flows.js","/webhooks.js","/safeguards.js","/storage.js","/feeds.js","/duplicates.js","/watched.js","/explore.js","/monitoring.js","/docker_mods.js","/draftboard.js","/maintenance.js","/workshop.js","/agent_resources.js","/walkthrough.js", "/sign_in.js"):
+            if self.path in ("/graph.js", "/audit.js", "/libraries.js", "/desk.js", "/formula_editor.js", "/reporting.js", "/drop.js","/tasks.js","/interchange.js","/repository.js","/drop_forms.js","/failure_flows.js","/webhooks.js","/safeguards.js","/storage.js","/feeds.js","/duplicates.js","/watched.js","/explore.js","/discs.js","/monitoring.js","/docker_mods.js","/draftboard.js","/maintenance.js","/workshop.js","/agent_resources.js","/walkthrough.js", "/sign_in.js"):
                 return self.reply((ROOT / self.path[1:]).read_bytes(), "text/javascript")
             if path.startswith("/events/"):
                 key = unquote(path.removeprefix("/events/"))
@@ -2040,6 +2046,12 @@ class Handler(BaseHTTPRequestHandler):
                 with closing(db()) as con:
                     answer = duplicates.act(con, db, obj, self.actor, self.client_address[0])
                     return self.reply({**duplicates.details(con), **answer}, headers=server_backups.NO_STORE)
+            if self.path == "/discs":
+                if self.actor[1] != "admin":
+                    return self.send_error(403)
+                with closing(db()) as con:
+                    disc_drives.act(con, db, DATA, obj, self.actor, self.client_address[0])
+                    return self.reply(disc_drives.details(con), headers=server_backups.NO_STORE)
             if self.path == "/watched":
                 if self.actor[1] != "admin":
                     return self.send_error(403)
@@ -2718,6 +2730,7 @@ if __name__ == "__main__":
     event_hooks.start(db)
     watched.start(db)
     explore.start(db, DATA)
+    disc_drives.start(db)
     directory_sign_in.start(db)
     monitoring.start(db, DATA, wake.set)
     job_events.start_retention(db)
