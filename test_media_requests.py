@@ -3,6 +3,7 @@ from contextlib import closing
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import json
 from pathlib import Path
+import shutil
 import tempfile
 from threading import Thread
 import unittest
@@ -19,7 +20,9 @@ import media_requests as requests
 import native_email
 import native_tmdb
 import notification_delivery
+import player
 import plugin_settings
+import test_player
 import torrents
 from test_desk_security import PASSWORD, DeskCase
 
@@ -495,6 +498,33 @@ class Torrents(RequestCase):
         self.act(ADMIN, "retry", id=key)
         self.later()
         self.assertEqual((self.listed()[0]["status"], self.listed()[0]["torrents"], self.world.posts[0][1]), ("Getting", [], "movie"))
+
+
+@unittest.skipUnless(shutil.which("ffmpeg"), "FFmpeg is not installed")
+class Playing(RequestCase):
+    def test_what_is_available_can_be_played(self):
+        self.tmdb()
+        self.film()
+        key = self.listed()[0]["id"]
+        test_player.film(self.media / "The Matrix (1999)" / "The.Matrix.1999.mkv", 5)
+        with self.db:
+            libraries.create(self.db, {"name": "Films", "path": str(self.media), "flow": self.db.execute("SELECT id FROM flows").fetchone()[0], "enabled": False})
+        self.act(ADMIN, "approve", id=key)
+        self.act(ADMIN, "done", id=key)
+        self.assertFalse(requests.details(self.db, ADMIN)["player"])
+        with self.assertRaisesRegex(ValueError, "does not have this yet"):
+            self.act(ANNA, "play", id=key)
+        library, = self.db.execute("SELECT id FROM libraries WHERE name='Films'").fetchone()
+        player.act(self.db, app.DATA, {"action": "configure", "libraries": {str(library): ["anna"]}, "hardware": "none", "conversions": 1}, ADMIN, "")
+        player.scan(app.db, app.DATA)
+        self.assertTrue(requests.details(self.db, ANNA)["player"])
+        self.assertRegex(self.act(ANNA, "play", id=key)["address"], r"^#player/film/\d+$")
+        self.assertRegex(self.act(ANNA, "look", kind="film", source="tmdb", id=603)["play"], r"^#player/film/\d+$")
+        # Ben may not play from this library, and did not ask for the film.
+        self.assertFalse(requests.details(self.db, BEN)["player"])
+        self.assertIsNone(self.act(BEN, "look", kind="film", source="tmdb", id=603)["play"])
+        with self.assertRaisesRegex(ValueError, "no longer in the list"):
+            self.act(BEN, "play", id=key)
 
 
 class Doors(DeskCase):

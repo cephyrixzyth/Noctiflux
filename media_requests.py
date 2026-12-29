@@ -26,6 +26,7 @@ import media_connections
 import native_email
 import native_tmdb
 import notification_delivery
+import player
 import plugin_settings
 import torrents
 from outbound_guard import reason, urlopen
@@ -465,11 +466,20 @@ def season_states(con, card):
     return states
 
 
-def look(con, obj):
+def player_address(con, data, card, actor):
+    """Where this account can play it, or None. The player goes by the names of the files, which may use the original title."""
+    for title in dict.fromkeys((card["title"], card.get("original"))):
+        if title and (found := player.find_title(con, data, title, card["year"], "film" if card["kind"] == FILM else "series", actor)):
+            return found
+    return None
+
+
+def look(con, data, obj, actor):
     card = describe(con, obj.get("kind"), obj.get("source"), obj.get("id"))
     card, = marked(con, [dict(card)])
     if card["kind"] == SHOW:
         card["seasons"] = season_states(con, card)
+    card["play"] = player_address(con, data, card, actor)
     return card
 
 
@@ -944,7 +954,7 @@ def details(con, actor):
             shown["problem"] = entry.get("problem")
             shown["torrents"] = [{"name": torrent["name"], "done": torrent["done"]} for torrent in entry.get("torrents") or ()]
         listed.append(shown)
-    result = {"me": account, "admin": admin, "sources": sources(con), "requests": listed, "stocked": _shelf["made"],
+    result = {"me": account, "admin": admin, "sources": sources(con), "requests": listed, "player": bool(player.libraries_for(con, actor)), "stocked": _shelf["made"],
               "limits": {} if admin else {kind: {"used": used(con, account, kind, chosen["days"], now), "most": limit(chosen, kind), "days": chosen["days"]}
                                          for kind in KINDS if limit(chosen, kind)}}
     if admin:
@@ -973,7 +983,15 @@ def act(con, data, obj, actor, ip):
         found, more = browse(con, obj.get("list"), page_number(obj.get("page")))
         return {"answer": {"results": marked(con, found), "more": more}}
     if action == "look":
-        return {"answer": look(con, obj)}
+        return {"answer": look(con, data, obj, actor)}
+    if action == "play":
+        entry = find(con, obj.get("id"))
+        if actor[1] != "admin" and actor[0] not in people(con, entry["id"]):
+            raise ValueError("This request is no longer in the list")
+        address = player_address(con, data, entry, actor)
+        if address is None:
+            raise ValueError("The Player page does not have this yet. It shows new files of its libraries after a while.")
+        return {"answer": {"address": address}}
     if action == "ask":
         return {"message": ask(con, obj, actor, ip)}
     if action == "withdraw":
