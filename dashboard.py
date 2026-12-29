@@ -4,6 +4,7 @@ import public_agents
 import public_files
 import feeds
 import media_requests
+import torrents
 import safeguards
 import storage
 import server_backups
@@ -82,6 +83,7 @@ def snapshot(con, data, now, *, files, libraries, reports, agents, server=False)
         result["storage"] = storage.problems(con)
         result["feeds"] = feeds.problems(con)
         result["requests"] = media_requests.waiting_count(con)
+        result["torrents"] = torrents.problems(con)
     if reports:
         result["saved"] = savings(con)
     if agents:

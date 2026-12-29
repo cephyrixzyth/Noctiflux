@@ -20,6 +20,7 @@ import native_email
 import native_tmdb
 import notification_delivery
 import plugin_settings
+import torrents
 from test_desk_security import PASSWORD, DeskCase
 
 FILMS = {603: {"id": 603, "title": "The Matrix", "original_title": "The Matrix", "release_date": "1999-03-31", "overview": "A hacker.", "poster_path": "/matrix.jpg"},
@@ -411,6 +412,89 @@ class Requests(RequestCase):
         with patch.object(requests, "send_film", slow), patch.object(requests, "follow", lambda link, entry: False):
             requests.advance(app.db, key)
         self.assertEqual(self.listed()[0]["status"], "Declined")
+
+
+class Torrents(RequestCase):
+    """Approved requests that an administrator has fetched as torrents."""
+
+    def setUp(self):
+        super().setUp()
+        self.tmdb()
+        self.states, self.added = {}, []
+
+        def add(con, data, source, folder="", *, label="", actor=("", ""), ip=""):
+            self.assertFalse(con.in_transaction)
+            if not source.startswith("magnet:"):
+                raise ValueError("Enter a magnet link")
+            self.added.append((source, label))
+            key = int(source.removeprefix("magnet:"))
+            self.states.setdefault(key, {"status": "downloading", "name": f"Torrent {key}", "progress": .5, "error": None, "path": None})
+            return key
+        self.enterContext(patch.object(torrents, "add", add))
+        self.enterContext(patch.object(torrents, "status", lambda con, key: self.states.get(key)))
+
+    def complete(self, key, *names):
+        folder = self.root / "done" / f"Torrent {key}"
+        folder.mkdir(parents=True)
+        for name in names:
+            (folder / name).write_bytes(b"0" * 2_000_000)
+        self.states[key].update(status="complete", progress=1, path=str(folder))
+
+    def test_a_film(self):
+        self.connect("Radarr")
+        self.film()
+        key = self.listed()[0]["id"]
+        with self.assertRaisesRegex(ValueError, "Approve this request first"):
+            self.act(ADMIN, "torrent", id=key, torrent="magnet:1")
+        with self.assertRaises(PermissionError):
+            self.act(ANNA, "torrent", id=key, torrent="magnet:1")
+        with self.assertRaisesRegex(ValueError, "magnet"):
+            self.act(ADMIN, "approve", id=key, torrent="nonsense")
+        self.assertEqual((self.listed()[0]["status"], self.added), ("Waiting", []))
+        self.act(ADMIN, "approve", id=key, torrent="magnet:1")
+        self.assertEqual(self.added, [("magnet:1", "The Matrix (1999)")])
+        self.later()
+        entry = self.listed()[0]
+        self.assertEqual((entry["status"], entry["progress"], entry["torrents"]), ("Getting", .5, [{"name": "Torrent 1", "done": False}]))
+        self.assertNotIn("torrents", self.listed(ANNA)[0])
+        self.assertEqual(self.world.posts, [])  # Radarr is left out of it.
+        self.complete(1, "anything.mkv")
+        self.later()
+        self.assertEqual(self.listed()[0]["status"], "Available")
+
+    def test_a_series_in_several_torrents(self):
+        self.show()
+        key = self.listed()[0]["id"]
+        self.act(ADMIN, "approve", id=key)
+        self.act(ADMIN, "torrent", id=key, torrent="magnet:1")
+        self.act(ADMIN, "torrent", id=key, torrent="magnet:1")
+        self.complete(1, "Other.Name.S01E01.mkv", "Other.Name.S01E02.mkv")
+        self.later()
+        entry = self.listed()[0]
+        self.assertEqual((entry["status"], entry["have"], len(entry["torrents"])), ("Getting", {"1": [2, 2], "2": [0, 3]}, 1))
+        self.act(ADMIN, "torrent", id=key, torrent="magnet:2")
+        del self.states[1]  # What is complete may leave the list.
+        self.states[2].update(status="failed", error="The disk is full")
+        self.later()
+        self.assertEqual(self.listed()[0]["problem"], "The disk is full")
+        self.complete(2, *(f"Other.Name.S02E0{number}.mkv" for number in (1, 2, 3)))
+        self.later()
+        entry = self.listed()[0]
+        self.assertEqual((entry["status"], entry["problem"]), ("Available", None))
+
+    def test_a_torrent_that_was_removed(self):
+        self.connect("Radarr")
+        self.film(ADMIN)
+        key = self.listed()[0]["id"]
+        self.act(ADMIN, "torrent", id=key, torrent="magnet:1")
+        self.states.clear()
+        self.later()
+        self.later()
+        self.assertIn("was removed", self.listed()[0]["problem"])
+        self.assertEqual(self.world.posts, [])
+        self.act(ADMIN, "retry", id=key)
+        self.later()
+        self.assertEqual((self.listed()[0]["status"], self.listed()[0]["torrents"], self.world.posts[0][1]), ("Getting", [], "movie"))
 
 
 class Doors(DeskCase):

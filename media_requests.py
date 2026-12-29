@@ -27,6 +27,7 @@ import native_email
 import native_tmdb
 import notification_delivery
 import plugin_settings
+import torrents
 from outbound_guard import reason, urlopen
 
 FILM, SHOW = "film", "show"
@@ -56,6 +57,7 @@ LISTED = 300
 REMEMBERED, REMEMBER_SECONDS = 300, 900
 SHELF_SECONDS = 1800
 ASK_AGAIN = 120
+MOST_TORRENTS = 50
 RETRY = (60, 300, 900, 3600)
 NEWS_TRIES = 5
 ANSWER = 32 * 1024 * 1024
@@ -80,7 +82,7 @@ class ServiceError(ValueError):
 
 
 class Lost(ValueError):
-    """Somebody removed the title from Radarr or Sonarr. It is not added again without being told to."""
+    """Somebody removed the title from Radarr or Sonarr, or its torrent. It is not added again without being told to."""
 
 
 def setup(con):
@@ -391,12 +393,12 @@ def film_here(card):
     return any(card["year"] is None or abs(year - card["year"]) < 2 for name in names_of(card) for year in _shelf["films"].get(name, ()))
 
 
-def episodes_here(card):
+def episodes_here(card, more=()):
+    """How many episodes of each season there are. ``more`` has the episodes found elsewhere, season by season."""
     found = {}
-    for name in names_of(card):
-        # Some name the folder with the year, which is no part of the title here.
-        for season, episodes in _shelf["shows"].get(name, {}).items():
-            found[season] = found.get(season, set()) | episodes
+    for seasons in (*(_shelf["shows"].get(name, {}) for name in names_of(card)), *more):
+        for season, episodes in seasons.items():
+            found[int(season)] = found.get(int(season), set()) | set(episodes)
     return {str(season): len(episodes) for season, episodes in found.items()}
 
 
@@ -581,9 +583,20 @@ def options(value):
     return {"profile": value.get("profile", 0), "folder": folder}
 
 
-def answer(con, obj, actor, ip):
+def add_torrent(con, data, obj, actor, ip):
+    """Hand a link to the torrent client before the request is touched, because the address may take long to answer."""
+    entry, action = find(con, obj.get("id")), obj["action"]
+    if entry["status"] not in ((WAITING, DECLINED) if action == "approve" else (APPROVED, GETTING)):
+        raise ValueError("This request was answered already" if action == "approve" else "Approve this request first")
+    if action == "torrent" and len(entry.get("torrents") or ()) >= MOST_TORRENTS:
+        raise ValueError(f"A request can have {MOST_TORRENTS} torrents at most")
+    return torrents.add(con, data, obj.get("torrent"), label=label(entry), actor=actor, ip=ip)
+
+
+def answer(con, data, obj, actor, ip):
     """What an administrator does with a request."""
     action = obj["action"]
+    fetched = add_torrent(con, data, obj, actor, ip) if action == "torrent" or action == "approve" and obj.get("torrent") else None
     text = note_text(obj.get("reason"), 500, "a reason") if action == "decline" else ""
     picked = options(obj.get("options")) if action == "approve" else None
     with con:
@@ -602,7 +615,8 @@ def answer(con, obj, actor, ip):
                     raise ValueError("This request was answered already")
                 if entry["kind"] == SHOW and "seasons" in obj:
                     entry["seasons"] = wanted_seasons(obj["seasons"], entry["episodes"])
-                entry.pop("reason", None)
+                for name in ("reason", "torrents", "progress"):
+                    entry.pop(name, None)
                 entry.update(status=APPROVED, options=picked)
                 tell(con, chosen, others, f"Approved: {label(entry)}", "You will hear again when it is available.")
                 what = "Approved a request"
@@ -617,12 +631,22 @@ def answer(con, obj, actor, ip):
                     raise ValueError("This request was answered already")
                 arrive(con, chosen, entry, skip=actor[0])
                 what = "Marked a request as available"
+            elif action == "torrent":
+                if entry["status"] not in (APPROVED, GETTING):
+                    raise ValueError("This request was answered already")
+                what = "Added a torrent to a request"
             else:  # Try again.
                 if entry["status"] not in (APPROVED, GETTING):
                     raise ValueError("There is nothing to try again")
                 if entry.pop("lost", False):
-                    entry["status"] = APPROVED
+                    entry["torrents"] = [torrent for torrent in entry.get("torrents") or () if torrent["done"]]
+                    entry["status"] = GETTING if entry["torrents"] else APPROVED
                 what = "Tried a request again"
+            if fetched is not None:
+                entry["status"] = GETTING
+                entry.pop("lost", None)
+                if all(torrent["id"] != fetched for torrent in entry.setdefault("torrents", [])):
+                    entry["torrents"].append({"id": fetched, "name": "", "done": False})
             write(con, entry)
         audit_log.observed(con, "System", f"request-{entry['id']}", what, label(entry)[:300], *actor, ip)
     changed.set()
@@ -632,7 +656,7 @@ def arrive(con, chosen, entry, skip=None):
     for name in ("problem", "tries", "next", "progress"):
         entry.pop(name, None)
     entry["status"] = AVAILABLE
-    tell(con, chosen, [name for name in people(con, entry["id"]) if name != skip], f"Now available: {label(entry)}", "It is in the library. Enjoy!")
+    tell(con, chosen, [name for name in people(con, entry["id"]) if name != skip], f"Now available: {label(entry)}", "It has arrived. Enjoy!")
 
 
 def configure(con, obj, data):
@@ -748,10 +772,54 @@ def follow(link, entry):
     return done
 
 
+def episodes_in(path):
+    """The episodes in a finished download, whatever its files call the series: an administrator chose it for this one."""
+    shelf, top = {"films": {}, "shows": {}}, Path(path)
+    files = [file for file, _ in duplicates.candidates(top)] if top.is_dir() else [top]
+    for file in files:
+        note_file(shelf, file.relative_to(top.parent).as_posix())
+    found = {}
+    for seasons in shelf["shows"].values():
+        for season, episodes in seasons.items():
+            found[season] = found.get(season, set()) | episodes
+    return {str(season): sorted(episodes) for season, episodes in found.items()}
+
+
+def follow_torrents(database, entry):
+    """Whether everything has arrived that an administrator had fetched as torrents, and how far it is."""
+    with closing(database()) as con:
+        states = {torrent["id"]: torrents.status(con, torrent["id"]) for torrent in entry["torrents"] if not torrent["done"]}
+    entry.pop("progress", None)
+    problem, shares = None, []
+    for torrent in entry["torrents"]:
+        if torrent["done"]:
+            shares.append(1)
+            continue
+        state = states[torrent["id"]]
+        if state is None:
+            problem = Lost("Its torrent was removed from the Torrents page. Add another one, or try again to go on without it.")
+            continue
+        torrent["name"] = state["name"] or torrent["name"]
+        shares.append(state["progress"])
+        if state["status"] == "complete":
+            torrent["done"] = True
+            if entry["kind"] == SHOW:
+                torrent["episodes"] = episodes_in(state["path"])
+        elif state["status"] == "failed":
+            problem = problem or ValueError(state["error"] or "The torrent could not be downloaded")
+    finished = all(torrent["done"] for torrent in entry["torrents"])
+    if not finished and shares:
+        entry["progress"] = round(sum(shares) / len(entry["torrents"]), 3)
+    done = on_shelf(entry) or finished and entry["kind"] == FILM
+    if problem and not done:
+        raise problem
+    return done
+
+
 def on_shelf(entry):
     if entry["kind"] == FILM:
         return film_here(entry)
-    here = episodes_here(entry)
+    here = episodes_here(entry, [torrent.get("episodes") or {} for torrent in entry.get("torrents") or ()])
     entry["have"] = {str(season): [here.get(str(season), 0), entry["episodes"].get(str(season), 0)] for season in entry["seasons"]}
     return all(total and have >= total for have, total in entry["have"].values())
 
@@ -763,8 +831,10 @@ def advance(database, key):
         link = connection(con, SERVICE[entry["kind"]])
     before, now, status, done = entry["changed"], time.time(), entry["status"], False
     try:
+        if entry.get("torrents"):
+            done = follow_torrents(database, entry)
         # Radarr and Sonarr know better than the names of files what is complete.
-        if link and entry["status"] != WAITING:
+        elif link and entry["status"] != WAITING:
             if entry["status"] == APPROVED:
                 entry["remote"] = (send_film if entry["kind"] == FILM else send_show)(link, chosen, entry)
                 entry["status"] = GETTING
@@ -773,7 +843,7 @@ def advance(database, key):
             done = on_shelf(entry)
         for name in ("problem", "tries", "lost"):
             entry.pop(name, None)
-        wait = ASK_AGAIN
+        wait = 0 if any(not torrent["done"] for torrent in entry.get("torrents") or ()) else ASK_AGAIN
     except (ValueError, KeyError, TypeError, AttributeError) as error:
         tries = entry.get("tries", 0)
         entry.update(problem=str(error) if isinstance(error, ValueError) else f"{SERVICE[entry['kind']]} sent an unexpected answer", tries=tries + 1,
@@ -872,12 +942,13 @@ def details(con, actor):
         shown.update(mine=any(row["account"] == account for row in who), people=who if admin else [row for row in who if row["account"] == account])
         if admin:
             shown["problem"] = entry.get("problem")
+            shown["torrents"] = [{"name": torrent["name"], "done": torrent["done"]} for torrent in entry.get("torrents") or ()]
         listed.append(shown)
     result = {"me": account, "admin": admin, "sources": sources(con), "requests": listed, "stocked": _shelf["made"],
               "limits": {} if admin else {kind: {"used": used(con, account, kind, chosen["days"], now), "most": limit(chosen, kind), "days": chosen["days"]}
                                          for kind in KINDS if limit(chosen, kind)}}
     if admin:
-        result.update(settings=chosen, services=list(notification_delivery.PROVIDERS), mail=bool(native_email.settings(con).get("HOST")),
+        result.update(settings=chosen, torrents=torrents.enabled(con), services=list(notification_delivery.PROVIDERS), mail=bool(native_email.settings(con).get("HOST")),
                       accounts=[name for name, in con.execute("SELECT name FROM users WHERE role<>'admin' ORDER BY name").fetchall()])
     return result
 
@@ -922,7 +993,7 @@ def act(con, data, obj, actor, ip):
         _shelf["made"] = 0
         changed.set()
         return {}
-    if action in ("approve", "decline", "done", "retry", "remove"):
-        answer(con, obj, actor, ip)
+    if action in ("approve", "decline", "done", "retry", "remove", "torrent"):
+        answer(con, data, obj, actor, ip)
         return {}
     raise ValueError("Unknown request")

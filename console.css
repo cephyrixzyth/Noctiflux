@@ -371,6 +371,9 @@ main caption{padding:0 0 6px;text-align:left;font-weight:600}
 @media(min-width:760px){.guard-pairs{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.guard-pairs .guard-check{align-self:end;min-height:calc(38px*var(--text-scale))}}
 .guard-compare{width:min(1100px,94vw)}.guard-compare table{width:100%;border-collapse:collapse}
 .guard-compare :is(th,td){text-align:left;padding:calc(6px*var(--space)) 10px;border-bottom:1px solid var(--line)}
+.torrent-actions{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px}.torrent-bar{display:block;width:min(420px,100%);height:8px;margin:6px 0}
+.torrent-files{display:grid;gap:2px;max-height:46vh;overflow:auto;margin:8px 0}.torrent-files .guard-check{align-items:flex-start;margin-top:4px;color:inherit;overflow-wrap:anywhere}.torrent-files small{margin-left:auto;flex:none;color:var(--muted)}
+.torrent-trackers small{display:block;margin-top:4px;color:var(--muted);overflow-wrap:anywhere}
 .storage-dialog{width:min(620px,94vw)}.storage-dialog textarea{min-height:90px;font-family:monospace}.storage-dialog .guard-check{display:flex;align-items:center;gap:8px;margin-top:12px}
 .sign-in-actions{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0}.sign-in-key{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 0;border-top:1px solid var(--line)}.sign-in-key small{display:block}.sign-in-picture{display:block;width:220px;max-width:100%;border-radius:7px;background:#fff}.sign-in-codes{columns:2;font:15px/1.9 monospace;user-select:all}
 .guard-pictures{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:12px;margin-top:14px}

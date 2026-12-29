@@ -249,6 +249,7 @@
         if (guards?.damaged) notices.push(notice('damaged', many(guards.damaged, 'damaged file') + ' found', 'The file health check could not read ' + (guards.damaged === 1 ? 'it' : 'them') + ' without errors.', link('See the list', 'safeguards')))
         for (const hold of guards?.holds || []) notices.push(notice('hold-' + hold.kind + hold.library, 'New files wait' + (hold.library ? ' in ' + hold.library : ''), hold.reason, link('Pause rules', 'safeguards')))
         for (const [index, problem] of (view.storage || []).entries()) notices.push(notice('storage-' + index, 'Files from ' + problem.connection + ' are not arriving', problem.reason, link('Open Storage', 'storage')))
+        for (const [index, problem] of (view.torrents || []).entries()) notices.push(notice('torrent-' + index, problem.name + ' needs attention', problem.reason, link('Open Torrents', 'torrents')))
         for (const [index, problem] of (view.feeds || []).entries()) notices.push(notice('feed-' + index, problem.name + ' could not be read', problem.reason, link('Open Feeds', 'feeds')))
         const others = (view.counts?.[4] || 0) - (view.cancelled || 0) - rows.length
         built.attention.count.textContent = notices.length + rows.length + Math.max(0, others) || ''
@@ -338,7 +339,7 @@
             redraw(built.activity.body, list.map(day => [day.key, day.finished, day.failed]), () => list.some(day => day.finished || day.failed) ? chart(list)
                 : [node('p', 'dash-empty', 'A bar for each day appears here once files have been processed.')])
         }
-        redraw(built.attention.body, [view.failed, view.counts?.[4], view.cancelled, view.agents, view.backups, view.safeguards, view.storage, view.feeds, view.requests, data.libraries.map(library => [library.id, library.name, library.enabled, library.issue]),
+        redraw(built.attention.body, [view.failed, view.counts?.[4], view.cancelled, view.agents, view.backups, view.safeguards, view.storage, view.feeds, view.torrents, view.requests, data.libraries.map(library => [library.id, library.name, library.enabled, library.issue]),
             (data.flows || []).filter(flow => flow.compatibilityError && flow.in_use).map(flow => [flow.id, flow.name, flow.compatibilityError]),
             data.jobs.filter(entry => (view.failed || []).some(record => record.id === entry.id))], () => attention(data, view), [access, minute])
 

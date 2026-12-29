@@ -146,9 +146,12 @@
         for (const person of entry.people) if (person.note) found.push((state.admin ? person.account + ': ' : '') + '“' + person.note + '”')
         if (entry.reason) found.push('Reason: ' + entry.reason)
         if (entry.status === 'Getting' && entry.progress !== null) found.push(Math.round(entry.progress * 100) + '% downloaded')
+        for (const torrent of entry.torrents || []) found.push('Torrent: ' + (torrent.name || 'asking others for its name') + (torrent.done ? ' (complete)' : ''))
         if (entry.problem) found.push(entry.problem)
+        else if (entry.status === 'Getting' && entry.torrents?.length && entry.torrents.every(torrent => torrent.done))
+            found.push('Not every episode was recognized in the torrents. Add another one, or mark this as available.')
         else if (state.admin && entry.status === 'Approved') found.push(state.sources[entry.kind] ? 'Being handed over to ' + services[entry.kind]
-            : services[entry.kind] + ' is not connected. Add the files to a library yourself, and they are recognized by their name.')
+            : services[entry.kind] + ' is not connected. Add the files to a library yourself, and they are recognized by their name' + (state.torrents ? ', or add a torrent.' : '.'))
         return found
     }
     function row(entry) {
@@ -159,11 +162,12 @@
         if (state.admin) {
             if (['Waiting', 'Declined'].includes(entry.status)) actions.push(button('Approve', event => void approve(entry, event.currentTarget), entry.status === 'Waiting' ? 'hot' : ''))
             if (['Waiting', 'Approved'].includes(entry.status)) actions.push(button('Decline', () => decline(entry)))
+            if (state.torrents && ['Approved', 'Getting'].includes(entry.status)) actions.push(button('Add torrent', () => addTorrent(entry)))
             if (entry.problem) add('Try again', {action: 'retry'})
             const menu = node('div', 'item-menu'), more = node('details', 'item-more', node('summary', '', 'More'), menu)
             const keep = actions.length
             if (['Waiting', 'Approved', 'Getting'].includes(entry.status)) add('Mark as available', {action: 'done'})
-            add('Remove from the list', {action: 'remove'}, 'Remove this request? Files and entries in ' + services[entry.kind] + ' stay as they are.')
+            add('Remove from the list', {action: 'remove'}, 'Remove this request? Files and entries in ' + services[entry.kind] + (entry.torrents?.length ? ' or Torrents' : '') + ' stay as they are.')
             menu.append(...actions.splice(keep))
             actions.push(more)
         } else if (entry.status === 'Waiting') add('Withdraw', {action: 'withdraw'}, 'Withdraw this request?')
@@ -176,6 +180,20 @@
         const reason = node('textarea')
         Object.assign(reason, {maxLength: 500, rows: 3})
         edit('Decline ' + titled(entry), () => refresh({action: 'decline', id: entry.id, reason: reason.value}), field('Reason (optional, the people who asked see it)', reason))
+    }
+
+    function torrentInput() {
+        const input = node('input')
+        Object.assign(input, {maxLength: 65536, spellcheck: false, autocomplete: 'off', placeholder: 'magnet:?xt=…'})
+        return input
+    }
+    function addTorrent(entry) {
+        const link = torrentInput()
+        link.required = true
+        edit('Add a torrent for ' + titled(entry), () => refresh({action: 'torrent', id: entry.id, torrent: link.value.trim()}),
+            field('Magnet link, or the address of a torrent file', link),
+            node('small', '', 'It goes into the usual folder of the Torrents page, and this request follows it.'
+                + (state.sources[entry.kind] && !entry.torrents.length ? ' ' + services[entry.kind] + ' may still fetch it as well: remove it there if you do not want that.' : '')))
     }
 
     async function picks(kind) {
@@ -199,16 +217,18 @@
         catch (failure) { built.error.textContent = failure.message; return }
         finally { control.disabled = false }
         found.set(state.settings[found.service])
+        const link = state.torrents ? torrentInput() : null
         const seasons = entry.seasons && node('fieldset', 'request-seasons', node('legend', '', 'Seasons'), ...entry.seasons.map(season => {
             const box = checkbox('Season ' + season)
             box.input.value = season
             box.input.checked = true
             return box.label
         }))
-        edit('Approve ' + titled(entry), () => refresh({action: 'approve', id: entry.id, options: found.value(),
+        edit('Approve ' + titled(entry), () => refresh({action: 'approve', id: entry.id, options: found.value(), torrent: link?.value.trim() || null,
             ...(seasons && {seasons: [...seasons.querySelectorAll('input:checked')].map(input => Number(input.value))})}),
         seasons, found.connected ? field('Quality profile in ' + found.service, found.profile) : node('p', '', found.service + ' is not connected, so nothing is fetched by itself. The request stays on the list until the files are in a library.'),
-        found.connected ? field('Folder', found.folder) : null)
+        found.connected ? field('Folder', found.folder) : null,
+        link && field('Torrent (optional): a magnet link, or the address of a torrent file' + (found.connected ? '. It is fetched in place of asking ' + found.service : ''), link))
     }
 
     async function configure(control) {

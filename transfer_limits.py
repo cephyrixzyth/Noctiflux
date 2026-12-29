@@ -29,6 +29,11 @@ def set_limits(download, upload):
             _limits[name] = min(both, default=0.0)
 
 
+def limit(name):
+    """Bytes in a second for a client that keeps to a limit by itself, 0 for no limit."""
+    return _limits[name]
+
+
 def passed(name, size):
     """Call this after ``size`` bytes. It waits as long as they take at the chosen speed."""
     with _turn:
