@@ -113,9 +113,9 @@ RUN ln -s /usr/share/dotnet/dotnet /usr/local/bin/dotnet \
     && dotnet --list-runtimes
 
 WORKDIR /app
-COPY requirements-oidc.txt requirements-docker-mods.txt requirements-draftboard.txt requirements-library-events.txt requirements-pdf.txt requirements-photos.txt requirements-pictures.txt requirements-sign-in.txt requirements-storage.txt requirements-voice.txt requirements-workshop-postgres.txt requirements-archive-compat.txt requirements-ldap.txt ./
+COPY requirements-oidc.txt requirements-docker-mods.txt requirements-draftboard.txt requirements-library-events.txt requirements-pdf.txt requirements-photos.txt requirements-pictures.txt requirements-sign-in.txt requirements-storage.txt requirements-torrents.txt requirements-voice.txt requirements-workshop-postgres.txt requirements-archive-compat.txt requirements-ldap.txt ./
 RUN pip install --no-cache-dir -r requirements-oidc.txt -r requirements-docker-mods.txt -r requirements-draftboard.txt \
-    -r requirements-library-events.txt -r requirements-pdf.txt -r requirements-photos.txt -r requirements-pictures.txt -r requirements-sign-in.txt -r requirements-storage.txt -r requirements-voice.txt -r requirements-workshop-postgres.txt -r requirements-archive-compat.txt -r requirements-ldap.txt ffsubsync==0.5.1 \
+    -r requirements-library-events.txt -r requirements-pdf.txt -r requirements-photos.txt -r requirements-pictures.txt -r requirements-sign-in.txt -r requirements-storage.txt -r requirements-torrents.txt -r requirements-voice.txt -r requirements-workshop-postgres.txt -r requirements-archive-compat.txt -r requirements-ldap.txt ffsubsync==0.5.1 \
     && mkdir -p /app/common
 
 COPY *.py *.html *.css *.js *.mjs *.json ./
@@ -144,6 +144,6 @@ ENV NOCTIFLUX_DATA=/data \
     TESSDATA_PREFIX=/opt/noctiflux/workshop-ocr/data/tessdata \
     EASYOCRSHARP_CACHE=/data/ocr-models/easyocr \
     PYTHONUNBUFFERED=1
-EXPOSE 8787 8788 8790
+EXPOSE 8787 8788 8790 6881 6881/udp
 ENTRYPOINT ["/usr/local/bin/noctiflux-entry"]
 CMD ["python", "app.py"]

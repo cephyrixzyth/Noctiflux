@@ -288,6 +288,13 @@
   "Read this disc": "Lire ce disque",
   "People": "Personnes",
   "Give a name": "Donner un nom",
-  "Change the name": "Changer le nom"
+  "Change the name": "Changer le nom",
+  "Torrents": "Torrents",
+  "Torrents that are downloaded to this server, and shared afterwards.": "Torrents téléchargés sur ce serveur, puis partagés.",
+  "Add torrents": "Ajouter des torrents",
+  "Torrent settings": "Réglages des torrents",
+  "No torrents yet.": "Pas encore de torrents.",
+  "Choose files": "Choisir les fichiers",
+  "Stop sharing": "Arrêter le partage"
  }
 }

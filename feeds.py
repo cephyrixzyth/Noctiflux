@@ -20,6 +20,7 @@ import child_process
 import maintenance
 import native_url
 import outbound_guard
+import torrents
 
 KINDS = ("feed", "video")
 STORAGE_SCHEMAS = (
@@ -108,6 +109,8 @@ def read_feed(raw):
                 links.append((0, child.get("url"), child.get("type")))
             elif kind == "link" and child.get("rel") == "enclosure" and child.get("href"):
                 links.append((0, child.get("href"), child.get("type")))
+            elif kind in ("link", "magnetURI") and torrents.is_link(link := (child.text or "").strip()):
+                links.append((0, link, torrents.TYPE))  # Torrent sites often name no attachment.
             elif kind == "content" and child.get("url"):  # Media RSS
                 links.append((1, child.get("url"), child.get("type")))
         if not links:
@@ -242,6 +245,16 @@ def fetch(item, settings, folder):
     raise ValueError(f"Too many files are called {title}")
 
 
+def take(con, item, settings, folder):
+    if settings["kind"] == "feed" and torrents.is_link(item["url"], item["type"]):
+        if torrents.enabled(con):
+            torrents.add(con, None, item["url"], str(folder), label=item["title"])
+            return
+        if torrents.is_magnet(item["url"]):
+            raise ValueError("This is a torrent. Turn on torrents to download it")
+    fetch(item, settings, folder)
+
+
 def matches(title, words):
     wanted = [word.strip().casefold() for word in words.split(",") if word.strip()]
     return not wanted or any(word in title.casefold() for word in wanted)
@@ -288,7 +301,7 @@ def run(con, entry):
             break
         rounds.running[key] = item["title"] or item["url"]
         try:
-            fetch(item, entry, folder)
+            take(con, item, entry, folder)
         except (OSError, ValueError) as error:
             arrivals.available(folder)
             arrivals.room(folder)

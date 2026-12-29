@@ -402,10 +402,24 @@ The numbers cover files by state, free space per library, workers, space saved, 
 
 The **Feeds** page (administrators) downloads new items by itself to a folder on this server, for example one that a library watches.
 
-- **Podcast or other feed**: any RSS or Atom feed whose entries have a file attached. Works without extra software.
+- **Podcast or other feed**: any RSS or Atom feed whose entries have a file attached. Works without extra software. Torrents go to the [Torrents page](#download-torrents) when it is turned on.
 - **Video channel or playlist**: any site that yt-dlp knows by name. Install yt-dlp yourself, for example with a Docker Mod, or set `NOCTIFLUX_YTDLP`. Keep it up to date, because sites change often. Some sites need a JavaScript runtime as well, see yt-dlp's own instructions. Download only what you are allowed to.
 
 Choose how many of the existing items to fetch at the start; after that everything new comes, up to 20 files per round. **Only titles with these words** takes a list separated by commas. Files are named after their date and title, and nothing is ever replaced. What you delete later is not fetched again. An item that fails is tried five times. Live streams are fetched once they are over.
+
+### Download torrents
+
+The **Torrents** page (administrators) downloads torrents without another program. It is off until you turn it on under **Torrent settings** and choose a folder for finished files, for example one that a library watches. Download and share only what you are allowed to.
+
+- **Add torrents** takes magnet links, addresses of torrent files, and torrent files. Tick **Let me choose the files** to leave some out. Torrent files that are put into the **watch folder** are added by themselves and then renamed to `.added`, or `.failed` when they are not usable. A `.magnet` file with a link in it works too.
+- A followed **feed** whose items are torrents hands them over, into the folder of the feed.
+- Unfinished downloads stay in a hidden folder that libraries pass over. A finished one appears under its own name, and never replaces a file that is there.
+- **Sharing**: finished files get a second name on the same disk (a hard link), so a library can process or remove them while they are still shared, and they take no extra space. They are shared until the share ratio or the number of hours is reached. A disk that cannot do this, such as some network shares, gets the files without sharing.
+- A download waits when its disk has no room, and goes on by itself. After a restart it continues where it was.
+
+Others in a torrent see the address you connect from. To use only a VPN, enter its network connection (such as `tun0`), or enter a SOCKS5 proxy: when the connection or the proxy is gone, nothing is transferred. The names of trackers may still be looked up by the server itself, and fetching a torrent file from an address does not use either of them.
+
+In Docker, publish the port so that others can reach you: `-p 6881:6881 -p 6881:6881/udp`. Without it downloads work, but slower. Keep the number the same on both sides, and change it on the page as well when you use another one. Outside Docker, install the client with `python3 -m pip install -r requirements-torrents.txt`. `NOCTIFLUX_OUTBOUND` and `NOCTIFLUX_OUTBOUND_ALLOW` apply to the addresses of others in a torrent too.
 
 ### Use S3, SFTP, FTP, WebDAV, Dropbox, Google Drive and mailboxes
 

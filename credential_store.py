@@ -16,11 +16,13 @@ MARKER = "$noctiflux-sealed-v1"
 TABLES = {"plugin_settings": ("package", "document"), "media_connections": ("service", "config"),
           "fenrus_settings": ("name", "document"), "storage_connections": ("name", "document"),
           "monitoring_settings": ("name", "document"), "sign_in_codes": ("account", "config"),
-          "event_addresses": ("uid", "document"), "directory_settings": ("name", "document")}
+          "event_addresses": ("uid", "document"), "directory_settings": ("name", "document"),
+          "torrent_settings": ("name", "document")}
 # The fields that are encrypted. None stands for all of them.
 SEALED = {"plugin_settings": None, "media_connections": ("access_token",), "fenrus_settings": ("access_token",),
           "storage_connections": ("secret", "private_key", "passphrase", "token"), "monitoring_settings": ("password",),
-          "sign_in_codes": ("secret", "next"), "event_addresses": ("url", "secret", "headers"), "directory_settings": ("bind_password",)}
+          "sign_in_codes": ("secret", "next"), "event_addresses": ("url", "secret", "headers"), "directory_settings": ("bind_password",),
+          "torrent_settings": ("proxy_password",)}
 
 
 def key_path(database):
