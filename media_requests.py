@@ -436,8 +436,9 @@ def people(con, key):
 
 
 def used(con, account, kind, days, now):
-    return con.execute("""SELECT COALESCE(SUM(p.amount),0) FROM media_request_people p JOIN media_requests r ON r.id=p.request
-        WHERE p.account=? AND p.added>? AND r.kind=? AND r.status<>?""", (account, now - days * 86400, kind, DECLINED)).fetchone()[0]
+    # PostgreSQL adds whole numbers up to a decimal, which cannot be sent to the browser.
+    return int(con.execute("""SELECT COALESCE(SUM(p.amount),0) FROM media_request_people p JOIN media_requests r ON r.id=p.request
+        WHERE p.account=? AND p.added>? AND r.kind=? AND r.status<>?""", (account, now - days * 86400, kind, DECLINED)).fetchone()[0])
 
 
 def limit(chosen, kind):
