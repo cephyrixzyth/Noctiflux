@@ -285,8 +285,8 @@ def register(con, email, name, password, *, base_url=None, send=None, captcha=No
         # Release the write lock before the mail server is contacted.
         con.commit()
         url=f"{base_url}/auth/register/{code}"
-        html=f'<p>Complete your File Drop registration.</p><p><a href="{escape(url)}">Complete Registration</a></p>'
-        if send([email],"FileDrop Registration",f"Complete your registration at {url}",html_body=html)!=1:
+        html=f'<p>Complete your submission portal registration.</p><p><a href="{escape(url)}">Complete Registration</a></p>'
+        if send([email],"Submission portal registration",f"Complete your registration at {url}",html_body=html)!=1:
             con.execute("DELETE FROM drop_registrations WHERE digest=?",(token_hash(code),))
             con.commit()
             raise ValueError("Confirmation email could not be sent")
@@ -371,9 +371,9 @@ def request_reset(con,email,base_url,send):
         return
     code=str(uuid.uuid4())
     url=f"{base_url}/auth/reset-password/{code}"
-    html=f'<p>A password reset was requested for your File Drop account.</p><p><a href="{escape(url)}">Reset Password</a></p>'
+    html=f'<p>A password reset was requested for your submission portal account.</p><p><a href="{escape(url)}">Reset Password</a></p>'
     # The mail goes out before any write, so the write lock is never held while the mail server answers.
-    if send([row[1]],"FileDrop Password Reset",f"Reset your File Drop password at {url}",html_body=html)!=1:
+    if send([row[1]],"Submission portal password reset",f"Reset your submission portal password at {url}",html_body=html)!=1:
         return
     now=int(time.time())
     con.execute("DELETE FROM drop_resets WHERE expires<=?",(now,))
@@ -407,10 +407,10 @@ def complete_reset(con,code,send,base_url):
     cfg=policy(con)
     password=recovery_password(cfg)
     salt,digest=password_credentials(cfg,password)
-    body=f"Your new File Drop password is {password}\n\nLogin at {base_url}/login"
-    html=(f"<p>Your new File Drop password is <strong>{escape(password)}</strong></p>"
-          f'<p><a href="{escape(base_url)}/login">Login to FileDrop</a></p>')
-    if send([row[1]],"FileDrop New Password",body,html_body=html)!=1:
+    body=f"Your new submission portal password is {password}\n\nLogin at {base_url}/login"
+    html=(f"<p>Your new submission portal password is <strong>{escape(password)}</strong></p>"
+          f'<p><a href="{escape(base_url)}/login">Sign in to the submission portal</a></p>')
+    if send([row[1]],"New submission portal password",body,html_body=html)!=1:
         return "The new password could not be delivered. Please try again."
     # The mail was sent without the write lock. The link is checked again before the password changes.
     con.execute("BEGIN IMMEDIATE")

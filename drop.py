@@ -240,10 +240,13 @@ def file_drop_histories(con, owner, data):
     return histories
 
 
+DEFAULT_HEADING="Submission portal"
+
+
 def branding(con):
     row=con.execute("SELECT name,heading,accent FROM portal_brand WHERE id=1").fetchone()
     css,home=con.execute("SELECT css,home FROM portal_content WHERE id=1").fetchone() or ("","")
-    return dict(zip(("name","heading","accent"),row or ("Noctiflux","FileDrop","#F2B24C")),css=css,home=home)
+    return dict(zip(("name","heading","accent"),row or ("Noctiflux",DEFAULT_HEADING,"#F2B24C")),css=css,home=home)
 
 
 LOGIN_ERRORS = {
@@ -257,7 +260,9 @@ LOGIN_ERRORS = {
 
 def portal_page(con, login_error=""):
     brand=branding(con)
-    return re.sub(r"{{(NAME|HEADING|ACCENT)}}",lambda m: html.escape(brand[m[1].lower()]),(ROOT/"drop.html").read_text()).replace("{{LOGIN_ERROR}}",html.escape(login_error)).encode()
+    # The heading that comes with Noctiflux is translated, one that an administrator wrote is not.
+    brand["heading_own"]="" if brand["heading"]==DEFAULT_HEADING else " data-own"
+    return re.sub(r"{{(HEADING_OWN|NAME|HEADING|ACCENT)}}",lambda m: html.escape(brand[m[1].lower()]),(ROOT/"drop.html").read_text()).replace("{{LOGIN_ERROR}}",html.escape(login_error)).encode()
 
 
 def login_message(con,message):

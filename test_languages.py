@@ -122,10 +122,20 @@ class ServerTests(DeskCase):
         # The row of the server is nobody's own preference.
         self.assertNotIn("server-language", self.call("GET", "/console-preferences", cookie=owner)[2])
 
+    def test_only_the_portal_heading_that_comes_along_is_translated(self):
+        with closing(app.db()) as con, con:
+            page = drop.portal_page(con).decode()
+            self.assertIn("<h1>Submission portal</h1>", page)
+            self.assertNotIn("{{", page)
+            drop.publish(con, {"action": "branding", "name": "Studio", "heading": "Send us files", "accent": "#112233"})
+            self.assertIn("<h1 data-own>Send us files</h1>", drop.portal_page(con).decode())
+
     def test_the_submission_portal_follows(self):
         with closing(app.db()) as con, con:
             languages.choose(con, app.DATA, "ja")
         self.enterContext(patch.dict(os.environ, NOCTIFLUX_LISTEN="127.0.0.1", NOCTIFLUX_DROP_PUBLIC_ORIGIN="", NOCTIFLUX_DROP_PORT="0"))
+        # In a container the portal would answer with a certificate of its own.
+        self.enterContext(patch("drop.native_media.in_docker", return_value=False))
         portal = drop.start(app.db, app.DATA, Event())
         self.addCleanup(portal.server_close)
         self.addCleanup(portal.shutdown)
