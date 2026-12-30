@@ -888,7 +888,7 @@ class Handler(BaseHTTPRequestHandler):
         if self.public_api_response and kind == "application/json":
             kind = "application/json; charset=utf-8" if body else None
         if kind is not None and kind.startswith("text/html"):
-            body = self.in_server_language(body)
+            body = languages.server_page(db, body, DATA)
             self.page_policy = desk_gate.page_policy(body, self.path)
         self.send_response(code)
         if etag is not None:
@@ -902,14 +902,6 @@ class Handler(BaseHTTPRequestHandler):
         self.end_headers()
         if self.command != "HEAD":
             self.wfile.write(body)
-
-    def in_server_language(self, body):
-        try:
-            with closing(db()) as con:
-                return languages.page(body, languages.server(con), DATA)
-        except (sqlite3.Error, ValueError):
-            # A page in English is better than none, for example while the database is being switched.
-            return body
 
     def allowed(self):
         host = self.headers.get("Host", "")

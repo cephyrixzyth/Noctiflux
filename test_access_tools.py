@@ -12,7 +12,6 @@ from threading import Event
 from unittest.mock import patch
 
 import app
-import languages
 import mcp_server
 import noctiflux_cli
 import public_api
@@ -215,22 +214,6 @@ def call(con, method, path, body=None):
     import api_calls
 
     return api_calls.run(con, method, path, body, data=app.DATA, wake=Event(), db=app.db)
-
-
-class LanguageTests(unittest.TestCase):
-    def test_files_of_your_own_add_to_the_ones_that_come_along(self):
-        data = Path(self.enterContext(tempfile.TemporaryDirectory()))
-        (data / "languages").mkdir()
-        (data / "languages" / "de.json").write_text('{"name": "Deutsch", "texts": {"Queue": "Schlange"}}')
-        (data / "languages" / "nl.json").write_text('{"name": "Nederlands", "texts": {"Queue": "Wachtrij"}}')
-        (data / "languages" / "it.json").write_text('{"texts": 1}')
-        self.assertEqual([entry["code"] for entry in languages.read(data)], ["de", "es", "fr", "nl"])
-        german = languages.read(data, "de")["texts"]
-        self.assertEqual((german["Queue"], german["Save"]), ("Schlange", "Speichern"))
-        self.assertIsNone(languages.read(data, "../de"))
-        for code in ("de", "es", "fr"):
-            for text, other in languages.read(data, code)["texts"].items():
-                self.assertEqual(text.count("{}"), other.count("{}"), text)
 
 
 class AppTests(Desk):

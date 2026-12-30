@@ -4,12 +4,14 @@ A file maps the English text to the translated one, and {} stands for a part tha
 What a file leaves out stays English. A regional version names the language it starts from as its "base" and holds
 only what differs. A file of your own adds to the one that comes with Noctiflux and wins over it.
 """
+from contextlib import closing
 from functools import lru_cache
 import html
 import json
 import logging
 from pathlib import Path
 import re
+import sqlite3
 
 import console_preferences
 
@@ -91,6 +93,11 @@ PIECES = re.compile(r"( · |(?<=[.?!]) (?=[A-Z“]))")
 LABELS = re.compile(r'(\s(?:placeholder|aria-label|title|alt)=")([^"]*)(")')
 
 
+def gap(key):
+    """What {} may hold. A text that is little more than its gaps, such as "{} to {}", would also fit half of all sentences."""
+    return r"(\S+(?: \S+){0,2}?)" if key.count("{}") > 1 and len(re.sub(r"\{\}|[^A-Za-z]", "", key)) < 5 else "(.{1,300}?)"
+
+
 def page(body, code, data):
     """An HTML page in the language of the server. A page with language.js translates itself and only learns the language."""
     if code == ENGLISH:
@@ -107,7 +114,7 @@ def page(body, code, data):
         if plain in texts:
             return texts[plain]
         for key, found in texts.items():
-            if "{}" in key and (match := re.fullmatch("(.{1,300}?)".join(map(re.escape, key.split("{}"))), plain)):
+            if "{}" in key and (match := re.fullmatch(gap(key).join(map(re.escape, key.split("{}"))), plain)):
                 parts = iter(match.groups())
                 return re.sub(r"\{(\d?)\}", lambda hole: match[int(hole[1])] if hole[1] else next(parts), found)
         return None
@@ -130,3 +137,13 @@ def page(body, code, data):
         elif not part.lower().startswith(("<script", "<style", "<!")):
             parts[index] = LABELS.sub(lambda match: match[1] + other(match[2]) + match[3], part)
     return "".join(parts).replace('<html lang="en"', f'<html lang="{code}"', 1).encode()
+
+
+def server_page(db, body, data):
+    try:
+        with closing(db()) as con:
+            code = server(con)
+        return page(body, code, data)
+    except (sqlite3.Error, ValueError):
+        # A page in English is better than none, for example while the database is being switched.
+        return body

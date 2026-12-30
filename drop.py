@@ -509,8 +509,7 @@ def handler(db, data, wake):
         def reply(self, value, status=200, content_type="application/json", cookie=None, *, filename=None, headers=None):
             raw = value if isinstance(value, bytes) else json.dumps(value).encode()
             if content_type.startswith("text/html;"):
-                with closing(db()) as con:
-                    raw = languages.page(raw, languages.server(con), data)
+                raw = languages.server_page(db, raw, data)
             self.send_response(status)
             if cookie:
                 self.send_header("Set-Cookie", cookie)

@@ -129,8 +129,8 @@
         const fields = form.elements;
         const choices = flowChoices(latest).filter(f =>
             f.id === library.flow || !(f.fileDrop || f.steps?.blueprint?.kind==="drop"));
-        fields.flow.replaceChildren(...choices.map(f => new Option(f.name, f.id)));
-        fields.formula.replaceChildren(...(latest.libraryFormulas || latest.formulas).filter(f=>f.serverReady).map(f=>new Option(f.name,f.uid)));
+        fields.flow.replaceChildren(...choices.map(f => consoleLanguage.named(new Option(f.name, f.id))));
+        fields.formula.replaceChildren(...(latest.libraryFormulas || latest.formulas).filter(f=>f.serverReady).map(f=>consoleLanguage.named(new Option(f.name,f.uid))));
         fields.processor.value=library.formula?'formula':'flow';
         if (library.formula) fields.formula.value=library.formula;
         fields.processor.onchange=()=>{
@@ -155,7 +155,7 @@
         fields.retries.value = library.retries ?? 0;
         fields.retry_minutes.value = library.retry_minutes ?? 5;
         fields.ask_first.checked = library.ask_first ?? false;
-        fields.after.replaceChildren(...latest.libraries.filter(other => other.id !== library.id).map(other => new Option(other.name, other.id, false, (library.after || []).includes(other.id))));
+        fields.after.replaceChildren(...latest.libraries.filter(other => other.id !== library.id).map(other => consoleLanguage.named(new Option(other.name, other.id, false, (library.after || []).includes(other.id)))));
         fields.after.closest('label').hidden = !fields.after.options.length;
         fields.file_access_interval.value = library.file_access_interval ?? (library.id ? '' : 0);
         fields.file_type.value = library.file_type ?? (library.extensions?.length ? 'custom' : 'any');

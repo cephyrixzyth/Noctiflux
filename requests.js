@@ -208,7 +208,7 @@
 
     async function picks(kind) {
         const found = await send({action: 'choices', kind}), profile = node('select'), folder = node('select')
-        profile.append(new Option('The first one', 0), ...found.profiles.map(entry => new Option(entry.name, entry.id)))
+        profile.append(new Option('The first one', 0), ...found.profiles.map(entry => consoleLanguage.named(new Option(entry.name, entry.id))))
         folder.append(new Option('The first one', ''), ...found.folders.map(entry => new Option(entry.path + (entry.free ? ' (' + size(entry.free) + ' free)' : ''), entry.path)))
         const set = chosen => {
             profile.value = chosen.profile
@@ -268,7 +268,7 @@
         })
         const handover = ['film', 'show'].flatMap(kind => {
             const entry = found[kind]
-            if (!entry.connected) return [node('p', '', entry.problem || entry.service + ' is not connected. Enter it under Media connections to have approved ' + (kind === 'film' ? 'films' : 'series') + ' fetched.')]
+            if (!entry.connected) return [node('p', '', entry.problem || entry.service + ' is not connected. Enter it under Media connections to have approved ' + (kind === 'film' ? 'movies' : 'series') + ' fetched.')]
             entry.set(chosen[entry.service])
             return [field('Quality profile in ' + entry.service, entry.profile), field('Folder in ' + entry.service, entry.folder)]
         })

@@ -1,3 +1,6 @@
+// The Workshop has a console of its own that shows this, too, and comes without the languages.
+const stateWord = value => window.consoleLanguage?.state(value) ?? value
+
 async function editWorkshop() {
     const dialog = document.createElement('dialog')
     const form = document.createElement('form')
@@ -225,7 +228,7 @@ function workshopTaskRow(item, actions) {
     const progress = item.progress ?
         (item.progress.total===null ? item.progress.completed+' '+item.progress.unit+' processed' :
          item.progress.completed+' of '+item.progress.total+' '+(item.progress.unit || 'cues')) : ''
-    row.append(make('span',[label,item.state,item.agent,item.error,progress].filter(Boolean).join(' · ')))
+    row.append(make('span',[label,stateWord(item.state),item.agent,item.error,progress].filter(Boolean).join(' · ')))
     if (item.state === 'Running' || item.state === 'Queued') {
         const start = item.started ?? item.created
         const elapsed = make('span', workshopElapsed(start, Date.now() / 1000))
@@ -447,7 +450,7 @@ async function workshopDashboard(panel, status) {
             for (const task of data.recent) {
                 const name = task.name || task.kind
                 const row = make('li')
-                row.append(make('span',[name,task.state,task.agent].filter(Boolean).join(' · ')))
+                row.append(make('span',[name,stateWord(task.state),task.agent].filter(Boolean).join(' · ')))
                 if (task.state==='Complete') {
                     const details = actionButton('Results',async () => {
                         try { await workshopResults(panel,task,status) }
@@ -504,7 +507,7 @@ async function workshopTaskLog(panel,task,status) {
         try {
             const value = await (await workshopDeskRequest({action:'task-details',id:task.id})).json()
             title.textContent = value.name || value.type
-            const fields = [['Task ID',value.id], ['Task type',value.type], ['Status',value.state],
+            const fields = [['Task ID',value.id], ['Task type',value.type], ['Status',stateWord(value.state)],
                 ['Agent',value.agent], ['Original file',value.originalName], ['Started',date(value.started)],
                 ['Completed',date(value.completed)], ['Elapsed',value.elapsed]]
             if (value.resultText) fields.push(['Result',value.resultText])

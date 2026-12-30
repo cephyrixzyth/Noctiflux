@@ -10,9 +10,15 @@ The first time an account opens the console, a walkthrough offers to show every 
 
 ### Language
 
-The console is in English and can be shown in German, Spanish or French: choose it under **Look and density**. What has no translation yet stays in English, and so do the sign-in page and the messages of the server.
+Everybody chooses their own language with **Language** in Settings. The choice follows the account to other devices. An administrator also chooses the language of the server there: it is used on the sign-in page, on the submission portal and for everybody who has not chosen one.
 
-To add a language or change words, put a file such as `languages/nl.json` in the data folder: `{"name": "Nederlands", "texts": {"Queue": "Wachtrij", "{} selected": "{} geselecteerd"}}`. The keys are the English texts, and `{}` stands for a part that changes. A file for a language that comes with Noctiflux adds to it.
+Noctiflux comes in English, German, Spanish, French, Italian, Portuguese, Dutch, Polish, Japanese, Korean and Chinese. Several have a regional version: English for the United States and the United Kingdom, Spanish for Spain and Mexico, French for France and Canada, German for Germany and Switzerland, Portuguese for Brazil and Portugal, and Chinese in simplified and traditional characters. Dates and numbers follow the language. Most error messages of the server, its log files, its e-mails and the Workshop's own console stay in English.
+
+To add a language or change words, put a file such as `languages/sv.json` in the data folder: `{"name": "Svenska", "texts": {"Queue": "Kö", "{} selected": "{} valda"}}`. The keys are the English texts, and what is missing stays in English.
+
+- `{}` stands for a part that changes. Where another order reads better, use `{1}` and `{2}`.
+- A regional version names the language it starts from and holds only what differs: `{"name": "Español (Argentina)", "base": "es", "texts": {…}}`.
+- A file for a language that comes with Noctiflux adds to it and wins over it.
 
 ### Install it as an app
 

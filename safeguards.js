@@ -231,7 +231,7 @@
             if (list.dataset.known === known) continue
             const selected = list.value
             list.dataset.known = known
-            list.replaceChildren(...choices.map(choice => new Option(choice.name, choice.id)))
+            list.replaceChildren(...choices.map(choice => consoleLanguage.named(new Option(choice.name, choice.id))))
             if (choices.some(choice => String(choice.id) === selected)) list.value = selected
         }
         if (!built.length.options.length) built.length.append(...state.samples.map(seconds => new Option(

@@ -282,7 +282,7 @@
     if(!data.taskScripts?.length)refs.scriptList.append(el('small','No scripts yet.'))
     refs.history.replaceChildren(...data.tasks.runs.map(r=>{
       const row=el('div');row.className='item'
-      row.append(el('strong',r.name+' · '+r.status),el('small',[r.queued+' UTC',r.cause,r.slot,r.job,r.detail||r.action].filter(Boolean).join(' · ')))
+      row.append(el('strong',r.name+' · '+consoleLanguage.state(r.status)),el('small',[r.queued+' UTC',r.cause,r.slot,r.job,r.detail||r.action].filter(Boolean).join(' · ')))
       return row
     }))
     if(!data.tasks.runs.length)refs.history.append(el('small','No runs yet.'))

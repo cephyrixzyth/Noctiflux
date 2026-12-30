@@ -14,7 +14,7 @@
     const input=kind==='resource'?field(form,'File · up to 1 MB','input'):field(form,'Source blueprint','select')
     input.required=true
     if(kind==='resource')input.type='file'
-    else input.append(...state.flows.map(f=>new Option(f.name,f.id)))
+    else input.append(...state.flows.map(f=>consoleLanguage.named(new Option(f.name,f.id))))
     const footer=element('footer'),submit=element('button','Save')
     submit.className='hot';footer.append(button('Cancel',()=>dialog.close()),submit);form.append(error,footer)
     error.setAttribute('role','alert')

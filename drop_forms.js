@@ -390,7 +390,7 @@
       files.replaceChildren()
       const slides=history.filter(job=>job.status==='Complete'&&job.preview_mode===1)
       for(const job of history){
-        const p=tag('p',job.name+' · '+job.status+' · '+job.cost+' tokens ')
+        const p=tag('p',job.name+' · '+consoleLanguage.state(job.status)+' · '+job.cost+' tokens ')
         if(job.mime_type)p.append(document.createTextNode(job.mime_type+' '))
         const size=job.status==='Complete'?job.output_bytes:job.input_bytes
         if(size!=null)p.append(document.createTextNode(size.toLocaleString()+' bytes '))

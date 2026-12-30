@@ -84,7 +84,7 @@
         const optionKey = JSON.stringify(current.agents.map(agent => [agent.uid, agent.name]))
         if (select.dataset.options !== optionKey) {
             const selected = select.value
-            select.replaceChildren(...current.agents.map(agent => new Option(agent.name, agent.uid)))
+            select.replaceChildren(...current.agents.map(agent => consoleLanguage.named(new Option(agent.name, agent.uid))))
             if (current.agents.some(agent => agent.uid === selected)) select.value = selected
             select.dataset.options = optionKey
         }

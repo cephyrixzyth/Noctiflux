@@ -122,7 +122,7 @@
       statusMessage.textContent=''
       byId('receipt').hidden=false
       const hasOutput=job.status==='Complete'&&Boolean(job.result)
-      byId('details').textContent=[job.name,job.flow,job.status==='Complete'&&!hasOutput?'Complete (no output file)':job.status].join(' · ')
+      byId('details').textContent=[job.name,job.flow,job.status==='Complete'&&!hasOutput?'Complete (no output file)':consoleLanguage.state(job.status)].join(' · ')
       byId('retrieve').textContent=job.result?'Download '+job.result:'Download output'
       byId('privateLink').href='#'+token
       byId('retrieve').hidden=!hasOutput
@@ -299,7 +299,7 @@
   fetch('/flows?view=portal').then(r=>r.json()).then(flows=>{
     publications=flows
     byId('published').replaceChildren(...flows.map(f=>{
-      const option=new Option(f.name,f.id)
+      const option=consoleLanguage.named(new Option(f.name,f.id))
       option.dataset.uid=f.uid
       return option
     }))

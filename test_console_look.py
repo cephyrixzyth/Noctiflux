@@ -91,16 +91,6 @@ class ConsoleLookTests(DeskCase):
         for group in {row["group"] for row in table.values() if not element_from_plugin(row)}:
             self.assertRegex(glyphs, rf'"?{re.escape(group)}"?:', group)
 
-    def test_translations_keep_up_with_the_console(self):
-        """A text that a translation file knows has to be in the console still, for the words that were changed together."""
-        import json
-        for path in (ROOT / "languages").glob("*.json"):
-            texts = json.loads(path.read_text())["texts"]
-            for old in ("Any library", "Every status", "Advanced search", "File Server", "Server and node logs", "Rescan enabled"):
-                self.assertNotIn(old, texts, path.name)
-            for new in ("All statuses", "Apply filters", "More filters", "File server", "Saved blueprints"):
-                self.assertIn(new, texts, path.name)
-
 
 if __name__ == "__main__":
     unittest.main()

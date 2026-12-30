@@ -198,7 +198,7 @@
             if (own.length) {
                 const pick = node('select')
                 pick.setAttribute('aria-label', 'One of my blueprints')
-                pick.append(new Option('Choose a blueprint', ''), ...own.map(flow => new Option(flow.name, flow.id)))
+                pick.append(new Option('Choose a blueprint', ''), ...own.map(flow => consoleLanguage.named(new Option(flow.name, flow.id))))
                 pick.value = plan.flow
                 const kinds = node('select')
                 kinds.setAttribute('aria-label', 'Which files')

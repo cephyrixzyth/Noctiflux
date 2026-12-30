@@ -21,6 +21,8 @@ window.consoleLanguage = (() => {
             const parts = plain.split(' · '), found = parts.map(part => find(part, depth))
             return found.some(part => part !== null) ? found.map((part, index) => part ?? parts[index]).join(' · ') : null
         }
+        const counted = /^(.+) \((\d+)\)$/.exec(plain)
+        if (counted && Object.hasOwn(texts, counted[1])) return `${texts[counted[1]]} (${counted[2]})`
         // Several sentences are looked up one by one.
         const sentences = plain.split(/(?<=[.?!]) (?=[A-Z“])/)
         if (sentences.length > 1) {
@@ -47,6 +49,10 @@ window.consoleLanguage = (() => {
         }
         return found === null ? null : text.match(/^\s*/)[0] + found + text.match(/\s*$/)[0]
     }
+    // The word for a state that the server calls Cancelled.
+    const state = value => value === 'Cancelled' ? 'Canceled' : value
+    // A choice that is called what somebody named it, so it is never translated.
+    const named = option => { option.dataset.own = ''; return option }
     // The same for texts that never stand on the page, such as the words a search looks through.
     const text = value => texts && typeof value === 'string' ? translated(value) ?? value : value
 
@@ -61,7 +67,8 @@ window.consoleLanguage = (() => {
         node.data = found
     }
     function label(element) {
-        if (element.closest(untouched) && !element.matches('textarea')) return
+        // The label of a text box or of a program's output is ours, even when what it holds is not.
+        if ((element.matches('textarea,pre,code') ? element.parentElement : element)?.closest(untouched)) return
         for (const name of attributes) {
             const value = element.getAttribute(name), before = made.get(element) || {}
             if (!value || before[name] === value) continue
@@ -85,9 +92,11 @@ window.consoleLanguage = (() => {
         texts = document_.texts
         patterns = Object.entries(texts).filter(([key]) => key.includes('{}')).map(([key, result]) => {
             const parts = key.split('{}')
+            // One that is little more than its gaps, such as “{} to {}”, would also fit half of all sentences.
+            const gap = parts.length > 2 && key.replace(/\{\}|\P{L}/gu, '').length < 5 ? '(\\S+(?: \\S+){0,2}?)' : '(.{1,300}?)'
             return {result, chunk: parts.reduce((one, two) => two.length > one.length ? two : one), size: key.length - 2 * (parts.length - 1),
                 quoted: parts.slice(0, -1).map(part => part.endsWith('“')),
-                pattern: new RegExp('^' + parts.map(part => part.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('(.{1,300}?)') + '$')}
+                pattern: new RegExp('^' + parts.map(part => part.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join(gap) + '$')}
         }).sort((one, two) => two.size - one.size)
         observer = new MutationObserver(changes => {
             for (const change of changes) {
@@ -170,7 +179,7 @@ window.consoleLanguage = (() => {
             parts.push(node('label', {}, 'Language of the server', all),
                 node('small', {textContent: 'For the sign-in page, the submission portal and everybody who has not chosen a language.'}))
         }
-        parts.push(node('small', {textContent: 'Messages from the server and log files are in English.'}))
+        parts.push(node('small', {textContent: 'Most error messages of the server and the log files are in English.'}))
         const cancel = node('button', {type: 'button', textContent: 'Cancel', onclick: () => box.close()}), save = node('button', {textContent: 'Save'})
         const box = node('dialog', {className: 'language-dialog'}, node('form', {onsubmit: async event => {
             event.preventDefault()
@@ -191,5 +200,5 @@ window.consoleLanguage = (() => {
         document.body.append(box)
         box.showModal()
     }
-    return {list, wanted, choose, open, text}
+    return {list, wanted, choose, open, text, state, named}
 })()
