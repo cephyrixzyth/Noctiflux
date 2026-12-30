@@ -1188,6 +1188,12 @@
   "Waiting for approval.": "A aguardar aprovação.",
   "The network connection {} is missing.": "A ligação de rede {} não está presente.",
   "Not shared, because this disk cannot give a file two names.": "Não partilhado, porque este disco não pode dar dois nomes a um ficheiro.",
-  "No drive was found. In Docker, hand it to the container, for example with --device /dev/sr0, and add the group that owns it with --group-add.": "Nenhuma unidade foi encontrada. No Docker, passe-a ao contentor, por exemplo com --device /dev/sr0, e adicione com --group-add o grupo ao qual ela pertence."
+  "No drive was found. In Docker, hand it to the container, for example with --device /dev/sr0, and add the group that owns it with --group-add.": "Nenhuma unidade foi encontrada. No Docker, passe-a ao contentor, por exemplo com --device /dev/sr0, e adicione com --group-add o grupo ao qual ela pertence.",
+  "File added": "Ficheiro adicionado",
+  "File processing": "Ficheiro em processamento",
+  "File processed": "Ficheiro processado",
+  "File process success": "Ficheiro processado com sucesso",
+  "File process failure": "Falha ao processar o ficheiro",
+  "Processing log": "Registo do processamento"
  }
 }

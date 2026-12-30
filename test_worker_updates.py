@@ -26,15 +26,18 @@ class WorkerUpdateTests(unittest.TestCase):
         self.public = self.root / "release.pub"
         self.public.write_bytes(key.public_key().public_bytes(serialization.Encoding.PEM,
                                                                serialization.PublicFormat.SubjectPublicKeyInfo))
+        # The release of the fixture is always newer than the version of this tree.
+        major, minor, patched = map(int, maintenance.VERSION.split("."))
+        self.newer, self.newest = f"{major}.{minor + 1}.{patched}", f"{major}.{minor + 1}.{patched + 1}"
         self.archive = self.root / "Noctiflux.zip"
         with ZipFile(self.archive, "w") as package:
-            package.writestr("noctiflux/release.json", '{"version":"1.4.0"}')
-            package.writestr("noctiflux/remote.py", 'print("Noctiflux worker 1.4.0")\n')
+            package.writestr("noctiflux/release.json", json.dumps({"version": self.newer}))
+            package.writestr("noctiflux/remote.py", f'print("Noctiflux worker {self.newer}")\n')
         self.manifest = worker_updates.sign(self.archive, self.secret)
         self.updater = worker_updates.Updater("http://localhost:8787", "worker", "fixture", self.root / "managed", self.public)
 
     def test_signature_and_digest_are_checked_before_activation(self):
-        changed = {**self.manifest, "version": "2.0.0"}
+        changed = {**self.manifest, "version": self.newest}
         with patch.object(self.updater, "request", return_value=io.BytesIO(json.dumps(changed).encode())) as sent:
             with self.assertRaisesRegex(ValueError, "signature"):
                 self.updater.check()
@@ -52,9 +55,9 @@ class WorkerUpdateTests(unittest.TestCase):
         self.assertFalse(self.updater.active.exists())
         entry = self.updater.activate()
         self.assertEqual(entry, self.updater.selected())
-        with patch.object(maintenance, "VERSION", "1.4.1"):
+        with patch.object(maintenance, "VERSION", self.newest):
             self.assertIsNone(self.updater.selected())
-        self.assertEqual(entry.read_text(), 'print("Noctiflux worker 1.4.0")\n')
+        self.assertEqual(entry.read_text(), f'print("Noctiflux worker {self.newer}")\n')
 
     def test_a_release_that_does_not_start_is_not_fetched_again_at_once(self):
         replies = [io.BytesIO(json.dumps(self.manifest).encode()), io.BytesIO(self.archive.read_bytes()),
@@ -70,10 +73,10 @@ class WorkerUpdateTests(unittest.TestCase):
         (self.root / "worker-release.json").write_text(json.dumps(self.manifest))
         with patch.dict("os.environ", NOCTIFLUX_WORKER_RELEASE_DIR=str(self.root)):
             self.assertIsNone(worker_updates.published())
-            with patch.object(maintenance, "VERSION", "1.4.0"):
+            with patch.object(maintenance, "VERSION", self.newer):
                 with sqlite3.connect(":memory:") as con:
                     worker_updates.setup(con)
-                    self.assertEqual(worker_updates.status(con), {"enabled": False, "version": "1.4.0"})
+                    self.assertEqual(worker_updates.status(con), {"enabled": False, "version": self.newer})
                     worker_updates.configure(con, True)
                     self.assertTrue(worker_updates.enabled(con))
                 self.assertEqual(worker_updates.published(), (self.manifest, self.archive))
@@ -92,5 +95,5 @@ class WorkerUpdateTests(unittest.TestCase):
                         package.writestr(member, b"fixture")
                 with tempfile.TemporaryDirectory(dir=self.root) as destination:
                     with self.assertRaisesRegex(ValueError, "Unsafe path|Duplicate path"):
-                        worker_updates.unpack(bad, Path(destination), "1.4.0")
+                        worker_updates.unpack(bad, Path(destination), self.newer)
         self.assertFalse((self.root / "escape").exists())
