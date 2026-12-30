@@ -22,6 +22,7 @@ import credential_store
 import desk_gate
 import forms_security
 import passkeys
+import qr_code
 
 TABLE, RECOVERY = "sign_in_codes", "sign_in_recovery"
 STORAGE_SCHEMAS = (
@@ -155,11 +156,7 @@ def read_note(con, note, find_credentials, now):
 
 
 def picture(link):
-    try:
-        import segno
-    except ImportError:
-        return None
-    return segno.make(link, error="m", micro=False).svg_data_uri(scale=5, border=3, dark="#000", light="#fff")
+    return "data:image/svg+xml," + quote(qr_code.svg(link))
 
 
 def state(con, account):

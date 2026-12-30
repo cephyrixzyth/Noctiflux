@@ -3,15 +3,8 @@ import base64
 import re
 
 import drop_fields
+import form_data
 
-try:
-    from python_multipart import MultipartParser
-    from python_multipart.exceptions import MultipartParseError
-    from python_multipart.multipart import parse_options_header
-except ImportError:
-    MultipartParser = None
-
-AVAILABLE = MultipartParser is not None
 MAX_LENGTH = (1 << 63) - 1
 RAW_FILE_LIMIT = 2**31
 MAX_METADATA = 8 * 1024 * 1024
@@ -41,9 +34,9 @@ def form_value(value):
 
 
 def read_form(source, length, content_type, target, file_limit):
-    kind, options = parse_options_header(content_type)
+    kind, options = form_data.options(content_type)
     boundary = options.get(b"boundary", b"")
-    if kind.lower() != b"multipart/form-data" or not BOUNDARY.fullmatch(boundary) or boundary.endswith(b" "):
+    if kind != b"multipart/form-data" or not BOUNDARY.fullmatch(boundary) or boundary.endswith(b" "):
         raise Rejected("Invalid multipart upload.")
     if file_limit is None:
         # A form without its own limit still gets the ceiling of the plain upload route.
@@ -54,41 +47,25 @@ def read_form(source, length, content_type, target, file_limit):
             raise size_error(file_limit)
         raise Rejected("Invalid multipart upload length.")
 
-    filename, size, parts, metadata, ended = None, 0, 0, 0, False
+    filename, size, parts, metadata = None, 0, 0, 0
     fields = {}
     values = {}
-    header_name, header_value, content = bytearray(), bytearray(), bytearray()
-    headers = {}
+    content = bytearray()
     mode, key = "", ""
     mime = ""
 
-    def part_begin():
-        nonlocal parts
+    def part_begin(pairs):
+        nonlocal parts, mode, key, mime, filename
         parts += 1
         if parts > 256:
             raise Rejected("Too many FileDrop form fields.")
-        headers.clear()
         content.clear()
-
-    def field(data, start, end):
-        header_name.extend(data[start:end])
-
-    def value(data, start, end):
-        header_value.extend(data[start:end])
-
-    def header_end():
-        name = bytes(header_name).lower()
-        if name in headers:
+        headers = dict(pairs)
+        if len(headers) != len(pairs):
             raise Rejected("Duplicate multipart header.")
-        headers[name] = bytes(header_value)
-        header_name.clear()
-        header_value.clear()
-
-    def headers_finished():
-        nonlocal mode, key, mime, filename
-        disposition, attrs = parse_options_header(headers.get(b"content-disposition", b""))
+        disposition, attrs = form_data.options(headers.get(b"content-disposition", b""))
         name = attrs.get(b"name")
-        if disposition.lower() != b"form-data" or not name or len(name) > 512:
+        if disposition != b"form-data" or not name or len(name) > 512:
             raise Rejected("Invalid multipart field.")
         key = name.decode("utf-8")
         mode = ""
@@ -108,22 +85,22 @@ def read_form(source, length, content_type, target, file_limit):
         elif file_name is None and key == PROOF_FIELD:
             mode = "proof"
 
-    def part_data(data, start, end):
+    def part_data(data):
         nonlocal size, metadata
         if mode == "file":
-            size += end - start
+            size += len(data)
             if file_limit is not None and size > file_limit:
                 raise size_error(file_limit)
-            target.write(memoryview(data)[start:end])
+            target.write(data)
         elif mode:
-            metadata += end - start
+            metadata += len(data)
             if metadata > MAX_METADATA:
                 raise Rejected("FileDrop form fields are too large.")
-            if mode == "image" and len(content) + end - start > drop_fields.MAX_IMAGE:
+            if mode == "image" and len(content) + len(data) > drop_fields.MAX_IMAGE:
                 raise Rejected(key + " is too large.")
-            if mode == "proof" and len(content) + end - start > 256:
+            if mode == "proof" and len(content) + len(data) > 256:
                 raise Rejected("Invalid form token.")
-            content.extend(data[start:end])
+            content.extend(data)
 
     def part_end():
         if mode in {"value", "image"}:
@@ -139,26 +116,17 @@ def read_form(source, length, content_type, target, file_limit):
                 raise Rejected("Duplicate form token.")
             fields[key] = content.decode("utf-8")
 
-    def finish():
-        nonlocal ended
-        ended = True
-
-    parser = MultipartParser(boundary, {
-        "on_part_begin": part_begin, "on_header_field": field, "on_header_value": value,
-        "on_header_end": header_end, "on_headers_finished": headers_finished,
-        "on_part_data": part_data, "on_part_end": part_end, "on_end": finish,
-    }, max_size=length)
+    reader = form_data.Reader(boundary, part_begin, part_data, part_end)
     try:
         while length:
             chunk = source.read(min(length, 1024 * 1024))
             if not chunk:
                 raise Rejected("Incomplete multipart upload.")
-            parser.write(chunk)
+            reader.feed(chunk)
             length -= len(chunk)
-        parser.finalize()
-    except MultipartParseError as error:
+    except form_data.FormError as error:
         raise Rejected("Invalid multipart upload.") from error
-    if not ended:
+    if not reader.finished:
         raise Rejected("Incomplete multipart upload.")
     if filename is None:
         raise Rejected("No file uploaded.")

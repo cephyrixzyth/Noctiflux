@@ -1214,7 +1214,7 @@ class BuilderTests(unittest.TestCase):
         for track in plan["subtitle_order"]:
             track["subtitle_text"] = f"1\n00:00:00,000 --> 00:00:01,000\n{track['lang']}\n"
         processed = []
-        def align(wav,original,synced,options):
+        def align(wav,original,options):
             with wave.open(str(wav)) as audio:
                 samples = array.array("h",audio.readframes(16000))
             self.assertAlmostEqual(sum(a <= 0 < b for a,b in zip(samples,samples[1:])),880,delta=2)
@@ -1243,15 +1243,11 @@ class BuilderTests(unittest.TestCase):
         self.assertEqual(plan["subtitle_order"],[s for s in plan["streams"] if s["kind"]=="subtitle"])
 
     def test_sync_replaces_selected_track_in_its_original_position(self):
-        installed = Path(b.__file__).resolve().parent.parent/"tools/subsync-313/bin/ffsubsync"
-        if not (shutil.which("ffsubsync") or installed.is_file()):
-            self.skipTest("Install ffsubsync")
-        if not shutil.which("say"):
-            self.skipTest("Speech fixture requires macOS say")
-        speech = self.root/"speech.aiff"
-        subprocess.run(["say","-v","Samantha","-o",speech,"The quick brown fox jumps over the lazy dog."],check=True)
+        speech = self.root/"speech.wav"
+        if subprocess.run(["ffmpeg","-v","error","-f","lavfi","-i","flite=text='The quick brown fox jumps over the lazy dog.'",speech],capture_output=True).returncode:
+            self.skipTest("Requires an FFmpeg that speaks")
         cue = self.root/"spoken.srt"
-        cue.write_text("1\n00:00:01,000 --> 00:00:03,000\nThe quick brown fox jumps over the lazy dog.\n")
+        cue.write_text("1\n00:00:02,500 --> 00:00:05,000\nThe quick brown fox jumps over the lazy dog.\n")
         self.src = self.root/"spoken.mkv"
         ffmpeg("-i",str(speech),"-i",str(cue),"-af","adelay=1000:all=1,apad=pad_dur=2","-map","0:a","-map","1:s",
                "-map","1:s","-c:s","srt","-metadata:s:s:0","language=eng","-metadata:s:s:1","language=spa",str(self.src))
@@ -1265,6 +1261,7 @@ class BuilderTests(unittest.TestCase):
         self.assertIs(other,spanish)
         self.assertIn(original,plan["deleted_subtitles"])
         self.assertEqual(synced["title"],"Dialogue")
+        self.assertRegex(synced["subtitle_text"],r"00:00:0(0,[6-9]|1,[0-3])\d\d --> ")
         _,op = self.step(b.EXECUTOR)
         output = self.root/"synced.mkv"
         op.run(self.src,output,self.name)

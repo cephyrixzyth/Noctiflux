@@ -1,4 +1,4 @@
-"""Book input, comic pages and Calibre conversions used by the shipped seed flows."""
+"""Book input, comic pages and book conversions used by the shipped seed flows."""
 import agent_workspace
 import child_process
 import ctypes
@@ -116,13 +116,26 @@ def calibre():
     for name in paths:
         if name and os.path.isfile(name) and os.access(name,os.X_OK):
             return str(name)
-    raise ValueError("Install Calibre's ebook-convert or set NOCTIFLUX_EBOOK_CONVERT")
+    raise ValueError("Books are converted from or to PDF by Calibre, which is not part of Noctiflux. Install its ebook-convert or set NOCTIFLUX_EBOOK_CONVERT")
 
 
-def ebook(src,dst,name,target):
+def ebook(src,dst,name,target,log=None):
     extension=Path(name).suffix.lower().lstrip(".")
     if extension not in EBOOK_FORMATS:
         raise ValueError("Supported eBook inputs are EPUB, MOBI and PDF")
+    if extension == target:
+        shutil.copyfile(src,dst)
+        return
+    if "pdf" not in (extension,target):
+        import ebook_epub
+        import ebook_mobi
+        import ebook_mobi_write
+
+        if target == "epub":
+            ebook_epub.write(ebook_mobi.read(src),dst)
+        else:
+            ebook_mobi_write.write(ebook_epub.read(src),dst,log)
+        return
     with tempfile.TemporaryDirectory(dir=Path(dst).parent) as tmp:
         tmp=Path(tmp)
         infile=tmp/("source."+extension)
@@ -891,24 +904,6 @@ def archive_destination(model, variables, provenance):
     raise ValueError("Archive destination requires a library root or a destination folder")
 
 
-try:
-    from zlib_ng import zlib_ng as _zip_compression
-except ImportError:
-    _zip_compression = None
-
-
-class _BasicZipFile(zipfile.ZipFile):
-    def _open_to_write(self, zinfo, force_zip64=False):
-        # Replace only this entry's encoder. Other ZIP writers keep their normal settings.
-        compressor = None
-        if _zip_compression and zinfo.compress_type == zipfile.ZIP_DEFLATED:
-            compressor = _zip_compression.compressobj(9, _zip_compression.DEFLATED, -15)
-        entry = super()._open_to_write(zinfo, force_zip64)
-        if compressor is not None:
-            entry._compressor = compressor
-        return entry
-
-
 class _BasicZipEntry(zipfile.ZipInfo):
     def _encodeFilenameFlags(self):
         name, flags = super()._encodeFilenameFlags()
@@ -935,7 +930,7 @@ def create_zip(path, name, model, variables, provenance, working_output=None, *,
         raise ValueError("ZIP destination overlaps its input")
     with agent_workspace.scratch(path) as tmp, ExitStack() as stack:
         output = Path(working_output) if working_output is not None else Path(tmp)/"output.zip"
-        with _BasicZipFile(output,"w",zipfile.ZIP_DEFLATED) as archive:
+        with zipfile.ZipFile(output,"w",zipfile.ZIP_DEFLATED) as archive:
             def add_file(reader, member, metadata=None):
                 source = os.fstat(reader.fileno())
                 modified, mode = metadata or (source.st_mtime_ns, source.st_mode)
@@ -946,8 +941,6 @@ def create_zip(path, name, model, variables, provenance, working_output=None, *,
                 info = _BasicZipEntry(member, date)
                 info.external_attr = (mode if mode is not None else source.st_mode) << 16
                 info.file_size = source.st_size
-                # Python 3.12 exposes the same per-entry setting as a private slot.
-                info._compresslevel = 9
                 info.compress_type = archive.compression if source.st_size else zipfile.ZIP_STORED
                 with archive.open(info,"w") as entry:
                     shutil.copyfileobj(reader,entry)

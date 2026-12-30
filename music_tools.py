@@ -16,6 +16,7 @@ from urllib.parse import urlencode
 from urllib.request import Request
 
 import child_process
+import loudness
 import native_files
 import native_tmdb
 import outbound_guard
@@ -182,25 +183,44 @@ def recognize(model, path, variables, log):
 
 # ReplayGain
 
+def hear(path):
+    result = child_process.run(loudness.command(tool("ffmpeg", "Adding ReplayGain"), str(path), INPUT), capture_output=True, timeout=TIMEOUT)
+    if result.returncode:
+        raise ValueError("The loudness could not be measured: " + result.stderr.decode("utf-8", "replace").strip()[-300:])
+    return loudness.read(result.stdout, result.stderr)
+
+
+def write_gain(path, tags):
+    from native_convert import audio_helper
+
+    result = child_process.run([*map(str, audio_helper()), "replay-gain", str(path)], input=json.dumps(tags).encode(), capture_output=True, timeout=TIMEOUT)
+    if result.returncode:
+        raise ValueError("ReplayGain cannot be added to this kind of file")
+
+
 class AddReplayGain(native_files.FileOperation):
-    def __init__(self, loudness, others=None):
-        self.loudness, self.others = loudness, others
+    def __init__(self, target, others=None):
+        self.target, self.others = target, others
 
     def run(self, src, dst, name):
         with tempfile.TemporaryDirectory(prefix=".gain-", dir=Path(dst).parent) as work:
             own = Path(work) / ("0" + Path(name).suffix.lower())
             shutil.copyfile(src, own)
-            before = own.stat().st_mtime_ns, own.stat().st_size
             album = self.others(Path(work)) if self.others else []
-            run([tool("rsgain", "Adding ReplayGain", "NOCTIFLUX_RSGAIN"), "custom", "-q", "-s", "i", "-c", "p", "-l", self.loudness, *(["-a"] if self.others else []), own, *album])
-            if before == (own.stat().st_mtime_ns, own.stat().st_size):
-                raise ValueError("ReplayGain cannot be added to this kind of file")
+            sounds = [hear(song) for song in (own, *album)]
+            song = loudness.gain(self.target, sounds[0])
+            if song is None:
+                raise ValueError("Nothing can be heard in this song, so its loudness cannot be measured")
+            tags = {"ReplayGainTrackGain": song, "ReplayGainTrackPeak": 10 ** (sounds[0].peak / 20)}
+            if self.others:
+                tags |= {"ReplayGainAlbumGain": loudness.gain(self.target, *sounds), "ReplayGainAlbumPeak": 10 ** (max(sound.peak for sound in sounds) / 20)}
+            write_gain(own, tags)
             os.replace(own, dst)
         return name
 
 
 def neighbours(provenance, name, log):
-    """Copies of the other files of the album. rsgain writes to every file it measures, so it never sees the originals."""
+    """Copies of the other files of the album. They stay as they are while they are measured."""
     suffix = Path(name).suffix.lower()
 
     def copies(work):

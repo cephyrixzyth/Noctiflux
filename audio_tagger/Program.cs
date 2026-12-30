@@ -49,6 +49,26 @@ if (args.Length == 2 && args[0] == "read")
     return 0;
 }
 
+if (args.Length == 2 && args[0] == "replay-gain")
+{
+    var gains = JsonSerializer.Deserialize<Dictionary<string,double>>(Console.In.ReadToEnd());
+    using var song = TagLib.File.Create(args[1]);
+    var before = song.TagTypesOnDisk;
+    var notes = song.Tag;
+    foreach (var pair in gains)
+        switch (pair.Key)
+        {
+            case "ReplayGainTrackGain": notes.ReplayGainTrackGain = pair.Value; break;
+            case "ReplayGainTrackPeak": notes.ReplayGainTrackPeak = pair.Value; break;
+            case "ReplayGainAlbumGain": notes.ReplayGainAlbumGain = pair.Value; break;
+            case "ReplayGainAlbumPeak": notes.ReplayGainAlbumPeak = pair.Value; break;
+        }
+    // TagLib starts other kinds of tags as well, which have no room for these values.
+    song.RemoveTags((TagTypes.Id3v1 | TagTypes.DivX | TagTypes.MovieId) & ~before);
+    song.Save();
+    return 0;
+}
+
 bool merge = args.Length == 2 && args[0] == "merge";
 if (!merge && args.Length != 1) return 2;
 var values = JsonSerializer.Deserialize<Dictionary<string,string>>(Console.In.ReadToEnd());

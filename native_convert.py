@@ -703,7 +703,7 @@ class ConvertOperation(str):
         if self.kind in (native_book.EBOOK,native_book.COMIC):
             ext=model["format"].lower()
             if self.kind==native_book.EBOOK:
-                native_book.ebook(Path(src),Path(dst),name,ext)
+                native_book.ebook(Path(src),Path(dst),name,ext,getattr(self,"log",None))
             else:
                 self.comic_traits = native_book.comic(
                     Path(src),Path(dst),name,ext,flatten=model.get("ensure_top_directory",False),

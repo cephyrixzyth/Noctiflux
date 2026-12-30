@@ -8,13 +8,12 @@ from contextlib import closing
 import json
 import logging
 import ssl
-import tempfile
 import threading
 import time
-from pathlib import Path
 from urllib.parse import urlsplit
 
 import credential_store
+import ldap_client
 import outbound_guard
 
 TABLE = "directory_settings"
@@ -73,6 +72,7 @@ def read(con, obj):
             raise ValueError("Enter where the people are, such as ou=people,dc=example,dc=org")
         if values["filter"].count("{user}") < 1 or not values["filter"].startswith("("):
             raise ValueError("The filter needs {user} at the place of the name, such as (uid={user})")
+        ldap_client.compile_filter(values["filter"].replace("{user}", "x"))
         if not values["everybody"] and not any(values[name] for name in GROUPS):
             raise ValueError("Enter at least one group, or let everybody in the directory look")
         if values["bind_name"] and not values["bind_password"]:
@@ -118,114 +118,77 @@ class Directory:
     """One connection for the account that searches, and one for each password that is tried."""
 
     def __init__(self, values):
-        try:
-            import ldap3
-        except ImportError:
-            raise ValueError("Install requirements-ldap.txt to sign in with a directory") from None
-        self.ldap3, self.values, self.folder, self.con = ldap3, values, None, None
+        self.values, self.con = values, None
         self.host, self.port, self.encrypted = split(values["address"])
 
     def __enter__(self):
         try:
-            try:
-                outbound_guard.checked_addresses(self.host, self.port)
-            except OSError as error:
-                raise Unreachable(f"The directory could not be found: {error.strerror or error}") from None
-            tls = None
-            if self.encrypted or self.values["starttls"]:
-                authority = None
-                if self.values["certificate"]:
-                    self.folder = tempfile.TemporaryDirectory(prefix="noctiflux-ldap-")
-                    authority = Path(self.folder.name, "authority.pem")
-                    authority.write_text(self.values["certificate"] + "\n")
-                tls = self.ldap3.Tls(validate=ssl.CERT_REQUIRED, version=ssl.PROTOCOL_TLS_CLIENT, ca_certs_file=str(authority) if authority else None)
-            self.server = self.ldap3.Server(self.host, self.port, use_ssl=self.encrypted, tls=tls, connect_timeout=TIMEOUT, get_info=self.ldap3.NONE)
-            self.con = self.bind(self.values["bind_name"], self.values["bind_password"])
-            if self.con is None:
-                raise ValueError("The directory refused the account that searches it")
-            return self
-        except BaseException:
-            self.__exit__()
-            raise
+            outbound_guard.checked_addresses(self.host, self.port)
+        except OSError as error:
+            raise Unreachable(f"The directory could not be found: {error.strerror or error}") from None
+        self.con = self.bind(self.values["bind_name"], self.values["bind_password"])
+        if self.con is None:
+            raise ValueError("The directory refused the account that searches it")
+        return self
 
     def __exit__(self, *_):
         if self.con is not None:
-            try:
-                self.con.unbind()
-            except Exception:
-                pass
-        if self.folder is not None:
-            self.folder.cleanup()
+            self.con.close()
 
     def guarded(self, work):
         try:
             return work()
-        except (self.ldap3.core.exceptions.LDAPExceptionError, OSError, ssl.SSLError) as error:
-            text = str(error)
-            if "CERTIFICATE_VERIFY_FAILED" in text or "self-signed" in text or "self signed" in text:
-                raise Unreachable("The certificate of the directory is not trusted. Enter the one of its authority") from None
-            if "certificate {" in text:
+        except ssl.SSLCertVerificationError as error:
+            if error.verify_code in (62, 64):  # The name or the address does not match.
                 raise Unreachable("The certificate of the directory is for another name. Enter the address that it names") from None
-            raise Unreachable(f"The directory could not be asked: {text[:200] or type(error).__name__}") from None
+            raise Unreachable("The certificate of the directory is not trusted. Enter the one of its authority") from None
+        except ldap_client.Refused as error:
+            raise Unreachable(f"The directory answered: {error}") from None
+        except OSError as error:
+            raise Unreachable(f"The directory could not be asked: {str(error)[:200] or type(error).__name__}") from None
 
     def bind(self, name, password):
         """A signed-in connection, or None when the name or password is wrong."""
         def work():
-            con = self.ldap3.Connection(self.server, user=name or None, password=password or None, receive_timeout=TIMEOUT, read_only=True, auto_referrals=False,
-                                        authentication=self.ldap3.SIMPLE if name else self.ldap3.ANONYMOUS)
+            con = ldap_client.Connection(self.host, self.port, encrypted=self.encrypted, starttls=self.values["starttls"], certificate=self.values["certificate"], timeout=TIMEOUT)
             try:
-                con.open()
-                if self.values["starttls"] and not self.encrypted and not con.start_tls():
-                    raise Unreachable("The directory does not offer STARTTLS")
-                if con.bind():
+                if con.bind(name, password if name else ""):
                     return con
-                if con.result.get("description") not in ("invalidCredentials", "inappropriateAuthentication", "unwillingToPerform", "noSuchObject", "invalidDNSyntax", "constraintViolation"):
-                    raise Unreachable(f"The directory answered: {con.result.get('description')}")
             except BaseException:
-                con.strategy.close()
+                con.close()
                 raise
-            con.unbind()
+            con.close()
             return None
 
         return self.guarded(work)
 
-    def search(self, base, text, attributes=(), scope=None):
-        def work():
-            done = self.con.search(base, text, search_scope=scope or self.ldap3.SUBTREE, attributes=list(attributes) or [self.ldap3.NO_ATTRIBUTES], size_limit=3, time_limit=TIMEOUT)
-            # Without a match some servers answer false, and so they do when the place does not exist.
-            if not done and self.con.result.get("description") not in ("success", "noSuchObject", "sizeLimitExceeded"):
-                raise Unreachable(f"The directory answered: {self.con.result.get('description')}")
-            return [entry for entry in self.con.response or [] if entry.get("type") == "searchResEntry"]
-
-        return self.guarded(work)
+    def search(self, base, text, attributes=(), scope=ldap_client.BELOW):
+        return self.guarded(lambda: self.con.search(base, text, attributes, scope, most=3))
 
     def check(self):
-        if not self.search(self.values["base"], "(objectClass=*)", scope=self.ldap3.BASE):
+        if not self.search(self.values["base"], "(objectClass=*)", scope=ldap_client.HERE):
             raise ValueError(f"The directory has no place called {self.values['base']}, or the account may not see it")
         for group in GROUPS:
-            if self.values[group] and not self.search(self.values[group], "(objectClass=*)", scope=self.ldap3.BASE):
+            if self.values[group] and not self.search(self.values[group], "(objectClass=*)", scope=ldap_client.HERE):
                 raise ValueError(f"The directory has no group called {self.values[group]}, or the account may not see it")
 
     def person(self, name):
         """The one entry with this name, or None."""
-        from ldap3.utils.conv import escape_filter_chars
-
-        found = self.search(self.values["base"], self.values["filter"].replace("{user}", escape_filter_chars(name)), ("*", "memberOf"))
+        found = self.search(self.values["base"], self.values["filter"].replace("{user}", ldap_client.escape(name)), ("*", "memberOf"))
         if len(found) != 1:
             return None
-        values = {key.lower(): value if isinstance(value, list) else [value] for key, value in found[0]["attributes"].items()}
-        own = next((str(values[key.lower()][0]) for key in NAMES if values.get(key.lower())), name)
-        return {"dn": found[0]["dn"], "name": own, "groups": {str(group).casefold() for group in values.get("memberof", [])}, "nested": "samaccountname" in values}
+        dn, values = found[0]
+        values = {key: [value.decode(errors="replace") for value in held] for key, held in values.items()}
+        own = next((values[key.lower()][0] for key in NAMES if values.get(key.lower())), name)
+        return {"dn": dn, "name": own, "groups": {group.casefold() for group in values.get("memberof", [])}, "nested": "samaccountname" in values}
 
     def role(self, person):
-        from ldap3.utils.conv import escape_filter_chars
-
-        dn, name = escape_filter_chars(person["dn"]), escape_filter_chars(person["name"])
+        dn, name = ldap_client.escape(person["dn"]), ldap_client.escape(person["name"])
         for group in GROUPS:
             place = self.values[group]
             if place and (place.casefold() in person["groups"]
-                          or self.search(place, f"(|(member={dn})(uniqueMember={dn})(memberUid={name}))", scope=self.ldap3.BASE)
-                          or person["nested"] and self.search(person["dn"], f"(memberOf:{NESTED}:={escape_filter_chars(place)})", scope=self.ldap3.BASE)):
+                          or self.search(place, f"(|(member={dn})(uniqueMember={dn})(memberUid={name}))", scope=ldap_client.HERE)
+                          or person["nested"] and self.search(person["dn"], f"(memberOf:{NESTED}:={ldap_client.escape(place)})", scope=ldap_client.HERE)):
                 return ROLES[group]
         return "viewer" if self.values["everybody"] else None
 
@@ -240,7 +203,7 @@ class Directory:
         own = self.bind(person["dn"], password)
         if own is None:
             return None
-        own.unbind()
+        own.close()
         role = self.role(person)
         return {**person, "role": role} if role else None
 

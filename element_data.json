@@ -5527,7 +5527,7 @@
        "value": "epub"
       },
       {
-       "label": "PDF",
+       "label": "PDF (needs Calibre)",
        "value": "pdf"
       },
       {

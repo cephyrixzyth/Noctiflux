@@ -10,10 +10,8 @@ import string
 import time
 import unicodedata
 import uuid
-from functools import lru_cache
 from http.client import HTTPException
-from urllib.parse import quote, urlsplit
-from urllib.request import urlopen
+from urllib.parse import urlsplit
 from http.cookies import SimpleCookie
 
 import auth
@@ -30,7 +28,21 @@ PORTAL_POLICY_COLUMNS = {
     "session_minutes": "INTEGER NOT NULL DEFAULT 30",
     "grant_enabled": "INTEGER",
     "custom_port": "INTEGER",
+    "blocked_domains": "TEXT",
 }
+# Providers of throwaway addresses. This list counts until an administrator saves another one.
+THROWAWAY = """
+0-mail.com 10minutemail.com 10minutemail.net 1secmail.com 1secmail.net 1secmail.org 20minutemail.com 33mail.com anonbox.net
+burnermail.io byom.de crazymailing.com cs.email deadaddress.com discard.email discardmail.com dispostable.com dropmail.me
+emailfake.com emailondeck.com fakeinbox.com fakemail.net fakemailgenerator.com getairmail.com getnada.com grr.la guerrillamail.biz
+guerrillamail.com guerrillamail.de guerrillamail.info guerrillamail.net guerrillamail.org guerrillamailblock.com harakirimail.com
+incognitomail.org inboxkitten.com jetable.org linshiyouxiang.net mail-temp.com mail.tm mailcatch.com maildrop.cc mailexpire.com
+mailinator.com mailinator.net mailnesia.com mailnull.com mailpoof.com mailsac.com meltmail.com minuteinbox.com mintemail.com moakt.cc
+moakt.com mohmal.com mytemp.email mytrashmail.com nada.email nowmymail.com sharklasers.com spam4.me spambog.com spambox.us spamex.com
+spamgourmet.com spamhole.com temp-mail.io temp-mail.org tempail.com tempinbox.com tempmail.com tempmail.net tempmail.plus tempmailo.com
+tempr.email throwawaymail.com tmail.ws tmailor.com tmpmail.net tmpmail.org trash-mail.com trashmail.com trashmail.de trashmail.net
+wegwerfemail.de wegwerfmail.de wegwerfmail.net yopmail.com yopmail.fr yopmail.net
+""".split()
 GRANT_SETTINGS = "UPDATE drop_policy SET grant_enabled=?,grant_size=?,cap=?,period=? WHERE id=1"
 
 
@@ -79,6 +91,8 @@ def policy(con):
     result["verify_email"]=bool(result["verify_email"])
     enabled=result["grant_enabled"]
     result["grant_enabled"]=bool(result["grant_size"] if enabled is None else enabled)
+    if result["blocked_domains"] is None:
+        result["blocked_domains"]="\n".join(THROWAWAY)
     return result
 
 
@@ -158,6 +172,15 @@ def configure(con,obj):
         if any(not re.fullmatch(r"[!-~]{1,512}", value) for value in (site, secret) if value):
             raise ValueError("Enter a valid hCaptcha site ID and secret")
         con.execute("UPDATE drop_policy SET captcha_site=?,captcha_secret=? WHERE id=1",(site,secret))
+    elif action=="blocked-domains":
+        text=obj.get("domains")
+        if not isinstance(text,str) or len(text)>200000:
+            raise ValueError("Enter the blocked email domains, one per line")
+        domains=sorted({word.lstrip("@.").rstrip(".") for word in re.split(r"[\s,;]+",text.casefold())}-{""})
+        for domain in domains:
+            if not re.fullmatch(r"[^@/\\:]+\.[^@/\\:.]+",domain):
+                raise ValueError(f"{domain[:100]} is not an email domain, such as example.com")
+        con.execute("UPDATE drop_policy SET blocked_domains=? WHERE id=1",("\n".join(domains),))
     elif action=="purchase":
         url=obj.get("url")
         popup=obj.get("popup")
@@ -203,19 +226,10 @@ def password_credentials(cfg,password):
     return salt,hashed
 
 
-@lru_cache(maxsize=4096)
-def disposable_domain(domain):
-    if domain in {"gmail.com","yahoo.com","outlook.com","hotmail.com","aol.com","icloud.com"}:
-        return False
-    if domain in {"tempmail.com","10minutemail.com","guerrillamail.com","mailinator.com",
-                  "discard.email","fakeinbox.com","temp-mail.org","yopmail.com"}:
-        return True
-    url="https://open.kickbox.com/v1/disposable/"+quote(domain,safe="")
-    try:
-        with urlopen(url,timeout=4) as response:
-            return b'"disposable":true' in response.read(65536).lower()
-    except (OSError,ValueError,HTTPException):
-        return False
+def blocked_domain(cfg,domain):
+    """Whether the domain of an address, or one above it, is on the list."""
+    names=domain.casefold().rstrip(".").split(".")
+    return not {".".join(names[at:]) for at in range(len(names))}.isdisjoint(cfg["blocked_domains"].split())
 
 
 def verify_captcha(site, secret, response, address):
@@ -244,7 +258,7 @@ def register(con, email, name, password, *, base_url=None, send=None, captcha=No
     salt,hashed=password_credentials(cfg,password)
     if len(email)>254 or not re.fullmatch(r"[^@\s]+@[^@\s]+\.[^@\s]+",email):
         raise ValueError("Email address is invalid.")
-    if disposable_domain(email.rsplit("@",1)[1]):
+    if blocked_domain(cfg,email.rsplit("@",1)[1]):
         raise ValueError("Email address is invalid.")
     if len(name)>200:
         raise ValueError("Display name must be at most 200 characters.")
