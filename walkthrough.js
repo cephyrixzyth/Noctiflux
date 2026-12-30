@@ -12,7 +12,7 @@
 
     // ----- what the tours say. `me` is the account: {admin, viewer, may(area)}
     const adminButton = title => [...document.querySelectorAll('#identity button,#account button')]
-        .find(button => button.textContent === title)
+        .find(button => button.dataset.label === title)
     const pageLink = page => document.querySelector(`#rail nav a[href="#${page}"]`)
     const editorLink = () => document.querySelector('#rail nav a[href="/blueprints/editor"]')
     const sectionOf = id => byId(id)?.closest('section')
@@ -59,18 +59,18 @@
             {page: 'failures', title: 'When something fails', target: () => [byId('failures')],
                 text: 'A failure handler is a blueprint that runs when a job fails, for example to send a message. Notifications are collected here too.'},
             {page: 'duplicates', needs: me.admin, title: 'Duplicates', target: () => [byId('duplicates')],
-                text: 'Find copies of the same file, and films or episodes you have in several versions. Nothing is removed until you pick it.'},
+                text: 'Find copies of the same file, and movies or episodes you have in several versions. Nothing is removed until you pick it.'},
             {page: 'watched', needs: me.admin, title: 'Watched', target: () => [byId('watched')],
                 text: 'Let Plex, Jellyfin, Emby or Trakt tell what was watched, and clear it away after some time. Nothing is removed unless you allow it.'},
             {page: 'discs', needs: me.admin, title: 'Discs', target: () => [byId('discs')],
-                text: 'Put a DVD, a Blu-ray or a music CD into the drive of the server, and its films or songs are saved as files. Copy-protected discs are left alone.'},
+                text: 'Put a DVD, a Blu-ray or a music CD into the drive of the server, and its movies or songs are saved as files. Copy-protected discs are left alone.'},
             {page: 'player', title: 'Player', target: () => [byId('player')],
-                text: me.admin ? 'Watch films and series and listen to music from your libraries, on any device with a browser. Choose under Setup which libraries can be played, and by whom.' : 'Watch films and series and listen to music. The player remembers where you stopped.'},
+                text: me.admin ? 'Watch movies and series and listen to music from your libraries, on any device with a browser. Choose under Setup which libraries can be played, and by whom.' : 'Watch movies and series and listen to music. The player remembers where you stopped.'},
             {page: 'explore', needs: me.admin, title: 'Explore', target: () => [byId('explore')],
                 text: 'Search in names and texts, see what fills your disks, and find pictures and videos that look alike. Choose the libraries to go through first.'},
             {page: 'requests', title: 'Requests', target: () => [byId('requests')],
-                text: me.admin ? 'Everybody with an account can ask for films and series here. You approve or decline, and Radarr or Sonarr fetches what you approve. Request settings has limits and messages.'
-                    : 'Search for a film or a series and ask for it. An administrator decides, and you see here when it is available.'},
+                text: me.admin ? 'Everybody with an account can ask for movies and series here. You approve or decline, and Radarr or Sonarr fetches what you approve. Request settings has limits and messages.'
+                    : 'Search for a movie or a series and ask for it. An administrator decides, and you see here when it is available.'},
             {page: 'feeds', needs: me.admin, title: 'Feeds', target: () => [byId('feeds')],
                 text: 'Follow a podcast, a channel or a playlist. New items are downloaded to a folder, where a library can pick them up.'},
             {page: 'torrents', needs: me.admin, title: 'Torrents', target: () => [byId('torrents')],
@@ -108,7 +108,8 @@
                 'Server and agent logs': 'what the server and agents wrote',
                 'Logging settings': 'how much is logged'}],
             ['Make it yours', {
-                'Look and density': 'theme, accent color, text size, spacing, hidden names and motion'}],
+                'Look and density': 'theme, accent color, text size, spacing, hidden names and motion',
+                'Language': 'the language of the console, for you or for everybody'}],
             ['Your account', {
                 'My devices': 'see where you are signed in, and sign out elsewhere',
                 'Change password': 'choose a new password',

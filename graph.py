@@ -2235,7 +2235,7 @@ def run_iterator(node, child, variables, definitions, parent_path, parent_name, 
         progress(node["id"], 0)
     for index, item in enumerate(items, 1):
         if variables[_CANCELLED] and variables[_CANCELLED]():
-            raise InterruptedError("Processing cancelled")
+            raise InterruptedError("Processing canceled")
         item = item or ""
         local = {k:deepcopy(v) if isinstance(k, str) and v is not variables[_EXECUTED_ELEMENTS] else v for k,v in variables.items()}
         if observe_child is not on_node:
@@ -3387,7 +3387,7 @@ def _run_native(node, name, path, original, original_name, source_name, variable
         cancelled = variables[_CANCELLED]
         while True:
             if cancelled and cancelled():
-                raise InterruptedError("Processing cancelled")
+                raise InterruptedError("Processing canceled")
             remaining = deadline-time.monotonic()
             if remaining <= 0:
                 break
@@ -4072,7 +4072,7 @@ def _run_native(node, name, path, original, original_name, source_name, variable
             variables[_ORIGINAL_WORKING] = False
             if update_comic:
                 if variables[_CANCELLED] and variables[_CANCELLED]():
-                    raise InterruptedError("Processing cancelled")
+                    raise InterruptedError("Processing canceled")
                 changed = store(COMIC_INFO_SOURCE, node["id"], list(operation.archived_at))
                 destination = Path(changed["path"])
                 if tuple(changed["archived_at"]) != operation.archived_at and operation.model["xml"] is not None:

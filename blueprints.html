@@ -47,8 +47,8 @@ h3{font:600 calc(17px*var(--text-scale)) var(--head);margin:0 0 2px}
 .item:hover{border-color:var(--line2)}
 .item small{color:var(--muted);font-size:calc(12px*var(--text-scale))}
 .mono,.note{color:var(--muted);font-size:calc(12.5px*var(--text-scale))}
-#centre{display:grid;grid-template-rows:44px minmax(0,1fr) auto;min-width:0;min-height:0}
-#tabs{display:flex;align-items:center;gap:4px;padding:0 12px;border-bottom:1px solid var(--line)}
+#centre{display:grid;grid-template:auto minmax(0,1fr) auto/minmax(0,1fr);min-width:0;min-height:0}
+#tabs{display:flex;flex-wrap:wrap;align-items:center;min-height:44px;gap:4px;padding:0 12px;border-bottom:1px solid var(--line)}
 #tabs button:not(#add){background:none;border:0;border-bottom:2px solid transparent;border-radius:0;padding:11px 10px;color:var(--muted)}
 #tabs button:not(#add):hover:enabled{color:var(--text)}#add{margin-right:8px;padding:4px 11px}
 #tabs button:not(#add)[aria-selected=true]{color:var(--text);border-bottom-color:var(--accent)}
@@ -170,7 +170,7 @@ menu button{display:flex;justify-content:space-between;gap:10px;width:100%;text-
   body{display:block;overflow:auto}
   body>header{height:auto;flex-wrap:wrap;padding:8px 12px}
   body>main{display:flex;flex-direction:column}
-  #centre{height:78vh;order:-1}#tabs{overflow-x:auto}#tabs>*{flex:none}
+  #centre{height:78vh;order:-1}#tabs{flex-wrap:nowrap;overflow-x:auto}#tabs>*{flex:none}
   .panels-columns>.panel>.panel-body{max-height:55vh}
   #palette,#inspector{min-height:0}
 }

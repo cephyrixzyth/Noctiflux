@@ -168,7 +168,7 @@ async function refresh(){
  if(nextFlowKey!==flowKey){
   flowKey=nextFlowKey;const selected=el('pick').value
   const choices=data.queueFlows || runnable.flows
-  el('pick').replaceChildren(...choices.map(f=>{const option=new Option(f.name,f.id);option.dataset.url=String(f.url ?? !!f.steps?.blueprint?.steps?.some(p=>p.element==='web.input_url'));return option}))
+  el('pick').replaceChildren(...choices.map(f=>{const option=consoleLanguage.named(new Option(f.name,f.id));option.dataset.url=String(f.url ?? !!f.steps?.blueprint?.steps?.some(p=>p.element==='web.input_url'));return option}))
   if(choices.some(f=>String(f.id)===selected))el('pick').value=selected
   updateInputType()
   updateManualQueue(data,choices)

@@ -167,6 +167,7 @@ const consoleShell = (() => {
         leave: 'M10 4H4v16h6M9 12h11M16 8l4 4-4 4',
         help: 'M3 5c3-1 6-1 9 1 3-2 6-2 9-1v14c-3-1-6-1-9 1-3-2-6-2-9-1zM12 6v14',
         search: 'M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14M16 16l5 5',
+        language: 'M3 6h11M8.500 4v2M11 6c-1 4-4 7-7 8M6 9c1 2 3 4 5 5M12 20l4-10 4 10M13.500 16.500h5',
         theme: 'M12 3a9 9 0 1 0 0 18zM12 3a9 9 0 0 1 0 18',
         rail: 'M3 5h18v14H3zM9 5v14M5.500 9h1M5.500 12h1',
         menu: 'M4 6h16M4 12h16M4 18h16',
@@ -209,13 +210,13 @@ const consoleShell = (() => {
         tasks: 'Scheduled work for the server itself.',
         safeguards: 'What keeps your originals safe: approvals, trial runs, the recycle bin and file checks.',
         duplicates: 'Files that are in your libraries more than once.',
-        watched: 'Films and episodes that somebody has seen, and how long to keep them.',
+        watched: 'Movies and episodes that somebody has seen, and how long to keep them.',
         explore: 'Search your libraries, see what is in them, and find pictures and videos that look alike.',
-        player: 'Watch films and series and listen to music from your libraries.',
-        requests: 'Ask for a film or a series, and follow what became of it.',
+        player: 'Watch movies and series and listen to music from your libraries.',
+        requests: 'Ask for a movie or a series, and follow what became of it.',
         feeds: 'Podcasts, video channels and playlists whose new items are downloaded by themselves.',
-        torrents: 'Torrents that are downloaded to this server, and shared afterwards.',
-        discs: 'Films and music from the discs you put into a drive.',
+        torrents: 'Torrents that are downloaded to this server, and shared afterward.',
+        discs: 'Movies and music from the discs you put into a drive.',
         storage: 'S3, SFTP, FTP, WebDAV, Dropbox, Google Drive and mailboxes: fetch files from there, and send results back.',
         webhooks: 'Addresses other programs can call to start something here.',
         dropAdmin: 'The portal where people hand in files without a console account.',
@@ -232,6 +233,8 @@ const consoleShell = (() => {
         const label = control.textContent
         control.className = 'rail-link'
         control.title = label
+        // The walkthrough finds it by its English name in every language.
+        control.dataset.label = label
         control.replaceChildren(icon(name), node('span', {textContent: label}))
         return control
     }
@@ -330,7 +333,9 @@ const consoleShell = (() => {
     }
     function search() {
         if (document.querySelector('dialog[open]')) return
-        const all = commands()
+        // The names can be found in English and in the language on the page.
+        const say = window.consoleLanguage?.text || (text => text)
+        const all = commands().map(entry => ({...entry, found: [entry.name, entry.place, say(entry.name), say(entry.place)].join(' ').toLowerCase()}))
         let shown = [], at = 0
         const field = node('input', {type: 'text', placeholder: 'Search pages, settings and actions', autocomplete: 'off', spellcheck: false})
         const list = node('div', {id: 'commandList'})
@@ -347,7 +352,7 @@ const consoleShell = (() => {
         }
         function draw() {
             const words = field.value.toLowerCase().split(/\s+/).filter(Boolean)
-            shown = all.filter(entry => words.every(word => (entry.name + ' ' + entry.place).toLowerCase().includes(word)))
+            shown = all.filter(entry => words.every(word => entry.found.includes(word)))
             at = 0
             list.replaceChildren(...shown.map((entry, index) => {
                 const row = node('div', {id: 'command' + index, onclick: () => choose(entry), onpointermove: () => { if (at !== index) { at = index; mark() } }},

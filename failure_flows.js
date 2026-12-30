@@ -156,7 +156,7 @@
    if(!n.seen && consoleArea(data,'Flows',data.role==='admin'))row.append(actionButton('Mark read',()=>post('/failures',{action:'read',id:n.id})))
    host.append(row)
   }
-  for(const entry of fs.deliveries||[])host.append(make('p',entry.provider+' · '+entry.status+' · Run '+entry.run))
+  for(const entry of fs.deliveries||[])host.append(make('p',entry.provider+' · '+consoleLanguage.state(entry.status)+' · Run '+entry.run))
 
  }
 })()

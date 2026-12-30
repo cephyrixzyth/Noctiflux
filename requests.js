@@ -1,8 +1,8 @@
 // The Requests page: search for films and series, ask for them, and answer what others ask for.
 (() => {
     const {node, button, many, when, size, field, numberInput, checkbox, part, edit} = window.pageKit
-    const lists = {trending: 'Trending', films: 'Popular films', shows: 'Popular series', cinema: 'In cinemas', upcoming: 'Coming soon'}
-    const kinds = {film: 'Film', show: 'Series'}
+    const lists = {trending: 'Trending', films: 'Popular movies', shows: 'Popular series', cinema: 'In cinemas', upcoming: 'Coming soon'}
+    const kinds = {film: 'Movie', show: 'Series'}
     const services = {film: 'Radarr', show: 'Sonarr'}
     const states = {Waiting: ['Waiting for an answer', 'busy'], Approved: ['Approved', 'good'], Getting: ['On its way', 'busy'], Available: ['Available', 'good'],
         Declined: ['Declined', 'bad'], 'Some episodes': ['Some episodes are here', '']}
@@ -208,7 +208,7 @@
 
     async function picks(kind) {
         const found = await send({action: 'choices', kind}), profile = node('select'), folder = node('select')
-        profile.append(new Option('The first one', 0), ...found.profiles.map(entry => new Option(entry.name, entry.id)))
+        profile.append(new Option('The first one', 0), ...found.profiles.map(entry => consoleLanguage.named(new Option(entry.name, entry.id))))
         folder.append(new Option('The first one', ''), ...found.folders.map(entry => new Option(entry.path + (entry.free ? ' (' + size(entry.free) + ' free)' : ''), entry.path)))
         const set = chosen => {
             profile.value = chosen.profile
@@ -268,7 +268,7 @@
         })
         const handover = ['film', 'show'].flatMap(kind => {
             const entry = found[kind]
-            if (!entry.connected) return [node('p', '', entry.problem || entry.service + ' is not connected. Enter it under Media connections to have approved ' + (kind === 'film' ? 'films' : 'series') + ' fetched.')]
+            if (!entry.connected) return [node('p', '', entry.problem || entry.service + ' is not connected. Enter it under Media connections to have approved ' + (kind === 'film' ? 'movies' : 'series') + ' fetched.')]
             entry.set(chosen[entry.service])
             return [field('Quality profile in ' + entry.service, entry.profile), field('Folder in ' + entry.service, entry.folder)]
         })
@@ -278,9 +278,9 @@
             Radarr: found.film.connected ? found.film.value() : chosen.Radarr, Sonarr: found.show.connected ? found.show.value() : chosen.Sonarr}),
         ...handover,
         trusted.length ? node('fieldset', 'request-seasons', node('legend', '', 'Approve without asking what these accounts ask for'), ...trusted.map(box => box.label)) : null,
-        field('Films each person can ask for (0: no limit)', films), field('Seasons each person can ask for (0: no limit)', seasons), field('In how many days', days),
+        field('Movies each person can ask for (0: no limit)', films), field('Seasons each person can ask for (0: no limit)', seasons), field('In how many days', days),
         field('Tell administrators about new requests through', service), mail.label, state.mail ? null : node('small', '', 'No mail server is set up yet, see Email settings.'),
-        field('Language of titles and descriptions', language), field('More folders with finished films and series, one per line. Libraries are always included.', folders))
+        field('Language of titles and descriptions', language), field('More folders with finished movies and series, one per line. Libraries are always included.', folders))
     }
 
     function build() {
@@ -291,7 +291,7 @@
         Object.assign(text, {type: 'search', required: true, maxLength: 200, placeholder: 'Title'})
         text.setAttribute('aria-label', 'Title')
         kind.setAttribute('aria-label', 'What to search for')
-        kind.append(new Option('Films and series', ''), new Option('Films', 'film'), new Option('Series', 'show'))
+        kind.append(new Option('Movies and series', ''), new Option('Movies', 'film'), new Option('Series', 'show'))
         const form = node('form', 'request-search', text, kind, go)
         form.onsubmit = event => {
             event.preventDefault()
@@ -307,7 +307,7 @@
         nothing.hidden = more.hidden = true
         const credit = node('small', 'request-credit', 'Titles and pictures come from TMDB. This product uses the TMDB API but is not endorsed or certified by TMDB.')
         const missing = node('p', 'guard-error')
-        const ask = part('Ask for something', 'Search for a film or a series that you miss here. An administrator decides about it.', missing, form, chips, nothing, found, more, credit)
+        const ask = part('Ask for something', 'Search for a movie or a series that you miss here. An administrator decides about it.', missing, form, chips, nothing, found, more, credit)
         const settings = button('Request settings', () => void configure(settings))
         const waiting = part('Waiting for your answer', 'What people have asked for. Nothing is fetched before you approve it.')
         const all = part('All requests', '', settings)

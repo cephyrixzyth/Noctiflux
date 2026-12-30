@@ -166,7 +166,7 @@
 
     function editPull(entry) {
         const from = node('select'), remote = node('input'), folder = node('input'), minutes = numberInput(1, 10080)
-        from.append(...state.connections.map(connection => new Option(connection.name, connection.name)))
+        from.append(...state.connections.map(connection => consoleLanguage.named(new Option(connection.name, connection.name))))
         if (entry) from.value = entry.connection
         remote.value = entry?.remote || ''
         Object.assign(folder, {required: true, placeholder: '/path/to/a/folder', value: entry?.folder || ''})

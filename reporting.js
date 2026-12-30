@@ -7,7 +7,7 @@
   }
   const options = (select, items, all) => {
     const previous = select.value
-    select.replaceChildren(new Option(all, ''), ...items.map(x => new Option(x, x)))
+    select.replaceChildren(new Option(all, ''), ...items.map(x => new Option(consoleLanguage.state(x), x)))
     if (items.includes(previous)) select.value = previous
   }
   const formatBytes = (n, precision=2) => {
@@ -363,7 +363,7 @@
       return tile
     }
     const files=n=>n+(n===1?' file':' files')
-    metrics.replaceChildren(total('Jobs',matching.length.toLocaleString(),[...counts].map(([s,n])=>n+' '+s.toLowerCase()).join(' · ')||'None match these filters'),
+    metrics.replaceChildren(total('Jobs',matching.length.toLocaleString(),[...counts].map(([s,n])=>n+' '+consoleLanguage.state(s).toLowerCase()).join(' · ')||'None match these filters'),
       total(output>input?'Space added':'Space saved',count?formatBytes(Math.abs(input-output)):'–',
         count?formatBytes(input)+' in, '+formatBytes(output)+' out, '+files(count)+' measured':'No completed jobs with measured file sizes'))
     const processed=matching.filter(job=>job.status==='Complete' || job.status==='Failed')
@@ -504,7 +504,7 @@
         const filename=row.insertCell()
         if(job.id!=null && consoleArea(deskAccess,'Files'))filename.append(actionButton(job.name,()=>showJobViewer(job,'info')))
         else filename.textContent=job.name
-        for(const value of [job.flow,job.status,job.agent,job.finished,formatBytes(job.input_bytes??null),formatBytes(job.output_bytes??null)]){
+        for(const value of [job.flow,consoleLanguage.state(job.status),job.agent,job.finished,formatBytes(job.input_bytes??null),formatBytes(job.output_bytes??null)]){
           row.insertCell().textContent=value??'Unknown'
         }
       }
@@ -512,7 +512,7 @@
     } else history.replaceChildren(...rows.map(row=>{
       const box=tag('div');box.className='item'
       const stamp=row.queued?new Date(parseUTC(row.queued)).toLocaleString():'Queue time unknown'
-      box.append(tag('strong',row.name),tag('small',[row.flow,row.status,stamp].join(' · ')))
+      box.append(tag('strong',row.name),tag('small',[row.flow,consoleLanguage.state(row.status),stamp].join(' · ')))
       const media=row[views.side.value]
       if(media?.status==='measured'){
         const detail=tag('details'), streams=tag('ul')
@@ -984,7 +984,7 @@
       label.append(select);fields.append(label);select.multiple=true;select.size=4
       const available=new Set()
       for(const {name,uid} of catalog.options[key]){
-        select.add(new Option(name,uid,false,chosen.has(uid)));available.add(uid)
+        select.add(consoleLanguage.named(new Option(name,uid,false,chosen.has(uid))));available.add(uid)
       }
       for(const uid of chosen)if(!available.has(uid))select.add(new Option(uid,uid,false,true))
       controls[key]=select
@@ -1113,7 +1113,7 @@
       const report=reportLabels[s.report_type]||s.report_type
       const details=[report,s.name?s.recipients.join(', '):'',
         ['codecs','languages'].includes(s.report_type)?directions[s.direction]||s.direction:'',s.agent,scheduleDescription(s),
-        s.enabled?(s.timing==='server'?'Next check ':'Next ')+new Date(s.due*1000).toISOString().slice(0,16).replace('T',' ')+' UTC':'Disabled',s.status]
+        s.enabled?(s.timing==='server'?'Next check ':'Next ')+new Date(s.due*1000).toISOString().slice(0,16).replace('T',' ')+' UTC':'Disabled',consoleLanguage.state(s.status)]
       row.append(tag('strong',s.name||s.recipient),tag('small',details.filter(Boolean).join(' · ')),edit,toggle,remove)
       toggle.onclick=async()=>{
         toggle.disabled=true

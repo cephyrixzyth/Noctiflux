@@ -111,7 +111,7 @@ def capture(argv, cwd, timeout, log, cancelled=None):
             open_streams = 2
             while open_streams:
                 if cancelled and cancelled():
-                    raise InterruptedError("Processing cancelled")
+                    raise InterruptedError("Processing canceled")
                 wait = remaining()
                 if wait == 0:
                     raise subprocess.TimeoutExpired(argv, timeout)

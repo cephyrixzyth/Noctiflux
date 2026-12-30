@@ -3,7 +3,7 @@
     const {node, button, many, field, numberInput, checkbox, when} = window.pageKit
     const {keep} = consoleShell
     const host = document.getElementById('player')
-    const tabs = [['', 'Start'], ['films', 'Films'], ['series', 'Series'], ['albums', 'Albums'], ['artists', 'Artists'], ['tracks', 'Songs'], ['videos', 'Other videos']]
+    const tabs = [['', 'Start'], ['films', 'Movies'], ['series', 'Series'], ['albums', 'Albums'], ['artists', 'Artists'], ['tracks', 'Songs'], ['videos', 'Other videos']]
     const kinds = {films: 'film', series: 'episode', albums: 'track', artists: 'track', tracks: 'track', videos: 'video'}
     const orders = [['', 'By name'], ['new', 'Added last first'], ['year', 'Newest first']]
     const qualities = [['', 'Original'], ['1080', '1080p, 8 Mbit/s'], ['720', '720p, 4 Mbit/s'], ['480', '480p, 1.5 Mbit/s'], ['360', '360p, 0.7 Mbit/s']]
@@ -83,8 +83,8 @@
     function start() {
         const empty = !Object.keys(state.counts).length
         frame('', state.now ? node('p', 'guard-now', state.now) : null,
-            empty ? node('section', '', node('h2', '', 'Nothing to play yet'), node('p', '', !admin ? 'An administrator chooses which libraries can be played here.' : state.admin.libraries.some(library => library.who) ? 'No films or music were found in the chosen libraries so far.' : 'Choose under Setup which libraries can be played here, and by whom.')) : null,
-            row('Continue watching', state.going), row('New films', state.films), row('New episodes', state.series), row('New albums', state.albums), row('New videos', state.videos))
+            empty ? node('section', '', node('h2', '', 'Nothing to play yet'), node('p', '', !admin ? 'An administrator chooses which libraries can be played here.' : state.admin.libraries.some(library => library.who) ? 'No movies or music were found in the chosen libraries so far.' : 'Choose under Setup which libraries can be played here, and by whom.')) : null,
+            row('Continue watching', state.going), row('New movies', state.films), row('New episodes', state.series), row('New albums', state.albums), row('New videos', state.videos))
     }
 
     const wanted = {}
@@ -189,10 +189,10 @@
             draw()
             return {id: library.id, line: node('div', 'player-library', use.label, who, names), read: () => use.input.checked ? who.value === 'people' ? people.filter(box => box.input.checked).map(box => box.name) : who.value : null}
         })
-        const hardware = select([['none', 'The processor'], ['nvidia', 'An NVIDIA graphics card'], ['vaapi', 'An Intel or AMD graphics card (VAAPI)']], now.hardware, 'What converts films'), conversions = numberInput(0, 20)
+        const hardware = select([['none', 'The processor'], ['nvidia', 'An NVIDIA graphics card'], ['vaapi', 'An Intel or AMD graphics card (VAAPI)']], now.hardware, 'What converts movies'), conversions = numberInput(0, 20)
         conversions.value = now.conversions
         const form = node('form', 'player-setup', node('fieldset', '', node('legend', '', 'Libraries to play from'), ...libraries.map(library => library.line), ...(libraries.length ? [] : [node('small', '', 'No libraries yet.')])),
-            field('What converts films that a browser cannot play', hardware), field('Films to convert at the same time', conversions), node('div', 'player-actions', save, button('Look for new files now', async () => { try { await ask('', {action: 'look'}); status.textContent = 'Going through the libraries.' } catch (failure) { complain(failure) } })))
+            field('What converts movies that a browser cannot play', hardware), field('Movies to convert at the same time', conversions), node('div', 'player-actions', save, button('Look for new files now', async () => { try { await ask('', {action: 'look'}); status.textContent = 'Going through the libraries.' } catch (failure) { complain(failure) } })))
         form.onsubmit = async event => {
             event.preventDefault()
             save.disabled = true
@@ -305,7 +305,7 @@
                 engine.on(Hls.Events.ERROR, (_, problem) => {
                     if (!problem.fatal) return
                     if (problem.type === Hls.ErrorTypes.MEDIA_ERROR && !recovered) { recovered = true; engine.recoverMediaError(); return }
-                    if (problem.response?.code === 503) { say('The server is converting as many films as it may at once. Try again later.'); engine.stopLoad(); return }
+                    if (problem.response?.code === 503) { say('The server is converting as many movies as it may at once. Try again later.'); engine.stopLoad(); return }
                     void further()
                 })
                 engine.loadSource(plan.address)

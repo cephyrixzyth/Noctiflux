@@ -258,8 +258,10 @@ function glyph(known, group = known?.group) {
 }
 // How well an element answers a search: its name counts most, then its group and id, then what its settings say. 0 is no match.
 function score(known, query) {
-    const name = known.label.toLowerCase(), rest = `${known.group} ${known.id}`.toLowerCase()
-    known.said ??= known.settings.map(field => `${words(field.name)} ${field.help || ""}`).join(" ").toLowerCase()
+    // In English and in the language on the page.
+    known.names ??= [...new Set([known.label, consoleLanguage.text(known.label)])].join(" ").toLowerCase()
+    known.said ??= known.settings.flatMap(field => [words(field.name), field.help || ""]).flatMap(text => [text, consoleLanguage.text(text)]).join(" ").toLowerCase()
+    const name = known.names, rest = `${known.group} ${consoleLanguage.text(known.group)} ${known.id}`.toLowerCase()
     let total = known.group === "Drop" && state.doc.kind !== "drop" ? -.5 : 0
     for (const word of query) {
         const points = name.startsWith(word) ? 8 : name.includes(" " + word) ? 6 : name.includes(word) ? 4 : rest.includes(word) ? 3 : word.length > 2 && known.said.includes(word) ? 1 : 0
@@ -349,7 +351,7 @@ function askStep({anchor, x, y, from, key, at, into}) {
     chooser({anchor, x, y, label: into ? "Add a step in between" : before ? (key === "!" ? "If this step fails" : `What happens after "${outcomeText(before, key)}"?`) : "Add a step", placeholder: "Search, for example mp3, rename or email", rows: query => {
         const elements = usable().filter(fits)
         if (query.length) {
-            const here = before && !into ? steps().filter(item => item.id !== from && !isSource(item) && query.every(word => title(item).toLowerCase().includes(word))) : []
+            const here = before && !into ? steps().filter(item => item.id !== from && !isSource(item) && query.every(word => `${title(item)} ${consoleLanguage.text(title(item))}`.toLowerCase().includes(word))) : []
             return [...elements.map(known => [score(known, query), known]).filter(([points]) => points).sort(([one], [two]) => two - one).map(([, known]) => ({...elementRow(known, "Elements", add(known)), small: known.group})),
                 ...here.map(item => ({label: title(item), own: Boolean(item.title), group: "Steps already here", icon: glyph(kindOf(item)), run: () => route(from, key, item.id)}))]
         }
@@ -671,7 +673,7 @@ function canvasEvents() {
 const pickAll = () => { pick(steps().map(item => item.id)); render() }
 
 // ----- an empty blueprint: choose what it works on, or start from a copy
-const STARTS = {"video.input": ["Videos", "Films, series and clips"], "audio.input": ["Music and audio", "Songs, podcasts and audiobooks"], "image.input": ["Pictures", "Photos and other images"], "book.input": ["Books and comics", "EPUB, CBZ and others"],
+const STARTS = {"video.input": ["Videos", "Movies, series and clips"], "audio.input": ["Music and audio", "Songs, podcasts and audiobooks"], "image.input": ["Pictures", "Photos and other images"], "book.input": ["Books and comics", "EPUB, CBZ and others"],
     "file.input": ["Any file", "Documents or a mix of files"], "folder.input": ["Whole folders", "One job for each folder"], "web.input_url": ["A web address", "Something to download"], "flow.failure_input": ["A failed job", "Runs when another blueprint fails"], "subflow.input": ["The start of a module", "Steps that other blueprints reuse"]}
 function drawStart() {
     const box = $("start"), empty = state.view === "canvas" && !steps().length
@@ -940,7 +942,7 @@ async function start() {
         try { await refreshList() } catch (error) { return status(error.message, "bad") }
         const entry = state.list.find(item => item.id === state.doc.id)
         if (!entry || entry.kind !== "process" || !Number.isInteger(entry.run)) return status("Only a process blueprint can run on a file", "warn")
-        if (!entry.enabled) return status("Tick Enabled and save before running", "warn")
+        if (!entry.enabled) return status("Select Enabled and save before running", "warn")
         $("sample").value = ""; $("sample").click()
     })
     $("sample").addEventListener("change", async event => {

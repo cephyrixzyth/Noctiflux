@@ -296,7 +296,7 @@ def wait(process, cancelled):
             return process.wait(timeout=0.2)
         except subprocess.TimeoutExpired:
             if cancelled and cancelled():
-                error = InterruptedError("Processing cancelled")
+                error = InterruptedError("Processing canceled")
             elif time.monotonic() >= deadline:
                 error = ValueError("Shell step exceeded one day")
             else:
@@ -363,7 +363,7 @@ class FlowProcess:
             remaining = self.deadline - time.monotonic()
             if cancelled and cancelled():
                 self.close()
-                raise InterruptedError("Processing cancelled")
+                raise InterruptedError("Processing canceled")
             if remaining <= 0:
                 result = self.result(False,None)
                 self.close()
@@ -442,7 +442,7 @@ class FlowProcesses:
             event = process.next(callbacks,self.cancelled)
         except InterruptedError:
             del self.running[key]
-            raise ValueError("Processing cancelled") from None
+            raise ValueError("Processing canceled") from None
         if "result" in event:
             del self.running[key]
         return event
@@ -471,7 +471,7 @@ class FlowProcesses:
         if timeout is not None and type(timeout) not in (int,float):
             raise ValueError("Invalid process timeout")
         if self.cancelled():
-            raise ValueError("Processing cancelled")
+            raise ValueError("Processing canceled")
         if len(self.running) >= 8:
             raise ValueError("Too many nested process calls")
         now = time.monotonic()

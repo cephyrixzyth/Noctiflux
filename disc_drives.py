@@ -200,7 +200,7 @@ def save_films(drive, chosen, folder, say, note):
         form, found = disc_image.titles(disc)
         titles = disc_image.wanted(found, chosen["titles"], chosen["minutes"])
         if not titles:
-            raise ValueError(f"No film on this disc is {chosen['minutes']} minutes long")
+            raise ValueError(f"No movie on this disc is {chosen['minutes']} minutes long")
         name = clean(disc_image.tidy_label(disc.label()) or f"{'DVD' if form == 'dvd' else 'Blu-ray'} {date.today().isoformat()}")
         base, files = free_folder(folder, Path(name)), []
         with arrivals.staging(folder) as own:
@@ -254,7 +254,7 @@ def read(database, drive, stop, again=False):
                 return  # The server was started again with the disc still in the drive, or somebody put it in twice.
             where = chosen["music" if sound else "films"]
             if not where:
-                raise ValueError(f"Choose a folder for {'music' if sound else 'films'} first")
+                raise ValueError(f"Choose a folder for {'music' if sound else 'movies'} first")
             folder = Path(where)
             arrivals.available(folder)
             about["name"], about["files"] = (save_music if sound else save_films)(drive, chosen, folder.resolve(), say, notes.append)
@@ -354,7 +354,7 @@ def read_settings(data, obj):
     if type(obj.get("minutes")) is not int or not 0 <= obj["minutes"] <= 600:
         raise ValueError("Enter between 0 and 600 minutes")
     if obj["on"] and not chosen["films"] and not chosen["music"]:
-        raise ValueError("Choose a folder for films or for music")
+        raise ValueError("Choose a folder for movies or for music")
     return {**chosen, **{name: obj[name] for name in ("on", "lookup", "eject", "titles", "format", "minutes")}}
 
 

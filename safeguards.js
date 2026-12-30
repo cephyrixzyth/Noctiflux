@@ -182,7 +182,7 @@
         const lines = ['With ' + entry.flowName + ' · ' + when(entry.created)]
         if (entry.state === 'done') {
             lines.push(entry.output && entry.after !== null ? [entry.sampled ? 'Sample' : 'File', size(entry.before), '→', size(entry.after) + ',', change(entry.before, entry.after)].join(' ') : 'The blueprint ended without a result')
-            if (entry.sampled && entry.before && entry.after) lines.push('Whole file: ' + size(entry.bytes) + ', about ' + size(entry.bytes * entry.after / entry.before) + ' afterwards')
+            if (entry.sampled && entry.before && entry.after) lines.push('Whole file: ' + size(entry.bytes) + ', about ' + size(entry.bytes * entry.after / entry.before) + ' afterward')
         } else if (entry.state === 'running' && entry.stage) lines.push(entry.stage)
         if (entry.error) lines.push(entry.error)
         if (entry.skipped.length) lines.push('Skipped in this trial: ' + entry.skipped.join(', '))
@@ -196,7 +196,7 @@
         const lines = ['With ' + entry.flowName + ' · ' + when(entry.created)]
         if (entry.files) lines.push(many(entry.files, 'file') + ', ' + size(entry.bytes) + (entry.finished ? ' (' + many(entry.finished, 'file') + ' already processed, not counted)' : ''))
         if (entry.after !== undefined) {
-            lines.push('About ' + size(entry.after) + ' afterwards, ' + change(entry.bytes, entry.after) + (entry.done > 1 ? '. The files tried would give ' + size(entry.best) + ' to ' + size(entry.worst) : ''))
+            lines.push('About ' + size(entry.after) + ' afterward, ' + change(entry.bytes, entry.after) + (entry.done > 1 ? '. The files tried would give ' + size(entry.best) + ' to ' + size(entry.worst) : ''))
             if (entry.seconds) lines.push('About ' + (entry.seconds < 5400 ? many(Math.max(1, Math.round(entry.seconds / 60)), 'minute') : many(Math.round(entry.seconds / 3600), 'hour')) + ' of work, one file at a time')
         }
         if (entry.tried) lines.push(entry.done + ' of ' + entry.tried + ' tried' + (entry.failed ? ', ' + entry.failed + ' failed' : ''))
@@ -231,7 +231,7 @@
             if (list.dataset.known === known) continue
             const selected = list.value
             list.dataset.known = known
-            list.replaceChildren(...choices.map(choice => new Option(choice.name, choice.id)))
+            list.replaceChildren(...choices.map(choice => consoleLanguage.named(new Option(choice.name, choice.id))))
             if (choices.some(choice => String(choice.id) === selected)) list.value = selected
         }
         if (!built.length.options.length) built.length.append(...state.samples.map(seconds => new Option(

@@ -147,7 +147,7 @@ def ffmpeg_with_progress(cmd, *, elapsed=None, status_line=None, cancelled=None,
             progress_args += ["-stats_period", str(stats_period)]
         args = [cmd[0], *progress_args, *cmd[1:]]
         if cancelled and cancelled():
-            raise InterruptedError("Processing cancelled")
+            raise InterruptedError("Processing canceled")
         deadline = time.monotonic() + timeout if timeout is not None else None
         stream = subprocess.PIPE if stdout_chunk is not None else subprocess.DEVNULL
         popen = open_process or subprocess.Popen
@@ -169,7 +169,7 @@ def ffmpeg_with_progress(cmd, *, elapsed=None, status_line=None, cancelled=None,
                 while True:
                     status = process.poll()
                     if cancelled and cancelled():
-                        raise InterruptedError("Processing cancelled")
+                        raise InterruptedError("Processing canceled")
                     if report_time:
                         records.seek(max(0, os.fstat(records.fileno()).st_size - 4096))
                         times = re.findall(rb"(?m)^out_time_us=(\d+)\r?\n", records.read())

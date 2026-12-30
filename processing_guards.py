@@ -185,7 +185,7 @@ def playing(service, config):
 def watching(servers, problems):
     active = []
     if count := streams.playing():
-        active.append(f"The Player page is playing {count} {'film' if count == 1 else 'films'}")
+        active.append(f"The Player page is playing {count} {'movie' if count == 1 else 'movies'}")
     for service, config in servers:
         try:
             if count := playing(service, config):

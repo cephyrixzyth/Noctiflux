@@ -36,7 +36,7 @@ function updateManualQueue(data, choices) {
         const document = flow.steps?.blueprint
         return flow.manual ?? (!document || (document.kind==="process" && document.enabled !== false))
     })
-    picker.replaceChildren(...allowed.map(flow => new Option(flow.name, flow.id)))
+    picker.replaceChildren(...allowed.map(flow => consoleLanguage.named(new Option(flow.name, flow.id))))
     if (allowed.some(flow => String(flow.id) === selected)) picker.value = selected
     launch.disabled = !allowed.length
     manualQueue.update()
@@ -230,7 +230,7 @@ const manualQueue = (() => {
         const showAgents = agents.length > 1
         field('manualAgentLabel').hidden = !showAgents
         agentPicker.replaceChildren(new Option('All agents', ''),
-            ...(showAgents ? agents.map(agent => new Option(agent.name, agent.uid)) : []))
+            ...(showAgents ? agents.map(agent => consoleLanguage.named(new Option(agent.name, agent.uid))) : []))
         agentPicker.value = showAgents && agents.some(agent => agent.uid === saved.agent) ? saved.agent : ''
         paths = []
         uploads = []
@@ -337,7 +337,7 @@ const manualQueue = (() => {
 })()
 
 function formatJobDetails(details) {
-    const lines = [details.status, details.stage].filter(Boolean)
+    const lines = [consoleLanguage.state(details.status), details.stage].filter(Boolean)
     if (details.step_percent > 0) lines.push(stepPercentage(details.step_percent))
     lines.push(...stepInfoText(details.step_info))
     if (details.blueprint_used?.name) lines.push('Blueprint: '+details.blueprint_used.name)
@@ -929,7 +929,7 @@ function stepInfoText(info) {
 }
 function jobItem(job) {
     const files = consoleArea(deskAccess,'Files')
-    const state = job.hold_until ? 'On hold until '+new Date(job.hold_until*1000).toLocaleString() : job.queueStatus || job.status
+    const state = job.hold_until ? 'On hold until '+new Date(job.hold_until*1000).toLocaleString() : job.queueStatus || consoleLanguage.state(job.status)
     const row = item(job.display_name || job.name, [job.display_name && job.display_name!==job.name ? job.name : null,job.flow,job.stage].filter(Boolean).join(' · '))
     row.dataset.row = job.id
     const choice = queueFileSelection.checkbox(job)
@@ -1352,7 +1352,7 @@ function identityControls(data) {
     const admin=data.role==='admin'
     // Each entry: icon, label, whether this account may use it, what it opens.
     const sections={
-        'Appearance':[['theme','Look and density',true,()=>window.lookPage.open()]],
+        'Appearance':[['theme','Look and density',true,()=>window.lookPage.open()],['language','Language',true,()=>window.consoleLanguage.open()]],
         'Processing setup':[
             ['machine','Processing agents',consoleArea(data,'Agents',admin),editProcessingAgents],
             ['plug','Integrations',consoleArea(data,'Plugins',admin),showPluginManager],
@@ -2381,7 +2381,7 @@ async function editRecoveryAddresses() {
     if (accounts.length) {
         const form = document.createElement('form')
         const selector = document.createElement('select')
-        for (const {name} of accounts) selector.add(new Option(name,name))
+        for (const {name} of accounts) selector.add(consoleLanguage.named(new Option(name,name)))
         const choice = make('label','Local account')
         choice.append(selector)
         const email = document.createElement('input')
@@ -2723,9 +2723,9 @@ async function editProcessingAgents() {
         const [response, state] = await Promise.all([fetch('/agent-settings',{cache:'no-store'}),fetch('/api?jobs=view',{cache:'no-store'})])
         if (!response.ok || !state.ok) throw Error('Could not load processing agents.')
         for (const script of (await state.json()).taskScripts.filter(script=>script.type===1))
-            precheck.field.add(new Option(script.name,script.uid))
+            precheck.field.add(consoleLanguage.named(new Option(script.name,script.uid)))
         items = new Map((await response.json()).map(item=>[item.uid,item]))
-        for (const item of items.values()) agent.field.add(new Option(item.name,item.uid))
+        for (const item of items.values()) agent.field.add(consoleLanguage.named(new Option(item.name,item.uid)))
         show(items.get(agent.field.value))
         save.disabled = false
     } catch (error) {

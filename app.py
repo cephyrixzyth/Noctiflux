@@ -498,7 +498,7 @@ def process_jobs(slot, runs):
             with closing(db()) as con, con:
                 con.execute("BEGIN IMMEDIATE")
                 if queue_controls.stopped(con,key):
-                    raise InterruptedError("Processing cancelled")
+                    raise InterruptedError("Processing canceled")
                 if not retired(con):
                     reporting.record_element(con,key,label,part)
                     event(con,key,f"{label} [{part}]",source="runner")
@@ -888,6 +888,7 @@ class Handler(BaseHTTPRequestHandler):
         if self.public_api_response and kind == "application/json":
             kind = "application/json; charset=utf-8" if body else None
         if kind is not None and kind.startswith("text/html"):
+            body = languages.server_page(db, body, DATA)
             self.page_policy = desk_gate.page_policy(body, self.path)
         self.send_response(code)
         if etag is not None:
@@ -1241,7 +1242,10 @@ class Handler(BaseHTTPRequestHandler):
                     return self.send_error(403)
                 return self.reply(watched.details(con), headers=server_backups.NO_STORE)
             if path == "/languages" or path.startswith("/languages/"):
-                answer = languages.read(DATA, path.removeprefix("/languages").strip("/"))
+                code = path.removeprefix("/languages").strip("/")
+                answer = languages.read(DATA, code)
+                if not code:
+                    answer = {"languages": answer, "server": languages.server(con), "admin": self.actor[1] == "admin"}
                 return self.reply(answer, headers={"Cache-Control": "no-cache"}) if answer is not None else self.send_error(404)
             if self.path == "/shared-collections":
                 if self.actor[1] != "admin":
@@ -2573,6 +2577,11 @@ class Handler(BaseHTTPRequestHandler):
                     walkthrough.mark(con, *self.actor[:2], obj.get("seen"))
                 elif self.path == "/console-preferences":
                     console_preferences.save(con, self.actor[0], obj.get("part"), obj.get("value"))
+                elif self.path == "/languages":
+                    if self.actor[1] != "admin":
+                        return self.send_error(403)
+                    languages.choose(con, DATA, obj.get("server"))
+                    audit_log.observed(con, "Settings", "server-language", "Updated", "Language of the server", *self.actor, self.client_address[0])
                 elif self.path == "/report-schedules":
                     report_schedules.configure(con,obj)
                 elif self.path == "/media-connections":

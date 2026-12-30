@@ -21,7 +21,7 @@
     function ago(seconds) {
         const passed = Math.max(0, Date.now() / 1000 - seconds)
         if (passed < 60) return 'just now'
-        const format = new Intl.RelativeTimeFormat('en', {numeric: 'auto'})
+        const format = new Intl.RelativeTimeFormat(document.documentElement.lang || 'en', {numeric: 'auto'})
         if (passed < 3600) return format.format(-Math.floor(passed / 60), 'minute')
         if (passed < 86400) return format.format(-Math.floor(passed / 3600), 'hour')
         return format.format(-Math.floor(passed / 86400), 'day')
@@ -245,7 +245,7 @@
         }
         const guards = view.safeguards
         if (guards?.waiting) notices.push(notice('approvals', many(guards.waiting, 'result') + (guards.waiting === 1 ? ' waits' : ' wait') + ' for your approval', 'The originals stay as they are until you decide.', link('Compare and approve', 'safeguards')))
-        if (view.requests) notices.push(notice('requests', many(view.requests, 'request') + (view.requests === 1 ? ' waits' : ' wait') + ' for your answer', 'Somebody asks for a film or a series.', link('Open Requests', 'requests')))
+        if (view.requests) notices.push(notice('requests', many(view.requests, 'request') + (view.requests === 1 ? ' waits' : ' wait') + ' for your answer', 'Somebody asks for a movie or a series.', link('Open Requests', 'requests')))
         if (guards?.damaged) notices.push(notice('damaged', many(guards.damaged, 'damaged file') + ' found', 'The file health check could not read ' + (guards.damaged === 1 ? 'it' : 'them') + ' without errors.', link('See the list', 'safeguards')))
         for (const hold of guards?.holds || []) notices.push(notice('hold-' + hold.kind + hold.library, 'New files wait' + (hold.library ? ' in ' + hold.library : ''), hold.reason, link('Pause rules', 'safeguards')))
         for (const [index, problem] of (view.storage || []).entries()) notices.push(notice('storage-' + index, 'Files from ' + problem.connection + ' are not arriving', problem.reason, link('Open Storage', 'storage')))
@@ -266,7 +266,7 @@
         const card = node('article', 'dash-library', node('div', 'dash-head', node('strong', '', library.name), node('span', 'dash-state ' + state[1], state[0])),
             node('small', '', library.path), node('small', '', flow ? 'Runs ' + flow.name : 'Its blueprint is missing'),
             node('p', 'dash-counts', [waiting ? many(waiting, 'file') + ' waiting' : '', count[2] ? count[2].toLocaleString() + ' in progress' : '',
-                (count[1] || 0).toLocaleString() + ' done', count[4] ? count[4].toLocaleString() + ' failed or cancelled' : ''].filter(Boolean).join(' · ')))
+                (count[1] || 0).toLocaleString() + ' done', count[4] ? count[4].toLocaleString() + ' failed or canceled' : ''].filter(Boolean).join(' · ')))
         card.dataset.row = library.id
         return card
     }
@@ -314,7 +314,7 @@
             ['Working now', (counts[2] || 0).toLocaleString(), data.settings.runners === undefined ? '' : 'Room for ' + many(data.settings.runners, 'job') + ' on this server', 'queue', '2', counts[2] ? 'busy' : ''],
             ['Waiting', waiting.toLocaleString(), held ? held.toLocaleString() + ' on hold or outside the schedule' : '', 'queue', '0'],
             ['Finished today', today.finished.toLocaleString(), (counts[1] || 0).toLocaleString() + ' in total', 'queue', '1'],
-            ['Failed', failed.toLocaleString(), view.cancelled ? 'And ' + view.cancelled.toLocaleString() + ' cancelled' : '', 'queue', '4', failed ? 'bad' : ''],
+            ['Failed', failed.toLocaleString(), view.cancelled ? 'And ' + view.cancelled.toLocaleString() + ' canceled' : '', 'queue', '4', failed ? 'bad' : ''],
         ] : []
         const busyNow = counts[2] || 0
         const says = data.settings.paused && files ? 'The queue is paused' : busyNow ? 'Working on ' + many(busyNow, 'file')

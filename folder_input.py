@@ -183,7 +183,7 @@ def linked_payload_size(link, scope, ancestors, cancelled=None):
 
     def scan(folder):
         if cancelled and cancelled():
-            raise InterruptedError("Processing cancelled")
+            raise InterruptedError("Processing canceled")
         identity = tuple(fs.identity(library_inputs.directory_stat(folder)))
         if identity in ancestors:
             return 0
@@ -328,7 +328,7 @@ def posix_link_size(parent, location, name, info, scope, ancestors, cancelled):
 
 def posix_directory_size(folder, location, scope, ancestors, cancelled):
     if cancelled and cancelled():
-        raise InterruptedError("Processing cancelled")
+        raise InterruptedError("Processing canceled")
     identity = tuple(fs.identity(library_inputs.directory_stat(folder)))
     if identity in ancestors:
         return 0
@@ -337,7 +337,7 @@ def posix_directory_size(folder, location, scope, ancestors, cancelled):
     try:
         for name in library_inputs.list_directory(folder):
             if cancelled and cancelled():
-                raise InterruptedError("Processing cancelled")
+                raise InterruptedError("Processing canceled")
             try:
                 info = entry_info(folder, name)
                 if info is None:
@@ -366,7 +366,7 @@ def posix_linked_size(folder, scope, relative, links, cancelled, location=None):
     identity = tuple(fs.identity(library_inputs.directory_stat(folder)))
     for name, expected in links.items():
         if cancelled and cancelled():
-            raise InterruptedError("Processing cancelled")
+            raise InterruptedError("Processing canceled")
         try:
             parts = fs.relative_parts(name, allow_backslash=True)
             with ExitStack() as stack:
@@ -393,7 +393,7 @@ def measured_folder_size(folder, scope, entries, links, cancelled=None, *, relat
     root_identity = tuple(fs.identity(library_inputs.directory_stat(folder)))
     for name, expected in links.items():
         if cancelled and cancelled():
-            raise InterruptedError("Processing cancelled")
+            raise InterruptedError("Processing canceled")
         parts = fs.relative_parts(name)
         try:
             with ExitStack() as stack:

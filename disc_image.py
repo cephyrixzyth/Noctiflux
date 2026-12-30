@@ -448,7 +448,7 @@ class BlurayCopy:
         self.disc, self.parts, self.names = disc, title.parts, [f"BDMV/STREAM/{clip}.m2ts" for clip, *_ in title.parts]
         sizes = [disc.size(name) or disc.size(name.replace(".m2ts", ".M2TS")) for name in self.names]
         if not all(sizes):
-            raise ValueError("Parts of this film are missing on the disc")
+            raise ValueError("Parts of this movie are missing on the disc")
         self.size = sum(sizes)
         self.names = [name if disc.size(name) else name.replace(".m2ts", ".M2TS") for name in self.names]
         # The start of each block of 6144 bytes is readable on protected discs as well, the rest is not.
@@ -476,7 +476,7 @@ def titles(disc):
         return "bluray", bluray_titles(disc)
     if disc.size("VIDEO_TS/VIDEO_TS.IFO"):
         return "dvd", dvd_titles(disc)
-    raise ValueError("This disc holds no DVD or Blu-ray film")
+    raise ValueError("This disc holds no DVD or Blu-ray movie")
 
 
 def wanted(found, which, minutes):

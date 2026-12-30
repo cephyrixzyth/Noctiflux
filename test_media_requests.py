@@ -311,7 +311,7 @@ class Requests(RequestCase):
         self.tmdb()
         self.configure(films=1, seasons=2, days=7, automatic=["ben"])
         self.film()
-        with self.assertRaisesRegex(ValueError, "1 films in 7 days"):
+        with self.assertRaisesRegex(ValueError, "1 movies in 7 days"):
             self.film(key=604)
         self.assertEqual(requests.details(self.db, ANNA)["limits"]["film"], {"used": 1, "most": 1, "days": 7})
         self.act(ADMIN, "decline", id=self.listed()[0]["id"], reason="No")

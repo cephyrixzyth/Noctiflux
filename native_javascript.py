@@ -675,7 +675,7 @@ def run_flow_code(code, variables, path, original, log, *, arguments=None, entry
                                     file_access=file_access, http_access=http_access,
                                     cancelled=cancelled, on_log=log_script)
     if cancelled is not None and cancelled():
-        raise InterruptedError("Processing cancelled")
+        raise InterruptedError("Processing canceled")
     if result.get("ok") or retain_on_error or keep_failed_updates:
         if isinstance(result.get("variables"), dict):
             returned = result["variables"]

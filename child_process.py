@@ -46,7 +46,7 @@ def is_cancelled():
 
 def check_cancelled():
     if is_cancelled():
-        raise InterruptedError("Processing cancelled")
+        raise InterruptedError("Processing canceled")
 
 
 def stop(process):
@@ -66,7 +66,7 @@ def run(*popenargs, input=None, capture_output=False, timeout=None, check=False,
         return subprocess.run(*popenargs, input=input, capture_output=capture_output, timeout=timeout,
                               check=check, **kwargs)
     if cancelled():
-        raise InterruptedError("Processing cancelled")
+        raise InterruptedError("Processing canceled")
     if input is not None:
         kwargs["stdin"] = subprocess.PIPE
     if capture_output:
@@ -87,7 +87,7 @@ def run(*popenargs, input=None, capture_output=False, timeout=None, check=False,
                     break
                 except subprocess.TimeoutExpired:
                     if cancelled():
-                        raise InterruptedError("Processing cancelled") from None
+                        raise InterruptedError("Processing canceled") from None
         except BaseException:
             stop(process)
             raise
