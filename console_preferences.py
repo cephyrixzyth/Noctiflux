@@ -24,11 +24,14 @@ def save(con, account, part, value):
     # The console checks each choice when it reads it, so only the shape and size matter here.
     if part not in PARTS or not isinstance(value, dict):
         raise ValueError("Choose which console preferences to save")
-    text = json.dumps(value, separators=(",", ":"))
-    if len(text) > LIMIT:
+    if len(json.dumps(value, separators=(",", ":"))) > LIMIT:
         raise ValueError("Too many saved layouts. Delete one and try again.")
+    put(con, account, part, value)
+
+
+def put(con, account, part, value):
     con.execute("""INSERT INTO console_preferences VALUES(?,?,?,?) ON CONFLICT(account,part)
-                   DO UPDATE SET value=excluded.value,changed=excluded.changed""", (account, part, text, time.time()))
+                   DO UPDATE SET value=excluded.value,changed=excluded.changed""", (account, part, json.dumps(value, separators=(",", ":")), time.time()))
 
 
 def forget(con, account):

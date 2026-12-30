@@ -36,6 +36,7 @@ import drop_fields
 import drop_retention
 import drop_tls
 import desk_gate
+import languages
 import forms_recovery
 import forms_security
 import native_media
@@ -507,6 +508,9 @@ def handler(db, data, wake):
 
         def reply(self, value, status=200, content_type="application/json", cookie=None, *, filename=None, headers=None):
             raw = value if isinstance(value, bytes) else json.dumps(value).encode()
+            if content_type.startswith("text/html;"):
+                with closing(db()) as con:
+                    raw = languages.page(raw, languages.server(con), data)
             self.send_response(status)
             if cookie:
                 self.send_header("Set-Cookie", cookie)
@@ -656,7 +660,10 @@ def handler(db, data, wake):
             if self.path=="/portal.css":
                 with closing(db()) as con:
                     return self.reply(branding(con)["css"].encode(),content_type="text/css; charset=utf-8")
-            if self.path in ("/drop.js","/drop_forms.js"):
+            if path.startswith("/languages/"):
+                texts = languages.read(data, path.removeprefix("/languages/"))
+                return self.reply(texts, headers={"Cache-Control": "no-cache"}) if texts else self.send_error(404)
+            if self.path in ("/drop.js","/drop_forms.js","/language.js"):
                 return self.reply((ROOT / self.path[1:]).read_bytes(), content_type="text/javascript")
             if path=="/account/picture":
                 with closing(db()) as con:

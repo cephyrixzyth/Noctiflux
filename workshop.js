@@ -406,7 +406,7 @@ async function workshopDashboard(panel, status) {
     const settings = await (await workshopDeskRequest({action:'settings'})).json()
     const types = {'':'All task types',...Object.fromEntries(settings.tasks.map(task => [task.name,task.label]))}
     const ranges = {'24h':'Last 24 hours','7d':'Last 7 days','30d':'Last 30 days'}
-    const states = {'':'All statuses',Pending:'Queued',Running:'Running',Completed:'Complete',Failed:'Failed',Cancelled:'Cancelled'}
+    const states = {'':'All statuses',Pending:'Queued',Running:'Running',Completed:'Complete',Failed:'Failed',Cancelled:'Canceled'}
     const range = workshopField({label:'Date range',kind:'select',choices:Object.keys(ranges),choiceLabels:ranges},'7d')
     const kind = workshopField({label:'Task type',kind:'select',choices:Object.keys(types),choiceLabels:types},'')
     const state = workshopField({label:'Task status',kind:'select',choices:Object.keys(states),choiceLabels:states},'')

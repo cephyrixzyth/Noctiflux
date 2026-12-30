@@ -343,7 +343,7 @@ class SystemTaskTests(unittest.TestCase):
                                          "argumentList":["-c","import time; time.sleep(25)"]})
             child, _ = processes.running[request["id"]]
             processes.stop()
-            with self.assertRaisesRegex(ValueError,"Processing cancelled"):
+            with self.assertRaisesRegex(ValueError,"Processing canceled"):
                 processes.request({"action":"next","id":request["id"]})
             self.assertIsNotNone(child.process.poll())
             self.assertEqual(processes.running, {})

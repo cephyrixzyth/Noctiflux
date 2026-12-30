@@ -140,7 +140,7 @@ def film(variables, model):
     """What the lookup found. Files of an episode do not get the trailer or poster of the whole show, unless a folder is given."""
     found = variables.get(native_tmdb.LOOKUP_DETAILS) or {}
     if not found:
-        raise ValueError("Look up the film in an earlier step")
+        raise ValueError("Look up the movie in an earlier step")
     if "movie" in found:
         return "movie", found["movie"]
     return ("tv", found["tv"]) if (model.get("destination_path") or "").strip() else (None, None)

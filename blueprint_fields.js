@@ -10,7 +10,7 @@ function shown(field, settings) {
         return rule.not ? !match : match
     })
 }
-const FIELD_NAMES = {date_comparision: "Date rule"}
+const FIELD_NAMES = {date_comparision: "Date rule", delete_afterwards: "Delete afterward"}
 function words(name) { const text = FIELD_NAMES[name] || name.replace(/([a-z0-9])([A-Z])/g, "$1 $2").replace(/_/g, " "); return text.charAt(0).toUpperCase() + text.slice(1) }
 const isEmpty = value => value === undefined || value === null || value === "" || Array.isArray(value) && !value.length
 const unitName = unit => unit === "Labels.Pixels" ? "pixels" : unit || ""
@@ -32,7 +32,7 @@ async function insertDetail(button, box, braces) {
     const names = [...own.keys(), ...known.keys(), ...detailNames.filter(name => !known.has(name))]
     chooser({anchor: button, label: "File details", placeholder: "Search, for example size or artist", rows: query => names
         .map(name => ({name, label: own.get(name) || known.get(name) || words(name.replace(/\./g, " ")), group: own.has(name) ? "From your steps" : known.has(name) ? "Often used" : "All"}))
-        .filter(row => query.every(word => `${row.name} ${row.label}`.toLowerCase().includes(word)))
+        .filter(row => query.every(word => `${row.name} ${row.label} ${consoleLanguage.text(row.label)}`.toLowerCase().includes(word)))
         .map(row => ({label: row.label, small: row.name, group: row.group, run: () => {
             box.focus()
             box.setRangeText(braces ? `{{ ${row.name} }}` : `{${row.name}}`, box.selectionStart, box.selectionEnd, "end")

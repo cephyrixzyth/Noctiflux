@@ -478,7 +478,7 @@ def stream_events(handler, config, *, console=False):
 
 def check_cancelled(cancelled):
     if cancelled and cancelled():
-        raise InterruptedError("Processing cancelled")
+        raise InterruptedError("Processing canceled")
 
 
 @contextmanager

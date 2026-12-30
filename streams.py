@@ -34,7 +34,7 @@ log = logging.getLogger(__name__)
 
 
 class Busy(Exception):
-    """Too many films are being converted already."""
+    """Too many movies are being converted already."""
 
 
 # Where a picture can be cut without converting it

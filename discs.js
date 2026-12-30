@@ -31,11 +31,11 @@
         const on = checkbox('Read each disc that is put in'), films = node('input'), music = node('input'), lookup = checkbox('Ask MusicBrainz for the names of the songs, and for the cover'), eject = checkbox('Open the drive when a disc is done')
         films.placeholder = '/media/films'
         music.placeholder = '/media/music'
-        const titles = select('Take from a film disc', [['longest', 'The longest title, usually the film'], ['all', 'All long titles, for series']]), format = select('Save music as', [['flac', 'FLAC, without loss'], ['mp3', 'MP3, 320 kbit/s']])
+        const titles = select('Take from a movie disc', [['longest', 'The longest title, usually the movie'], ['all', 'All long titles, for series']]), format = select('Save music as', [['flac', 'FLAC, without loss'], ['mp3', 'MP3, 320 kbit/s']])
         const minutes = numberInput(0, 600), length = field('Shortest title in minutes', minutes), save = node('button', 'hot', 'Save')
         titles.input.addEventListener('change', () => { length.hidden = titles.input.value !== 'all' })
-        const form = node('form', '', on.label, field('Folder for films', films), titles.label, length, field('Folder for music', music), format.label, lookup.label, eject.label,
-            node('small', '', 'Copy-protected discs, which most bought films are, are recognized and left alone.'), node('div', 'explore-actions', save))
+        const form = node('form', '', on.label, field('Folder for movies', films), titles.label, length, field('Folder for music', music), format.label, lookup.label, eject.label,
+            node('small', '', 'Copy-protected discs, which most bought movies are, are recognized and left alone.'), node('div', 'explore-actions', save))
         form.oninput = () => { form.dataset.touched = 'yes' }
         form.onsubmit = async event => {
             event.preventDefault()

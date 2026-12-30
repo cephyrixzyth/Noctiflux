@@ -32,7 +32,7 @@
         status.setAttribute('role', 'status')
         error.setAttribute('role', 'alert')
         const chosen = node('fieldset', 'guard-libraries', node('legend', '', 'Libraries to look in'))
-        const versions = checkbox('Also list different versions of the same film or episode'), go = node('button', 'hot', 'Look for duplicates')
+        const versions = checkbox('Also list different versions of the same movie or episode'), go = node('button', 'hot', 'Look for duplicates')
         const form = node('form', 'guard-form', chosen, versions.label, go)
         form.onchange = () => { form.dataset.touched = 'yes' }
         form.onsubmit = event => {
@@ -52,7 +52,7 @@
                 void act(remove, {action: 'remove', files: files.slice(0, 1000).map(file => ({library: file.library, path: file.path}))})
         }, 'hot')
         const copies = part('Copies', 'Files with exactly the same content.', suggest)
-        const others = part('Versions', 'Different files of the same film or episode, going by their names. Check them before you remove one.')
+        const others = part('Versions', 'Different files of the same movie or episode, going by their names. Check them before you remove one.')
         document.getElementById('duplicates').append(status, error, search.section, copies.section, others.section, remove)
         remove.classList.add('guard-end')
         return {status, error, form, chosen, versions: versions.input, go, search, copies, others, suggest, remove}

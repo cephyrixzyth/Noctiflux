@@ -394,7 +394,7 @@
         if(job.status==='Queued'||job.status==='Running'){
           p.append(push('Cancel',async()=>{
             const response=await fetch('/cancel/'+job.id,{method:'POST'})
-            if(!response.ok)throw Error('This submission could not be cancelled.')
+            if(!response.ok)throw Error('This submission could not be canceled.')
             // The stream publishes the updated queue after cancellation.
           }))
         }

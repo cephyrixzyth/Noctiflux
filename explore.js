@@ -93,7 +93,7 @@
         }, field('Blueprint', flow), node('small', '', 'The files are taken as they are found now. A blueprint can change or replace files, so try it with a few first.'))
     }
     function share() {
-        const name = node('input'), password = node('input'), days = select([['7', 'A week'], ['30', 'A month'], ['365', 'A year'], ['', 'Until I remove it']], '30'), originals = checkbox('Also give the original files, and play films and music')
+        const name = node('input'), password = node('input'), days = select([['7', 'A week'], ['30', 'A month'], ['365', 'A year'], ['', 'Until I remove it']], '30'), originals = checkbox('Also give the original files, and play movies and music')
         Object.assign(name, {required: true, maxLength: 120})
         Object.assign(password, {type: 'password', minLength: 6, maxLength: 200, autocomplete: 'new-password'})
         window.pageKit.edit('Share ' + many(shown.count, 'file'), async () => {
@@ -147,7 +147,7 @@
             ...names.map((name, number) => button(name, () => step({folder: names.slice(0, number + 1).join('/')}))))
         const hours = answer.seconds / 3600
         built.numbers.replaceChildren(...[
-            node('p', '', many(answer.files, 'file') + ', ' + size(answer.bytes) + (hours >= 1 ? ', ' + many(Math.round(hours), 'hour') + ' of film and sound' : '')),
+            node('p', '', many(answer.files, 'file') + ', ' + size(answer.bytes) + (hours >= 1 ? ', ' + many(Math.round(hours), 'hour') + ' of video and sound' : '')),
             viewed.library === null && bars('Libraries', answer.libraries.map(library => ({...library, name: library.name + (library.disk ? ' (' + size(library.free) + ' of ' + size(library.disk) + ' free)' : ' (not available)')}))),
             trail, bars(viewed.folder ? 'In this folder' : 'Folders', answer.folders, name => step({folder: [viewed.folder, name].filter(Boolean).join('/')})),
             growth(answer.days), bars('Kinds of files', answer.kinds), bars('Video codecs', answer.codecs), bars('Resolution', answer.resolutions), bars('HDR', answer.hdr), bars('Audio codecs', answer.sounds),

@@ -251,7 +251,7 @@ def wait_for_engine(process, timeout, cancelled, revoked, drain_log=None, last_o
         if drain_log is not None:
             drain_log()
         if revoked is not None and revoked():
-            raise InterruptedError("Processing cancelled")
+            raise InterruptedError("Processing canceled")
         now = monotonic()
         if abort_deadline == float("inf") and cancelled is not None and cancelled():
             abort_deadline = now + FLOW_ABORT_GRACE

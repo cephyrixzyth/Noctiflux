@@ -144,7 +144,7 @@ def catalog(data):
         con.close()
         for suffix in ("", "-wal", "-shm"):
             Path(str(path) + suffix).unlink(missing_ok=True)
-    raise sqlite3.DatabaseError("The list of films and music could not be made")
+    raise sqlite3.DatabaseError("The list of movies and music could not be made")
 
 
 # What a name says
@@ -721,7 +721,7 @@ def play(shelf, id_, query):
     if chosen["way"] != "direct" and not VIEWER.match(viewer):
         raise ValueError("The page is out of date. Load it again")
     if chosen["way"] == "convert" and facts["video"] and not streams.free((shelf.actor[0], viewer), settings(shelf.con)["conversions"]):
-        raise ValueError("The server is converting as many films as it may at once. Try again later, or choose the quality Original")
+        raise ValueError("The server is converting as many movies as it may at once. Try again later, or choose the quality Original")
     sound = chosen["sound"]
     if chosen["way"] == "direct":
         address = f"/player/file/{id_}"
@@ -810,7 +810,7 @@ def serve(handler, database, data):
             chosen = settings(con)
             con.rollback()
         except streams.Busy:
-            return handler.reply({"error": "The server is converting as many films as it may at once"}, code=503, headers=NO_STORE)
+            return handler.reply({"error": "The server is converting as many movies as it may at once"}, code=503, headers=NO_STORE)
         except ValueError as error:
             return handler.reply({"error": str(error)}, code=409, headers=NO_STORE)
         except (OSError, RuntimeError, subprocess.SubprocessError) as error:
@@ -828,7 +828,7 @@ def serve(handler, database, data):
         try:
             raw = streams.piece(viewer, name, number, plan, hardware=chosen["hardware"], most=chosen["conversions"])
         except streams.Busy:
-            return handler.reply({"error": "The server is converting as many films as it may at once"}, code=503, headers=NO_STORE)
+            return handler.reply({"error": "The server is converting as many movies as it may at once"}, code=503, headers=NO_STORE)
         except (OSError, RuntimeError) as error:
             log.warning("%s could not be converted: %s", address.path, error)
             return handler.reply({"error": f"The conversion failed: {error}"}, code=502, headers=NO_STORE)
@@ -889,9 +889,9 @@ def act(con, data, obj, actor, ip):
     if not isinstance(chosen, dict) or not all(who in (EVERYONE, ADMINS) if isinstance(who, str) else isinstance(who, list) and len(who) <= 1000 and all(isinstance(name, str) and name for name in who) for who in chosen.values()):
         raise ValueError("Choose the libraries, and who may play from them")
     if hardware not in streams.HARDWARE:
-        raise ValueError("Choose what converts the films")
+        raise ValueError("Choose what converts the movies")
     if type(conversions) is not int or not 0 <= conversions <= 20:
-        raise ValueError("Convert 0–20 films at once")
+        raise ValueError("Convert 0–20 movies at once")
     with con:
         store(con, {"libraries": {id_: who for id_, who in chosen.items() if id_ in known}, "hardware": hardware, "conversions": conversions})
         audit_log.observed(con, "System", "player", "Saved", "Settings of the player", *actor, ip)

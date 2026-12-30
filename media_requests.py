@@ -305,7 +305,7 @@ def browse(con, name, page):
 def describe(con, kind, source, key):
     """One film, or one series with its seasons, asked from the service itself and never taken from the browser."""
     if kind not in KINDS or source not in ("tmdb", "tvdb") or number(key) is None or kind == FILM and source != "tmdb":
-        raise ValueError("Choose a film or a series")
+        raise ValueError("Choose a movie or a series")
     signed, link, language = tmdb_settings(con), connection(con, SERVICE[kind]), settings(con)["language"]
     con.commit()
     if source == "tmdb" and signed:
@@ -536,13 +536,13 @@ def ask(con, obj, actor, ip):
             seasons = [season for season in seasons if season not in entry["seasons"]]
             if entry["status"] == AVAILABLE:
                 if film:
-                    raise ValueError("This film is already available")
+                    raise ValueError("This movie is already available")
                 continue
             joined = join(con, entry, account, note, now) or joined
             if film:
                 return "You will hear about it too." if joined else "You have already asked for this."
         if film and film_here(card):
-            raise ValueError("This film is already in the library")
+            raise ValueError("This movie is already in the library")
         if not film:
             here = episodes_here(card)
             seasons = [season for season in seasons if not card["seasons"][str(season)] or here.get(str(season), 0) < card["seasons"][str(season)]]
@@ -552,7 +552,7 @@ def ask(con, obj, actor, ip):
         if role != "admin" and most:
             before = used(con, account, card["kind"], chosen["days"], now)
             if before + amount > most:
-                what = "films" if film else "seasons"
+                what = "movies" if film else "seasons"
                 raise ValueError(f"You can ask for {most} {what} in {chosen['days']} days, and {before} of them are used")
         automatic = role == "admin" or account in chosen["automatic"]
         document = {name: card[name] for name in ("title", "original", "year", "overview", "poster")}
@@ -724,7 +724,7 @@ def send_film(link, chosen, entry):
         return held["id"]
     found = call(link, f"movie/lookup/tmdb?tmdbId={entry['tmdb']}")
     if not found or found.get("tmdbId") != entry["tmdb"]:
-        raise ValueError("Radarr does not know this film")
+        raise ValueError("Radarr does not know this movie")
     body = {name: found[name] for name in ("title", "titleSlug", "year", "images") if name in found}
     return call(link, "movie", {**body, "tmdbId": entry["tmdb"], **where(link, chosen, entry), "monitored": True,
                                 "minimumAvailability": "released", "tags": [], "addOptions": {"searchForMovie": True}})["id"]
@@ -1002,7 +1002,7 @@ def act(con, data, obj, actor, ip):
         raise PermissionError
     if action == "choices":
         if obj.get("kind") not in KINDS:
-            raise ValueError("Choose films or series")
+            raise ValueError("Choose movies or series")
         return {"answer": choices(con, obj["kind"])}
     if action == "settings":
         with con:

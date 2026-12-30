@@ -16,7 +16,7 @@ from native_files import FileOperation
 from native_variables import expand
 
 EXTRACT = "video.extract_disc"
-TYPES = {EXTRACT: ("Extract Films from Disc Image", 1, 2, 2, "fas fa-compact-disc")}
+TYPES = {EXTRACT: ("Extract Movies from Disc Image", 1, 2, 2, "fas fa-compact-disc")}
 SETTINGS = {"titles": ("longest", "all"), "minutes": int, "replace_existing": bool, "destination_path": str}
 # Streams that start late, such as subtitles, are found only when FFmpeg looks far enough.
 LOOK = 200_000_000
@@ -58,7 +58,7 @@ def ffmpeg(arguments, feed=None):
             errors.seek(0)
             problems = errors.read()
     if code:
-        raise ValueError("The film could not be saved: " + (problems.decode("utf-8", "replace").strip()[-600:] or "FFmpeg failed"))
+        raise ValueError("The movie could not be saved: " + (problems.decode("utf-8", "replace").strip()[-600:] or "FFmpeg failed"))
 
 
 def streams(source, raw=None):
@@ -110,11 +110,11 @@ def save_dvd(disc, title, target, work, name, progress):
         with film.open("wb") as file:
             copy = disc_image.DvdCopy(disc, title).run(file, lambda share: (child_process.check_cancelled(), progress(share * .7)))
         if not copy.size:
-            raise ValueError("This film is empty")
+            raise ValueError("This movie is empty")
         found = streams(film).get("streams", [])
         video = next((stream for stream in found if stream.get("codec_type") == "video"), None)
         if video is None:
-            raise ValueError("This film has no picture")
+            raise ValueError("This movie has no picture")
         present, inputs = {}, []
         for stream in found:
             if stream.get("codec_type") == "audio" and stream.get("channels"):
@@ -143,7 +143,7 @@ def save_bluray(disc, title, target, work, name, progress):
     found = streams(None, copy.start(LOOK // 192 * 192)).get("streams", [])
     video = next((stream for stream in found if stream.get("codec_type") == "video"), None)
     if video is None:
-        raise ValueError("This film has no picture")
+        raise ValueError("This movie has no picture")
     present = {}
     for stream in found:
         if stream.get("codec_type") == "subtitle" or stream.get("codec_type") == "audio" and stream.get("channels"):

@@ -2970,7 +2970,7 @@
      "name": "notification_type",
      "kind": "choice",
      "input": 3,
-     "help": "Kind of notice, which sets its colour and icon.",
+     "help": "Kind of notice, which sets its color and icon.",
      "options": [
       {
        "label": "Information",
@@ -7904,7 +7904,7 @@
      "name": "mapping",
      "kind": "pairs",
      "input": 14,
-     "help": "Pairs of a local path and the path Kodi has for it, such as smb://server/films.",
+     "help": "Pairs of a local path and the path Kodi has for it, such as smb://server/movies.",
      "show_variables": false,
      "allow_duplicates": false
     }
@@ -8181,7 +8181,7 @@
      "name": "destination_path",
      "kind": "text",
      "input": 10,
-     "help": "Folder to write to. Leave empty to save beside the film."
+     "help": "Folder to write to. Leave empty to save beside the movie."
     }
    ],
    "tabs": [],
@@ -8208,10 +8208,10 @@
      "name": "name",
      "kind": "text",
      "input": 3,
-     "help": "poster.jpg fits when each film has its own folder.",
+     "help": "poster.jpg fits when each movie has its own folder.",
      "options": [
       {
-       "label": "Name of the film, then -poster.jpg",
+       "label": "Name of the movie, then -poster.jpg",
        "value": "file"
       },
       {
@@ -8248,7 +8248,7 @@
      "name": "destination_path",
      "kind": "text",
      "input": 10,
-     "help": "Folder to write to. Leave empty to save beside the film."
+     "help": "Folder to write to. Leave empty to save beside the movie."
     }
    ],
    "tabs": [],
@@ -9077,7 +9077,7 @@
      "name": "subtitle_language",
      "kind": "text",
      "input": 1,
-     "help": "For films and recordings: which subtitles to read, for example en. Leave empty for the first ones."
+     "help": "For movies and recordings: which subtitles to read, for example en. Leave empty for the first ones."
     },
     {
      "name": "replace_existing",
@@ -9121,7 +9121,7 @@
      "name": "subtitle_language",
      "kind": "text",
      "input": 1,
-     "help": "For films and recordings: which subtitles to read, for example en. Leave empty for the first ones."
+     "help": "For movies and recordings: which subtitles to read, for example en. Leave empty for the first ones."
     },
     {
      "name": "replace_existing",
@@ -9432,7 +9432,7 @@
        "value": "auto"
       },
       {
-       "label": "Fast, for films",
+       "label": "Fast, for movies",
        "value": "fast"
       },
       {
@@ -9449,7 +9449,7 @@
      "name": "video_codec",
      "kind": "text",
      "input": 3,
-     "help": "For films only.",
+     "help": "For movies only.",
      "options": [
       {
        "label": "HEVC (H.265)",
@@ -9465,7 +9465,7 @@
      "name": "quality",
      "kind": "integer",
      "input": 6,
-     "help": "For films only. Lower is better and larger. 20 is a good start.",
+     "help": "For movies only. Lower is better and larger. 20 is a good start.",
      "checks": [
       {
        "type": "range",
@@ -17348,7 +17348,7 @@
      "name": "position",
      "kind": "choice",
      "input": 3,
-     "help": "Corner or centre where the overlay goes.",
+     "help": "Corner or center where the overlay goes.",
      "options": [
       {
        "label": "Center",
@@ -17731,7 +17731,7 @@
      "name": "color",
      "kind": "text",
      "input": 13,
-     "help": "Colour as #RRGGBB.",
+     "help": "Color as #RRGGBB.",
      "show_when": [
       {
        "setting": "visualization",
@@ -20468,14 +20468,14 @@
   },
   {
    "id": "video.extract_disc",
-   "label": "Extract Films from Disc Image",
+   "label": "Extract Movies from Disc Image",
    "group": "Video",
    "icon": "fas fa-compact-disc",
    "type": "process",
    "inputs": 1,
    "outputs": 2,
    "outcomes": [
-    "Films saved",
+    "Movies saved",
     "No title is long enough, or already there"
    ],
    "settings": [
@@ -20486,7 +20486,7 @@
      "help": "The longest title takes the place of the image in this job. All titles are saved as files of their own.",
      "options": [
       {
-       "label": "The longest title, usually the film",
+       "label": "The longest title, usually the movie",
        "value": "longest"
       },
       {
@@ -21230,7 +21230,7 @@
   "video.read_info": "Read Video Details",
   "video.remove_ads": "Cut Ad Breaks",
   "video.resolution": "Resolution Switch",
-  "video.extract_disc": "Extract Films from Disc Image",
+  "video.extract_disc": "Extract Movies from Disc Image",
   "video.size_per_hour": "Size per Hour Guard",
   "video.thumbnail": "Make Thumbnail",
   "web.download": "Download",

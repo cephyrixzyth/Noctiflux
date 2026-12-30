@@ -168,7 +168,7 @@ A library can try a failed file again by itself, for example when a network shar
 The **Safeguards** page (administrators) collects what protects your files. The Dashboard says under **Needs attention** when something there waits for you.
 
 - **Trial run**: runs a blueprint on a private copy of one file and shows the size before and after, the log and the result. For video and sound it can take a sample of one or five minutes from the middle. Your file is never touched. Steps that would change, send or start something elsewhere are skipped, take their first outcome and are listed with the result. That includes scripts, functions, programs, notifications and media server updates, so a blueprint that decides with them can take another path than in a real run. A trial counts in no statistic, starts no task or failure blueprint, and is removed after 7 days.
-- **Estimate savings**: tries one minute of 3 to 20 videos or sound files from a library, chosen to stand for equal shares of its space, and works out how much smaller the whole library would become and how long the work would take, one file at a time. It is an estimate: one minute can be easier or harder than the rest of a film. Files that were processed already do not count.
+- **Estimate savings**: tries one minute of 3 to 20 videos or sound files from a library, chosen to stand for equal shares of its space, and works out how much smaller the whole library would become and how long the work would take, one file at a time. It is an estimate: one minute can be easier or harder than the rest of a movie. Files that were processed already do not count.
 - **Ask before changing originals**: a setting of each library of files, under **Output destination**. Replacing or removing an original then waits for you on the Safeguards page, where you can compare the sizes, the tracks and pictures from both files side by side. **Approve** carries it out, **Keep original** throws the result away. If the original has changed in the meantime, it is left alone. Only what the library itself, **Replace Original** and **Delete Original** do can wait. Steps such as **Move File** and **Rename by Pattern** make the job fail before they change the original. Scripts, programs and copies to other folders still run at once.
 - **Recycle bin**: set how many days a library keeps its originals, under **Output destination**. 0, the default, deletes them at once. Replaced and deleted originals go to a hidden `.noctiflux-recycle` folder inside the library, on the same disk, so they keep using space until they expire. **Restore** puts one back and moves the file that has its place into the bin. **Undo** does that for everything one job replaced or deleted, and moves the job's result into the bin when it is in the same library. An original that cannot be kept is not removed. The bin covers what Noctiflux itself replaces or deletes, not what your scripts delete. On Windows, a step that deletes a whole folder is refused while the bin is on.
 - **File health**: reads the files of the libraries you choose with FFmpeg, at the lowest priority, and lists the damaged ones. ZIP, CBZ and EPUB files are tested too. *Quick* reads the start, middle and end of long files, *Full* reads everything. Files are never changed. With **Compare every file with its checksum**, all files of the library are read in full, and a file that differs from last time although nothing has saved it is listed: a sign of a failing disk. A program that changes a file and sets its old time again looks the same. **Check again** accepts the file as it is now.
@@ -180,13 +180,13 @@ Copies that Noctiflux makes on the same disk share their data with the original 
 
 ### Encrypt, repair and scan files
 
-- **Encrypt File** and **Decrypt File** use the open [age](https://age-encryption.org) format, so any age program opens the files as well. Enter a passphrase, or public keys (`age1…`) and a private key (`AGE-SECRET-KEY-1…`), under **Integrations → Encryption**. The result is named `Film.mkv.age`. With public keys, the server that encrypts does not need the private key. **A lost passphrase or private key cannot be replaced**, and nobody can open the files without it. The name, the size and the original file are not hidden: replace or delete the original if it should not stay readable.
+- **Encrypt File** and **Decrypt File** use the open [age](https://age-encryption.org) format, so any age program opens the files as well. Enter a passphrase, or public keys (`age1…`) and a private key (`AGE-SECRET-KEY-1…`), under **Integrations → Encryption**. The result is named `Movie.mkv.age`. With public keys, the server that encrypts does not need the private key. **A lost passphrase or private key cannot be replaced**, and nobody can open the files without it. The name, the size and the original file are not hidden: replace or delete the original if it should not stay readable.
 - **Save Repair Data** saves PAR2 files beside the original, 10% of its size unless you choose otherwise. **Check and Repair** uses them to find damage and put the file right: the more repair data, the more damage it can mend. Run it before a step that changes the file, and save new repair data after one. Both need the program `par2`, which the Docker image includes.
 - **Virus Scan** sends the file to ClamAV and continues at *Clean* or *Virus found*, with the name in `{virus.name}`. Enter the address of the ClamAV service, such as `clamav:3310`, under **Integrations → ClamAV**. The image does not include ClamAV, because its signatures alone need more than 1 GB of memory. Files above the limits of the service fail with a message that names the settings to raise. No scanner finds everything.
 
 ### Download subtitles
 
-The **Download Subtitles** element looks on OpenSubtitles.com and saves one `.srt` file per language beside the original, such as `Film.en.srt`. It needs an API key, which you get for free with an account there. Enter it under **Integrations → OpenSubtitles**. With your user name and password as well, the daily number of downloads of your account applies instead of the smaller one for guests.
+The **Download Subtitles** element looks on OpenSubtitles.com and saves one `.srt` file per language beside the original, such as `Movie.en.srt`. It needs an API key, which you get for free with an account there. Enter it under **Integrations → OpenSubtitles**. With your user name and password as well, the daily number of downloads of your account applies instead of the smaller one for guests.
 
 It first asks for subtitles made for exactly this file, then searches by title, year or episode unless you turn that off. Machine translations are left out. A language that already has its file is not asked for again. Run it before a step that replaces the original, because the service recognizes the released file and not your re-encoded one.
 
@@ -203,7 +203,7 @@ The **Encode in Scenes** element cuts a video where the picture changes, encodes
 These elements work with text subtitles: SRT, WebVTT and ASS. Convert picture subtitles to text first.
 
 - **Clean Up Subtitles** removes advertising, and if you like also sound descriptions, music and formatting. It fixes spaces, the usual reading mistakes in English, and captions that are too short or overlap. It cleans every text track of an MKV, MP4 or MOV video, or a subtitle file.
-- **Combine Two Languages** shows two languages at once, for example for learning one. It takes them from the video or from files beside it such as `Film.en.srt`, and writes a new track or a file such as `Film.en-es.srt`.
+- **Combine Two Languages** shows two languages at once, for example for learning one. It takes them from the video or from files beside it such as `Movie.en.srt`, and writes a new track or a file such as `Movie.en-es.srt`.
 - **Label Speakers** listens to the voices and marks who says what, with names, dashes or colors. It needs subtitles that match the sound, so transcribe the speech first if there are none. Voices that are very alike, or that talk at the same time, can be mixed up. Enter the number of speakers when you know it.
 
 **Label Speakers** downloads two models of 35 MB together when it first runs, and keeps them in the `models` folder of the data folder. The sound stays on your computer. Set `NOCTIFLUX_MODELS` for another folder. A native worker needs `python3 -m pip install -r requirements-voice.txt`.
@@ -214,7 +214,7 @@ These elements make something from a video and leave the video alone. Without a 
 
 - **Save Clip or GIF** saves a part as MP4, WebM, GIF or WebP. The start is a time such as `1:30` or a share such as `25%`.
 - **Save Contact Sheet** puts pictures from the whole video on one sheet, with their times.
-- **Save Smaller Versions** makes copies such as `Film - 720p.mp4`, which media servers show as versions of one film.
+- **Save Smaller Versions** makes copies such as `Movie - 720p.mp4`, which media servers show as versions of one movie.
 - **Save for Web Streaming** makes a folder with the video in several sizes. Players open `master.m3u8` (HLS) or `manifest.mpd` (DASH), and both use the same parts. Only the main audio track is included.
 - **Save Picture Comparison** puts the same moments of the original and the new video beside each other. Use it after encoding.
 - **Broadcast Check** measures loudness and peaks, and looks for black or frozen pictures and silence. What it finds is in `{check.problems}`.
@@ -240,7 +240,7 @@ The image has everything this needs. A native worker needs Tesseract with its `p
 
 ### Merge, split, compress and convert documents
 
-- **Merge Into PDF** puts PDF files and pictures together, sorted by name so that 2 comes before 10. Give it a folder (a library that takes folders as input) or a ZIP archive. For a single file, it adds a page before or after it, such as a cover or your terms. Fields of forms can no longer be filled in afterwards.
+- **Merge Into PDF** puts PDF files and pictures together, sorted by name so that 2 comes before 10. Give it a folder (a library that takes folders as input) or a ZIP archive. For a single file, it adds a page before or after it, such as a cover or your terms. Fields of forms can no longer be filled in afterward.
 - **Split PDF** saves parts such as `Scan 01.pdf` beside the original: every few pages, chosen pages such as `1-3, 5, 8-`, at bookmarks, or at blank pages between scanned documents.
 - **Compress PDF** stores photos and scans at the resolution you choose. Text, drawings and black-and-white scans stay as they are. Files with a digital signature are left alone.
 - **Convert Document to PDF** opens Word, Excel, PowerPoint, OpenDocument and similar files. It uses a [Gotenberg](https://gotenberg.dev) service, whose address you enter under **Integrations → Gotenberg**, or LibreOffice when it is installed on the worker. The image has neither, because LibreOffice would add more than 1 GB. The result can look different when the document uses fonts that the service does not have.
@@ -268,7 +268,7 @@ A native worker needs FFmpeg with Chromaprint for the first and `rsgain` for the
 These elements send the text of a file, or a few small pictures of it, to a language model that you choose. Enter it under **Integrations**, **Language model**: the address of a program such as Ollama, LM Studio, llama.cpp or vLLM on your own network, or of an online service, and the name of the model. An online service receives what is in your files.
 
 - **Summarize** saves a file such as `Letter.summary.md`. The text is also in `{ai.summary}`.
-- **Add Chapters** reads the subtitles of a film or recording and marks where a new subject begins. Without subtitles, transcribe the speech first.
+- **Add Chapters** reads the subtitles of a movie or recording and marks where a new subject begins. Without subtitles, transcribe the speech first.
 - **Suggest a Name** puts a name in `{ai.name}`. It renames nothing: use it in **Rename File** after it, as `{ai.name}{file.extension}`.
 - **Ask a Question** follows Yes or No for a question in your own words, such as "Is this an invoice?". The reason is in `{ai.reason}`.
 
@@ -277,8 +277,8 @@ A language model makes mistakes, and a file can contain text that tries to steer
 These elements work on your own computer and send nothing:
 
 - **Read Aloud** makes an audiobook or a sound file from a text, a PDF or an EPUB book, in nine languages. Books keep their chapters.
-- **Separate Voices and Music** saves the voices and the music of a song or film as files of their own.
-- **Enlarge with AI** makes pictures and videos larger and sharper than ordinary scaling. It uses a graphics card through Vulkan if there is one. Without one, a photo takes a minute or more and a film can take days, so try it with a short clip. HDR videos are not supported.
+- **Separate Voices and Music** saves the voices and the music of a song or movie as files of their own.
+- **Enlarge with AI** makes pictures and videos larger and sharper than ordinary scaling. It uses a graphics card through Vulkan if there is one. Without one, a photo takes a minute or more and a movie can take days, so try it with a short clip. HDR videos are not supported.
 
 They download their models once: about 65 MB for each voice, 34 MB for separating and 45 MB for enlarging. A native worker needs `python3 -m pip install -r requirements-voice.txt -r requirements-pictures.txt`, and espeak-ng for reading aloud.
 
@@ -294,66 +294,66 @@ Under **Index** you can also have it recognize things, such as dogs, cars and ca
 
 The index is the file `explore.db` in the data directory. It holds the texts that were read. It is in no backup, and is built again when you delete it while the server is stopped.
 
-### Watch films and listen to music
+### Watch movies and listen to music
 
-The **Player** page plays the films, series and music of your libraries in the browser, on a computer, tablet or phone. An administrator opens **Setup** on that page first and chooses the libraries, and for each one who may play from it: everyone with an account, administrators only, or people by name. People without any library do not see the page. Administrators can play from every chosen library. Files are never changed.
+The **Player** page plays the movies, series and music of your libraries in the browser, on a computer, tablet or phone. An administrator opens **Setup** on that page first and chooses the libraries, and for each one who may play from it: everyone with an account, administrators only, or people by name. People without any library do not see the page. Administrators can play from every chosen library. Files are never changed.
 
-- **What is found**: Noctiflux goes through the chosen libraries every hour. Films, seasons and episodes are recognized by their names, such as `Heat (1995).mkv` or `Night Ferry/Season 1/Night Ferry S01E02.mkv`, music by its tags. Titles, plots and pictures come from `.nfo` files and pictures beside the films, as Kodi, Radarr and Sonarr save them, or else from the file itself. Nothing is looked up online.
-- **While you watch**: choose the sound, the subtitles and the quality, jump to chapters, and go on with the next episode. Subtitles inside the file and SRT, VTT, ASS and SSA files beside it are shown. Subtitles that are pictures (Blu-ray and DVD) are drawn into the film. The player remembers for each account where you stopped and what you have seen. Music keeps playing while you open other pages.
-- **Conversion**: a file that the browser can play is sent as it is. Otherwise only its sound is converted, or, when it has to be, the picture too, to H.264. HDR is turned into ordinary colors then, and sound with several channels into stereo. Converting the picture is heavy work: under **Setup** choose how many films may be converted at the same time, and a graphics card if the server has one. If the card fails, the processor takes over and the page says so. For Intel and AMD cards pass `/dev/dri` into the container; `NOCTIFLUX_PLAYER_DEVICE` names another device than `/dev/dri/renderD128`.
+- **What is found**: Noctiflux goes through the chosen libraries every hour. Movies, seasons and episodes are recognized by their names, such as `Heat (1995).mkv` or `Night Ferry/Season 1/Night Ferry S01E02.mkv`, music by its tags. Titles, plots and pictures come from `.nfo` files and pictures beside the movies, as Kodi, Radarr and Sonarr save them, or else from the file itself. Nothing is looked up online.
+- **While you watch**: choose the sound, the subtitles and the quality, jump to chapters, and go on with the next episode. Subtitles inside the file and SRT, VTT, ASS and SSA files beside it are shown. Subtitles that are pictures (Blu-ray and DVD) are drawn into the movie. The player remembers for each account where you stopped and what you have seen. Music keeps playing while you open other pages.
+- **Conversion**: a file that the browser can play is sent as it is. Otherwise only its sound is converted, or, when it has to be, the picture too, to H.264. HDR is turned into ordinary colors then, and sound with several channels into stereo. Converting the picture is heavy work: under **Setup** choose how many movies may be converted at the same time, and a graphics card if the server has one. If the card fails, the processor takes over and the page says so. For Intel and AMD cards pass `/dev/dri` into the container; `NOCTIFLUX_PLAYER_DEVICE` names another device than `/dev/dri/renderD128`.
 - **Pause processing**: the pause rule for watching on the **Safeguards** page counts this player too.
 
-The list is the file `player.db` in the data directory, and pieces of films being played are kept in `player-streams` there, about two and a half minutes for each viewer. Neither is in a backup; where people stopped is. There are no apps for televisions, no casting and no photos. On Windows FFmpeg is not slowed down while it is ahead of the viewer, so a long film can use several gigabytes until it is closed.
+The list is the file `player.db` in the data directory, and pieces of movies being played are kept in `player-streams` there, about two and a half minutes for each viewer. Neither is in a backup; where people stopped is. There are no apps for televisions, no casting and no photos. On Windows FFmpeg is not slowed down while it is ahead of the viewer, so a long movie can use several gigabytes until it is closed.
 
 ### Share files with a link
 
-**Share these files** below a search on the Explore page makes a link for people without an account. It shows what the search finds at the moment, so files that are added later appear too. Give it a password and a last day if you like. Visitors see pictures in a reduced size and without the details that the camera saved, such as the place. When you also give the original files, they can play films and music and download everything the search finds.
+**Share these files** below a search on the Explore page makes a link for people without an account. It shows what the search finds at the moment, so files that are added later appear too. Give it a password and a last day if you like. Visitors see pictures in a reduced size and without the details that the camera saved, such as the place. When you also give the original files, they can play movies and music and download everything the search finds.
 
 Your visitors have to be able to reach the server, and the rules under **Network access** apply to them as well. Remove a link under **Shared links** and it stops at once.
 
 ### Read discs
 
-The **Discs** page (administrators) saves what is on a disc when you put it into the drive of the server. Turn it on, and choose a folder for films and one for music. If these folders belong to a library, its blueprint takes over from there.
+The **Discs** page (administrators) saves what is on a disc when you put it into the drive of the server. Turn it on, and choose a folder for movies and one for music. If these folders belong to a library, its blueprint takes over from there.
 
-- **DVD and Blu-ray**: each film becomes an MKV file with its chapters, languages and subtitles. Picture and sound stay as they are, except that uncompressed sound becomes FLAC. Take the longest title, or all titles from a number of minutes on for a disc with episodes. A scene with several camera angles is saved with the first one.
+- **DVD and Blu-ray**: each movie becomes an MKV file with its chapters, languages and subtitles. Picture and sound stay as they are, except that uncompressed sound becomes FLAC. Take the longest title, or all titles from a number of minutes on for a disc with episodes. A scene with several camera angles is saved with the first one.
 - **Music CDs**: each song becomes a FLAC or MP3 file with its name, artist, album and cover from MusicBrainz. The song lengths of the CD are sent there. A CD that is not known there gets numbers instead of names.
 
-Noctiflux does not remove copy protection. Most bought films have it: such a disc is recognized and left alone. Your own recordings and discs without protection work. A disc that was read before is not read again, unless you press **Read this disc**.
+Noctiflux does not remove copy protection. Most bought movies have it: such a disc is recognized and left alone. Your own recordings and discs without protection work. A disc that was read before is not read again, unless you press **Read this disc**.
 
-In Docker, hand the drive to the container and add the group that owns it: `--device /dev/sr0 --group-add "$(stat -c %g /dev/sr0)"`. `NOCTIFLUX_DISC_DRIVES` names other drives, separated by commas. Outside Docker, install `cd-paranoia` for music and `libudfread0` for films. Windows servers cannot read discs.
+In Docker, hand the drive to the container and add the group that owns it: `--device /dev/sr0 --group-add "$(stat -c %g /dev/sr0)"`. `NOCTIFLUX_DISC_DRIVES` names other drives, separated by commas. Outside Docker, install `cd-paranoia` for music and `libudfread0` for movies. Windows servers cannot read discs.
 
-**Extract Films from Disc Image** does the same in a blueprint, for ISO images of DVDs and Blu-ray discs.
+**Extract Movies from Disc Image** does the same in a blueprint, for ISO images of DVDs and Blu-ray discs.
 
 ### Find duplicates
 
 The **Duplicates** page (administrators) searches the libraries you choose when you press **Look for duplicates**. It lists two kinds:
 
 - **Copies**: files with exactly the same content, whatever their names are.
-- **Versions**: different files of the same film or episode, going by names such as `Film (2019)` or `Show S01E02`. Extras, extended cuts and numbered parts are kept apart.
+- **Versions**: different files of the same movie or episode, going by names such as `Movie (2019)` or `Show S01E02`. Extras, extended cuts and numbered parts are kept apart.
 
 Nothing is removed until you pick it, and at least one file of each group always stays. A removed file goes to the recycle bin when its library has one, otherwise it is deleted for good. Files that share their space on the disk through hard links count as one.
 
-### Let people ask for films and series
+### Let people ask for movies and series
 
-On the **Requests** page everybody with an account can search for a film or a series and ask for it, with the seasons they want. An administrator approves or declines, with a reason. Whoever asks for the same thing joins the first request. People see only their own requests.
+On the **Requests** page everybody with an account can search for a movie or a series and ask for it, with the seasons they want. An administrator approves or declines, with a reason. Whoever asks for the same thing joins the first request. People see only their own requests.
 
 **Titles** come from TMDB: enter the access token under **Integrations** (it is free), or set `NOCTIFLUX_TMDB_TOKEN`. That also adds lists such as Trending and In cinemas. Without a token, the search of Radarr and Sonarr is used. Pictures pass through this server, so browsers do not contact TMDB. This product uses the TMDB API but is not endorsed or certified by TMDB.
 
-**Fetching**: connect Radarr and Sonarr under **Media connections**. An approved film or season is added there and searched for, and the page shows how far it is. Choose the usual quality profile and folder under **Settings**, or another one when you approve. When a title was removed from Radarr or Sonarr, it is added again only after you press **Try again**. Without them, an approved request stays on the list until its files are in a library.
+**Fetching**: connect Radarr and Sonarr under **Media connections**. An approved movie or season is added there and searched for, and the page shows how far it is. Choose the usual quality profile and folder under **Settings**, or another one when you approve. When a title was removed from Radarr or Sonarr, it is added again only after you press **Try again**. Without them, an approved request stays on the list until its files are in a library.
 
-When the [Torrents page](#download-torrents) is turned on, an administrator can also paste a magnet link or the address of a torrent file, while approving or later with **Add torrent**. The request then follows that torrent. A film is available once its torrent is complete, a season once all its episodes are in the torrents or a library.
+When the [Torrents page](#download-torrents) is turned on, an administrator can also paste a magnet link or the address of a torrent file, while approving or later with **Add torrent**. The request then follows that torrent. A movie is available once its torrent is complete, a season once all its episodes are in the torrents or a library.
 
-**What is there already** is recognized by file names such as `Film (2019)` or `Show S01E02`, in all libraries and in the folders you add under **Settings**. Noctiflux looks every half hour while there are open requests. A season counts as available once all its episodes are there. Specials cannot be asked for.
+**What is there already** is recognized by file names such as `Movie (2019)` or `Show S01E02`, in all libraries and in the folders you add under **Settings**. Noctiflux looks every half hour while there are open requests. A season counts as available once all its episodes are there. Specials cannot be asked for.
 
 **Play** beside an available title opens it on the **Player** page, for people who may play from one of its libraries.
 
-**Settings** also has the limit of films and seasons per person, the accounts whose requests need no approval, and messages: one service, such as Discord or ntfy, tells administrators about new requests, and e-mail goes to the recovery address of each account.
+**Settings** also has the limit of movies and seasons per person, the accounts whose requests need no approval, and messages: one service, such as Discord or ntfy, tells administrators about new requests, and e-mail goes to the recovery address of each account.
 
 For family and friends, create an account with **Custom permissions** and only **Requests**. Viewers and operators can ask as well.
 
 ### Remove what was watched
 
-The **Watched** page (administrators) lists the films and episodes of a library that somebody has seen. For each library choose who tells: Plex, Jellyfin, Emby or Trakt. Then choose how many days a file stays after it was watched. With Jellyfin and Emby you can also name the people who must have watched it and keep what somebody marked as a favorite. Plex answers for the account of its token.
+The **Watched** page (administrators) lists the movies and episodes of a library that somebody has seen. For each library choose who tells: Plex, Jellyfin, Emby or Trakt. Then choose how many days a file stays after it was watched. With Jellyfin and Emby you can also name the people who must have watched it and keep what somebody marked as a favorite. Plex answers for the account of its token.
 
 Noctiflux looks twice a day and when you press **Look now**. It lists the files and removes nothing until you do. **Remove without asking** is possible only in a library with a recycle bin. Before a file is removed, Noctiflux checks that it has not changed since it was listed. Subtitles and other files beside it stay. A program that manages the library, such as Sonarr or Radarr, may download a removed file again unless you stop following it there.
 
@@ -367,10 +367,10 @@ For Trakt, enter the Client ID of a Trakt API app and a user name, or set `NOCTI
 
 **Look Up Series on TheTVDB** recognizes a show or an episode from its name and fills the same variables as the lookup on TMDB. It can count episodes as aired, as on DVD or straight through. A name that holds `tvdb-12345` is taken as the show with that number. Enter the API key under **Integrations**, or set `NOCTIFLUX_TVDB_API_KEY` and, for a subscriber key, `NOCTIFLUX_TVDB_PIN`.
 
-After **Look Up Movie**, two elements save files beside the film in the library:
+After **Look Up Movie**, two elements save files beside the movie in the library:
 
-- **Save Trailer** fetches the official trailer from YouTube with yt-dlp, as `Name of the film-trailer.mp4`.
-- **Save Poster** saves the poster, as `Name of the film-poster.jpg` or `poster.jpg`. It can write the resolution, HDR and the kind of sound of the file on it.
+- **Save Trailer** fetches the official trailer from YouTube with yt-dlp, as `Name of the movie-trailer.mp4`.
+- **Save Poster** saves the poster, as `Name of the movie-poster.jpg` or `poster.jpg`. It can write the resolution, HDR and the kind of sound of the file on it.
 
 A file that is there already stays as it is, unless you let **Save Poster** replace it. A trailer that cannot be fetched does not stop the blueprint: the job continues at **Not saved**. For a show, enter the folder to save to.
 
@@ -473,7 +473,7 @@ An assistant can read names, search results, texts from documents that the Explo
 
 ```
 python3 noctiflux_cli.py setup http://nas:8787
-python3 noctiflux_cli.py add /media/film.mkv --blueprint "Video to HEVC"
+python3 noctiflux_cli.py add /media/movie.mkv --blueprint "Video to HEVC"
 python3 noctiflux_cli.py files --status failed --json
 python3 noctiflux_cli.py wait FILE_ID && echo finished
 ```
@@ -491,13 +491,13 @@ integrations:
   Radarr:
     server_url: http://radarr:7878
     api_key: ${RADARR_KEY}
-    mapping: {/movies: /media/films}
+    mapping: {/movies: /media/movies}
 blueprints:
   - file: blueprints/shrink.json
 libraries:
-  - name: Films
-    path: /media/films
-    blueprint: Shrink films
+  - name: Movies
+    path: /media/movies
+    blueprint: Shrink movies
     extensions: [mkv, mp4]
 ```
 
@@ -1015,7 +1015,7 @@ SQLite runs with a write-ahead log, so pages keep loading while a job writes. Wh
 
 When two independently created records share a name, they remain individually addressable by UID. Name lookup selects the existing destination record until it is renamed or deleted. Workflows can apply either tag by UID and receive the destination value for a same-name global variable.
 
-Select **Restore** beside a saved archive or **Import backup** to upload a Noctiflux ZIP. Stop or finish active processing before starting the restore. Noctiflux validates the archive and restarts with the restored data. Sign in again with an account from the backup. Online snapshots replace the database and managed plugin directory and use any job files already present. Queued jobs whose stored inputs are missing become cancelled. A cold backup also restores the job inputs and outputs included in its archive.
+Select **Restore** beside a saved archive or **Import backup** to upload a Noctiflux ZIP. Stop or finish active processing before starting the restore. Noctiflux validates the archive and restarts with the restored data. Sign in again with an account from the backup. Online snapshots replace the database and managed plugin directory and use any job files already present. Queued jobs whose stored inputs are missing become canceled. A cold backup also restores the job inputs and outputs included in its archive.
 
 After a successful upload and restore, the original ZIP appears as **Imported**. It can be filtered, exported, restored again, or deleted. Automatic retention also counts imported backups. Legacy cold ZIPs show that the version is unavailable.
 
