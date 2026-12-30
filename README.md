@@ -131,8 +131,7 @@ The Windows build supports the desk, local uploads, watched file and folder disc
 - Library scans find eligible files according to filename, size, timestamps, weekly schedules, and stability settings. Configure a destination to deliver results into a directory. The skip and numbered-copy collision policies protect existing files, also when a blueprint delivers through its own **Deliver to Library** step. In the New location mode finished files keep the subfolder they had in the library. A blueprint with a Deliver to Library step only moves a file it has nothing to do for when that outcome is connected to the step too. Delivery uses hard links on POSIX and file-handle renames on Windows.
 - A folder-input library queues each immediate child folder as one job. Its size filter measures files across that folder's tree, and its age filters use whole seconds.
 - On Linux, creation filters and workflow date variables use the earlier of last write and status change.
-- Install `python3 -m pip install -r requirements-archive-compat.txt` on native workers for the faster ZIP compressor. Noctiflux still writes readable ZIPs with standard Python when this dependency is unavailable. The Docker image includes it.
-- Native filesystem events detect changes between library scans. Docker includes the watcher. For a native installation, install it with `python3 -m pip install -r requirements-library-events.txt` before starting Noctiflux. **Disable file system events** in a library’s Scan settings leaves scheduled scans enabled.
+- Native filesystem events detect changes between library scans. On Linux and in Docker they need no setup. On macOS and Windows, install the watcher with `python3 -m pip install -r requirements-library-events.txt` before starting Noctiflux. When Linux allows too few watched folders (`fs.inotify.max_user_watches`), the regular scan finds the rest. **Disable file system events** in a library’s Scan settings leaves scheduled scans enabled.
 - Automatic file discovery checks read/write access and skips exclusively locked files. Enable **Skip file access tests** for readable sources that cannot be opened for writing. **File detection interval** delays the access check for files modified in the last ten seconds. **Minimum seconds since last write** controls the library’s independent minimum age.
 - Video, Audio and Image libraries can filter incoming media by codec. Video libraries can also match resolution. Video and audio duration limits use minutes, and image dimension limits use pixels. These filters apply to scheduled scans and filesystem events.
 - **Downloads directory** queues a successfully processed path when it is rediscovered, including a same-size download. **Ignore file size changes** keeps existing records on other libraries. Ordinary completed files use a size allowance of 0.5% of the prior size, with a 32-byte floor and 10 MiB cap.
@@ -261,7 +260,7 @@ A native worker needs ExifTool 12.78 or later, the `libjxl` command-line tools, 
 - **Download Lyrics** saves words with times as `Song.lrc`, or as `Song.txt` when no times are known. They come from LRCLIB, which needs no account. The song's title, artist, album and length are sent.
 - **Split Into Tracks** cuts an album that is one long file into songs, with names, tags and cover. It looks for a cue sheet beside the file, then inside it, then for chapters. Lossless files become FLAC without losing a sample. MP3, AAC, Ogg Vorbis and Opus files are cut without encoding them again. The long file stays where it is.
 
-A native worker needs FFmpeg with Chromaprint for the first and `rsgain` for the second.
+A native worker needs FFmpeg, with Chromaprint for the first. The second also needs the audio tagger.
 
 ### Use AI on files
 
@@ -779,6 +778,8 @@ FileDrop renders the processing fields declared by a published blueprint. For a 
 
 Visitors without a portal account can submit 100 files per hour from one address. Set `NOCTIFLUX_DROP_HOURLY_LIMIT` to another number, or to `0` for no limit. Submissions from signed-in accounts do not count. The count is kept in memory and starts again after a restart. Behind a reverse proxy, list the proxy in `NOCTIFLUX_RELAYS`. Otherwise every visitor shares the proxy's address and its limit.
 
+Addresses from providers of throwaway mailboxes cannot register. The list comes with Noctiflux and can be changed under **FileDrop → Portal accounts and tokens**. A domain on it also covers the domains below it.
+
 To require hCaptcha for FileDrop registration, save the site ID and secret under **FileDrop → Portal accounts and tokens**. Clearing the site ID disables the challenge. For a portal served through a TLS reverse proxy, set `NOCTIFLUX_DROP_PUBLIC_ORIGIN` to its HTTPS origin and preserve the public `Host` header when proxying to the FileDrop port. Use the portal hostname configured for the hCaptcha site. [hCaptcha integration](https://docs.hcaptcha.com/)
 
 FileDrop can also terminate TLS itself. Place a PKCS#12 file containing the certificate, private key and any intermediate chain in `certificates/filedrop.pfx` under the Noctiflux data directory, then restart the server. Use a PKCS#12 file with an empty password. The certificate and the configured FileDrop port determine the listener, and the desk opens the HTTPS portal. For an externally named portal, set `NOCTIFLUX_DROP_PUBLIC_ORIGIN` to match the browser origin. Install `requirements-oidc.txt` for the native TLS dependency. Docker installs already include it.
@@ -843,7 +844,7 @@ docker run --name noctiflux -p 127.0.0.1:8787:8787 -p 127.0.0.1:8788:8788 \
 
 The container starts as root only long enough to give `/data`, `/app/common` and its Docker Mod records to an ordinary account, then runs Noctiflux as that account. Set `PUID` and `PGID` to the account numbers that own your media folders (default 1000 and 1000). A container started with `--user` is left as it is. Docker Mods that install system packages need root: set `NOCTIFLUX_RUN_AS=root` for those, and only then.
 
-The image includes the audio tag, picture, web page and PDF helpers, so those elements need no setup. It also includes Calibre for **Book to EPUB** and the other book conversions, and a second FFmpeg 7.1 with the `libvmaf` filter at `/opt/ffmpeg-static/bin/ffmpeg`, which is used only for quality scoring. That build is GPLv3 software from the [static-ffmpeg](https://github.com/wader/static-ffmpeg) project. Set `NOCTIFLUX_EBOOK_CONVERT` or the `FFmpegVMAF` variable to use your own copies instead.
+The image includes the audio tag, picture, web page and PDF helpers, so those elements need no setup. Books are converted between EPUB and MOBI without any other program. MOBI books are written in the older format that every Kindle reads, with simple formatting; protected books cannot be converted. Only conversions from or to PDF need [Calibre](https://calibre-ebook.com), which is not in the image: add it with a Docker Mod that runs `apt-get update && apt-get install -y calibre`. The image also includes a second FFmpeg 7.1 with the `libvmaf` filter at `/opt/ffmpeg-static/bin/ffmpeg`, which is used only for quality scoring. That build is GPLv3 software from the [static-ffmpeg](https://github.com/wader/static-ffmpeg) project. Set `NOCTIFLUX_EBOOK_CONVERT` or the `FFmpegVMAF` variable to use your own copies instead.
 
 Started without `NOCTIFLUX_ADMIN_PASSWORD`, a new desk prints a claim key in its log (`docker logs noctiflux`). The first browser has to enter that key to create the administrator. [Desk security](#desk-security) covers this and the settings for HTTPS and reverse proxies.
 
@@ -1048,7 +1049,7 @@ The **Backups** panel restores a saved snapshot or a full Noctiflux archive into
 
 ## Processing notes
 
-Image formulas use .NET 10 with Magick.NET Q16. With the .NET 10 SDK, run `dotnet publish desktop_image/DesktopImage.csproj -c Release -o ./desktop-image` and set `NOCTIFLUX_DESKTOP_IMAGE` to the absolute path of the published `DesktopImage.dll`.
+Image formulas use .NET 10 with Magick.NET Q16. With the .NET 10 SDK, run `dotnet publish image_encoder/ImageEncoder.csproj -c Release -o ./image-encoder` and set `NOCTIFLUX_IMAGE_ENCODER` to the absolute path of the published `ImageEncoder.dll`.
 
 Failure handlers can send directly to the provider using the settings shown on the Failures page. Locally authored actions also accept an Apprise destination override through the Python apprise package. To use an override, set its Apprise destination URL in NOCTIFLUX_NOTIFY_DISCORD, NOCTIFLUX_NOTIFY_GOTIFY, NOCTIFLUX_NOTIFY_PUSHOVER, NOCTIFLUX_NOTIFY_TELEGRAM or NOCTIFLUX_NOTIFY_APPRISE. Add the matching action to a failure handler. The Failures page shows delivery outcomes. Uncertain deliveries require operator review.
 
@@ -1058,9 +1059,9 @@ The seeded YouTube Download blueprint takes a video URL in the desk. It uses an 
 
 The native Is Processing On Agent condition compares the configured node UUID with the executing worker UUID. To pin a worker's identity, set NOCTIFLUX_AGENT_UID on its Noctiflux worker process. By default Noctiflux uses a version 5 UUID with the URL namespace and the name `noctiflux:agent:<worker name>`. The local server worker name defaults to `Built-in Worker`.
 
-PDF text conditions use PdfPig 0.1.16 through the .NET 10 PDF reader. Publish it with `dotnet publish pdf_reader/PdfReader.csproj -c Release -o ./pdf-reader` and set `NOCTIFLUX_PDF_READER` to the published PdfReader.dll on each worker.
+PDF text conditions read the file with `pdftotext` from Poppler, which each worker needs. A condition also finds words that a line break in the page separates.
 
-HTML Link Parser and HTML Image Parser use HtmlAgilityPack 1.12.4. Publish the .NET 10 helper with `dotnet publish html_parser/HtmlParser.csproj -c Release -o ./html-parser` and set `NOCTIFLUX_HTML_PARSER` to the resulting HtmlParser.dll on each worker.
+HTML Link Parser and HTML Image Parser need nothing besides Noctiflux. Relative addresses count when the page was downloaded in the same blueprint, because its address is known then.
 
 For the Send Email file-blueprint node, set NOCTIFLUX_SMTP_HOST and NOCTIFLUX_SMTP_FROM on the server. NOCTIFLUX_SMTP_SECURITY accepts starttls (default), tls, plain, or auto. Auto uses implicit TLS on port 465 and upgrades via STARTTLS when advertised on other ports. NOCTIFLUX_SMTP_FROM_NAME sets the optional sender display name. NOCTIFLUX_SMTP_PORT overrides the corresponding default of 587, 465, 25, or 25. Configure NOCTIFLUX_SMTP_USERNAME and NOCTIFLUX_SMTP_PASSWORD when the relay requires authentication.
 
@@ -1157,11 +1158,11 @@ request survives a Workshop restart.
 
 A Workshop task may run for as long as it reports progress. A task that reports nothing for 15 minutes, or for an hour in the case of speech, bitmap subtitles, VMAF and model downloads, is stopped. Finished tasks, their results and their logs are deleted after 30 days. Set `NOCTIFLUX_WORKSHOP_TASK_DAYS` to another number of days, or to `0` to keep them.
 
-Workshop Audio Normalization uses `rsgain` 3.6 and FFmpeg on the Workshop host. The Docker build includes the scanner. For standalone Workshop, install it on `PATH`, place it in `~/.local/share/noctiflux/tools`, or set `NOCTIFLUX_RSGAIN` to the executable. The task reads the uploaded track and uses a temporary FLAC when rsgain rejects the source container. [rsgain 3.6](https://github.com/complexlogic/rsgain/releases/tag/v3.6)
+Workshop Audio Normalization measures the uploaded track with FFmpeg on the Workshop host.
 
 Workshop VMAF requires FFmpeg with the `libvmaf` filter. The Docker image has one. Use `NOCTIFLUX_WORKSHOP_FFMPEG` to select another executable on the Workshop host. A task thread setting of `0` uses the default VMAF thread count in **Workshop → Service settings**. With that field empty, the Workshop uses `NOCTIFLUX_WORKSHOP_VMAF_THREADS`, which defaults to one. A fresh task configuration defaults to one explicit VMAF thread. Without a frame rate or pixel format, VMAF compares the frames as they are. A running Workshop service can reuse a successful score for 24 hours when the uploaded video bytes and scoring options match.
 
-Queued Subtitle Sync keeps SRT, ASS and SSA in their original formats and reports timing from `ffsubsync`. A nonpositive offset uses the task's configured maximum. **Verbose debug output** writes the synchronized text to the Workshop service log. The Docker build installs `ffsubsync` 0.5.1. For standalone Workshop, set `NOCTIFLUX_WORKSHOP_SUBSYNC_PYTHON` to a Python interpreter with `ffsubsync` installed, or make `ffsubsync` available on `PATH`. Silero also requires PyTorch and the Silero model.
+Queued Subtitle Sync keeps SRT, ASS and SSA in their original formats and reports the shift and the change of speed. Noctiflux finds speech in the sound by how it rises and falls, and compares it with the times of the subtitles, also for the usual mix-ups of 23.976, 24 and 25 frames per second. Subtitles that do not clearly fit the speech are refused. A nonpositive offset uses the task's configured maximum. **Verbose debug output** writes the synchronized text to the Workshop service log. A standalone Workshop needs `numpy` and FFmpeg for it.
 
 Use **Workshop → Upload storage** to see the bytes in use, recent files, source
 agents and expiry times. The shared limit starts at 20 GiB and accepts 1–50 GiB.
@@ -1180,7 +1181,7 @@ For subtitle identification, translation, and synchronization, use **Load
 subtitle file** to fill the text field from a UTF-8 or UTF-16 file. The
 text remains editable before submission.
 
-**Task settings** sets the concurrent limit for each asynchronous task type. It also sets VMAF threads, the Subtitle Sync voice activity detector and default offset, and the model used for subtitle generation and audio language detection. The default speech-model option uses the compute host's configured backend.
+**Task settings** sets the concurrent limit for each asynchronous task type. It also sets VMAF threads, the default offset of Subtitle Sync, and the model used for subtitle generation and audio language detection. The default speech-model option uses the compute host's configured backend.
 
 Set a task type's **Concurrent tasks** to zero to disable it. Running jobs
 can finish. Waiting jobs resume when the limit is raised.
@@ -1207,7 +1208,7 @@ In **Task settings → Generate subtitles**, select **whisper-asr** to use an ex
 
 For Argos sentence segmentation and translation, install `requirements-workshop-argos.txt` in a compatible Python environment. Set `NOCTIFLUX_WORKSHOP_ARGOS_PYTHON` to its Python executable or use `~/.local/share/noctiflux/tools/workshop-argos/bin/python`. Point `ARGOS_PACKAGES_DIR` at the installed Argos language packages. If unset, Argos uses its standard package directory. The Workshop downloads a missing language pair from the configured Argos catalog on first use and reuses the installed package.
 
-**Identify audio language** accepts an optional Faster-Whisper source-language hint, such as `fr`. The queued task returns a three-letter language code when it can identify the speech. It can also classify the transcribed text using the bundled Lingua models. That fallback uses .NET 10 on the Workshop host. Audio with no classifiable speech returns a task failure.
+**Identify audio language** accepts an optional Faster-Whisper source-language hint, such as `fr`. The queued task returns a three-letter language code when it can identify the speech. It can also recognize the language of the transcribed text, for the nine languages of the Workshop. Audio with no classifiable speech returns a task failure.
 
 Use **Workshop → Speech models** to download a built-in preset to the connected Workshop host. The list shows the download size, state, and progress. The Workshop checks free space and verifies every file against the pinned SHA-256 manifest before making the model selectable in **Task settings**. An existing model folder with the same name is preserved. Cancelling clears the incomplete download. After a service restart, an interrupted download can restart from the beginning. The Faster-Whisper Python environment is set up separately.
 

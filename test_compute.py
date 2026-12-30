@@ -8,16 +8,11 @@ import unittest
 from http.server import ThreadingHTTPServer
 from unittest.mock import patch
 import compute
-import workshop_audio
 
 
 @unittest.skipUnless(shutil.which('ffmpeg'),'requires ffmpeg')
 class MediaCompute(unittest.TestCase):
     def test_workshop_measurements_queue_selected_audio_and_video_with_progress(self):
-        try:
-            workshop_audio.scanner_executable()
-        except ValueError as error:
-            self.skipTest(str(error))
         with tempfile.TemporaryDirectory() as folder, ThreadingHTTPServer(("127.0.0.1",0),compute.Handler) as server:
             root = Path(folder)
             path = root / "sample.mkv"

@@ -139,7 +139,7 @@ def measure(task,options,files,*,progress=None):
                             "-map","0:a:0","-ac","1","-ar","16000",wav],check=True,capture_output=True,timeout=600)
             original = root/("input."+options["format"])
             original.write_bytes(files[1].read_bytes())
-            return {"text":sync_subtitle_files(wav,original,root/("output."+options["format"]),options)}
+            return {"text":sync_subtitle_files(wav,original,options)}
     if task == "subtitle-speech" and options:
         if len(files) != 1 or set(options) != {"forced_language"} or not isinstance(options["forced_language"],str):
             raise ValueError("Expected one audio file and forced subtitle language")
@@ -911,9 +911,7 @@ def workshop_request(config, task, options, paths, job, *, audio_as_flac=False):
     if state not in ("2", "complete", "completed", "success", "succeeded"):
         failure = status.get("error") or "Workshop task failed"
         if uploaded_mka:
-            from workshop_audio import UNSUPPORTED_AUDIO
-
-            if any(indicator in failure for indicator in UNSUPPORTED_AUDIO):
+            if any(indicator in failure for indicator in ("not of a supported type", "No valid files were specified")):  # From a Workshop of version 1.3 or older.
                 return workshop_request(config, task, options, paths, job, audio_as_flac=True)
         raise ValueError(failure)
     result = status.get("result")

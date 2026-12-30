@@ -1,4 +1,4 @@
-"""Music elements with the real FFmpeg and rsgain, against small copies of AcoustID and LRCLIB."""
+"""Music elements with the real FFmpeg, against small copies of AcoustID and LRCLIB."""
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import json
 import os
@@ -20,7 +20,6 @@ import operations
 import plugin_settings
 import rehearsal
 
-RSGAIN = shutil.which("rsgain")
 FFMPEG = shutil.which("ffmpeg") and shutil.which("ffprobe")
 FINGERPRINTS = FFMPEG and b"chromaprint" in subprocess.run(["ffmpeg", "-hide_banner", "-muxers"], capture_output=True).stdout
 CUE = """REM GENRE "Folk"
@@ -175,7 +174,7 @@ class MusicTests(unittest.TestCase):
 
     # ReplayGain
 
-    @unittest.skipUnless(RSGAIN, "rsgain is required")
+    @unittest.skipUnless(os.environ.get("NOCTIFLUX_AUDIO_TAGGER"), "The audio tagger is required")
     def test_replay_gain_of_a_song_and_an_album(self):
         quiet, loud = self.song("al/1.flac", 20, .05), self.song("al/2.flac", 20, .5)
         (self.root / "al/broken.txt").write_text("x")

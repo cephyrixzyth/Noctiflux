@@ -225,15 +225,12 @@ class SystemTaskTests(unittest.TestCase):
         self.assertEqual(completed["log"], "[INFO] first\nsecond\\rthird\n[INFO] Script result: True")
 
     def test_system_task_syntax_error_points_to_imported_module_source(self):
-        if task_diagnostics.syntax_error("int value = 2;") is None:
-            self.skipTest("Requires the packaged .NET task parser")
         code = "import {value} from './unused.js';\nint first = 1;\nreturn first;"
         execution = task_scripts.run_engine(code)
         self.assertFalse(execution["ok"])
         diagnostic = tasks.system_script_result("fixture", execution, code, None)
-        self.assertTrue(diagnostic["log"].endswith(
-            "Error while loading module: error in module 'Script': Unexpected identifier 'first' (Script:4:5)"),
-            diagnostic)
+        # Older versions of Node do not name the identifier.
+        self.assertRegex(diagnostic["log"], r"Error while loading module: error in module 'Script': Unexpected identifier( 'first')? \(Script:4:5\)$")
         execution = task_scripts.run_engine("return MissingFixtureVariable;")
         error = tasks.system_script_result("fixture", execution, "return MissingFixtureVariable;", None)
         self.assertTrue(error["log"].endswith("MissingFixtureVariable is not defined"), error)

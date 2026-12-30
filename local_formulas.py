@@ -326,11 +326,9 @@ RESIZE_MODES = ("Off", "Contain", "Cover", "Pad", "Fill")
 def image(source, destination, output_format, quality=85, resize="Off", width=0, height=0, pattern=""):
     from native_convert import image_helper
 
-    dotnet,_ = image_helper()
-    helper = Path(os.environ.get("NOCTIFLUX_DESKTOP_IMAGE",
-                  Path.home()/".local/share/noctiflux/tools/desktop-image/DesktopImage.dll"))
+    dotnet, helper = image_helper()
     if not helper.is_file():
-        raise ValueError("Build desktop_image/DesktopImage.csproj and set NOCTIFLUX_DESKTOP_IMAGE to its published DLL.")
+        raise ValueError("Build image_encoder/ImageEncoder.csproj and set NOCTIFLUX_IMAGE_ENCODER to its published DLL.")
     if not 1 <= quality <= 100:
         raise ValueError("Choose a quality from 1 to 100")
     if resize not in RESIZE_MODES or (resize != "Off" and min(width,height) < 1):
@@ -347,7 +345,7 @@ def image(source, destination, output_format, quality=85, resize="Off", width=0,
     target = output_path(Path(destination), "", {"FileName":stem}, extension)
 
     def encode(stage):
-        run_media([dotnet,str(helper),"encode",str(source),str(stage),output_format,resize,
+        run_media([dotnet,str(helper),"convert",str(source),str(stage),output_format,resize,
              str(width),str(height),str(quality)])
 
     return save_conversion(target,encode)

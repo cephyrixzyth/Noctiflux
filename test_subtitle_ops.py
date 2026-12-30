@@ -272,11 +272,9 @@ class SubtitleOpsTests(unittest.TestCase):
 
     def test_compute_sync_matches_local_srt_and_ass(self):
         import native_builder as builder
-        tool = subtitles.TOOLS/"subsync-313/bin/ffsubsync"
-        if not (shutil.which("say") and (tool.is_file() or shutil.which("ffsubsync"))):
-            self.skipTest("Requires synthesized speech and ffsubsync")
-        speech,wav = self.root/"speech.aiff",self.root/"reference.wav"
-        subprocess.run(["say","-v","Samantha","-o",speech,"The last train leaves the station at seven."],check=True)
+        speech,wav = self.root/"speech.wav",self.root/"reference.wav"
+        if subprocess.run(["ffmpeg","-v","error","-f","lavfi","-i","flite=text='The last train leaves the station at seven.'",speech],capture_output=True).returncode:
+            self.skipTest("Requires an FFmpeg that speaks")
         subprocess.run(["ffmpeg","-v","error","-i",speech,"-af","adelay=1000:all=1,apad=pad_dur=3",
                         "-ar","16000","-ac","1",wav],check=True)
         srt = self.root/"input.srt"
@@ -292,7 +290,7 @@ class SubtitleOpsTests(unittest.TestCase):
             for original in (srt,ass):
                 fmt = original.suffix[1:]
                 options = {"format":fmt,"max_offset":5,"fix_framerate":False}
-                local = builder.sync_subtitle_files(wav,original,self.root/f"output.{fmt}",options)
+                local = builder.sync_subtitle_files(wav,original,options)
                 remote = compute.request("subtitle-sync",options,wav,original)["text"]
                 self.assertIn("last train",remote)
                 self.assertEqual(remote,local)

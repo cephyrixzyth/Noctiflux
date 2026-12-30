@@ -8,7 +8,6 @@ import tempfile
 import time
 import unittest
 from unittest.mock import patch
-from importlib.util import find_spec
 
 import app
 import auth
@@ -135,7 +134,7 @@ for own in dir(TwoStep):
         setattr(SignInTests, own, None)
 
 
-@unittest.skipUnless(SLAPD and find_spec("ldap3"), "slapd and ldap3 are required")
+@unittest.skipUnless(SLAPD, "slapd is required")
 class ServerTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):

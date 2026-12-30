@@ -52,6 +52,9 @@
       await post('/drop-settings',{action:'registration-captcha',site:captchaSite.value,secret:captchaSecret.value})
       captchaSecret.value=''
     }))
+    const blocked=tag('textarea'),blockedLabel=tag('label','Email domains that cannot register, one per line')
+    blocked.value=p.blocked_domains;blocked.rows=6;blockedLabel.append(blocked);f.append(blockedLabel)
+    f.append(push('Save blocked email domains',()=>post('/drop-settings',{action:'blocked-domains',domains:blocked.value})))
     const purchase=field(f,'Token purchase URL',p.purchase_url,'url')
     const popup=field(f,'Open purchase link in a popup',p.purchase_popup,'checkbox')
     f.append(push('Save purchase link',()=>post('/drop-settings',{action:'purchase',url:purchase.value,popup:popup.checked})))

@@ -16,16 +16,13 @@ FROM --platform=$BUILDPLATFORM mcr.microsoft.com/dotnet/sdk:10.0-noble@sha256:be
 ARG TARGETARCH
 WORKDIR /src
 COPY audio_tagger ./audio_tagger
-COPY desktop_image ./desktop_image
-COPY html_parser ./html_parser
 COPY image_encoder ./image_encoder
-COPY pdf_reader ./pdf_reader
 RUN case "$TARGETARCH" in \
       amd64) rid=linux-x64 ;; \
       arm64) rid=linux-arm64 ;; \
       *) printf 'Unsupported helper architecture %s\n' "$TARGETARCH" >&2; exit 1 ;; \
     esac \
-    && for helper in audio_tagger desktop_image html_parser image_encoder pdf_reader; do \
+    && for helper in audio_tagger image_encoder; do \
       dotnet publish "$helper"/*.csproj -c Release -r "$rid" --self-contained false -p:UseAppHost=false \
         -o "/helpers/$helper" || exit 1; \
     done
@@ -62,30 +59,17 @@ RUN curl -fsSL https://github.com/DanBloomberg/leptonica/archive/refs/tags/1.86.
     && cmake --build /tmp/tesseract --parallel 2 \
     && cmake --install /tmp/tesseract
 
-FROM python:3.13-slim-bookworm AS scanner-build
-
-RUN apt-get update && apt-get install -y --no-install-recommends \
-    ca-certificates cmake curl g++ libavcodec-dev libavformat-dev libavutil-dev libebur128-dev \
-    libfmt-dev libinih-dev libswresample-dev libtag1-dev make pkg-config xz-utils \
-    && curl -fsSL https://github.com/complexlogic/rsgain/releases/download/v3.6/rsgain-3.6-source.tar.xz -o /tmp/rsgain.tar.xz \
-    && echo '26d46f1240a83366e82cbc9121a467fc1dcc977c7adfb4e15c99ead6b3d07ec8  /tmp/rsgain.tar.xz' | sha256sum -c - \
-    && tar -xJf /tmp/rsgain.tar.xz -C /tmp \
-    && cmake -S /tmp/rsgain-3.6 -B /tmp/rsgain-build -DCMAKE_BUILD_TYPE=Release \
-    && cmake --build /tmp/rsgain-build --parallel 2
-
 FROM mwader/static-ffmpeg:7.1@sha256:a8090df5f5608daef387e1b2e93b98aaacb4d92153ad904e7d715c725724fca4 AS vmaf-ffmpeg
 
 FROM python:3.13-slim-bookworm
 
 RUN apt-get update && apt-get install -y --no-install-recommends \
-    bash bzip2 calibre ca-certificates curl cd-paranoia ffmpeg file imagemagick libarchive13 libarchive-tools libcurl4 libebur128-1 libespeak-ng1 libfmt9 libgif7 \
-    libicu72 libimage-exiftool-perl libinih1 libjpeg-turbo-progs libjpeg62-turbo libmagic1 libopenjp2-7 libpng16-16 libpq5 libssl3 libtiff6 libudfread0 libwebp7 \
+    bash bzip2 ca-certificates curl cd-paranoia ffmpeg file fonts-liberation2 imagemagick libarchive13 libarchive-tools libcurl4 libespeak-ng1 libgif7 \
+    libicu72 libjpeg-turbo-progs libjpeg62-turbo libmagic1 libopenjp2-7 libpng16-16 libpq5 libssl3 libtiff6 libudfread0 libwebp7 \
     libwebpdemux2 libwebpmux3 \
-    libjxl-tools libstdc++6 libtag1v5 mkvtoolnix nodejs par2 poppler-utils unzip xz-utils zip \
+    libjxl-tools libjxr-tools libstdc++6 media-types mkvtoolnix nodejs par2 perl poppler-utils unzip xz-utils zip \
     && rm -rf /var/lib/apt/lists/*
-COPY --from=scanner-build /tmp/rsgain-build/rsgain /usr/local/bin/rsgain
-COPY --from=scanner-build /tmp/rsgain-3.6/LICENSE /usr/local/share/doc/rsgain/LICENSE
-# Debian's ExifTool cannot look up places.
+# Debian's ExifTool cannot look up places. This one needs only Perl itself.
 RUN curl -fsSL https://codeload.github.com/exiftool/exiftool/tar.gz/refs/tags/13.66 -o /tmp/exiftool.tar.gz \
     && echo '6441c87a9b169e67fbad46b27b37899da8f0aee9484bdf53d70fcd5fd756aeb8  /tmp/exiftool.tar.gz' | sha256sum -c - \
     && mkdir /opt/exiftool \
@@ -113,9 +97,9 @@ RUN ln -s /usr/share/dotnet/dotnet /usr/local/bin/dotnet \
     && dotnet --list-runtimes
 
 WORKDIR /app
-COPY requirements-oidc.txt requirements-docker-mods.txt requirements-draftboard.txt requirements-library-events.txt requirements-pdf.txt requirements-photos.txt requirements-pictures.txt requirements-sign-in.txt requirements-storage.txt requirements-torrents.txt requirements-voice.txt requirements-workshop-postgres.txt requirements-archive-compat.txt requirements-ldap.txt ./
-RUN pip install --no-cache-dir -r requirements-oidc.txt -r requirements-docker-mods.txt -r requirements-draftboard.txt \
-    -r requirements-library-events.txt -r requirements-pdf.txt -r requirements-photos.txt -r requirements-pictures.txt -r requirements-sign-in.txt -r requirements-storage.txt -r requirements-torrents.txt -r requirements-voice.txt -r requirements-workshop-postgres.txt -r requirements-archive-compat.txt -r requirements-ldap.txt ffsubsync==0.5.1 \
+COPY requirements-oidc.txt requirements-docker-mods.txt requirements-pdf.txt requirements-photos.txt requirements-pictures.txt requirements-sign-in.txt requirements-storage.txt requirements-torrents.txt requirements-voice.txt requirements-workshop-postgres.txt ./
+RUN pip install --no-cache-dir -r requirements-oidc.txt -r requirements-docker-mods.txt \
+    -r requirements-pdf.txt -r requirements-photos.txt -r requirements-pictures.txt -r requirements-sign-in.txt -r requirements-storage.txt -r requirements-torrents.txt -r requirements-voice.txt -r requirements-workshop-postgres.txt \
     && mkdir -p /app/common
 
 COPY *.py *.html *.css *.js *.mjs *.json ./
@@ -124,9 +108,7 @@ COPY icons ./icons
 COPY languages ./languages
 COPY webhook_vendor ./webhook_vendor
 COPY player_vendor ./player_vendor
-COPY task_parser/published ./task_parser/published
 COPY subtitle_language_data ./subtitle_language_data
-COPY workshop_language_helper/published ./workshop_language_helper/published
 COPY workshop_ocr_helper/published ./workshop_ocr_helper/published
 COPY --chmod=755 container_entry.sh /usr/local/bin/noctiflux-entry
 
@@ -135,10 +117,7 @@ ENV NOCTIFLUX_DATA=/data \
     NOCTIFLUX_MOD_STATE=/var/lib/noctiflux-mods \
     DOTNET_RUNNING_IN_CONTAINER=true \
     NOCTIFLUX_AUDIO_TAGGER=/opt/noctiflux/helpers/audio_tagger/AudioTagger.dll \
-    NOCTIFLUX_DESKTOP_IMAGE=/opt/noctiflux/helpers/desktop_image/DesktopImage.dll \
-    NOCTIFLUX_HTML_PARSER=/opt/noctiflux/helpers/html_parser/HtmlParser.dll \
     NOCTIFLUX_IMAGE_ENCODER=/opt/noctiflux/helpers/image_encoder/ImageEncoder.dll \
-    NOCTIFLUX_PDF_READER=/opt/noctiflux/helpers/pdf_reader/PdfReader.dll \
     NOCTIFLUX_WORKSHOP_OCR_BUNDLED_DICTIONARIES=/opt/noctiflux/workshop-ocr/data/dictionaries \
     NOCTIFLUX_WORKSHOP_EASYOCR_HELPER=/opt/noctiflux/workshop-ocr/easyocr/WorkshopEasyOcr.dll \
     TESSDATA_PREFIX=/opt/noctiflux/workshop-ocr/data/tessdata \

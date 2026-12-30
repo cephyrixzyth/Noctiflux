@@ -544,7 +544,7 @@ class LibraryTest(unittest.TestCase):
         import library_events
 
         observer, thread = Mock(), Mock()
-        with (patch.dict(sys.modules, {"watchdog.observers":SimpleNamespace(Observer=observer)}),
+        with (patch.object(library_events, "observer_class", return_value=observer),
               patch.object(library_events.threading, "Thread", thread)):
             library_events.start(Mock(), Path("/unused"), Mock())
         observer.return_value.start.assert_called_once_with()

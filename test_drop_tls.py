@@ -26,7 +26,6 @@ class FileDropTLSTests(unittest.TestCase):
         self.enterContext(patch.dict(os.environ, NOCTIFLUX_DROP_PORT="0", NOCTIFLUX_LISTEN="127.0.0.1",
                                      NOCTIFLUX_DROP_PUBLIC_ORIGIN=""))
         self.docker = self.enterContext(patch("drop.native_media.in_docker", return_value=False))
-        self.enterContext(patch("drop_accounts.urlopen", side_effect=OSError))
         app.setup()
         with closing(app.db()) as con, con:
             con.execute("UPDATE drop_policy SET required=1,initial_tokens=2")

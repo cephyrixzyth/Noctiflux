@@ -3,6 +3,8 @@ from email.errors import HeaderParseError
 from email.header import decode_header, make_header
 from io import BytesIO
 
+import form_data
+
 
 def filename_text(name):
     # The shipped desktop puts a MIME encoded word in the plain multipart filename field.
@@ -15,47 +17,21 @@ def filename_text(name):
 
 
 def read(handler, output):
-    from python_multipart import MultipartParser
-    from python_multipart.exceptions import MultipartParseError
-    from python_multipart.multipart import parse_options_header
-
-    media, options = parse_options_header(handler.headers.get("Content-Type", ""))
+    media, options = form_data.options(handler.headers.get("Content-Type", ""))
     boundary = options.get(b"boundary", b"")
     length = int(handler.headers.get("Content-Length", "0"))
     if media != b"multipart/form-data" or not 0 < len(boundary) <= 200 or length <= 0:
         raise ValueError("No form provided.")
-    header = bytearray()
-    value = bytearray()
-    disposition = b""
     filename = None
     fields = {}
     sink = None
     selected = None
-    finished = False
     field_buffer = BytesIO()
 
-    def part_begin():
-        nonlocal disposition, sink, selected
-        disposition = b""
-        sink = None
-        selected = None
-
-    def header_field(data, start, end):
-        header.extend(data[start:end])
-
-    def header_value(data, start, end):
-        value.extend(data[start:end])
-
-    def header_end():
-        nonlocal disposition
-        if header.lower() == b"content-disposition":
-            disposition = bytes(value)
-        header.clear()
-        value.clear()
-
-    def headers_finished():
+    def part_begin(headers):
         nonlocal filename, sink, selected
-        form, params = parse_options_header(disposition)
+        sink = selected = None
+        form, params = form_data.options(dict(headers).get(b"content-disposition", b""))
         if form != b"form-data":
             return
         field = params.get(b"name", b"").lower()
@@ -71,38 +47,28 @@ def read(handler, output):
             selected = field
             sink = field_buffer
 
-    def part_data(data, start, end):
+    def part_data(data):
         limit = 8192 if selected == b"output" else 1024 * 1024
-        if sink is field_buffer and field_buffer.tell() + end - start > limit:
+        if sink is field_buffer and field_buffer.tell() + len(data) > limit:
             raise ValueError("Multipart field is too large.")
         if sink is not None:
-            sink.write(memoryview(data)[start:end])
+            sink.write(data)
 
     def part_end():
         if selected:
             fields[selected] = field_buffer.getvalue().decode("utf-8")
 
-    def finish():
-        nonlocal finished
-        finished = True
-
-    parser = MultipartParser(boundary, {
-        "on_part_begin": part_begin, "on_header_field": header_field,
-        "on_header_value": header_value, "on_header_end": header_end,
-        "on_headers_finished": headers_finished, "on_part_data": part_data,
-        "on_part_end": part_end, "on_end": finish,
-    })
+    reader = form_data.Reader(boundary, part_begin, part_data, part_end)
     try:
         while length:
             chunk = handler.rfile.read(min(length, 1024 * 1024))
             if not chunk:
                 raise ValueError("Incomplete upload.")
-            parser.write(chunk)
+            reader.feed(chunk)
             length -= len(chunk)
-        parser.finalize()
-    except MultipartParseError:
+    except form_data.FormError:
         raise ValueError("Invalid multipart upload.") from None
-    if not finished:
+    if not reader.finished:
         raise ValueError("Incomplete upload.")
     if filename is None:
         raise ValueError("No file provided.")

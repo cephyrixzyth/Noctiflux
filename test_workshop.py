@@ -228,11 +228,7 @@ class WorkshopTests(unittest.TestCase):
                                    start=10, end=22, offset=6)
         self.assertEqual(lines, [(12, 19, "First"), (20, 22, "Second")])
 
-    def test_subtitle_sync_uses_last_reported_timing_and_reference_cue_counting(self):
-        self.assertEqual(workshop_subsync.timing(""), (0.0, 1.0))
-        messages = ("offset seconds: 1.25\nframerate scale factor: 1.02\n"
-                    "offset seconds: -0.33\nframerate scale factor: 0.999")
-        self.assertEqual(workshop_subsync.timing(messages), (-0.33, 0.999))
+    def test_subtitle_sync_uses_reference_cue_counting(self):
         captions = "1\n00:00:01,200 --> 00:00:03,456\nCaption points --> elsewhere.\n"
         self.assertEqual(workshop_subsync.cue_count(captions, "srt"), 2)
         styled = "[Events]\nDialogue: valid\ndialogue: lowercase\n  Dialogue: spaced\n"

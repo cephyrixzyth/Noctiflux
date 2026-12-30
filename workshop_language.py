@@ -1,12 +1,11 @@
 """Resolve Workshop's speech language code from a transcription."""
-import json
 import math
 import os
 from pathlib import Path
-import shutil
 import subprocess
 from tempfile import TemporaryDirectory
 
+import language_model
 import workshop_asr
 import workshop_catalog
 import workshop_speech
@@ -24,34 +23,23 @@ LANGUAGE_CODES = {
     )
     for alias in group.split()
 }
-CLASSIFIER = "WorkshopLanguage.dll"
-
-
-def classify_text(payload, *, batch=False):
-    tool_dir = Path(__file__).resolve().with_name("workshop_language_helper") / "published"
-    dotnet = subtitle_ops.TOOLS / "dotnet/dotnet"
-    if not dotnet.is_file():
-        dotnet = shutil.which("dotnet")
-    helper = tool_dir / CLASSIFIER
-    if not dotnet or not helper.is_file():
-        raise ValueError("Install the Workshop Lingua transcription classifier to identify the transcript language")
-    command = [dotnet, helper]
-    if batch:
-        command.append("--batch")
-    detected = subprocess.run(command, input=payload, capture_output=True, text=True, timeout=600 if batch else 120)
-    if detected.returncode:
-        raise ValueError("The Workshop Lingua transcription classifier failed")
-    return json.loads(detected.stdout)
+SURE, AHEAD = .8, .15  # How likely a language has to be, and how much more likely than the next one.
 
 
 def text_language(text):
-    if sum(character.isalpha() for character in text) < 5:
+    """The language of a transcript, or None when it is not clearly one of the languages of the Workshop."""
+    letters = "".join(character if character.isalpha() else " " for character in text)
+    if sum(map(str.isalpha, letters)) < 5:
         return None
-    return classify_text(text)
+    found = language_model.likelihoods(letters)
+    first, second = sorted(found, key=found.get, reverse=True)[:2] if found else (None, None)
+    if first not in LANGUAGE_CODES or found[first] < SURE or found[first] - found[second] < AHEAD:
+        return None
+    return LANGUAGE_CODES[first]
 
 
 def text_languages(texts):
-    return classify_text(json.dumps(texts), batch=True)
+    return [text_language(text) for text in texts]
 
 
 def probe_audio(path):

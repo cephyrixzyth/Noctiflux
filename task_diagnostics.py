@@ -1,23 +1,15 @@
 """Render module syntax diagnostics for scheduled and manual System tasks."""
 
-import json
-import os
-from pathlib import Path
 import re
 import shutil
 import subprocess
 
 import script_documents
 
-
-TOOLS = Path.home() / ".local/share/noctiflux/tools"
+PLACE = re.compile(r"\[stdin\]:(\d+)\n(.*)\n( *)\^")
 
 
 def syntax_error(code):
-    parser = Path(__file__).with_name("task_parser") / "published" / "TaskParser.dll"
-    dotnet = os.environ.get("NOCTIFLUX_DOTNET") or shutil.which("dotnet") or str(TOOLS / "dotnet/dotnet")
-    if not parser.is_file():
-        return None
     code = code.strip()
     try:
         imports, body = script_documents.split_flow_imports(code, diagnostic=True)
@@ -26,13 +18,16 @@ def syntax_error(code):
     preamble = imports + "\n" if imports else ""
     source = preamble + "export function Script() {\n" + body + "\n}"
     try:
-        parsed = subprocess.run([dotnet, str(parser)], input=source, text=True, capture_output=True,
-                                check=True, timeout=5)
-        message = json.loads(parsed.stdout)
-    except (OSError, subprocess.SubprocessError, ValueError):
+        checked = subprocess.run([shutil.which("node") or "node", "--check", "--input-type=module"], input=source, text=True, encoding="utf-8",
+                                 capture_output=True, timeout=5)
+    except (OSError, subprocess.SubprocessError, UnicodeError):
         return None
-    if isinstance(message, str):
-        return "Error while loading module: error in module 'Script': " + message
+    found = re.search(r"^SyntaxError: (.+)", checked.stderr, re.M)
+    if not checked.returncode or not found:
+        return None
+    place = PLACE.search(checked.stderr)
+    where = f" (Script:{place[1]}:{len(place[3]) + 1})" if place else ""
+    return "Error while loading module: error in module 'Script': " + found[1] + where
 
 
 def message(execution, code):

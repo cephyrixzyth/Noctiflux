@@ -244,7 +244,6 @@ class DropHTTPTests(unittest.TestCase):
         self.assertFalse(thumbnails[failed]["thumbnail_available"])
         self.assertNotIn("thumbnail_available", history(0)[resize])
 
-    @unittest.skipUnless(drop.drop_multipart.AVAILABLE, "Requires the FileDrop multipart parser")
     def test_signed_upload_field_rejections_preserve_native_response_types(self):
         from interchange import from_native
 
@@ -308,7 +307,6 @@ class DropHTTPTests(unittest.TestCase):
             self.assertEqual(con.execute("SELECT count(*) FROM jobs").fetchone(), (0,))
             self.assertEqual(con.execute("SELECT tokens FROM drop_users").fetchone(), (12,))
 
-    @unittest.skipUnless(drop.drop_multipart.AVAILABLE, "Requires the FileDrop multipart parser")
     def test_multipart_stream_accepts_split_boundaries_and_requires_a_complete_form(self):
         class ShortReads(io.BytesIO):
             def read(self, count):
@@ -341,7 +339,6 @@ class DropHTTPTests(unittest.TestCase):
 
     def test_live_stream_follows_each_page_and_stays_with_its_account(self):
         data = Path(self.enterContext(tempfile.TemporaryDirectory()))
-        self.enterContext(patch("drop_accounts.urlopen", side_effect=OSError))
 
         def db():
             return sqlite3.connect(data / "queue.sqlite", timeout=5)
@@ -482,7 +479,6 @@ class DropHTTPTests(unittest.TestCase):
 
     def test_raw_uploads_without_an_account_stop_at_the_hourly_limit(self):
         self.enterContext(patch("drop_limits.HOURLY", 2))
-        self.enterContext(patch("drop_accounts.urlopen", side_effect=OSError))
         data = Path(self.enterContext(tempfile.TemporaryDirectory()))
 
         def db():
@@ -911,7 +907,6 @@ class DropHTTPTests(unittest.TestCase):
 
     def test_public_flow_and_private_result(self):
         from unittest.mock import patch
-        self.enterContext(patch("drop_accounts.urlopen",side_effect=OSError))
         with tempfile.TemporaryDirectory() as temp:
             data = Path(temp)
 

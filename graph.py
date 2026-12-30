@@ -3077,7 +3077,7 @@ def _run_native(node, name, path, original, original_name, source_name, variable
         variables[_LOG](node["id"],message)
     elif kind in (HTML_LINKS, HTML_IMAGES):
         from native_variables import expand
-        from native_convert import image_helper
+        import page_links
         model = node["model"]
         value = expand(model.get("path") or "",variables)
         target = value if value.strip() else variables["file.path"]
@@ -3097,15 +3097,9 @@ def _run_native(node, name, path, original, original_name, source_name, variable
             elif raw.startswith((b"\xfe\xff",b"\xff\xfe")):
                 encoding = "utf-16"
             html = raw.decode(encoding,errors="replace")
-        dotnet,_ = image_helper()
-        helper = os.environ.get("NOCTIFLUX_HTML_PARSER") or Path.home()/".local/share/noctiflux/tools/html-parser/HtmlParser.dll"
         base = variables.get("Url")
-        result = child_process.run([dotnet,str(helper),"images" if kind==HTML_IMAGES else "links",
-                                 base if isinstance(base,str) else "",expand(model.get("pattern") or "",variables)],
-                                input=html.encode(),capture_output=True,timeout=120)
-        if result.returncode:
-            raise ValueError(result.stderr.decode(errors="replace"))
-        items = json.loads(result.stdout)
+        items = page_links.addresses(html, images=kind == HTML_IMAGES, base=base if isinstance(base,str) else "",
+                                     pattern=expand(model.get("pattern") or "",variables))
         log = variables[_LOG]
         if log:
             if isinstance(base,str):
@@ -3126,15 +3120,16 @@ def _run_native(node, name, path, original, original_name, source_name, variable
         log = variables[_LOG]
         if log:
             log(node["id"], "Info: Extracting PDF to file: " + target)
-        result = read(path)
-        if result.returncode:
-            raise ValueError("Failed to extract text: " + result.stderr.decode(errors="replace"))
-        if not result.stdout.decode().strip():
+        try:
+            text = read(path)
+        except ValueError as error:
+            raise ValueError(f"Failed to extract text: {error}") from None
+        if not text.strip():
             if log:
                 log(node["id"], "Info: No text found in PDF file")
             port = 2
         else:
-            operation = SaveExtractedText(target,result.stdout,True)
+            operation = SaveExtractedText(target,text.encode(),True)
             yield operation
             if operation.failure:
                 raise ValueError(operation.failure)
@@ -3216,7 +3211,7 @@ def _run_native(node, name, path, original, original_name, source_name, variable
             variables[_ORIGINAL_WORKING] = False
             port = 1
     elif kind in (PDF_CONTAINS, PDF_MATCHES):
-        from native_pdf import read
+        from native_pdf import contains_text, matches_text, read
         from native_variables import expand
         expression = expand(node["model"].get("text") or "", variables)
         contains = kind == PDF_CONTAINS
@@ -3224,11 +3219,10 @@ def _run_native(node, name, path, original, original_name, source_name, variable
         log = variables[_LOG]
         if log:
             log(node["id"], f"Info: Checking if PDF {verb} text: {expression}")
-        result = read(path,expression,matches=not contains)
-        if result.returncode:
-            prefix = "Failed to get contains text: " if contains else "Failed to find match text: "
-            raise ValueError(prefix + result.stderr.decode(errors="replace"))
-        matched = result.stdout == b"1"
+        try:
+            matched = (contains_text if contains else matches_text)(read(path), expression)
+        except ValueError as error:
+            raise ValueError(("Failed to get contains text: " if contains else "Failed to find match text: ") + str(error)) from None
         if log:
             description = verb if matched else ("does not contain" if contains else "does not match")
             log(node["id"], f"Info: PDF {description} the text: {expression}")

@@ -286,9 +286,17 @@ class LibraryEvents:
                 self.checks[entry] = FileCheck(time.monotonic() + delay, revision)
 
 
+def observer_class():
+    if sys.platform == "linux":
+        from folder_watch import Observer
+    else:
+        from watchdog.observers import Observer
+    return Observer
+
+
 def start(db, data, wake):
     try:
-        from watchdog.observers import Observer
+        Observer = observer_class()
     except ImportError:
         logging.info("Install requirements-library-events.txt to enable native library filesystem events")
         return
